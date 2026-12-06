@@ -9,7 +9,7 @@ website: https://play2perfect.github.io/
 code: https://github.com/kushal2000/play2perfect
 categories: [dexterous-manipulation]
 keywords: [dexterous hand, RL pretraining, play data, precise assembly, tight insertion, sim-to-real, sparse reward, SAPG]
-tldr: 先让多指手在仿真里"玩"1000 种物体、追随机 6D 目标位姿，学到通用的手内操作先验；再用稀疏奖励 finetune 到精密装配。比从零训练（即使用密集奖励）样本效率高 33 倍，zero-shot 真机在 0.5 mm 间隙插入上成功率 60%。
+tldr: A multi-fingered hand first "plays" in simulation, moving 1000 objects to random 6D goal poses to learn a general in-hand manipulation prior, then is finetuned to precise assembly with sparse rewards only. This is 33x more sample-efficient than training from scratch (even with dense rewards) and reaches 60% zero-shot success on real 0.5 mm-clearance insertion.
 status: read
 rating: 4
 added: 2026-12-05
@@ -18,101 +18,101 @@ cover: https://play2perfect.github.io/static/images/interactive-preview.png
 related: []
 ---
 
-## 一句话
+## Summary
 
-**接触丰富的精密装配直接用 RL 从零学很难**：奖励稀疏、要靠多指在手内精细调整、对扰动敏感。Play2Perfect 的回答是先做**与任务无关的 play 预训练**（在空中把各种物体摆到各种 6D 目标位姿），得到一个会抓、会手内重定向、会到达目标的先验，再用**只有稀疏奖励**的 RL 把它"打磨"到具体装配任务。
+**Contact-rich precise assembly is hard to learn from scratch with RL**: rewards are sparse, success depends on fine in-hand adjustment with multiple fingers, and the task is sensitive to disturbances. Play2Perfect's answer is to first do **task-agnostic play pretraining** (moving diverse objects in the air to diverse 6D goal poses), yielding a prior that can grasp, reorient in hand, and reach goals, and then "polish" it into a specific assembly task with RL using **only sparse rewards**.
 
-论文标题里的 "What Matters" 才是主要贡献：系统消融了 play 预训练的四个设计维度（物体多样性、训练目标、轨迹多样性、目标精度），回答了"怎样的 play 才能迁移到精密装配"。
+The "What Matters" in the title is the main contribution: the paper systematically ablates four design axes of play pretraining (object diversity, training objective, trajectory diversity, goal precision) to answer "what kind of play transfers to precise assembly".
 
-## 方法：两阶段流程
+## Method: Two-Stage Pipeline
 
-点击图中的方块可以看每个组件的细节，以及它在消融里的表现。
+Click the boxes in the figure to see each component's details and how it fares in the ablations.
 
-{{viz: viz/pipeline.html height=560 caption="两阶段流程（Claude 绘制，可点击）"}}
+{{viz: viz/pipeline.html height=560 caption="Two-stage pipeline (drawn by Claude, clickable)"}}
 
-几个关键设计：
+Key design choices:
 
-- **统一的目标接口**：观测里只放"当前关键点 + 目标关键点"。play 阶段的目标是随机采样的 6D 位姿，finetune 阶段的目标换成 CAD 拆卸反推出来的路径点，策略网络完全不用改。这是先验能直接迁移的前提。
-- **Assembly-by-disassembly**：从装配好的 CAD 反向拆开零件，自动得到预插入位姿、拧螺丝每 90° 一个偏移这类路径点，用来代替人工设计的多阶段密集奖励。
-- **稀疏 finetune 奖励**：只有平滑项和路径点 bonus。抓取、抬起这些"教会它怎么做"的奖励都去掉了，因为先验里已经有了。
+- **Unified goal interface**: the observation contains only "current keypoints + goal keypoints". In play, goals are randomly sampled 6D poses; in finetuning, they are replaced by waypoints derived from CAD disassembly, with no change to the policy network. This is what lets the prior transfer directly.
+- **Assembly-by-disassembly**: disassembling the assembled CAD model in reverse automatically yields waypoints such as pre-insertion poses and a screwing offset every 90°, replacing hand-designed multi-stage dense rewards.
+- **Sparse finetuning reward**: only a smoothness term and a waypoint bonus. Shaping rewards like grasping and lifting are removed, since the prior already knows how to do that.
 
-原文的流程视频：
+Original pipeline video:
 
-{{video: https://play2perfect.github.io/static/videos/pipeline.mp4 caption="项目主页：two-stage pipeline"}}
+{{video: https://play2perfect.github.io/static/videos/pipeline.mp4 caption="Project page: two-stage pipeline"}}
 
-## 关键结果
+## Key Results
 
-{{viz: viz/results.html height=520 caption="关键结果（Claude 根据论文数字重绘，可悬停，含表格视图）"}}
+{{viz: viz/results.html height=520 caption="Key results (redrawn by Claude from the paper's numbers, hoverable, with table view)"}}
 
-| 指标 | Play2Perfect | 对照 |
+| Metric | Play2Perfect | Baseline |
 |---|---|---|
-| fixtured insertion 达到高成功率的训练时间 | 约 2–5 h | 从零 + 密集奖励 >100 h（**33×**）；从零 + 稀疏奖励 24 h 无进展 |
-| 10 N 外力扰动下的成功率 | 最大扰动仍 >75% | 从零（密集奖励）约 20%，更大扰动下为 0 |
-| 真机 Tight-Insertion 0.5 mm | 6/10 | Play-only 0/10 |
-| 真机 Assemble-Beam 端到端 | 12/20 | — |
-| 真机 Screw-Leg 端到端 | 5/10 | — |
-| 仿真日常插入（iPhone 插头 / YCB 叉子） | 90% / 90% | finetune 8.4 h / 2.8 h |
+| Training time to high success on fixtured insertion | ~2–5 h | From scratch + dense reward >100 h (**33×**); from scratch + sparse reward: no progress in 24 h |
+| Success under 10 N external force disturbances | Still >75% at the largest disturbance | From scratch (dense reward) ~20%, 0 under larger disturbances |
+| Real Tight-Insertion 0.5 mm | 6/10 | Play-only 0/10 |
+| Real Assemble-Beam end-to-end | 12/20 | — |
+| Real Screw-Leg end-to-end | 5/10 | — |
+| Everyday insertion in sim (iPhone plug / YCB fork) | 90% / 90% | finetune 8.4 h / 2.8 h |
 
-原文 Fig. 4（项目主页版本）：
+Original Fig. 4 (project page version):
 
-![四个装配任务上成功率随训练时间的变化](https://play2perfect.github.io/static/videos/2a.png)
+![Success rate vs. training time on four assembly tasks](https://play2perfect.github.io/static/videos/2a.png)
 
-## What matters：四个消融
+## What Matters: Four Ablations
 
-| 维度 | 试了什么 | 结论 |
+| Axis | What was tried | Finding |
 |---|---|---|
-| 物体多样性 | 10 / 100 / **1000** 个物体 | 越多越好，单调上升 |
-| 训练目标 | 只平移 / 只旋转 / **完整 6D 位姿** | 只平移学不会朝向控制；只旋转比 6D 低约 10 个点 |
-| 轨迹多样性 | 固定 10 条 / 固定 100 条 / **在线随机** | 10 条和 100 条差不多；在线随机最快、平台最高 |
-| 目标精度 | 10 cm / 5 cm / **1 cm** | 10 cm 不能迁移；5 cm 平台约 60% |
+| Object diversity | 10 / 100 / **1000** objects | More is better, monotonically |
+| Training objective | Translation only / rotation only / **full 6D pose** | Translation-only fails to learn orientation control; rotation-only is ~10 points below 6D |
+| Trajectory diversity | Fixed 10 / fixed 100 / **online random** | 10 and 100 are similar; online random learns fastest and plateaus highest |
+| Goal precision | 10 cm / 5 cm / **1 cm** | 10 cm does not transfer; 5 cm plateaus at ~60% |
 
-作者总结的主线：**预训练要逼着手指做手内操作**，而不是抓住物体后只靠移动手臂。只平移的目标、太松的容差、太少的轨迹，都允许"固定抓握 + 移动手臂"这种捷径，所以迁移差。
+The authors' through-line: **pretraining must force the fingers to do in-hand manipulation**, rather than grasping the object and just moving the arm. Translation-only goals, loose tolerances, and too few trajectories all permit the "fixed grasp + move the arm" shortcut, so they transfer poorly.
 
-下面这个示意动画可以直观看出容差和轨迹来源的影响（不是论文数据）：
+The illustrative animation below shows the effect of tolerance and goal source intuitively (not paper data):
 
-{{viz: viz/goal-chain.html height=640 caption="示意：目标链、目标容差与轨迹覆盖（Claude 绘制）"}}
+{{viz: viz/goal-chain.html height=640 caption="Illustration: goal chains, goal tolerance, and trajectory coverage (drawn by Claude)"}}
 
-原文 Fig. 6（项目主页版本）：
+Original Fig. 6 (project page version):
 
-![四个预训练设计维度的消融](https://play2perfect.github.io/static/videos/pretraining_ablations.svg)
+![Ablations over four pretraining design axes](https://play2perfect.github.io/static/videos/pretraining_ablations.svg)
 
-## 局限（作者自述）
+## Limitations (per the authors)
 
-- 每个技能的时间跨度都较短：步骤顺序、零件选择和目标都由外部给定。
-- 每个任务（或每类任务）单独 finetune 一个策略。附录里统一策略的表现相当，但不是主结果。
-- 策略**看不到夹具和周围几何**，只能靠物体位姿和目标位姿。作者把视觉或触觉输入列为未来工作。
-- 依赖 FoundationPose 追踪，遮挡或快速运动时会失效。
-- 真机夹具是用胶带固定的，有一定柔顺性，仿真里没有建模。
+- Each skill has a short horizon: step ordering, part selection, and goals are all given externally.
+- A separate policy is finetuned per task (or task family). A unified policy in the appendix performs comparably, but it is not the main result.
+- The policy **cannot see the fixture or surrounding geometry**; it relies only on object and goal poses. The authors list visual or tactile input as future work.
+- Relies on FoundationPose tracking, which fails under occlusion or fast motion.
+- The real fixture is taped down and has some compliance that is not modeled in simulation.
 
-## Claude 的解读
+## Claude's Take
 
-> [!claude] "33×" 要看清楚分母
-> 33× 的对照对象是**在 fixtured insertion 上**、**带密集多阶段奖励**的从零训练（>100 h）。这个对照本身是公平的，因为作者确实给 baseline 设计了奖励。但它没有计入 play 预训练的成本：24,576 个环境 × 7 天。更准确的说法是：*一次性的预训练成本，可以摊销到每个新装配任务约 1 天的 finetune 上*。如果只有一个任务，总成本反而更高。
+> [!claude] Read the denominator of "33×" carefully
+> The 33× is relative to from-scratch training **on fixtured insertion** **with a dense multi-stage reward** (>100 h). That comparison is fair in itself, since the authors did design rewards for the baseline. But it excludes the cost of play pretraining: 24,576 environments × 7 days. A more accurate framing: *a one-time pretraining cost amortized over roughly 1 day of finetuning per new assembly task*. With only one task, the total cost is actually higher.
 
-> [!claude] 真正的贡献是"什么样的 play 有用"
-> 用 play 预训练加速 RL 这个思路并不新（Learning Latent Plans from Play、MimicPlay 等）。这篇的价值在于把灵巧手 play 的**设计空间**拆成四个维度，并给出了明确结论。其中最值得记住的是"目标容差 1 cm vs 5 cm"：预训练阶段的精度要求，直接决定了下游能达到的精度上限。
+> [!claude] The real contribution is "what kind of play helps"
+> Using play pretraining to speed up RL is not new (Learning Latent Plans from Play, MimicPlay, etc.). This paper's value is decomposing the **design space** of dexterous play into four axes with clear conclusions. The most memorable one is "goal tolerance 1 cm vs 5 cm": the precision demanded during pretraining directly sets the ceiling on downstream precision.
 
-> [!claude] 精度来自哪里？
-> 0.5 mm 间隙的插入，靠的是闭环的反复微调（见主页的慢放视频和 recovery 视频），而不是一次性精确对准。策略看不到孔，只知道目标位姿，所以感知到的"误差"全部来自物体位姿估计和 CAD 路径点。这意味着整个系统的精度天花板由**位姿追踪精度**决定，失败分析里的 4 次跟踪丢失也印证了这一点。
+> [!claude] Where does the precision come from?
+> 0.5 mm-clearance insertion is achieved by repeated closed-loop micro-adjustments (see the slow-motion and recovery videos on the project page), not by a single precise alignment. The policy cannot see the hole and only knows the goal pose, so all perceived "error" comes from object pose estimation and CAD waypoints. This means the system's precision ceiling is set by **pose tracking accuracy**, which the 4 tracking-loss failures in the failure analysis also confirm.
 
-> [!claude] 和 sim-to-real 相关的细节值得借鉴
-> SDF 网格只用在接触关键区域，兼顾了精度和并行速度。域随机化里加了随机外力和力矩，这很可能是抗扰动性能好的直接原因。另外，臂用 delta 动作、手用绝对动作、再加 EMA 平滑，这种组合也值得在自己的系统里试试。
+> [!claude] The sim-to-real details are worth borrowing
+> SDF meshes are used only in contact-critical regions, balancing accuracy and parallel throughput. Domain randomization includes random external forces and torques, which is likely the direct cause of the strong disturbance robustness. Also, delta actions for the arm, absolute actions for the hand, plus EMA smoothing is a combination worth trying in my own system.
 
-## 与我研究的联系
+## Connection to My Research
 
-## 讨论记录
+## Discussion Log
 
-<!-- 每次和 Claude 讨论后，把结论追加在这里，并注明日期 -->
+<!-- After each discussion with Claude, append conclusions here with the date -->
 
-- **2026-12-05**：首次整理。
+- **2026-12-05**: First write-up.
 
-## 我的批注
+## My Notes
 
-## 待读的相关工作
+## Related Work to Read
 
-- **Play 学习**：Learning Latent Plans from Play；MimicPlay；Dex4D；SimToolReal
-- **灵巧 RL 与 sim-to-real**：DextrAH-G；DeXtreme；Visual Dexterity；DexterityGen；Emergent Dexterity via Diverse Resets
-- **装配**：IndustReal；AutoMate；Fabrica；FurnitureBench；FMB；JUICER
-- **算法**：SAPG
+- **Play learning**: Learning Latent Plans from Play; MimicPlay; Dex4D; SimToolReal
+- **Dexterous RL and sim-to-real**: DextrAH-G; DeXtreme; Visual Dexterity; DexterityGen; Emergent Dexterity via Diverse Resets
+- **Assembly**: IndustReal; AutoMate; Fabrica; FurnitureBench; FMB; JUICER
+- **Algorithms**: SAPG
 
 ## TODO

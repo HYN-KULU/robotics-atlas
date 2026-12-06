@@ -18,33 +18,33 @@ cover:
 related: []
 ---
 
-## 一句话
+## Summary
 
-## 方法
+## Method
 
-{{viz: viz/pipeline.html height=500 caption="方法流程（Claude 绘制）"}}
+{{viz: viz/pipeline.html height=500 caption="Method pipeline (drawn by Claude)"}}
 
-## 关键结果
+## Key Results
 
-## 局限（作者自述）
+## Limitations (per the authors)
 
-## Claude 的解读
+## Claude's Take
 
-> [!claude] 观点标题
-> 内容
+> [!claude] Point title
+> Content
 
-## 与我研究的联系
+## Connection to My Research
 
-> [!question] 问题
-> 内容
+> [!question] Question
+> Content
 
-## 讨论记录
+## Discussion Log
 
-- **YYYY-MM-DD**：首次整理。
+- **YYYY-MM-DD**: Initial write-up.
 
-## 我的批注
+## My Notes
 
-## 待读的相关工作
+## Related Work to Read
 
 ## TODO
 

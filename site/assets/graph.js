@@ -1,4 +1,4 @@
-// Paper Atlas — 关系图谱（无依赖的力导向布局）
+// Paper Atlas — graph view (dependency-free force layout)
 (function () {
   const G = window.GRAPH;
   const svg = document.getElementById("graph");
@@ -23,7 +23,7 @@
   });
   const hiddenCats = new Set();
 
-  // 图层
+  // layers
   const view = document.createElementNS(NS, "g");
   svg.appendChild(view);
   const gE = document.createElementNS(NS, "g"), gN = document.createElementNS(NS, "g");
@@ -41,7 +41,7 @@
     const c = document.createElementNS(NS, "circle");
     c.setAttribute("r", r);
     c.setAttribute("fill", color(n));
-    const hit = document.createElementNS(NS, "circle"); // 更大的点击区域
+    const hit = document.createElementNS(NS, "circle"); // larger hit area
     hit.setAttribute("r", r + 8);
     hit.setAttribute("fill", "transparent");
     const t = document.createElementNS(NS, "text");
@@ -58,10 +58,10 @@
     g.addEventListener("pointerdown", (ev) => startDrag(ev, n));
   });
 
-  // 图例（可点击隐藏某类）
+  // legend (click to hide a category)
   const legend = document.getElementById("graph-legend");
   const usedCats = new Set(nodes.map((n) => (n.kind === "thought" ? "__t" : n.cat)));
-  G.cats.filter((c) => usedCats.has(c.slug)).concat(usedCats.has("__t") ? [{ slug: "__t", name: "随想", ci: -1 }] : []).forEach((c) => {
+  G.cats.filter((c) => usedCats.has(c.slug)).concat(usedCats.has("__t") ? [{ slug: "__t", name: "Thoughts", ci: -1 }] : []).forEach((c) => {
     const l = document.createElement("label");
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = true;
@@ -77,7 +77,7 @@
     edges.forEach((e) => (e.el.style.display = hiddenCats.has(catOf(e.a)) || hiddenCats.has(catOf(e.b)) ? "none" : ""));
   }
 
-  // 提示与高亮
+  // tooltip and highlight
   function focus(n, ev) {
     if (!n) {
       tip.hidden = true;
@@ -105,7 +105,7 @@
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 
-  // 缩放与平移
+  // zoom and pan
   let tx = 0, ty = 0, k = 1;
   function applyView() { view.setAttribute("transform", `translate(${W() / 2 + tx},${H() / 2 + ty}) scale(${k})`); }
   svg.addEventListener("wheel", (e) => {
@@ -135,7 +135,7 @@
     pan = null; svg.style.cursor = "";
   });
 
-  // 力导向
+  // force layout
   let alpha = 1;
   function heat(a) { if (alpha < a) { alpha = a; if (!running) loop(); } }
   let running = false;
@@ -157,7 +157,7 @@
       const f = (d - len) * spring;
       e.a.vx += (dx / d) * f; e.a.vy += (dy / d) * f; e.b.vx -= (dx / d) * f; e.b.vy -= (dy / d) * f;
     });
-    // 同类聚拢 + 向心
+    // cluster by category + pull to center
     const cent = {};
     nodes.forEach((n) => { const c = catOf(n); (cent[c] = cent[c] || { x: 0, y: 0, n: 0 }); cent[c].x += n.x; cent[c].y += n.y; cent[c].n++; });
     nodes.forEach((n) => {

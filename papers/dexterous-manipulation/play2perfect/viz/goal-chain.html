@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>示意：目标链与目标容差</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Illustration: Goal Chains and Goal Tolerance</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -39,29 +39,29 @@ canvas { width: 100%; border: 1px solid var(--border); border-radius: 10px; back
 @media (max-width: 640px) { .main { grid-template-columns: 1fr; } .stats { flex-direction: row; } }
 </style></head>
 <body><div class="viz-root">
-<h2>为什么目标容差要 1 cm，目标要在线随机采样？<span class="badge">示意动画 · 非论文数据</span></h2>
-<p class="sub">俯视图里的一个"物体"在追一串 6D 目标（这里简化成 2D 位置 + 朝向）。物体关键点和目标关键点的平均距离小于容差，就算到达，立刻换下一个目标。</p>
+<h2>Why a 1 cm goal tolerance and online random goals?<span class="badge">Illustrative · not paper data</span></h2>
+<p class="sub">Top-down view of an "object" chasing a chain of 6D goals (simplified here to 2D position + orientation). When the mean distance between object and goal keypoints falls below the tolerance, the goal counts as reached and the next one appears immediately.</p>
 <div class="controls">
-  <span><span class="lbl">目标容差</span><span class="seg" id="tol"><button data-v="0.01" class="on">1 cm</button><button data-v="0.05">5 cm</button><button data-v="0.10">10 cm</button></span></span>
-  <span><span class="lbl">目标来源</span><span class="seg" id="src"><button data-v="online" class="on">在线随机</button><button data-v="bank">固定 10 条轨迹</button></span></span>
-  <span><span class="seg" id="ctl"><button data-v="reset">重置</button></span></span>
+  <span><span class="lbl">Goal tolerance</span><span class="seg" id="tol"><button data-v="0.01" class="on">1 cm</button><button data-v="0.05">5 cm</button><button data-v="0.10">10 cm</button></span></span>
+  <span><span class="lbl">Goal source</span><span class="seg" id="src"><button data-v="online" class="on">Online random</button><button data-v="bank">Fixed 10 trajectories</button></span></span>
+  <span><span class="seg" id="ctl"><button data-v="reset">Reset</button></span></span>
 </div>
 <div class="main">
-  <canvas id="cv" width="900" height="560" aria-label="目标链动画"></canvas>
+  <canvas id="cv" width="900" height="560" aria-label="Goal chain animation"></canvas>
   <div class="stats">
-    <div class="stat"><b id="s-n">0</b><span>已到达的目标数</span></div>
-    <div class="stat"><b id="s-pos">—</b><span>到达瞬间的平均位置误差</span></div>
-    <div class="stat"><b id="s-rot">—</b><span>到达瞬间的平均朝向误差</span></div>
-    <div class="stat"><b id="s-cov">0%</b><span>访问过的目标区域覆盖率（工作空间被分成网格）</span></div>
+    <div class="stat"><b id="s-n">0</b><span>Goals reached</span></div>
+    <div class="stat"><b id="s-pos">—</b><span>Mean position error at arrival</span></div>
+    <div class="stat"><b id="s-rot">—</b><span>Mean orientation error at arrival</span></div>
+    <div class="stat"><b id="s-cov">0%</b><span>Goal coverage of visited regions (workspace divided into a grid)</span></div>
   </div>
 </div>
-<div class="legend"><span><i style="background:var(--obj)"></i>物体（当前位姿）</span><span><i style="background:var(--goal)"></i>当前目标 + 容差圈</span><span><i style="background:var(--trail)"></i>历史目标</span></div>
-<p class="takeaway"><b>可以观察到：</b>容差为 10 cm 时，物体还没对准就被算作"到达"，朝向误差尤其大，策略学不到精细对准，对应论文里 10 cm 不能迁移、5 cm 平台约 60%。选"固定 10 条轨迹"时，目标反复落在同几处，覆盖率很快停住；在线随机则一直扩张。论文里在线随机也学得最快、平台最高。</p>
+<div class="legend"><span><i style="background:var(--obj)"></i>Object (current pose)</span><span><i style="background:var(--goal)"></i>Current goal + tolerance circle</span><span><i style="background:var(--trail)"></i>Past goals</span></div>
+<p class="takeaway"><b>What to notice:</b> at a 10 cm tolerance, the object counts as "reached" before it is aligned, with especially large orientation error, so a policy would never learn fine alignment. This matches the paper, where 10 cm does not transfer and 5 cm plateaus at ~60%. With "Fixed 10 trajectories", goals keep landing in the same few places and coverage stalls quickly, while online random keeps expanding. In the paper, online random also learns fastest and plateaus highest.</p>
 </div>
 <script>
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const css = (v) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
-const WX = 0.6, WY = 0.37, L = 0.08, Wd = 0.025; // 工作空间与物体尺寸 (m)
+const WX = 0.6, WY = 0.37, L = 0.08, Wd = 0.025; // Workspace and object dimensions (m)
 const S = cv.width / WX;
 let tol = 0.01, src = "online";
 let rng = mulberry(7);
@@ -73,10 +73,10 @@ function nextGoal(prev, r) {
   const d = r() * 0.1, a = r() * Math.PI * 2;
   return { x: clamp(prev.x + Math.cos(a) * d, 0.06, WX - 0.06), y: clamp(prev.y + Math.sin(a) * d, 0.06, WY - 0.06), th: wrap(prev.th + (r() * 2 - 1) * Math.PI / 2) };
 }
-// 固定轨迹库：10 条，每条 8 个目标
+// Fixed trajectory bank: 10 trajectories, 8 goals each
 const bank = (() => { const r = mulberry(42), out = []; for (let i = 0; i < 10; i++) { const tr = []; let g = null; for (let j = 0; j < 8; j++) { g = nextGoal(g, r); tr.push(g); } out.push(tr); } return out; })();
 let obj, goal, history, reached, errP, errR, bankIdx, stepIdx, visited;
-function kp(p) { // 两个端点关键点
+function kp(p) { // Two endpoint keypoints
   const c = Math.cos(p.th) * L / 2, s = Math.sin(p.th) * L / 2;
   return [[p.x + c, p.y + s], [p.x - c, p.y - s]];
 }
@@ -91,7 +91,7 @@ function reset() {
   goal = pickGoal(); history = []; reached = 0; errP = []; errR = []; visited = new Set();
 }
 function step() {
-  // 简化的"策略"：平移收敛快、朝向收敛慢、带噪声
+  // Simplified "policy": translation converges fast, orientation slowly, with noise
   const dx = goal.x - obj.x, dy = goal.y - obj.y, dth = wrap(goal.th - obj.th);
   const v = Math.min(0.006, Math.hypot(dx, dy) * 0.12);
   const n = Math.hypot(dx, dy) || 1;
@@ -120,22 +120,22 @@ function drawRect(p, fill, stroke, alpha = 1) {
 }
 function draw() {
   ctx.clearRect(0, 0, cv.width, cv.height);
-  // 网格
+  // Grid
   ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
   for (let x = 0; x <= WX; x += 0.05) { ctx.beginPath(); ctx.moveTo(x * S, 0); ctx.lineTo(x * S, cv.height); ctx.stroke(); }
   for (let y = 0; y <= WY; y += 0.05) { ctx.beginPath(); ctx.moveTo(0, y * S); ctx.lineTo(cv.width, y * S); ctx.stroke(); }
-  // 历史目标
+  // Past goals
   const tr = css("--trail");
   ctx.strokeStyle = tr; ctx.lineWidth = 1.5; ctx.beginPath();
   history.forEach((g, i) => (i ? ctx.lineTo(g.x * S, g.y * S) : ctx.moveTo(g.x * S, g.y * S))); ctx.stroke();
   history.forEach((g) => { ctx.fillStyle = tr; ctx.beginPath(); ctx.arc(g.x * S, g.y * S, 4, 0, 7); ctx.fill(); });
-  // 当前目标与容差
+  // Current goal and tolerance
   const gc = css("--goal");
   ctx.fillStyle = gc; ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.arc(goal.x * S, goal.y * S, tol * S + L * S * 0.0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = gc; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath(); ctx.arc(goal.x * S, goal.y * S, tol * S, 0, 7); ctx.stroke();
   drawRect(goal, null, gc);
   drawRect(obj, css("--obj"), null);
-  // 比例尺
+  // Scale bar
   ctx.fillStyle = css("--text-secondary"); ctx.font = "22px sans-serif";
   ctx.fillRect(20, cv.height - 26, 0.1 * S, 3); ctx.fillText("10 cm", 20, cv.height - 34);
 }

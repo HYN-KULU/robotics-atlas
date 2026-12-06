@@ -1,37 +1,37 @@
-# 站点配置 + 分类树。改完提交，网站会自动重新生成。
+# Site config + category tree. Commit after editing and the site regenerates automatically.
 site:
   title: Paper Atlas
-  subtitle: 我的文献阅读、整理与思考
-  # GitHub 仓库 "用户名/仓库名"，用于页面上的"编辑此页"链接
+  subtitle: My paper reading, notes and thinking
+  # GitHub repo "username/repo", used for the "Edit this page" link
   repo: HYN-KULU/paper-atlas
   branch: main
 
-# 第一层分类。slug 用作文件夹名：papers/<slug>/<论文id>/
-# 顺序决定首页排列和图谱颜色。可以随时新增/调整。
+# Top-level categories. slug is used as the folder name: papers/<slug>/<paper-id>/
+# Order sets the home page layout and graph colors. Add or adjust any time.
 categories:
   - slug: agentic-robotics
     name: Agentic Robotics
-    desc: LLM/VLM 驱动的机器人智能体、规划与工具使用
+    desc: LLM/VLM-driven robot agents, planning and tool use
   - slug: foundation-model
     name: Foundation Model
-    desc: 机器人基础模型、VLA、大规模预训练
+    desc: Robot foundation models, VLAs, large-scale pretraining
   - slug: dexterous-manipulation
     name: Dexterous Manipulation
-    desc: 多指手、灵巧操作、接触丰富任务与精密装配
+    desc: Multi-fingered hands, dexterous manipulation, contact-rich tasks and precision assembly
   - slug: world-action-model
     name: World Action Model
-    desc: 世界模型、视频预测与动作生成的统一
+    desc: Unifying world models, video prediction and action generation
   - slug: code-as-world
     name: Code as World
-    desc: 用代码表示策略、环境、奖励与世界
+    desc: Representing policies, environments, rewards and worlds as code
   - slug: datasets-benchmarks
     name: Datasets & Benchmarks
-    desc: 数据集、评测基准与仿真环境
+    desc: Datasets, benchmarks and simulation environments
 
-# 阅读状态
+# Reading statuses
 statuses:
-  to-read: 待读
-  skimmed: 略读
-  reading: 在读
-  read: 已读
-  revisit: 需重读
+  to-read: To read
+  skimmed: Skimmed
+  reading: Reading
+  read: Read
+  revisit: Revisit

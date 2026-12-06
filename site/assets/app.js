@@ -1,11 +1,11 @@
-// Paper Atlas — 搜索、列表筛选、标签页
+// Paper Atlas — search, list filters, tabs
 (function () {
   const ROOT = document.body.dataset.root || "";
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  // ---------------- 全局搜索
+  // ---------------- global search
   const overlay = $("#search-overlay");
   const input = $("#search-input");
   const results = $("#search-results");
@@ -70,9 +70,9 @@
       ? items.map(({ d }, i) => {
           const sn = terms.length && !d._d.includes(terms[0]) ? snippet(d.b || "", terms) : d.d;
           return `<a class="sr${i === 0 ? " sel" : ""}" href="${ROOT}${d.u}"><b>${highlight(d.s ? d.s + " · " + d.t : d.t, terms)}</b>` +
-            `<span class="sr-meta">${d.y === "thought" ? "随想" : escH(d.c || "")}</span><p>${highlight(sn || "", terms)}</p></a>`;
+            `<span class="sr-meta">${d.y === "thought" ? "Thought" : escH(d.c || "")}</span><p>${highlight(sn || "", terms)}</p></a>`;
         }).join("")
-      : `<div class="sr"><p>没有找到「${escH(q)}」</p></div>`;
+      : `<div class="sr"><p>No results for “${escH(q)}”</p></div>`;
   }
   if (overlay) {
     $("#search-open").addEventListener("click", openSearch);
@@ -100,7 +100,7 @@
     });
   }
 
-  // ---------------- 列表筛选
+  // ---------------- list filters
   const lib = $("#library");
   if (lib) {
     const cards = $$("#cards .card");
@@ -118,7 +118,7 @@
         apply();
       });
     });
-    // 来自 URL 的关键词不在前 30 个里时也显示一个按钮
+    // show a chip for a keyword from the URL even if it is not in the top 30
     active.forEach((k) => {
       if (!$$(".kw-toggle").some((b) => b.dataset.kw === k)) {
         const b = document.createElement("button");
@@ -140,7 +140,7 @@
         c.hidden = !ok;
         if (ok) n++;
       });
-      fCount.textContent = `${n} / ${cards.length} 篇`;
+      fCount.textContent = `${n} / ${cards.length} papers`;
       const key = fSort.value;
       const grid = $("#cards");
       cards.slice().sort((a, b) => {
@@ -153,7 +153,7 @@
     apply();
   }
 
-  // ---------------- 标签页（TODO 与思考）
+  // ---------------- tabs (TODOs & Thoughts)
   const tabs = $$(".tab");
   if (tabs.length) {
     function show(name) {

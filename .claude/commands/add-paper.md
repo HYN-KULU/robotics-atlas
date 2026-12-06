@@ -1,15 +1,15 @@
 ---
-description: 读一篇论文（PDF/arXiv + 项目主页），写笔记、画可视化、连接相关论文
-argument-hint: <PDF 路径或 arXiv 链接> [项目主页链接] [补充说明]
+description: Read a paper (PDF/arXiv + project page), write notes, build visualizations, link related papers
+argument-hint: <PDF path or arXiv link> [project page link] [extra notes]
 ---
 
-按 CLAUDE.md 里"添加一篇论文"的完整流程处理这篇论文：
+Process this paper following the full "Adding a paper" workflow in CLAUDE.md:
 
 $ARGUMENTS
 
-要求：
-- 完整读原文（包括附录里的关键实验）和项目主页。
-- 先运行 `python site/build.py --catalog` 了解库里已有的论文和关键词。
-- 至少画 1 个真正帮助理解的交互可视化。
-- `python site/build.py` 必须 0 条警告，再用浏览器或截图检查页面。
-- 完成后告诉我：核心贡献、最值得讨论的 2–3 个点、和库里哪些论文/我的研究有关。先不要 push。
+Requirements:
+- Read the full paper (including key experiments in the appendix) and the project page.
+- First run `python site/build.py --catalog` to see the papers and keywords already in the library.
+- Build at least 1 interactive visualization that genuinely aids understanding.
+- `python site/build.py` must produce 0 warnings; then check the page in a browser or via screenshots.
+- When done, tell me: the core contribution, the 2–3 points most worth discussing, and which papers in the library / parts of my research it relates to. Don't push yet.

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Paper Atlas 静态站点生成器。
+"""Paper Atlas static site generator.
 
-用法:
-  python site/build.py              # 生成到 _site/
-  python site/build.py --serve      # 生成并在 http://localhost:8000 预览
-  python site/build.py --catalog    # 打印所有论文的 id/标题/关键词/TLDR（给 Claude 找关联用）
-  python site/build.py --strict     # 有警告就返回非 0（CI 用）
+Usage:
+  python site/build.py              # build into _site/
+  python site/build.py --serve      # build and preview at http://localhost:8000
+  python site/build.py --catalog    # print id/title/keywords/TLDR of all papers (for Claude to find links)
+  python site/build.py --strict     # exit non-zero on warnings (for CI)
 
-依赖: PyYAML, Markdown  (pip install pyyaml markdown)
+Requires: PyYAML, Markdown  (pip install pyyaml markdown)
 """
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def esc(s) -> str:
     return html.escape(str(s if s is not None else ""), quote=True)
 
 
-# --------------------------------------------------------------------------- 读取
+# --------------------------------------------------------------------------- loading
 
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.S)
 
@@ -52,7 +52,7 @@ def read_doc(path: Path):
     try:
         fm = yaml.safe_load(m.group(1)) or {}
     except yaml.YAMLError as e:
-        warn(f"{path.relative_to(ROOT)}: frontmatter YAML 解析失败: {e}")
+        warn(f"{path.relative_to(ROOT)}: failed to parse frontmatter YAML: {e}")
         fm = {}
     return fm, m.group(2)
 
@@ -77,13 +77,13 @@ def to_date(v):
 
 
 class Doc:
-    """一篇论文或一条思考。"""
+    """A paper or a thought."""
 
     def __init__(self, kind, id, src, rel_dir, fm, body):
         self.kind = kind  # "paper" | "thought"
         self.id = id
-        self.src = src  # 源 .md 路径
-        self.rel_dir = rel_dir  # 输出目录（相对站点根）
+        self.src = src  # source .md path
+        self.rel_dir = rel_dir  # output dir (relative to site root)
         self.fm = fm
         self.body = body
         self.title = str(fm.get("title") or id)
@@ -105,7 +105,7 @@ class Doc:
         self.toc = ""
         self.todos = []  # dict(text, done, section)
         self.callouts = []  # dict(type, title, html, section)
-        self.links_out = set()  # wikilink 目标
+        self.links_out = set()  # wikilink targets
 
     @property
     def label(self):
@@ -128,24 +128,24 @@ def load_all(cfg):
         rel = md.parent.relative_to(ROOT).as_posix()
         d = Doc("paper", pid, md, rel, fm, body)
         if not d.categories:
-            # 默认用所在的第一层文件夹作为分类
+            # default category: the top-level folder it lives in
             parts = md.parent.relative_to(ROOT / "papers").parts
             d.categories = [parts[0]] if len(parts) > 1 else []
         for c in d.categories:
             if c not in cat_slugs:
-                warn(f"{pid}: 未知分类 '{c}'（请在 atlas.yml 中添加）")
+                warn(f"{pid}: unknown category '{c}' (add it to atlas.yml)")
         for f in ("title", "tldr", "keywords"):
             if not fm.get(f):
-                warn(f"{pid}: 缺少字段 '{f}'")
+                warn(f"{pid}: missing field '{f}'")
         if pid in docs:
-            warn(f"重复的 id: {pid}")
+            warn(f"duplicate id: {pid}")
         docs[pid] = d
     for md in sorted((ROOT / "thoughts").glob("*.md")):
         fm, body = read_doc(md)
         tid = str(fm.get("id") or md.stem)
         d = Doc("thought", tid, md, f"thoughts/{tid}", fm, body)
         if tid in docs:
-            warn(f"重复的 id: {tid}")
+            warn(f"duplicate id: {tid}")
         docs[tid] = d
     return docs
 
@@ -174,7 +174,7 @@ def render_shortcode(m):
             f'<figure class="viz-frame"><iframe src="{esc(target)}" loading="lazy" '
             f'style="height:{esc(h)}px" title="{esc(caption or target)}"></iframe>'
             f'<figcaption><span>{esc(caption)}</span>'
-            f'<a href="{esc(target)}" target="_blank" rel="noopener">新窗口打开 ↗</a></figcaption></figure>'
+            f'<a href="{esc(target)}" target="_blank" rel="noopener">Open in new tab ↗</a></figcaption></figure>'
         )
     else:  # video
         out = (
@@ -187,7 +187,7 @@ def render_shortcode(m):
 
 
 def protect(text, store):
-    """把代码块和数学公式替换成占位符，避免被 Markdown 改写。"""
+    """Replace code blocks and math with placeholders so Markdown leaves them alone."""
 
     def keep(kind):
         def f(m):
@@ -213,20 +213,20 @@ def restore(htmltext, store):
             return f'<div class="math">{esc(raw)}</div>'
         return f'<span class="math">{esc(raw)}</span>'
 
-    # 占位符可能被包在 <p> 里
+    # placeholders may end up wrapped in <p>
     htmltext = re.sub(r"<p>\x00PH(\d+)\x00</p>", f, htmltext)
     return re.sub(r"\x00PH(\d+)\x00", f, htmltext)
 
 
 CALLOUT_NAMES = {
-    "me": ("我的批注", "✎"),
-    "idea": ("想法", "💡"),
-    "question": ("疑问", "?"),
+    "me": ("My note", "✎"),
+    "idea": ("Idea", "💡"),
+    "question": ("Question", "?"),
     "claude": ("Claude", "✳"),
     "todo": ("TODO", "☐"),
-    "note": ("注", "i"),
-    "warning": ("注意", "!"),
-    "quote": ("原文", "❝"),
+    "note": ("Note", "i"),
+    "warning": ("Warning", "!"),
+    "quote": ("Quote", "❝"),
 }
 
 CALLOUT_START = re.compile(r"^>\s*\[!(\w+)\]\s*(.*)$")
@@ -238,7 +238,7 @@ def tasks_html(out):
 
 
 def extract_callouts(text, doc, store):
-    """把 `> [!type] 标题` 开头的引用块渲染成 callout（每个块独立，空行即结束）。"""
+    """Render blockquotes starting with `> [!type] Title` as callouts (each block is separate; a blank line ends it)."""
     lines = text.split("\n")
     out, i, section, in_fence = [], 0, "", False
     while i < len(lines):
@@ -274,7 +274,7 @@ def extract_callouts(text, doc, store):
 def render_markdown(doc: Doc, docs: dict[str, Doc], root: str):
     text = doc.body
 
-    # 1) 收集 TODO（带所在小节）
+    # 1) collect TODOs (with their section)
     section = ""
     in_fence = False
     for line in text.splitlines():
@@ -301,8 +301,8 @@ def render_markdown(doc: Doc, docs: dict[str, Doc], root: str):
         target, anchor, label = m.group(1).strip(), m.group(2), m.group(3)
         d = docs.get(target)
         if not d:
-            warn(f"{doc.id}: 链接到不存在的文档 [[{target}]]")
-            return f'<span class="broken-link" title="不存在">{esc(label or target)}</span>'
+            warn(f"{doc.id}: links to missing document [[{target}]]")
+            return f'<span class="broken-link" title="Missing">{esc(label or target)}</span>'
         doc.links_out.add(target)
         href = d.url(root) + (f"#{anchor}" if anchor else "")
         return f'<a class="wikilink" href="{esc(href)}">{esc(label or d.label)}</a>'
@@ -330,17 +330,17 @@ def plain_text(htmltext: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(t)).strip()
 
 
-# --------------------------------------------------------------------------- 模板
+# --------------------------------------------------------------------------- templates
 
 def page(cfg, root, title, body, active="", extra_head="", math=False):
     s = cfg["site"]
     nav = [
-        ("index.html", "首页", "home"),
-        ("library/index.html", "全部论文", "library"),
-        ("graph/index.html", "关系图谱", "graph"),
-        ("notes/index.html", "TODO 与思考", "notes"),
-        ("thoughts/index.html", "随想", "thoughts"),
-        ("tags/index.html", "关键词", "tags"),
+        ("index.html", "Home", "home"),
+        ("library/index.html", "Library", "library"),
+        ("graph/index.html", "Graph", "graph"),
+        ("notes/index.html", "TODOs & Thoughts", "notes"),
+        ("thoughts/index.html", "Thoughts", "thoughts"),
+        ("tags/index.html", "Keywords", "tags"),
     ]
     navh = "".join(
         f'<a href="{root}{h}" class="{"active" if a == active else ""}">{t}</a>' for h, t, a in nav
@@ -353,7 +353,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
         else ""
     )
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)} · {esc(s["title"])}</title>
 <link rel="stylesheet" href="{root}assets/style.css">
@@ -362,12 +362,12 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="{root}index.html"><span class="brand-mark">◆</span>{esc(s["title"])}</a>
 <nav>{navh}</nav>
-<button class="search-btn" id="search-open" type="button">搜索 <kbd>/</kbd></button>
+<button class="search-btn" id="search-open" type="button">Search <kbd>/</kbd></button>
 </div></header>
 <main>{body}</main>
 <div class="search-overlay" id="search-overlay" hidden>
-  <div class="search-box"><input id="search-input" type="search" placeholder="搜索标题、关键词、TLDR、笔记全文…" autocomplete="off">
-  <div id="search-results"></div><div class="search-hint">↑↓ 选择 · Enter 打开 · Esc 关闭</div></div>
+  <div class="search-box"><input id="search-input" type="search" placeholder="Search titles, keywords, TLDRs, full notes…" autocomplete="off">
+  <div id="search-results"></div><div class="search-hint">↑↓ select · Enter open · Esc close</div></div>
 </div>
 <script src="{root}assets/search-index.js"></script>
 <script src="{root}assets/app.js"></script>
@@ -413,7 +413,7 @@ def card(cfg, d: Doc, root, show_cat=True):
     )
     kws = "".join(chip(k, root) for k in d.keywords[:6])
     rating = d.fm.get("rating")
-    stars = f'<span class="rating" title="评分">{"★" * int(rating)}</span>' if rating else ""
+    stars = f'<span class="rating" title="Rating">{"★" * int(rating)}</span>' if rating else ""
     return f"""<article class="card" data-title="{esc((d.title + ' ' + d.short + ' ' + d.tldr).lower())}"
  data-kw="{esc('|'.join(d.keywords))}" data-status="{esc(d.status)}" data-year="{esc(d.year or 0)}"
  data-added="{esc(d.added or '')}" data-cats="{esc('|'.join(d.categories))}">
@@ -435,19 +435,19 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
     status_opts = "".join(f'<option value="{esc(k)}">{esc(v)}</option>' for k, v in statuses.items())
     cat_opts = ""
     if cats_filter:
-        cat_opts = '<select id="f-cat"><option value="">全部分类</option>' + "".join(
+        cat_opts = '<select id="f-cat"><option value="">All categories</option>' + "".join(
             f'<option value="{esc(c["slug"])}">{esc(c["name"])}</option>' for c in cfg["categories"]
         ) + "</select>"
     papers = sorted(papers, key=lambda p: (str(p.added or ""), str(p.year or "")), reverse=True)
-    cards = "\n".join(card(cfg, p, root, show_cat) for p in papers) or '<p class="empty">这里还没有论文。</p>'
+    cards = "\n".join(card(cfg, p, root, show_cat) for p in papers) or '<p class="empty">No papers here yet.</p>'
     kwh = "".join(f'<button type="button" class="chip kw-toggle" data-kw="{esc(k)}">{esc(k)} <span>{kw_counts[k]}</span></button>' for k in top_kw)
     return f"""<section class="page-head"><h1>{esc(title)}</h1>{f'<p class="muted">{esc(desc)}</p>' if desc else ''}</section>
 <section class="filters" id="library">
 <div class="filter-row">
-<input id="f-text" type="search" placeholder="在此列表中筛选…">
+<input id="f-text" type="search" placeholder="Filter this list…">
 {cat_opts}
-<select id="f-status"><option value="">全部状态</option>{status_opts}</select>
-<select id="f-sort"><option value="added">最近添加</option><option value="year">年份</option><option value="title">标题</option></select>
+<select id="f-status"><option value="">All statuses</option>{status_opts}</select>
+<select id="f-sort"><option value="added">Recently added</option><option value="year">Year</option><option value="title">Title</option></select>
 <span class="muted" id="f-count"></span>
 </div>
 <div class="kw-row">{kwh}</div>
@@ -458,7 +458,7 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
 def paper_page(cfg, d: Doc, docs, backlinks, root):
     fm = d.fm
     links = []
-    for key, label in (("arxiv", "arXiv"), ("pdf", "PDF"), ("website", "项目主页"), ("code", "代码"), ("video", "视频")):
+    for key, label in (("arxiv", "arXiv"), ("pdf", "PDF"), ("website", "Project page"), ("code", "Code"), ("video", "Video")):
         v = fm.get(key)
         if v:
             href = v if re.match(r"https?://", str(v)) else f"{root}{d.rel_dir}/{v}"
@@ -466,7 +466,7 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
     repo = cfg["site"].get("repo", "")
     if repo and "YOUR_" not in repo:
         rel = d.src.relative_to(ROOT).as_posix()
-        links.append(f'<a class="btn ghost" href="https://github.com/{repo}/edit/{cfg["site"].get("branch", "main")}/{rel}" target="_blank" rel="noopener">✎ 编辑</a>')
+        links.append(f'<a class="btn ghost" href="https://github.com/{repo}/edit/{cfg["site"].get("branch", "main")}/{rel}" target="_blank" rel="noopener">✎ Edit</a>')
     authors = fm.get("authors")
     if isinstance(authors, list):
         authors = ", ".join(authors)
@@ -488,21 +488,21 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
 
     side = ""
     if d.toc:
-        side += f'<div class="side-block"><h4>目录</h4>{d.toc}</div>'
+        side += f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>'
     if rel_items:
-        side += f'<div class="side-block"><h4>相关论文</h4><ul>{"".join(rel_items)}</ul></div>'
+        side += f'<div class="side-block"><h4>Related papers</h4><ul>{"".join(rel_items)}</ul></div>'
     if bl_items:
-        side += f'<div class="side-block"><h4>被这些笔记提到</h4><ul>{"".join(bl_items)}</ul></div>'
+        side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl_items)}</ul></div>'
     if todo_items:
-        side += f'<div class="side-block"><h4>未完成 TODO</h4><ul class="side-todos">{"".join(todo_items)}</ul></div>'
+        side += f'<div class="side-block"><h4>Open TODOs</h4><ul class="side-todos">{"".join(todo_items)}</ul></div>'
 
     meta_bits = [status_pill(cfg, d.status)]
     if fm.get("rating"):
         meta_bits.append(f'<span class="rating">{"★" * int(fm["rating"])}</span>')
     if d.added:
-        meta_bits.append(f'<span class="muted">添加于 {d.added}</span>')
+        meta_bits.append(f'<span class="muted">Added {d.added}</span>')
     if d.reviewed:
-        meta_bits.append(f'<span class="muted">上次复习 {d.reviewed}</span>')
+        meta_bits.append(f'<span class="muted">Last reviewed {d.reviewed}</span>')
 
     body = f"""<article class="paper">
 <header class="paper-head">
@@ -529,17 +529,17 @@ def thought_page(cfg, d: Doc, docs, backlinks, root):
     bl = [f'<li><a href="{docs[b].url(root)}">{esc(docs[b].label)}</a></li>' for b in sorted(backlinks.get(d.id, [])) if b in docs]
     side = ""
     if d.toc:
-        side += f'<div class="side-block"><h4>目录</h4>{d.toc}</div>'
+        side += f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>'
     if rel_items:
-        side += f'<div class="side-block"><h4>相关</h4><ul>{"".join(rel_items)}</ul></div>'
+        side += f'<div class="side-block"><h4>Related</h4><ul>{"".join(rel_items)}</ul></div>'
     if bl:
-        side += f'<div class="side-block"><h4>被这些笔记提到</h4><ul>{"".join(bl)}</ul></div>'
+        side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl)}</ul></div>'
     body = f"""<article class="paper"><header class="paper-head">
-<div class="crumbs"><a href="{root}thoughts/index.html">随想</a></div>
+<div class="crumbs"><a href="{root}thoughts/index.html">Thoughts</a></div>
 <h1>{esc(d.title)}</h1>
 <div class="chips">{''.join(chip(k, root) for k in d.keywords)}</div>
 <div class="paper-meta">{f'<span class="muted">{d.added}</span>' if d.added else ''}</div>
-{f'<div class="tldr-box"><span class="tldr-label">要点</span>{esc(d.tldr)}</div>' if d.tldr else ''}
+{f'<div class="tldr-box"><span class="tldr-label">Gist</span>{esc(d.tldr)}</div>' if d.tldr else ''}
 </header><div class="paper-layout"><div class="prose">{d.html}</div><aside class="paper-side">{side}</aside></div></article>"""
     return page(cfg, root, d.title, body, "thoughts", math='class="math"' in d.html)
 
@@ -560,7 +560,7 @@ def home_page(cfg, docs, root):
         tiles.append(
             f"""<div class="cat-tile"><a class="card-link" href="{root}c/{esc(c['slug'])}/index.html" aria-label="{esc(c['name'])}"></a><div class="cat-tile-head"><span class="cat-dot c{i}"></span>
 <h3>{esc(c['name'])}</h3><span class="count">{len(ps)}</span></div><p class="muted">{esc(c.get('desc', ''))}</p>
-<ul>{items or '<li class="muted">暂无</li>'}</ul></div>"""
+<ul>{items or '<li class="muted">None yet</li>'}</ul></div>"""
         )
     recent = sorted(papers, key=lambda p: str(p.added or ""), reverse=True)[:6]
     today = dt.date.today()
@@ -571,22 +571,22 @@ def home_page(cfg, docs, root):
 
     def mini(p):
         last = p.reviewed or p.added
-        ago = f"{(today - last).days} 天前" if last else ""
+        ago = f"{(today - last).days} days ago" if last else ""
         return f'<li><a href="{p.url(root)}">{esc(p.label)}</a> <span class="muted">{esc(p.tldr[:60])}{"…" if len(p.tldr) > 60 else ""}</span> <span class="ago">{ago}</span></li>'
 
     body = f"""<section class="hero"><h1>{esc(cfg['site']['title'])}</h1><p class="muted">{esc(cfg['site'].get('subtitle', ''))}</p>
 <div class="stats">
-<a href="{root}library/index.html"><b>{len(papers)}</b><span>篇论文</span></a>
-<a href="{root}thoughts/index.html"><b>{len(thoughts)}</b><span>条随想</span></a>
-<a href="{root}notes/index.html"><b>{open_todos}</b><span>个未完成 TODO</span></a>
-<a href="{root}notes/index.html#questions"><b>{questions}</b><span>个开放疑问</span></a>
+<a href="{root}library/index.html"><b>{len(papers)}</b><span>papers</span></a>
+<a href="{root}thoughts/index.html"><b>{len(thoughts)}</b><span>thoughts</span></a>
+<a href="{root}notes/index.html"><b>{open_todos}</b><span>open TODOs</span></a>
+<a href="{root}notes/index.html#questions"><b>{questions}</b><span>open questions</span></a>
 </div></section>
-<section><h2 class="sec-title">分类</h2><div class="cat-grid">{''.join(tiles)}</div></section>
+<section><h2 class="sec-title">Categories</h2><div class="cat-grid">{''.join(tiles)}</div></section>
 <section class="two-col">
-<div><h2 class="sec-title">最近添加</h2><ul class="mini-list">{''.join(mini(p) for p in recent) or '<li class="muted">暂无</li>'}</ul></div>
-<div><h2 class="sec-title">该复习了</h2><ul class="mini-list">{''.join(mini(p) for p in review) or '<li class="muted">读完的论文会出现在这里</li>'}</ul></div>
+<div><h2 class="sec-title">Recently Added</h2><ul class="mini-list">{''.join(mini(p) for p in recent) or '<li class="muted">None yet</li>'}</ul></div>
+<div><h2 class="sec-title">Due for Review</h2><ul class="mini-list">{''.join(mini(p) for p in review) or '<li class="muted">Papers you finish will show up here</li>'}</ul></div>
 </section>"""
-    return page(cfg, root, "首页", body, "home")
+    return page(cfg, root, "Home", body, "home")
 
 
 def notes_page(cfg, docs, root):
@@ -622,21 +622,21 @@ def notes_page(cfg, docs, root):
                         f'{esc(c["title"])}<a class="from" href="{d.url(root)}">— {esc(d.label)}{sec}</a></div>'
                         f'<div class="callout-body">{c["html"]}</div></div>'
                     )
-        return "".join(out) or '<p class="muted">暂无。在笔记里写 <code>&gt; [!question] …</code> 或 <code>&gt; [!idea] …</code> 就会出现在这里。</p>'
+        return "".join(out) or '<p class="muted">Nothing yet. Write <code>&gt; [!question] …</code> or <code>&gt; [!idea] …</code> in a note and it will appear here.</p>'
 
-    body = f"""<section class="page-head"><h1>TODO 与思考</h1>
-<p class="muted">自动汇总所有笔记中的 <code>- [ ]</code> 待办、<code>[!question]</code> 疑问、<code>[!idea]</code> 想法和 <code>[!me]</code> 批注。</p></section>
+    body = f"""<section class="page-head"><h1>TODOs &amp; Thoughts</h1>
+<p class="muted">Collected automatically from every note: <code>- [ ]</code> TODOs, <code>[!question]</code> questions, <code>[!idea]</code> ideas and <code>[!me]</code> notes.</p></section>
 <div class="tabs" role="tablist">
 <button class="tab active" data-tab="todos">TODO <span>{n_open}</span></button>
-<button class="tab" data-tab="questions">疑问 <span>{sum(1 for d in docs.values() for c in d.callouts if c['type']=='question')}</span></button>
-<button class="tab" data-tab="ideas">想法与批注 <span>{sum(1 for d in docs.values() for c in d.callouts if c['type'] in ('idea','me'))}</span></button>
-<button class="tab" data-tab="done">已完成 <span>{n_done}</span></button>
+<button class="tab" data-tab="questions">Questions <span>{sum(1 for d in docs.values() for c in d.callouts if c['type']=='question')}</span></button>
+<button class="tab" data-tab="ideas">Ideas &amp; Notes <span>{sum(1 for d in docs.values() for c in d.callouts if c['type'] in ('idea','me'))}</span></button>
+<button class="tab" data-tab="done">Done <span>{n_done}</span></button>
 </div>
-<div class="tab-panel" id="tab-todos"><input id="todo-filter" type="search" placeholder="筛选 TODO…">{''.join(groups_open) or '<p class="muted">没有未完成的 TODO 🎉</p>'}</div>
+<div class="tab-panel" id="tab-todos"><input id="todo-filter" type="search" placeholder="Filter TODOs…">{''.join(groups_open) or '<p class="muted">No open TODOs 🎉</p>'}</div>
 <div class="tab-panel" id="tab-questions" hidden>{callout_list(('question',))}</div>
 <div class="tab-panel" id="tab-ideas" hidden>{callout_list(('idea', 'me'))}</div>
-<div class="tab-panel" id="tab-done" hidden>{''.join(groups_done) or '<p class="muted">暂无</p>'}</div>"""
-    return page(cfg, root, "TODO 与思考", body, "notes", math=True)
+<div class="tab-panel" id="tab-done" hidden>{''.join(groups_done) or '<p class="muted">None yet</p>'}</div>"""
+    return page(cfg, root, "TODOs & Thoughts", body, "notes", math=True)
 
 
 def thoughts_index(cfg, docs, root):
@@ -646,23 +646,23 @@ def thoughts_index(cfg, docs, root):
         f'<div class="chips">{"".join(chip(k, root) for k in d.keywords)}</div></li>'
         for d in ts
     )
-    body = f"""<section class="page-head"><h1>随想</h1><p class="muted">跨论文的想法、综述、研究问题。文件放在 <code>thoughts/</code>。</p></section>
-<ul class="thought-list">{items or '<li class="muted">暂无</li>'}</ul>"""
-    return page(cfg, root, "随想", body, "thoughts")
+    body = f"""<section class="page-head"><h1>Thoughts</h1><p class="muted">Cross-paper ideas, surveys and research questions. Files live in <code>thoughts/</code>.</p></section>
+<ul class="thought-list">{items or '<li class="muted">None yet</li>'}</ul>"""
+    return page(cfg, root, "Thoughts", body, "thoughts")
 
 
 def tags_page(cfg, docs, root):
     cnt = Counter(k for d in docs.values() if d.kind == "paper" for k in d.keywords)
     if not cnt:
-        cloud = '<p class="muted">暂无</p>'
+        cloud = '<p class="muted">None yet</p>'
     else:
         mx = max(cnt.values())
         cloud = "".join(
             f'<a class="tag" style="font-size:{0.85 + 0.9 * (n / mx):.2f}rem" href="{root}library/index.html?kw={esc(k)}">{esc(k)} <span>{n}</span></a>'
             for k, n in sorted(cnt.items(), key=lambda x: (-x[1], x[0].lower()))
         )
-    body = f'<section class="page-head"><h1>关键词</h1></section><div class="tag-cloud">{cloud}</div>'
-    return page(cfg, root, "关键词", body, "tags")
+    body = f'<section class="page-head"><h1>Keywords</h1></section><div class="tag-cloud">{cloud}</div>'
+    return page(cfg, root, "Keywords", body, "tags")
 
 
 def graph_page(cfg, docs, backlinks, root):
@@ -693,27 +693,27 @@ def graph_page(cfg, docs, backlinks, root):
             edges.append({"s": d.id, "t": t, "kind": kind, "note": note})
     cats = [{"slug": c["slug"], "name": c["name"], "ci": i} for i, c in enumerate(cfg["categories"])]
     data = json.dumps({"nodes": nodes, "edges": edges, "cats": cats}, ensure_ascii=False)
-    body = f"""<section class="page-head"><h1>关系图谱</h1>
-<p class="muted">节点 = 论文（彩色）与随想（灰色）。连线来自 frontmatter 的 <code>related</code> 和正文中的 <code>[[链接]]</code>。拖动节点、滚轮缩放、点击打开。</p></section>
+    body = f"""<section class="page-head"><h1>Graph</h1>
+<p class="muted">Nodes are papers (colored) and thoughts (gray). Edges come from <code>related</code> in frontmatter and <code>[[links]]</code> in the text. Drag nodes, scroll to zoom, click to open.</p></section>
 <div class="graph-legend" id="graph-legend"></div>
-<div class="graph-wrap"><svg id="graph" role="img" aria-label="论文关系图"></svg><div class="graph-tip" id="graph-tip" hidden></div></div>
+<div class="graph-wrap"><svg id="graph" role="img" aria-label="Paper graph"></svg><div class="graph-tip" id="graph-tip" hidden></div></div>
 <script>window.GRAPH={data};</script>
 <script src="{root}assets/graph.js"></script>"""
-    return page(cfg, root, "关系图谱", body, "graph")
+    return page(cfg, root, "Graph", body, "graph")
 
 
-# --------------------------------------------------------------------------- 主流程
+# --------------------------------------------------------------------------- main
 
 def build(strict=False):
     cfg = yaml.safe_load((ROOT / "atlas.yml").read_text(encoding="utf-8"))
     docs = load_all(cfg)
-    print(f"读取 {sum(d.kind == 'paper' for d in docs.values())} 篇论文, {sum(d.kind == 'thought' for d in docs.values())} 条随想")
+    print(f"Loaded {sum(d.kind == 'paper' for d in docs.values())} papers, {sum(d.kind == 'thought' for d in docs.values())} thoughts")
 
     for d in docs.values():
         render_markdown(d, docs, "../" * d.depth)
         for rid, _ in d.related:
             if rid not in docs:
-                warn(f"{d.id}: related 中的 '{rid}' 不存在")
+                warn(f"{d.id}: '{rid}' in related does not exist")
 
     backlinks = defaultdict(set)
     for d in docs.values():
@@ -733,7 +733,7 @@ def build(strict=False):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
 
-    # 文档页 + 复制附件（figs/、viz/ 等）
+    # document pages + copy attachments (figs/, viz/, ...)
     for d in docs.values():
         root = "../" * d.depth
         if d.kind == "paper":
@@ -751,7 +751,7 @@ def build(strict=False):
 
     papers = [d for d in docs.values() if d.kind == "paper"]
     write("index.html", home_page(cfg, docs, ""))
-    write("library/index.html", page(cfg, "../", "全部论文", library_body(cfg, papers, "../", "全部论文", cats_filter=True), "library"))
+    write("library/index.html", page(cfg, "../", "Library", library_body(cfg, papers, "../", "Library", cats_filter=True), "library"))
     for c in cfg["categories"]:
         ps = [p for p in papers if c["slug"] in p.categories]
         write(
@@ -763,7 +763,7 @@ def build(strict=False):
     write("tags/index.html", tags_page(cfg, docs, "../"))
     write("graph/index.html", graph_page(cfg, docs, backlinks, "../"))
 
-    # 搜索索引（JS 文件，file:// 下也能用）
+    # search index (a JS file, so it also works over file://)
     index = [
         {
             "t": d.title,
@@ -779,7 +779,7 @@ def build(strict=False):
     ]
     write("assets/search-index.js", "window.SEARCH_INDEX=" + json.dumps(index, ensure_ascii=False) + ";")
 
-    print(f"完成 → {OUT.relative_to(ROOT)}/   ({len(WARNINGS)} 条警告)")
+    print(f"Done → {OUT.relative_to(ROOT)}/   ({len(WARNINGS)} warnings)")
     if strict and WARNINGS:
         sys.exit(1)
 
@@ -798,7 +798,7 @@ def serve(port=8000):
     import http.server
 
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(OUT))
-    print(f"预览: http://localhost:{port}/  (Ctrl+C 退出)")
+    print(f"Preview: http://localhost:{port}/  (Ctrl+C to quit)")
     http.server.ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
 
 

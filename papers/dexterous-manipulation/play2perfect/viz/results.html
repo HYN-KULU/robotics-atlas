@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Play2Perfect · 关键结果</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play2Perfect · Key Results</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -65,7 +65,7 @@ function hover(node, html) {
   node.addEventListener("mousemove", moveTip);
   node.addEventListener("mouseleave", hideTip);
 }
-// 底部圆角、顶部 4px 圆角的竖条
+// Vertical bar with a flat bottom and 4px rounded top corners
 function barPath(x, y, w, h, r = 4) {
   r = Math.min(r, h, w / 2);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
@@ -75,23 +75,23 @@ function hbarPath(x, y, w, h, r = 4) {
   return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
 }
 function table(rows, head) {
-  return `<details><summary>表格视图</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
+  return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
 }
 
 const charts = {
   real: {
-    tab: "真机插入 vs 间隙",
+    tab: "Real insertion vs clearance",
     render(p) {
-      p.innerHTML = `<h2>真机 Tight-Insertion 成功率（zero-shot sim-to-real）</h2>
-      <p class="sub">间隙越小越难。finetune 的价值在 0.5 mm 最明显：Play-only 直接归零。</p>
-      <div class="legend"><span><i style="background:var(--series-1)"></i>Play2Perfect（play 预训练 + 任务 finetune）</span><span><i style="background:var(--series-2)"></i>Play-only（只有 play 预训练）</span></div>`;
+      p.innerHTML = `<h2>Real-world Tight-Insertion success rate (zero-shot sim-to-real)</h2>
+      <p class="sub">Smaller clearance is harder. Finetuning matters most at 0.5 mm, where Play-only drops to zero.</p>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Play2Perfect (play pretraining + task finetuning)</span><span><i style="background:var(--series-2)"></i>Play-only (play pretraining only)</span></div>`;
       const data = [
         { c: "10 mm", a: 100, an: "10/10", b: 60 },
         { c: "2 mm", a: 90, an: "9/10", b: 20 },
         { c: "0.5 mm", a: 60, an: "6/10", b: 0 },
       ];
       const W = 560, H = 240, m = { l: 40, r: 10, t: 16, b: 28 };
-      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "真机插入成功率分组柱状图" }, p);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bar chart of real-world insertion success rates" }, p);
       const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 100) * ih;
       const g = el("g", { class: "grid" }, svg);
       [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
@@ -104,27 +104,27 @@ const charts = {
           else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${col})`, "stroke-width": 2 }, svg);
           txt(svg, x + bw / 2, y(v) - 5, v + "%", { class: "val", "text-anchor": "middle" });
           const h = el("rect", { x: x - 2, y: m.t, width: bw + 4, height: ih, class: "hit" }, svg);
-          hover(h, `<b>${name} · 间隙 ${d.c}</b>成功率 ${v}%${frac ? `（${frac}）` : ""}`);
+          hover(h, `<b>${name} · clearance ${d.c}</b>Success rate ${v}%${frac ? ` (${frac})` : ""}`);
         });
-        txt(svg, cx, H - 8, "间隙 " + d.c, { "text-anchor": "middle" });
+        txt(svg, cx, H - 8, "Clearance " + d.c, { "text-anchor": "middle" });
       });
       el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
-      p.insertAdjacentHTML("beforeend", `<p class="note">每个条件 10 次真机试验；物体位姿由 FoundationPose 追踪。完成时间从 6.8 s（10 mm）增加到 11.1 s（0.5 mm）。</p>` +
-        table(data.map((d) => [d.c, d.a + "% (" + d.an + ")", d.b + "%"]), ["间隙", "Play2Perfect", "Play-only"]));
+      p.insertAdjacentHTML("beforeend", `<p class="note">10 real-world trials per condition; object pose tracked by FoundationPose. Completion time rises from 6.8 s (10 mm) to 11.1 s (0.5 mm).</p>` +
+        table(data.map((d) => [d.c, d.a + "% (" + d.an + ")", d.b + "%"]), ["Clearance", "Play2Perfect", "Play-only"]));
     },
   },
   time: {
-    tab: "训练时间",
+    tab: "Training time",
     render(p) {
-      p.innerHTML = `<h2>达到高成功率需要多少训练时间（仿真，对数轴）</h2>
-      <p class="sub">"33×" 来自 fixtured insertion：Play2Perfect 约 2–5 h，从零训练 + 密集奖励需要 100 h 以上。</p>`;
+      p.innerHTML = `<h2>Training time needed to reach high success (sim, log scale)</h2>
+      <p class="sub">"33×" comes from fixtured insertion: Play2Perfect takes ~2–5 h; from scratch + dense reward takes over 100 h.</p>`;
       const rows = [
-        { n: "Play2Perfect（稀疏奖励）", lo: 2, hi: 5, col: "--series-1", d: "从 play 先验出发，约 2–5 小时达到高成功率（4 个任务）" },
-        { n: "从零训练 + 密集多阶段奖励", lo: 100, hi: 100, open: true, col: "--series-2", d: "fixtured insertion 需要 >100 小时" },
-        { n: "从零训练 + 稀疏奖励", lo: 24, hi: 24, none: true, col: "--series-3", d: "24 小时内没有任何进展" },
+        { n: "Play2Perfect (sparse reward)", lo: 2, hi: 5, col: "--series-1", d: "Starting from the play prior, reaches high success in ~2–5 hours (4 tasks)" },
+        { n: "Scratch + dense staged reward", lo: 100, hi: 100, open: true, col: "--series-2", d: "Fixtured insertion takes >100 hours" },
+        { n: "Scratch + sparse reward", lo: 24, hi: 24, none: true, col: "--series-3", d: "No progress at all within 24 hours" },
       ];
       const W = 560, H = 190, m = { l: 190, r: 40, t: 10, b: 30 };
-      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "训练时间对比" }, p);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Training time comparison" }, p);
       const lx = (v) => m.l + (Math.log10(v) - Math.log10(1)) / (Math.log10(200) - Math.log10(1)) * (W - m.l - m.r);
       const g = el("g", { class: "grid" }, svg);
       [1, 2, 5, 10, 24, 50, 100, 200].forEach((v) => { el("line", { x1: lx(v), x2: lx(v), y1: m.t, y2: H - m.b }, g); txt(svg, lx(v), H - m.b + 16, v + " h", { "text-anchor": "middle" }); });
@@ -134,7 +134,7 @@ const charts = {
         txt(svg, m.l - 10, cy + 4, r.n, { "text-anchor": "end", style: "fill:var(--text-primary)" });
         if (r.none) {
           el("line", { x1: lx(1), x2: lx(24), y1: cy, y2: cy, stroke: `var(${r.col})`, "stroke-width": 2, "stroke-dasharray": "4 4" }, svg);
-          el("text", { x: lx(24) + 6, y: cy + 4, class: "val" }, svg).textContent = "✕ 24 h 无进展";
+          el("text", { x: lx(24) + 6, y: cy + 4, class: "val" }, svg).textContent = "✕ no progress in 24 h";
         } else if (r.open) {
           el("path", { d: hbarPath(lx(1), cy - 9, lx(100) - lx(1), 18), fill: `var(${r.col})`, opacity: 0.9 }, svg);
           el("path", { d: `M${lx(100)},${cy - 9} L${lx(100) + 12},${cy} L${lx(100)},${cy + 9}Z`, fill: `var(${r.col})` }, svg);
@@ -146,19 +146,19 @@ const charts = {
         const h = el("rect", { x: m.l, y: cy - rh / 2, width: W - m.l, height: rh, class: "hit" }, svg);
         hover(h, `<b>${r.n}</b>${r.d}`);
       });
-      p.insertAdjacentHTML("beforeend", `<p class="note">预训练本身另需 24,576 个并行环境 × 7 天；每个任务 finetune 用 12,288 个环境 × 1 天的预算。所以 "33×" 是 finetune 阶段的样本效率，没有计入预训练成本（可以摊销到多个任务）。</p>` +
-        table(rows.map((r) => [r.n, r.none ? "24 h 无进展" : r.open ? ">100 h" : "2–5 h"]), ["方法", "达到高成功率的时间"]));
+      p.insertAdjacentHTML("beforeend", `<p class="note">Pretraining itself additionally takes 24,576 parallel envs × 7 days; each task's finetuning budget is 12,288 envs × 1 day. So "33×" is finetuning-stage sample efficiency and excludes the pretraining cost (which can be amortized across tasks).</p>` +
+        table(rows.map((r) => [r.n, r.none ? "no progress in 24 h" : r.open ? ">100 h" : "2–5 h"]), ["Method", "Time to high success"]));
     },
   },
   sweep: {
-    tab: "仿真间隙扫描",
+    tab: "Sim clearance sweep",
     render(p) {
-      p.innerHTML = `<h2>仿真中逐步缩小间隙（只画论文正文给出的点）</h2>
-      <p class="sub">Play-only 在 40 mm 还有 75%，到 4 mm 就接近 0；finetune 后到 0.2 mm 仍有 80%。横轴越往右间隙越小。</p>
+      p.innerHTML = `<h2>Shrinking clearance in sim (only points reported in the paper text)</h2>
+      <p class="sub">Play-only still has 75% at 40 mm but is near 0 by 4 mm; after finetuning, it still reaches 80% at 0.2 mm. Clearance decreases to the right.</p>
       <div class="legend"><span><i style="background:var(--series-1)"></i>Play2Perfect</span><span><i style="background:var(--series-2)"></i>Play-only</span></div>`;
       const A = [[4, 95], [1, 92], [0.2, 80]], B = [[40, 75], [4, 0]];
       const W = 560, H = 240, m = { l: 40, r: 30, t: 16, b: 30 };
-      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "间隙扫描" }, p);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Clearance sweep" }, p);
       const lmin = Math.log10(0.1), lmax = Math.log10(60);
       const x = (v) => m.l + (lmax - Math.log10(v)) / (lmax - lmin) * (W - m.l - m.r);
       const y = (v) => m.t + (H - m.t - m.b) * (1 - v / 100);
@@ -172,26 +172,26 @@ const charts = {
           el("circle", { cx: x(a), cy: y(b), r: 5, fill: `var(${col})`, stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
           txt(svg, x(a), y(b) - 10, (name === "Play-only" && b === 0 ? "≈0" : b) + (b ? "%" : ""), { class: "val", "text-anchor": "middle" });
           const h = el("circle", { cx: x(a), cy: y(b), r: 14, class: "hit" }, svg);
-          hover(h, `<b>${name} · ${a} mm</b>成功率 ${b === 0 ? "接近 0" : b + "%"}`);
+          hover(h, `<b>${name} · ${a} mm</b>Success rate ${b === 0 ? "near 0" : b + "%"}`);
         });
       });
-      p.insertAdjacentHTML("beforeend", `<p class="note">虚线只连接论文正文里明确报告的点，中间的形状未知。完整曲线见原文 Fig. 7。</p>` +
-        table([["40 mm", "—", "75%"], ["4 mm", "95%", "≈0%"], ["1 mm", "92%", "—"], ["0.2 mm", "80%", "—"]], ["间隙", "Play2Perfect", "Play-only"]));
+      p.insertAdjacentHTML("beforeend", `<p class="note">Dashed lines only connect points explicitly reported in the paper text; the shape in between is unknown. See paper Fig. 7 for the full curves.</p>` +
+        table([["40 mm", "—", "75%"], ["4 mm", "95%", "≈0%"], ["1 mm", "92%", "—"], ["0.2 mm", "80%", "—"]], ["Clearance", "Play2Perfect", "Play-only"]));
     },
   },
   funnel: {
-    tab: "长程任务漏斗",
+    tab: "Long-horizon funnel",
     render(p) {
-      p.innerHTML = `<h2>真机多步任务：每一步还剩多少次成功</h2>
-      <p class="sub">误差会逐步累积：Beam 端到端 60%，Screw-Leg 端到端 50%。</p>`;
+      p.innerHTML = `<h2>Real-world multi-step tasks: successes remaining after each step</h2>
+      <p class="sub">Errors compound across steps: Beam is 60% end-to-end, Screw-Leg 50%.</p>`;
       const groups = [
-        { n: "Assemble-Beam", steps: [["开始", 20], ["Step 1 完成", 16], ["Step 2 完成", 12]] },
-        { n: "Screw-Leg", steps: [["开始", 10], ["插入完成", 7], ["拧紧完成", 5]] },
+        { n: "Assemble-Beam", steps: [["Start", 20], ["Step 1 done", 16], ["Step 2 done", 12]] },
+        { n: "Screw-Leg", steps: [["Start", 10], ["Inserted", 7], ["Screwed in", 5]] },
       ];
       const seq = ["--seq-1", "--seq-2", "--seq-3"];
       const W = 560, rowH = 26, gap = 2, m = { l: 150, r: 60 };
       const H = groups.length * (3 * (rowH + gap) + 30) + 4;
-      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "多步任务漏斗" }, p);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Multi-step task funnel" }, p);
       let yy = 4;
       groups.forEach((g) => {
         txt(svg, 0, yy + 14, g.n, { style: "fill:var(--text-primary);font-weight:600;font-size:12.5px" });
@@ -205,31 +205,31 @@ const charts = {
           txt(svg, m.l + w + 6, yy + rowH / 2 + 4, `${v}/${max}`, { class: "val" });
           const h = el("rect", { x: 0, y: yy, width: W, height: rowH, class: "hit" }, svg);
           const prev = i ? g.steps[i - 1][1] : null;
-          hover(h, `<b>${g.n} · ${s}</b>${v}/${max}（${pct}%）${prev ? `<br>本步条件成功率 ${v}/${prev}（${Math.round((v / prev) * 100)}%）` : ""}`);
+          hover(h, `<b>${g.n} · ${s}</b>${v}/${max} (${pct}%)${prev ? `<br>Conditional success for this step ${v}/${prev} (${Math.round((v / prev) * 100)}%)` : ""}`);
           yy += rowH + gap;
         });
         yy += 8;
       });
-      p.insertAdjacentHTML("beforeend", table([["Assemble-Beam", "16/20", "12/16", "12/20 (60%)"], ["Screw-Leg", "7/10（插入）", "5/7（拧紧）", "5/10 (50%)"]], ["任务", "第 1 步", "第 2 步（条件）", "端到端"]));
+      p.insertAdjacentHTML("beforeend", table([["Assemble-Beam", "16/20", "12/16", "12/20 (60%)"], ["Screw-Leg", "7/10 (insert)", "5/7 (screw)", "5/10 (50%)"]], ["Task", "Step 1", "Step 2 (conditional)", "End-to-end"]));
     },
   },
   fail: {
-    tab: "真机失败原因",
+    tab: "Real-world failures",
     render(p) {
-      p.innerHTML = `<h2>60 次真机 rollout 中 18 次失败的原因</h2>
-      <p class="sub">超时最多；"跟踪丢失"直接暴露了策略依赖外部位姿估计这一点。</p>`;
-      const data = [["超时", 6, "一直在尝试但没有在时限内完成"], ["插入时掉落", 5, "接触阶段物体从手中滑落"], ["位姿跟踪严重丢失", 4, "FoundationPose 在遮挡或快速运动时失效"], ["重定向时掉落", 3, "手内调整姿态时掉落"]];
+      p.innerHTML = `<h2>Causes of the 18 failures in 60 real-world rollouts</h2>
+      <p class="sub">Timeouts are most common; "tracking loss" directly exposes the policy's dependence on external pose estimation.</p>`;
+      const data = [["Timeout", 6, "Kept trying but did not finish within the time limit"], ["Drop while inserting", 5, "Object slipped out of the hand during the contact phase"], ["Severe tracking loss", 4, "FoundationPose fails under occlusion or fast motion"], ["Drop while reorienting", 3, "Dropped while adjusting the pose in hand"]];
       const W = 560, rowH = 24, gap = 2, m = { l: 140, r: 50 };
       const H = data.length * (rowH + gap) + 6;
-      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "失败原因" }, p);
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Failure causes" }, p);
       data.forEach(([n, v, d], i) => {
         const y0 = i * (rowH + gap), w = (v / 6) * (W - m.l - m.r);
         txt(svg, m.l - 8, y0 + rowH / 2 + 4, n, { "text-anchor": "end" });
         el("path", { d: hbarPath(m.l, y0, w, rowH), fill: "var(--series-1)" }, svg);
-        txt(svg, m.l + w + 6, y0 + rowH / 2 + 4, v + " 次", { class: "val" });
-        hover(el("rect", { x: 0, y: y0, width: W, height: rowH, class: "hit" }, svg), `<b>${n}：${v} / 18</b>${d}`);
+        txt(svg, m.l + w + 6, y0 + rowH / 2 + 4, v + "×", { class: "val" });
+        hover(el("rect", { x: 0, y: y0, width: W, height: rowH, class: "hit" }, svg), `<b>${n}: ${v} / 18</b>${d}`);
       });
-      p.insertAdjacentHTML("beforeend", table(data.map((d) => [d[0], d[1]]), ["原因", "次数"]));
+      p.insertAdjacentHTML("beforeend", table(data.map((d) => [d[0], d[1]]), ["Cause", "Count"]));
     },
   },
 };

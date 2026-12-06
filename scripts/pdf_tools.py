@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""PDF 小工具：提取文字、渲染页面预览、裁剪图片。
+"""Small PDF tools: extract text, render page previews, crop figures.
 
-依赖: pip install pypdfium2 pillow
+Requires: pip install pypdfium2 pillow
 
-  python scripts/pdf_tools.py text  pdfs/x.pdf [--pages 1-5]          # 打印全文（按页分隔）
-  python scripts/pdf_tools.py pages pdfs/x.pdf --out /tmp/x-pages     # 每页渲染成 100dpi PNG，带坐标网格
+  python scripts/pdf_tools.py text  pdfs/x.pdf [--pages 1-5]          # print full text (split by page)
+  python scripts/pdf_tools.py pages pdfs/x.pdf --out /tmp/x-pages     # render each page to a 100dpi PNG with a coordinate grid
   python scripts/pdf_tools.py crop  pdfs/x.pdf 3 80 120 760 520 --out papers/.../figs/fig1.webp
-        # 页码从 1 开始；坐标是 `pages` 生成的预览图上的像素坐标 (x0 y0 x1 y1)
-        # 实际以 --dpi（默认 220）高清渲染后再裁剪
+        # pages start at 1; coords are pixel coords on the `pages` preview images (x0 y0 x1 y1)
+        # the crop is taken from a high-res render at --dpi (default 220)
 """
 import argparse
 from pathlib import Path
@@ -34,7 +34,7 @@ def cmd_text(a):
     pdf = pdfium.PdfDocument(a.pdf)
     for i in page_range(a.pages, len(pdf)):
         tp = pdf[i].get_textpage()
-        print(f"\n===== 第 {i + 1} 页 =====\n")
+        print(f"\n===== Page {i + 1} =====\n")
         print(tp.get_text_range())
 
 

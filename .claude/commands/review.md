@@ -1,11 +1,11 @@
 ---
-description: 复习一篇论文（或自动挑最久没复习的）
-argument-hint: [论文 id，留空则自动挑选]
+description: Review a paper (or auto-pick the one least recently reviewed)
+argument-hint: [paper id; leave empty to auto-pick]
 ---
 
-复习：$ARGUMENTS
+Review: $ARGUMENTS
 
-1. 如果没有指定 id，运行 `python site/build.py --catalog`，再查看各篇 frontmatter 里的 `reviewed`，挑出 status 为 revisit 或最久没复习的一篇。
-2. 读这篇笔记（不要先把内容讲给我），给我 3–5 个回忆型问题：核心思路、关键数字、和其他论文的区别、它的局限。
-3. 等我回答。然后对照笔记指出我漏掉或记错的地方。
-4. 把这次复习中的新结论追加到"讨论记录"，更新 `reviewed` 为今天，必要时调整 status。
+1. If no id is given, run `python site/build.py --catalog`, check `reviewed` in each paper's frontmatter, and pick one with status revisit or the one least recently reviewed.
+2. Read the note (don't tell me its contents first) and give me 3–5 recall questions: the core idea, key numbers, how it differs from other papers, its limitations.
+3. Wait for my answers. Then, against the note, point out what I missed or got wrong.
+4. Append new conclusions from this review to "Discussion Log", set `reviewed` to today, and adjust status if needed.
