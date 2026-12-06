@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAR-1 · Architecture and inference modes</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --s4: #f2a600; --s4-soft: #fdf3dc; --s7: #6a4ce2; --s7-soft: #ece8fb;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #12302a;
+    --s4: #d28e05; --s4-soft: #352a12; --s7: #9887ef; --s7-soft: #29243f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.modes { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-wrap: wrap; width: fit-content; margin-bottom: 8px; }
+.modes button { font: inherit; font-size: 12px; padding: 4px 12px; border: 0; border-right: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); cursor: pointer; }
+.modes button:last-child { border-right: 0; }
+.modes button[aria-pressed="true"] { background: var(--s1); color: #fff; font-weight: 600; }
+.arch { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1.25fr 16px 1.1fr; align-items: stretch; gap: 0; }
+.col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.col .lab { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-tertiary); }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 9px; padding: 6px 8px; cursor: pointer; transition: opacity .15s, transform .1s, box-shadow .1s; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { display: block; font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+.box:hover, .box.on, .box:focus-visible { box-shadow: 0 0 0 2px var(--c); outline: none; }
+.box.off { opacity: .28; }
+.big { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.train { margin-top: 10px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.train .box { --c: var(--text-tertiary); --soft: var(--surface-2); }
+.train .box b { color: var(--text-primary); }
+.detail { margin-top: 9px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 158px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.modeinfo { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; min-height: 2.8em; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 680px) {
+  .arch, .train { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 18px; }
+  .detail { height: auto; max-height: 280px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>FAR-1: one vision backbone, four decoders, one discrete any-to-any MoE</h2>
+<p class="sub">Pick an inference mode to see which parts actually run. Click any box for details.</p>
+<div class="modes" role="group" aria-label="Inference mode">
+  <button type="button" data-m="all" aria-pressed="true">All components</button>
+  <button type="button" data-m="fast" aria-pressed="false">fast</button>
+  <button type="button" data-m="nothink" aria-pressed="false">nothink</button>
+  <button type="button" data-m="thinking" aria-pressed="false">thinking</button>
+  <button type="button" data-m="harness" aria-pressed="false">harness</button>
+</div>
+<p class="modeinfo" id="modeinfo"></p>
+
+<div class="arch">
+  <div class="col">
+    <div class="lab">Input</div>
+    <div class="box" data-k="in_img" data-modes="fast nothink thinking harness" tabindex="0" style="--c:var(--text-tertiary);--soft:var(--surface-2)"><b>Images / video / multi-view</b><span>any resolution; optional camera intrinsics/poses</span></div>
+    <div class="box" data-k="in_txt" data-modes="fast nothink thinking harness" tabindex="0" style="--c:var(--text-tertiary);--soft:var(--surface-2)"><b>Text</b><span>question, instruction, or a segmentation prompt</span></div>
+    <div class="box big" data-k="enc" data-modes="fast nothink thinking harness" tabindex="0" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Vision encoder</b><span>ViT-g, 1.1B · alternating per-frame / multi-frame attention · per-frame registers</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="lab">Discrete codebooks</div>
+    <div class="box" data-k="cb_rgb" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s7);--soft:var(--s7-soft)"><b>RGB tokens</b><span>BSQ on encoder features · up to 2<sup>64</sup> vocab · MBM head</span></div>
+    <div class="box" data-k="cb_seg" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Mask tokens</b><span>VQ, 14 bits</span></div>
+    <div class="box" data-k="cb_dep" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Depth tokens</b><span>VQ, 15 bits</span></div>
+    <div class="box" data-k="cb_txt" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Text + action tokens</b><span>split vocabulary, one range per modality</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="lab">Core</div>
+    <div class="box big" data-k="moe" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s2);--soft:var(--s2-soft)"><b>60B any-to-any MoE Transformer</b><span>fully discrete next-token prediction over text, RGB, masks, depth, robot actions</span><span style="margin-top:4px">pre-train ~10T tokens → mid-train ~100B → multi-task GRPO</span></div>
+    <div class="box" data-k="tools" data-modes="thinking harness" tabindex="0" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Tool calls while thinking</b><span>TOOL(SEGMENT, …), TOOL(DEPTH, …) → own decoders</span></div>
+    <div class="box" data-k="harness" data-modes="harness" tabindex="0" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Multi-stage harness</b><span>thinking + fast + nothink reviewer (SA-Co/Gold only)</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="lab">Decoders (~1B total)</div>
+    <div class="box" data-k="d_seg" data-modes="fast thinking harness" tabindex="0" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Segmentation decoder</b><span>text / image / track prompts, all prompts in one pass</span></div>
+    <div class="box" data-k="d_geo" data-modes="fast thinking harness" tabindex="0" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Geometry decoder</b><span>metric depth, normals, confidence, cameras · ray-RoPE conditioning · Pairformer pose head</span></div>
+    <div class="box" data-k="d_img" data-modes="nothink thinking harness" tabindex="0" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Image decoder</b><span>ViT-B, tokens → RGB / depth / mask pixels</span></div>
+    <div class="box" data-k="d_txt" data-modes="fast" tabindex="0" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Mini text decoder</b><span>small LM: OCR, captions, VQA</span></div>
+  </div>
+</div>
+
+<div class="train">
+  <div class="box" data-k="st1" tabindex="0"><b>Stage 1</b><span>encoder + decoders, continuous, multi-task</span></div>
+  <div class="box" data-k="st2" tabindex="0"><b>Stage 2</b><span>freeze encoder, insert codebook, same tasks + GAN</span></div>
+  <div class="box" data-k="st3" tabindex="0"><b>Stage 3</b><span>MoE pre-training, ~10T tokens</span></div>
+  <div class="box" data-k="st4" tabindex="0"><b>Stage 4</b><span>mid-training ~100B, think toggle, tool use</span></div>
+  <div class="box" data-k="st5" tabindex="0"><b>Stage 5</b><span>multi-task RL (GRPO), verifiable rewards</span></div>
+</div>
+
+<div class="detail" id="detail" aria-live="polite"><span class="hint">Click a component or training stage for details.</span></div>
+<p class="src">Source: FAR-1 technical report, Sections 2–3, Figures 2–4, Appendix B, D.2.3. Mode-to-component mapping drawn by Claude from Sections 2, 3.2.2 and Figure 2. Which decoders the nothink path uses for dense outputs is not spelled out in the report.</p>
+</div>
+<script>
+(function () {
+const MODES = {
+  all: "All components. Total 62B parameters: 60B MoE, about 1B vision encoder (stated as 1.1B ViT-g in Sec. 2.1), learned codebooks, about 1B of decoders.",
+  fast: "fast: vision encoder + decoders only, no MoE. The blog puts this path at about 2B parameters, with compute comparable to SAM 3 / DepthAnything3. Most of the dense-geometry SOTA claims (Table 4, Fig. 8 bottom) are reported for this path.",
+  nothink: "nothink: the MoE answers directly (greedy decoding). Used for the visual-understanding comparison with robot-policy backbones (Table 7) and as the reviewer inside the harness.",
+  thinking: "thinking: the MoE reasons first and can call its own segmentation/geometry decoders as tools, or emit mask tokens natively (Fig. C1). Sampled at T=0.6, top-p 0.95, top-k 20.",
+  harness: "harness: a 5-stage SA-Co/Gold pipeline that combines thinking, fast and nothink calls (presence checks, mask review, recovery). Cost about 85 H200-hours for the benchmark vs 14.2 for thinking alone.",
+};
+const D = {
+  in_img: ["Visual input", "Single image, simultaneous multi-view images, a video stream, or multi-view video. Any resolution and aspect ratio (multiples of the patch size), packed without padding via variable-length FlashAttention. For understanding benchmarks the short side is at least 128 px and the long side at most 1,024 px, both multiples of 16."],
+  in_txt: ["Text input", "Questions and instructions for the MoE, or text prompts encoded by a small Transformer encoder for the segmentation decoder. A short flag in the user message switches thinking on or off (taught in mid-training)."],
+  enc: ["Vision encoder (ViT-g, 1.1B)", "Blocks alternate between per-frame attention and multi-frame attention (as in VGGT). The attention pattern can be switched at inference: <b>global</b> (permutation-equivariant over frames), <b>frame-causal</b> (streaming), or <b>per-frame</b>. Instead of one class token, each frame gets a learnable register with identical input value; frames are told apart only by the attention pattern, which the authors say generalizes much better to longer sequences than seen in training. 2D axial sinusoidal position embedding."],
+  cb_rgb: ["RGB codebook: high bit-rate discrete tokens", "Trained with Binary Spherical Quantization (BSQ) on top of encoder features. A standard LM head limits a token to about 18 bits (262,144 entries); FAR-1 scales the RGB vocabulary up to 2<sup>64</sup> and predicts these tokens with a masked-bit-modeling (MBM) head. Only RGB tokens use the MBM loss. Small-scale ablation (Fig. 10): validation loss on text/seg/depth tokens approaches the continuous-feature model as bits go 16 → 32 → 64 → 256; the gap is largest for depth.<div class='note'>Stage 2 trains the codebook through the Stage-1 semantic and geometry decoders, so tokens must still decode to masks and depth, not just pixels (Fig. 9 ablation).</div>"],
+  cb_seg: ["Mask codebook", "Segmentation masks are tokenized with Vector Quantization (VQ), 14 bits per token. Ordinary cross-entropy loss."],
+  cb_dep: ["Depth codebook", "Depth maps are tokenized with VQ, 15 bits per token. Ordinary cross-entropy loss."],
+  cb_txt: ["Split vocabulary", "Each modality gets its own token range, which enables structured generation (constraining which modality may be emitted), described as critical for RL and serving. Robot actions are one of the modalities in pre-training, but the report contains no action-prediction results."],
+  moe: ["60B any-to-any MoE Transformer", "Autoregressively predicts discrete tokens of every modality in one sequence; deliberately <b>not</b> Transfusion-style (no continuous diffusion head). Pre-trained on about 10T tokens (text, image-text, interleaved documents with masks, depth, robot actions; VQA, OCR, segmentation, depth, pose, reasoning, visual generation, world modeling, action prediction). Trained on B200s with FlashAttention-4, SonicMoE and Liger cross-entropy. Expert weights can be stored in FP8 or NVFP4; NVFP4 fits the model on a single workstation-class GPU.<div class='note'>The number of <b>active</b> parameters per token is not given in the report; Table 8 only groups baselines by estimated per-token compute relative to FAR-1.</div>"],
+  tools: ["Self tool calls", "Mid-training teaches FAR-1 to call its own segmentation decoder while thinking (Fig. 2 also shows a depth call). Fig. C1 shows a rollout mixing text2mask and box2mask tool calls with masks drawn natively as tokens, rejecting its own drafts."],
+  harness: ["FAR-1 (harness), Appendix D.2.3", "Stages 1–3: thinking and fast each segment; thinking re-asks presence; outlines from fast are used where both agree (and fast's masks for 4+ objects); if fast finds nothing, thinking proposes rephrasings. Stage 4: six signals averaged into one presence score (threshold 0.5). Stage 5: repeat segmentation, nothink reviewer drops wrong masks and draws missing ones. Scores 62.5 cgF1 on SA-Co/Gold vs 58.1 for thinking alone."],
+  d_seg: ["Segmentation decoder", "Two-stage DETR-like detector: a query proposer jointly encodes image features and prompt embeddings, then an instance decoder outputs masks, boxes, per-prompt (unnormalized) scores and an instance embedding. Text, image-exemplar and <b>track</b> prompts share one embedding space; tracking = re-using an instance embedding from frame s as a prompt on frame t, with temporal context from the encoder's multi-frame attention. Unlike SAM 3, many prompts run in one forward pass, so latency stays nearly flat with the number of prompts/tracks (Fig. B1). On LV-VIS (1,196 categories) SAM 3.1 takes 240 s/frame vs 0.8 s/frame for FAR-1."],
+  d_geo: ["Geometry decoder", "Multi-view transformer with the same alternating attention, then light upsampling heads for per-pixel depth, normals and confidence, all in <b>metric</b> scale. Camera intrinsics/poses come from a Pairformer-style head (from AlphaFold 3) over pairs of register tokens: relative pose per pair, intrinsics per view, and a metric scale. Optional camera conditioning via a 3D RoPE on viewing rays, where each token predicts d/2 depth phases instead of one depth (Appendix B.2). No cost volumes, epipolar or stereo-specific inductive biases."],
+  d_img: ["Image decoder", "ViT-B-sized with global attention; maps discrete tokens back to patches. Shared across RGB, depth and masks (only the final linear head is modality-specific). Can condition on a reference frame for long video decoding; up to 32 frames decoded jointly. Trained with L1/L2, LPIPS and GAN losses. Used for the world-model rollouts (Fig. 7), which are shown qualitatively only."],
+  d_txt: ["Mini text decoder", "A small LM trained jointly with the encoder on OCR and captioning (SigLIP2-style), mainly to shape the encoder's features. Usable standalone but less capable than the full model; the report gives no numbers for it."],
+  st1: ["Stage 1: vision encoder and decoders", "Continuous features, no codebook. Tasks: segmentation, tracking, mono and multi-view depth, pose, image-text and image-image contrastive, OCR, captioning, VQA, reconstruction."],
+  st2: ["Stage 2: discrete codebook", "Freeze the encoder, insert the codebook between encoder and decoders, train on the same tasks, so tokens keep semantic and geometric content. Adds a discriminator/GAN loss for RGB, and extends joint video decoding to 32 frames."],
+  st3: ["Stage 3: pre-training", "Codebooks frozen. MoE pre-trained on about 10T tokens of all modalities. Scaling (Table 9, short SFT on top): MMBench 1.1 non-thinking 83.0 at 0.2T → 86.8 at 10T; by size 65.3 (2B) → 79.1 (7B) → 82.0 (14B) → 86.8 (60B)."],
+  st4: ["Stage 4: mid-training", "About 100B tokens of chat-format task data plus a high-quality pre-training subset. Teaches the thinking/nothink toggle and self tool calls. A separate mid-training that up-weights robot video is used for the world-model results."],
+  st5: ["Stage 5: RL post-training", "Single multi-task GRPO stage with rule-based verifiable rewards (e.g. mask overlap) for visual understanding, grounding and segmentation, in both thinking and nothink modes."],
+};
+const det = document.getElementById("detail");
+const boxes = document.querySelectorAll(".box");
+function select(k) {
+  boxes.forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  det.innerHTML = `<b class="h">${D[k][0]}</b>${D[k][1]}`;
+  det.scrollTop = 0;
+}
+boxes.forEach((b) => {
+  b.addEventListener("click", () => select(b.dataset.k));
+  b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(b.dataset.k); } });
+});
+const info = document.getElementById("modeinfo");
+function setMode(m) {
+  document.querySelectorAll(".modes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+  document.querySelectorAll(".arch .box").forEach((b) => {
+    const ms = (b.dataset.modes || "").split(" ");
+    b.classList.toggle("off", m !== "all" && !ms.includes(m));
+  });
+  info.textContent = MODES[m];
+}
+document.querySelectorAll(".modes button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
+setMode("all");
+})();
+</script></body></html>

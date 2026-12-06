@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAR-1 · Results by protocol</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c7: #6a4ce2; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c7: #9887ef; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px 10px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 7px; max-width: 760px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grp { fill: var(--text-tertiary); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
+svg .grid line { stroke: var(--grid); }
+svg .far { fill: var(--text-primary); font-weight: 700; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 5px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+.tw { overflow-x: auto; max-width: 760px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+(function () {
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a) { const t = el("text", Object.assign({ x, y }, a || {}), p); t.textContent = s; return t; }
+function showTip(ev, h) { tip.innerHTML = h; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+function hover(n, h) { n.addEventListener("mousemove", (e) => showTip(e, h)); n.addEventListener("mouseleave", hideTip); }
+const C = { far: "var(--c1)", vlm: "var(--c2)", spec: "var(--c3)", gfm: "var(--c4)", rev: "var(--c5)", open: "var(--neutral)" };
+const LAB = { far: "FAR-1", vlm: "Frontier / API VLM", spec: "Specialist", gfm: "Geometric foundation model", rev: "SAM 3 + VLM reviewer", open: "Open-weight VLM" };
+
+// horizontal bar chart; rows: {n, v, k (color key), g (group label), t (tooltip extra)}
+function hbar(host, rows, opt) {
+  const lw = 190, w = 560, bh = 13, gap = 5, gh = 17;
+  let y = 4; const pos = [];
+  let lastG = null;
+  rows.forEach((r) => { if (r.g !== lastG) { y += gh; lastG = r.g; } pos.push(y); y += bh + gap; });
+  const H = y + 22;
+  const svg = el("svg", { viewBox: `0 0 ${lw + w + 60} ${H}`, role: "img", "aria-label": opt.title }, host);
+  const max = opt.max, sx = (v) => lw + (v / max) * w;
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((t) => { el("line", { x1: sx(t), x2: sx(t), y1: 4, y2: H - 20 }, g); txt(svg, sx(t), H - 6, String(t), { "text-anchor": "middle" }); });
+  lastG = null;
+  rows.forEach((r, i) => {
+    const yy = pos[i];
+    if (r.g !== lastG) { txt(svg, 4, yy - 6, r.g, { class: "grp" }); lastG = r.g; }
+    txt(svg, lw - 8, yy + bh - 3, r.n, { "text-anchor": "end", class: r.k === "far" ? "far" : "" });
+    const v = Math.min(r.v, max);
+    const x0 = lw, x1 = sx(v), bw = Math.max(x1 - x0, 1.5);
+    const p = `M${x0},${yy} h${bw - 4} a4,4 0 0 1 4,4 v${bh - 8} a4,4 0 0 1 -4,4 h${-(bw - 4)} z`;
+    const bar = el("path", { d: bw > 5 ? p : `M${x0},${yy} h${bw} v${bh} h${-bw} z`, fill: C[r.k], opacity: r.k === "far" ? 1 : .85 }, svg);
+    const lbl = (opt.fmt ? opt.fmt(r.v) : r.v) + (r.v > max ? " (off scale)" : "") + (r.star ? " ⋄" : "");
+    txt(svg, x1 + 5, yy + bh - 3, lbl, { class: "val" });
+    const hit = el("rect", { x: 0, y: yy - 2, width: lw + w + 60, height: bh + 4, fill: "transparent" }, svg);
+    hover(hit, `<b>${r.n}</b>${opt.metric}: ${r.v}<br><span style="color:var(--text-secondary)">${LAB[r.k]}${r.t ? " · " + r.t : ""}</span>`);
+  });
+  return svg;
+}
+function legend(host, keys) {
+  const d = document.createElement("div"); d.className = "legend";
+  d.innerHTML = keys.map((k) => `<span><i style="background:${C[k]}"></i>${LAB[k]}</span>`).join("");
+  host.appendChild(d);
+}
+function table(host, head, rows) {
+  const det = document.createElement("details");
+  det.innerHTML = `<summary>Table view</summary><div class="tw"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  host.appendChild(det);
+}
+function seg(host, items, cur, on) {
+  const s = document.createElement("div"); s.className = "seg";
+  items.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.className = k === cur ? "on" : ""; b.onclick = () => on(k); s.appendChild(b); });
+  host.appendChild(s); return s;
+}
+
+/* ---------- Tab 1: SA-Co/Gold ---------- */
+const SACO = [
+  { n: "SAM 3", v: 54.1, k: "spec", g: "Specialists / generalists", t: "trained on SA-Co train, saw 93% of benchmark prompts (not zero-shot)" },
+  { n: "Vision Banana + Gemini", v: 47.5, k: "spec", g: "Specialists / generalists", t: "reported number" },
+  { n: "Falcon-Perception-HD", v: 37.7, k: "spec", g: "Specialists / generalists" },
+  { n: "Claude Fable 5.2", v: 46.4, k: "vlm", g: "VLMs, no tools (polygons as text)" },
+  { n: "Claude Opus 5.5", v: 44.4, k: "vlm", g: "VLMs, no tools (polygons as text)" },
+  { n: "Gemini 4 Carbon", v: 44.0, k: "vlm", g: "VLMs, no tools (polygons as text)" },
+  { n: "GPT-6 Astra", v: 35.4, k: "vlm", g: "VLMs, no tools (polygons as text)" },
+  { n: "Qwen3.8-27B", v: 18.4, k: "open", g: "VLMs, no tools (polygons as text)" },
+  { n: "Claude Fable 5.2", v: 59.0, k: "vlm", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "Claude Opus 5.5", v: 58.8, k: "vlm", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "Claude Sonnet 5.5", v: 56.3, k: "vlm", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "GPT-6 Astra", v: 48.3, k: "vlm", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "Gemini 4 Carbon", v: 47.9, k: "vlm", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "Qwen3.5-397B-A17B", v: 49.5, k: "open", g: "VLMs, with tools (boxes → SAM 3 box2mask → review)" },
+  { n: "SAM 3 + Fable-5.2 reviewer", v: 65.8, k: "rev", g: "SAM 3 proposes, VLM reviews (not zero-shot)" },
+  { n: "SAM 3 + Opus-5.5 reviewer", v: 65.6, k: "rev", g: "SAM 3 proposes, VLM reviews (not zero-shot)" },
+  { n: "SAM 3 + GPT-6-Astra reviewer", v: 63.9, k: "rev", g: "SAM 3 proposes, VLM reviews (not zero-shot)" },
+  { n: "FAR-1 (fast)", v: 49.4, k: "far", g: "FAR-1", t: "encoder + segmentation decoder only" },
+  { n: "FAR-1 (thinking)", v: 58.1, k: "far", g: "FAR-1", t: "~77× cheaper than Fable 5.2 with tools (Sec. 4.5)" },
+  { n: "FAR-1 (harness)", v: 62.5, k: "far", g: "FAR-1", t: "5-stage self-review pipeline; ~13× cheaper than Fable with tools" },
+];
+function tabSeg(p) {
+  p.innerHTML = `<h2>SA-Co/Gold open-vocabulary instance segmentation (cgF1, higher is better)</h2>
+  <p class="sub">FAR-1 (thinking) beats every VLM in the no-tools setting and roughly ties the best tool-using Claude models. The overall top numbers belong to SAM 3 + a frontier-VLM reviewer, which the paper discounts because SAM 3 saw 93% of the benchmark prompts in training.</p>`;
+  legend(p, ["far", "vlm", "open", "spec", "rev"]);
+  hbar(p, SACO, { max: 70, ticks: [0, 10, 20, 30, 40, 50, 60, 70], metric: "cgF1", title: "SA-Co/Gold cgF1" });
+  table(p, ["Group", "Method", "cgF1"], SACO.map((r) => [r.g, r.n, r.v]));
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1 (cgF1 only; IL_MCC and pmF1 in the table view of the paper). SAM 3 + reviewer values rounded as in the paper (unrounded 65.84 / 65.62).</p>`);
+}
+
+/* ---------- Tab 2: Geometry ---------- */
+const GEO = {
+  mono: { title: "Monocular metric depth, mean AbsRel over 8 datasets (lower is better)", metric: "AbsRel", max: 0.15, ticks: [0, 0.05, 0.1, 0.15], fmt: (v) => v.toFixed(3),
+    sub: "On par with specialists but not best: UniK3D is lower. Claude Fable 5.2, writing its own OpenCV code, is within 0.006.",
+    rows: [["UniK3D", .087, "spec"], ["DepthAnything3 (metric)", .101, "spec"], ["MoGe-3", .104, "spec"], ["π3-X", .180, "gfm"], ["MapAnything", .221, "gfm"], ["Claude Fable 5.2", .105, "vlm"], ["GPT-6 Astra", .135, "vlm"], ["Gemini 4 Carbon", .138, "vlm"], ["FAR-1", .099, "far"]] },
+  stereo: { title: "Rectified stereo, mean EPE in px over 5 datasets (lower is better)", metric: "EPE (px)", max: 3.5, ticks: [0, 1, 2, 3], fmt: (v) => v.toFixed(2),
+    sub: "No cost volume, yet close to stereo specialists and about 4× better than the best geometric foundation model. VLMs (⋄ = subset) use OpenCV's SGBM.",
+    rows: [["WAFT-Stereo", .61, "spec"], ["FoundationStereo", .63, "spec"], ["Fast-FoundationStereo", .83, "spec"], ["MVSAnywhere", 1.79, "spec"], ["Kosmo-GFM", 3.05, "gfm"], ["DepthAnything3", 3.14, "gfm"], ["π3-X", 5.21, "gfm"], ["Claude Fable 5.2", 1.00, "vlm", 1], ["GPT-6 Astra", 1.25, "vlm", 1], ["Gemini 4 Carbon", 1.36, "vlm", 1], ["FAR-1", .77, "far"]] },
+  mvs: { title: "Multi-view stereo (RMVD, all views), mean AbsRel (lower is better)", metric: "AbsRel", max: .06, ticks: [0, .02, .04, .06], fmt: (v) => v.toFixed(3),
+    sub: "Clear state of the art; FAR-1 also needs no scale alignment, which the foundation models get. VLMs (⋄) evaluated on a 25% subset.",
+    rows: [["MVSAnywhere", .034, "spec"], ["DepthAnything3", .040, "gfm"], ["VGGT-Ω", .041, "gfm"], ["π3-X", .041, "gfm"], ["Kosmo-GFM", .042, "gfm"], ["Claude Fable 5.2", .030, "vlm", 1], ["GPT-6 Astra", .040, "vlm", 1], ["Gemini 4 Carbon", .044, "vlm", 1], ["FAR-1", .020, "far"]] },
+  dyn: { title: "Dynamic depth, mean metric AbsRel over 7 datasets (lower is better)", metric: "AbsRel", max: .3, ticks: [0, .1, .2, .3], fmt: (v) => v.toFixed(3),
+    sub: "Best on average; Kosmo-GFM wins on TUM and sparse RoboTwin. π3-X (2.320) and MapAnything / GPT-6 Astra (0.694) run off the chart.",
+    rows: [["Kosmo-GFM", .157, "gfm"], ["DepthAnything3", .165, "gfm"], ["MapAnything", .694, "gfm"], ["π3-X", 2.320, "gfm"], ["Claude Fable 5.2", .135, "vlm"], ["Gemini 4 Carbon", .248, "vlm"], ["GPT-6 Astra", .694, "vlm"], ["FAR-1", .105, "far"]] },
+  recon: { title: "3D reconstruction (DA3 protocol), mean F-score (higher is better)", metric: "F-score", max: 90, ticks: [0, 30, 60, 90], fmt: (v) => v.toFixed(1),
+    sub: "Narrow win: 81.5 vs 81.2 for DepthAnything3. Best VLMs with up to 40 tool calls and $4–10 per scene reach about 71.",
+    rows: [["DepthAnything3", 81.2, "gfm"], ["π3-X", 79.5, "gfm"], ["Kosmo-GFM", 76.5, "gfm"], ["VGGT-Ω", 75.9, "gfm"], ["MapAnything", 73.1, "gfm"], ["Gemini 4 Carbon (tools)", 71.7, "vlm"], ["Claude Fable 5.2 (tools)", 71.4, "vlm"], ["GPT-6 Astra (tools)", 70.3, "vlm"], ["FAR-1", 81.5, "far"]] },
+  pose: { title: "Camera pose, AUC@3° on DA3-static (higher is better)", metric: "AUC@3", max: 80, ticks: [0, 20, 40, 60, 80], fmt: (v) => v.toFixed(1),
+    sub: "Where FAR-1 is not state of the art: fine pose precision trails DA3, π4 and Kosmo-GFM. (FAR-1 does have the lowest metric ATE-m here, 0.062.)",
+    rows: [["DA3-Nested", 69.3, "gfm"], ["DA3-Giant", 68.9, "gfm"], ["π4", 68.2, "gfm"], ["Kosmo-GFM", 64.9, "gfm"], ["VGGT-Ω", 63.2, "gfm"], ["Gemini 4 Carbon (tools)", 61.1, "vlm"], ["Claude Fable 5.2 (tools)", 52.3, "vlm"], ["GPT-6 Astra (tools)", 49.5, "vlm"], ["GPT-6 Astra (no tools)", 1.5, "vlm"], ["FAR-1", 52.5, "far"]] },
+};
+const GORDER = { far: 0, spec: 1, gfm: 2, vlm: 3 };
+const GNAME = { far: "FAR-1", spec: "Specialists", gfm: "Geometric foundation models", vlm: "Frontier VLMs (code in a sandbox)" };
+let gCur = "mvs";
+function tabGeo(p) {
+  p.innerHTML = "";
+  const r = document.createElement("div"); r.className = "row"; p.appendChild(r);
+  seg(r, [["mono", "Mono depth"], ["stereo", "Rect. stereo"], ["mvs", "Multi-view stereo"], ["dyn", "Dynamic depth"], ["recon", "3D recon"], ["pose", "Pose AUC@3"]], gCur, (k) => { gCur = k; tabGeo(p); });
+  const G = GEO[gCur];
+  p.insertAdjacentHTML("beforeend", `<h2>${G.title}</h2><p class="sub">${G.sub}</p>`);
+  legend(p, ["far", "spec", "gfm", "vlm"]);
+  const rows = G.rows.map(([n, v, k, s]) => ({ n, v, k, star: !!s, g: GNAME[k] })).sort((a, b) => GORDER[a.k] - GORDER[b.k]);
+  hbar(p, rows, { max: G.max, ticks: G.ticks, metric: G.metric, fmt: G.fmt, title: G.title });
+  table(p, ["Group", "Method", G.metric], rows.map((x) => [x.g, x.n + (x.star ? " ⋄" : ""), x.v]));
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 4 (depth/recon columns) and Table 5 (pose). Subset of baselines shown. ⋄ = frontier VLM evaluated on a subset due to cost. FAR-1 is evaluated without per-scene scale alignment; most geometric foundation models are rescaled using GT baseline/camera centers.</p>`);
+}
+
+/* ---------- Tab 3: understanding ---------- */
+const BM = ["MMBench 1.1", "MMT-Bench", "ERQA", "EgoPlan2", "RefSpatial", "Where2Place"];
+const U = {
+  rev: {
+    nothink: { "Qwen3.6-35B-A3B (≈1×)": [90.9, 90.3, 50.3, 53.8, 58.5, 76.9], "Gemma-4-26B-A4B (≈1×)": [92.2, 87.8, 52.0, 47.9, 56.3, 58.8], "Qwen3.8-27B (≈10×)": [89.9, 92.6, 51.0, 37.0, 65.0, 74.5], "Gemma-4-31B (≈10×)": [94.8, 91.7, 58.2, 58.0, 62.8, 63.1], "FAR-1": [92.0, 92.8, 55.1, 56.3, 69.5, 78.2] },
+    think: { "Qwen3.6-35B-A3B (≈1×)": [92.6, 92.8, 65.3, 57.1, 57.3, 69.7], "Gemma-4-26B-A4B (≈1×)": [93.5, 92.7, 57.4, 51.3, 63.5, 77.6], "Qwen3.8-27B (≈10×)": [93.9, 96.9, 72.2, 63.9, 68.0, 80.4], "Gemma-4-31B (≈10×)": [94.9, 95.0, 58.4, 58.0, 71.6, 81.1], "FAR-1": [94.5, 95.1, 69.9, 65.5, 83.5, 84.0], "Gemini 4 Carbon (xhigh)": [98.7, 98.5, 90.6, 83.2, 93.5, 96.9], "Claude Fable 5.2 (xhigh)": [99.3, 99.6, 86.7, 74.8, 88.7, 94.3] },
+  },
+  orig: {
+    nothink: { "Qwen3.6-35B-A3B (≈1×)": [88.0, 84.1, 48.5, 44.0, 57.0, 72.0], "Gemma-4-26B-A4B (≈1×)": [90.0, 82.3, 50.8, 43.0, 49.8, 56.9], "Qwen3.8-27B (≈10×)": [87.1, 86.7, 49.8, 32.3, 58.0, 70.0], "Gemma-4-31B (≈10×)": [92.1, 85.4, 56.0, 47.8, 54.8, 62.0], "FAR-1": [89.3, 85.8, 52.5, 55.4, 65.0, 69.0] },
+    think: { "Qwen3.6-35B-A3B (≈1×)": [90.1, 85.2, 58.8, 49.7, 55.0, 59.9], "Gemma-4-26B-A4B (≈1×)": [90.8, 87.3, 59.0, 45.8, 61.5, 65.0], "Qwen3.8-27B (≈10×)": [91.2, 89.0, 67.3, 54.4, 62.2, 72.0], "Gemma-4-31B (≈10×)": [92.6, 87.8, 54.3, 50.9, 64.6, 69.9], "FAR-1": [91.8, 87.5, 64.8, 59.5, 80.0, 75.9], "Gemini 4 Carbon (xhigh)": [95.6, 93.6, 85.3, 73.4, 92.2, 91.0], "Claude Fable 5.2 (xhigh)": [96.4, 93.2, 80.0, 69.2, 84.9, 86.4] },
+  },
+};
+const UCOL = (n) => n === "FAR-1" ? "var(--c1)" : n.indexOf("xhigh") >= 0 ? (n.indexOf("Gemini") >= 0 ? "var(--c2)" : "var(--c5)") : n.indexOf("≈10×") >= 0 ? (n.indexOf("Qwen") >= 0 ? "var(--c7)" : "var(--c4)") : (n.indexOf("Qwen") >= 0 ? "var(--c3)" : "var(--neutral)");
+const NQ = { rev: [1391, 739, 392, 119, 200, 100], orig: [1413, 761, 400, 1321, 200, 100] };
+let uVer = "rev", uMode = "think";
+function tabU(p) {
+  p.innerHTML = "";
+  const r = document.createElement("div"); r.className = "row"; p.appendChild(r);
+  seg(r, [["rev", "Reviewed (main text)"], ["orig", "Original (appendix)"]], uVer, (k) => { uVer = k; tabU(p); });
+  seg(r, [["think", "Thinking"], ["nothink", "Non-thinking"]], uMode, (k) => { uMode = k; tabU(p); });
+  p.insertAdjacentHTML("beforeend", `<h2>Visual understanding vs open-weight VLMs by per-token compute (accuracy %)</h2>
+  <p class="sub">Toggle the authors' cleaned benchmarks against the originals: in thinking mode, FAR-1's lead on RefSpatial, Where2Place and EgoPlan2 survives on the originals (in non-thinking mode it loses Where2Place), while on MMBench, MMT and ERQA it trades places with the ~10×-compute models. Frontier APIs (thinking only) stay well ahead on embodied reasoning.</p>`);
+  const data = U[uVer][uMode], names = Object.keys(data);
+  const lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = names.map((n) => `<span><i style="background:${UCOL(n)}"></i>${n}</span>`).join("");
+  p.appendChild(lg);
+  const W = 760, H = 250, ml = 30, mb = 34, mt = 8, lo = 30, hi = 100;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bars per benchmark" }, p);
+  const sy = (v) => mt + (H - mt - mb) * (1 - (v - lo) / (hi - lo));
+  const g = el("g", { class: "grid" }, svg);
+  [30, 40, 50, 60, 70, 80, 90, 100].forEach((t) => { el("line", { x1: ml, x2: W, y1: sy(t), y2: sy(t) }, g); txt(svg, ml - 4, sy(t) + 4, String(t), { "text-anchor": "end" }); });
+  const gw = (W - ml) / BM.length, bw = Math.min(12, (gw - 14) / names.length);
+  BM.forEach((b, bi) => {
+    const x0 = ml + bi * gw + (gw - bw * names.length) / 2;
+    names.forEach((n, ni) => {
+      const v = data[n][bi], x = x0 + ni * bw, y = sy(v), h = sy(lo) - y;
+      const path = `M${x},${y + 4} a4,4 0 0 1 4,-4 h${bw - 9} a4,4 0 0 1 4,4 v${h - 4} h${-(bw - 1)} z`;
+      const bar = el("path", { d: path, fill: UCOL(n) }, svg);
+      hover(bar, `<b>${n}</b>${b}: ${v}%<br><span style="color:var(--text-secondary)">${uVer === "rev" ? "reviewed" : "original"} · ${uMode === "think" ? "thinking" : "non-thinking"} · ${NQ[uVer][bi]} questions</span>`);
+      if (n === "FAR-1") txt(svg, x + bw / 2, y - 3, String(v), { "text-anchor": "middle", class: "val", style: "font-size:10px" });
+    });
+    txt(svg, ml + bi * gw + gw / 2, H - mb + 14, b, { "text-anchor": "middle" });
+    txt(svg, ml + bi * gw + gw / 2, H - mb + 27, `n = ${NQ[uVer][bi]}`, { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" });
+  });
+  table(p, ["Model"].concat(BM), names.map((n) => [n].concat(data[n])));
+  p.insertAdjacentHTML("beforeend", `<p class="note">Axis starts at 30. Source: paper Table 8 (reviewed) and Table C8 (original); subset of models shown. "≈1× / ≈10×" = the paper's estimate of compute per generated token relative to FAR-1 (FAR-1's active parameter count is not disclosed). MMBench/MMT-Bench use author-chosen category subsets in both versions.</p>`);
+}
+
+const TABS = [["Segmentation", tabSeg], ["Geometry", tabGeo], ["Understanding", tabU]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); hideTip(); TABS[i][1](panel); }
+TABS.forEach(([l], i) => { const b = document.createElement("button"); b.textContent = l; b.onclick = () => show(i); tabs.appendChild(b); });
+show(0);
+})();
+</script></body></html>
