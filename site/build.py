@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Paper Atlas static site generator.
+"""Robotics Atlas static site generator.
 
 Usage:
   python site/build.py              # build into _site/
   python site/build.py --serve      # build and preview at http://localhost:8000
-  python site/build.py --catalog    # print id/title/keywords/TLDR of all papers (for Claude to find links)
+  python site/build.py --catalog    # print id/type/title/keywords/TLDR of all items (for Claude to find links)
   python site/build.py --strict     # exit non-zero on warnings (for CI)
 
 Requires: PyYAML, Markdown  (pip install pyyaml markdown)
@@ -78,10 +78,10 @@ def to_date(v):
 
 
 class Doc:
-    """A paper or a thought."""
+    """A library item (paper, blog post, news, tweet, video...) or a thought."""
 
     def __init__(self, kind, id, src, rel_dir, fm, body):
-        self.kind = kind  # "paper" | "thought"
+        self.kind = kind  # "item" | "thought"
         self.id = id
         self.src = src  # source .md path
         self.rel_dir = rel_dir  # output dir (relative to site root)
@@ -92,10 +92,12 @@ class Doc:
         self.keywords = [str(k) for k in as_list(fm.get("keywords"))]
         self.tldr = str(fm.get("tldr") or "").strip()
         self.categories = [str(c) for c in as_list(fm.get("categories") or fm.get("category"))]
-        self.status = str(fm.get("status") or ("to-read" if kind == "paper" else ""))
+        self.type = str(fm.get("type") or "paper").lower() if kind == "item" else ""
+        self.status = str(fm.get("status") or ("to-read" if kind == "item" else ""))
         self.added = to_date(fm.get("added"))
         self.reviewed = to_date(fm.get("reviewed"))
-        self.year = fm.get("year")
+        self.date = to_date(fm.get("date"))  # publication date (blogs, news, tweets)
+        self.year = fm.get("year") or (self.date.year if self.date else None)
         self.related = []  # [(id, note)]
         for r in as_list(fm.get("related")):
             if isinstance(r, dict):
@@ -106,8 +108,8 @@ class Doc:
         self.toc = ""
         self.todos = []  # dict(text, done, section)
         self.callouts = []  # dict(type, title, html, section)
-        self.margin_notes = []  # [!me] callouts shown in the right column (papers only)
-        self.my_notes_html = ""  # content of the "## My Notes" section (papers only)
+        self.margin_notes = []  # [!me] callouts shown in the right column (items only)
+        self.my_notes_html = ""  # content of the "## My Notes" section (items only)
         self.links_out = set()  # wikilink targets
 
     @property
@@ -125,18 +127,21 @@ class Doc:
 def load_all(cfg):
     docs: dict[str, Doc] = {}
     cat_slugs = {c["slug"] for c in cfg["categories"]}
-    for md in sorted((ROOT / "papers").glob("**/index.md")):
+    types = cfg.get("types", {})
+    for md in sorted((ROOT / "items").glob("**/index.md")):
         fm, body = read_doc(md)
         pid = str(fm.get("id") or md.parent.name)
         rel = md.parent.relative_to(ROOT).as_posix()
-        d = Doc("paper", pid, md, rel, fm, body)
+        d = Doc("item", pid, md, rel, fm, body)
         if not d.categories:
             # default category: the top-level folder it lives in
-            parts = md.parent.relative_to(ROOT / "papers").parts
+            parts = md.parent.relative_to(ROOT / "items").parts
             d.categories = [parts[0]] if len(parts) > 1 else []
         for c in d.categories:
             if c not in cat_slugs:
                 warn(f"{pid}: unknown category '{c}' (add it to atlas.yml)")
+        if types and d.type not in types:
+            warn(f"{pid}: unknown type '{d.type}' (add it to atlas.yml)")
         for f in ("title", "tldr", "keywords"):
             if not fm.get(f):
                 warn(f"{pid}: missing field '{f}'")
@@ -232,7 +237,7 @@ CALLOUT_NAMES = {
     "quote": ("Quote", "❝"),
 }
 
-MY_NOTES = "My Notes"  # paper section shown in the right column instead of the body
+MY_NOTES = "My Notes"  # item section shown in the right column instead of the body
 
 CALLOUT_START = re.compile(r"^>\s*\[!(\w+)\]\s*(.*)$")
 
@@ -271,7 +276,7 @@ def extract_callouts(text, doc, store):
         )
         if typ in ("me", "idea", "question"):
             doc.callouts.append({"type": typ, "title": title or name, "html": inner, "section": section})
-        if typ == "me" and doc.kind == "paper" and section != MY_NOTES:
+        if typ == "me" and doc.kind == "item" and section != MY_NOTES:
             # a margin note: shown in the right column, leaving a small marker in the text
             n = len(doc.margin_notes) + 1
             doc.margin_notes.append({"n": n, "title": title, "html": inner, "section": section})
@@ -331,7 +336,7 @@ def render_markdown(doc: Doc, docs: dict[str, Doc], root: str):
     out = restore(out, store)
     for c in doc.callouts + doc.margin_notes:
         c["html"] = restore(c["html"], store)
-    if doc.kind == "paper":
+    if doc.kind == "item":
         # move the "## My Notes" section out of the body and the contents list
         m = re.search(r'<h2 id="([^"]*)">' + re.escape(MY_NOTES) + r'.*?</h2>(.*?)(?=<h2 |\Z)', out, flags=re.S)
         if m:
@@ -416,13 +421,27 @@ def cat_index(cfg, slug):
     return 99
 
 
+def type_name(cfg, t):
+    return cfg.get("types", {}).get(t, t.capitalize())
+
+
+def type_badge(cfg, d):
+    return f'<span class="type-badge t-{esc(d.type)}">{esc(type_name(cfg, d.type))}</span>' if d.type else ""
+
+
+def source_line(d):
+    """venue/source and year (or date for non-papers)."""
+    when = d.date.isoformat() if (d.date and d.type != "paper") else d.year
+    return " · ".join(str(x) for x in [d.fm.get("venue") or d.fm.get("source"), when] if x)
+
+
 def card(cfg, d: Doc, root, show_cat=True):
     open_todos = sum(1 for t in d.todos if not t["done"])
     cover = d.fm.get("cover")
     cover_src = ""
     if cover:
         cover_src = cover if re.match(r"https?://", str(cover)) else f"{root}{d.rel_dir}/{cover}"
-    venue = " · ".join(str(x) for x in [d.fm.get("venue"), d.year] if x)
+    venue = source_line(d)
     cats = (
         "".join(f'<span class="cat-dot c{cat_index(cfg, c)}"></span>{esc(cat_name(cfg, c))} ' for c in d.categories[:2])
         if show_cat
@@ -433,11 +452,11 @@ def card(cfg, d: Doc, root, show_cat=True):
     stars = f'<span class="rating" title="Rating">{"★" * int(rating)}</span>' if rating else ""
     return f"""<article class="card" data-title="{esc((d.title + ' ' + d.short + ' ' + d.tldr).lower())}"
  data-kw="{esc('|'.join(d.keywords))}" data-status="{esc(d.status)}" data-year="{esc(d.year or 0)}"
- data-added="{esc(d.added or '')}" data-cats="{esc('|'.join(d.categories))}">
+ data-added="{esc(d.added or '')}" data-type="{esc(d.type)}" data-cats="{esc('|'.join(d.categories))}">
 <a class="card-link" href="{d.url(root)}" aria-label="{esc(d.title)}"></a>
 {f'<div class="card-cover"><img src="{esc(cover_src)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></div>' if cover_src else ''}
 <div class="card-body">
-<div class="card-meta">{cats}<span class="muted">{esc(venue)}</span></div>
+<div class="card-meta">{type_badge(cfg, d)}{cats}<span class="muted">{esc(venue)}</span></div>
 <h3>{f'<span class="short">{esc(d.short)}</span>' if d.short else ''}<span class="full">{esc(d.title)}</span></h3>
 <p class="tldr">{esc(d.tldr)}</p>
 <div class="chips">{kws}</div>
@@ -446,6 +465,8 @@ def card(cfg, d: Doc, root, show_cat=True):
 
 
 def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=False):
+    used_types = [t for t in cfg.get("types", {}) if any(p.type == t for p in papers)]
+    type_opts = ('<select id="f-type"><option value="">All types</option>' + "".join(f'<option value="{esc(t)}">{esc(type_name(cfg, t))}</option>' for t in used_types) + "</select>") if len(used_types) > 1 or cats_filter else ""
     kw_counts = Counter(k for p in papers for k in p.keywords)
     top_kw = [k for k, _ in kw_counts.most_common(30)]
     statuses = cfg.get("statuses", {})
@@ -456,13 +477,13 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
             f'<option value="{esc(c["slug"])}">{esc(c["name"])}</option>' for c in cfg["categories"]
         ) + "</select>"
     papers = sorted(papers, key=lambda p: (str(p.added or ""), str(p.year or "")), reverse=True)
-    cards = "\n".join(card(cfg, p, root, show_cat) for p in papers) or '<p class="empty">No papers here yet.</p>'
+    cards = "\n".join(card(cfg, p, root, show_cat) for p in papers) or '<p class="empty">Nothing here yet.</p>'
     kwh = "".join(f'<button type="button" class="chip kw-toggle" data-kw="{esc(k)}">{esc(k)} <span>{kw_counts[k]}</span></button>' for k in top_kw)
     return f"""<section class="page-head"><h1>{esc(title)}</h1>{f'<p class="muted">{esc(desc)}</p>' if desc else ''}</section>
 <section class="filters" id="library">
 <div class="filter-row">
 <input id="f-text" type="search" placeholder="Filter this list…">
-{cat_opts}
+{type_opts}{cat_opts}
 <select id="f-status"><option value="">All statuses</option>{status_opts}</select>
 <select id="f-sort"><option value="added">Recently added</option><option value="year">Year</option><option value="title">Title</option></select>
 <span class="muted" id="f-count"></span>
@@ -482,10 +503,10 @@ def asset_v(name):
     return _ASSET_V[name]
 
 
-def paper_page(cfg, d: Doc, docs, backlinks, root):
+def item_page(cfg, d: Doc, docs, backlinks, root):
     fm = d.fm
     links = []
-    for key, label in (("arxiv", "arXiv"), ("pdf", "PDF"), ("website", "Project page"), ("code", "Code"), ("video", "Video")):
+    for key, label in (("url", "Original"), ("arxiv", "arXiv"), ("pdf", "PDF"), ("website", "Project page"), ("code", "Code"), ("video", "Video")):
         v = fm.get(key)
         if v:
             href = v if re.match(r"https?://", str(v)) else f"{root}{d.rel_dir}/{v}"
@@ -497,8 +518,8 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
     authors = fm.get("authors")
     if isinstance(authors, list):
         authors = ", ".join(authors)
-    venue = " · ".join(str(x) for x in [fm.get("venue"), d.year] if x)
-    crumbs = " / ".join(
+    venue = source_line(d)
+    crumbs = type_badge(cfg, d) + " " + " / ".join(
         f'<a href="{root}c/{esc(c)}/index.html">{esc(cat_name(cfg, c))}</a>' for c in d.categories
     )
 
@@ -529,7 +550,7 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
                  f'or write under <code>## {MY_NOTES}</code>.</p>')
     side = f'<div class="side-block side-mynotes"><h4>{MY_NOTES}</h4>{notes}</div>'
     if rel_items:
-        side += f'<div class="side-block"><h4>Related papers</h4><ul>{"".join(rel_items)}</ul></div>'
+        side += f'<div class="side-block"><h4>Related</h4><ul>{"".join(rel_items)}</ul></div>'
     if bl_items:
         side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl_items)}</ul></div>'
     if todo_items:
@@ -585,7 +606,7 @@ def thought_page(cfg, d: Doc, docs, backlinks, root):
 
 
 def home_page(cfg, docs, root):
-    papers = [d for d in docs.values() if d.kind == "paper"]
+    papers = [d for d in docs.values() if d.kind == "item"]
     thoughts = [d for d in docs.values() if d.kind == "thought"]
     open_todos = sum(1 for d in docs.values() for t in d.todos if not t["done"])
     questions = sum(1 for d in docs.values() for c in d.callouts if c["type"] == "question")
@@ -616,7 +637,7 @@ def home_page(cfg, docs, root):
 
     body = f"""<section class="hero"><h1>{esc(cfg['site']['title'])}</h1><p class="muted">{esc(cfg['site'].get('subtitle', ''))}</p>
 <div class="stats">
-<a href="{root}library/index.html"><b>{len(papers)}</b><span>papers</span></a>
+<a href="{root}library/index.html"><b>{len(papers)}</b><span>items</span></a>
 <a href="{root}thoughts/index.html"><b>{len(thoughts)}</b><span>thoughts</span></a>
 <a href="{root}notes/index.html"><b>{open_todos}</b><span>open TODOs</span></a>
 <a href="{root}notes/index.html#questions"><b>{questions}</b><span>open questions</span></a>
@@ -632,7 +653,7 @@ def home_page(cfg, docs, root):
 def notes_page(cfg, docs, root):
     groups_open, groups_done = [], []
     n_open = n_done = 0
-    order = sorted(docs.values(), key=lambda d: (d.kind != "paper", str(d.added or "")), reverse=False)
+    order = sorted(docs.values(), key=lambda d: (d.kind != "item", str(d.added or "")), reverse=False)
     order = sorted(order, key=lambda d: str(d.added or ""), reverse=True)
     for d in order:
         op = [t for t in d.todos if not t["done"]]
@@ -686,13 +707,13 @@ def thoughts_index(cfg, docs, root):
         f'<div class="chips">{"".join(chip(k, root) for k in d.keywords)}</div></li>'
         for d in ts
     )
-    body = f"""<section class="page-head"><h1>Thoughts</h1><p class="muted">Cross-paper ideas, surveys and research questions. Files live in <code>thoughts/</code>.</p></section>
+    body = f"""<section class="page-head"><h1>Thoughts</h1><p class="muted">Cross-item ideas, surveys and research questions. Files live in <code>thoughts/</code>.</p></section>
 <ul class="thought-list">{items or '<li class="muted">None yet</li>'}</ul>"""
     return page(cfg, root, "Thoughts", body, "thoughts")
 
 
 def tags_page(cfg, docs, root):
-    cnt = Counter(k for d in docs.values() if d.kind == "paper" for k in d.keywords)
+    cnt = Counter(k for d in docs.values() if d.kind == "item" for k in d.keywords)
     if not cnt:
         cloud = '<p class="muted">None yet</p>'
     else:
@@ -734,7 +755,7 @@ def graph_page(cfg, docs, backlinks, root):
     cats = [{"slug": c["slug"], "name": c["name"], "ci": i} for i, c in enumerate(cfg["categories"])]
     data = json.dumps({"nodes": nodes, "edges": edges, "cats": cats}, ensure_ascii=False)
     body = f"""<section class="page-head"><h1>Graph</h1>
-<p class="muted">Nodes are papers (colored) and thoughts (gray). Edges come from <code>related</code> in frontmatter and <code>[[links]]</code> in the text. Drag nodes, scroll to zoom, click to open.</p></section>
+<p class="muted">Nodes are library items (colored by category) and thoughts (gray). Edges come from <code>related</code> in frontmatter and <code>[[links]]</code> in the text. Drag nodes, scroll to zoom, click to open.</p></section>
 <div class="graph-legend" id="graph-legend"></div>
 <div class="graph-wrap"><svg id="graph" role="img" aria-label="Paper graph"></svg><div class="graph-tip" id="graph-tip" hidden></div></div>
 <script>window.GRAPH={data};</script>
@@ -747,7 +768,7 @@ def graph_page(cfg, docs, backlinks, root):
 def build(strict=False):
     cfg = yaml.safe_load((ROOT / "atlas.yml").read_text(encoding="utf-8"))
     docs = load_all(cfg)
-    print(f"Loaded {sum(d.kind == 'paper' for d in docs.values())} papers, {sum(d.kind == 'thought' for d in docs.values())} thoughts")
+    print(f"Loaded {sum(d.kind == 'item' for d in docs.values())} items, {sum(d.kind == 'thought' for d in docs.values())} thoughts")
 
     for d in docs.values():
         render_markdown(d, docs, "../" * d.depth)
@@ -776,8 +797,8 @@ def build(strict=False):
     # document pages + copy attachments (figs/, viz/, ...)
     for d in docs.values():
         root = "../" * d.depth
-        if d.kind == "paper":
-            write(f"{d.rel_dir}/index.html", paper_page(cfg, d, docs, backlinks, root))
+        if d.kind == "item":
+            write(f"{d.rel_dir}/index.html", item_page(cfg, d, docs, backlinks, root))
             for f in d.src.parent.rglob("*"):
                 if f.is_file() and f.name != "index.md" and f.suffix.lower() != ".pdf":
                     dest = OUT / d.rel_dir / f.relative_to(d.src.parent)
@@ -789,7 +810,7 @@ def build(strict=False):
     if assets_dir.exists():
         shutil.copytree(assets_dir, OUT / "thoughts" / "assets", dirs_exist_ok=True)
 
-    papers = [d for d in docs.values() if d.kind == "paper"]
+    papers = [d for d in docs.values() if d.kind == "item"]
     write("index.html", home_page(cfg, docs, ""))
     write("library/index.html", page(cfg, "../", "Library", library_body(cfg, papers, "../", "Library", cats_filter=True), "library"))
     for c in cfg["categories"]:
@@ -828,7 +849,7 @@ def catalog():
     cfg = yaml.safe_load((ROOT / "atlas.yml").read_text(encoding="utf-8"))
     docs = load_all(cfg)
     for d in sorted(docs.values(), key=lambda x: (x.kind, x.categories, x.id)):
-        print(f"[{d.kind}] {d.id} | {d.label} | {','.join(d.categories)} | {', '.join(d.keywords)}")
+        print(f"[{d.type or d.kind}] {d.id} | {d.label} | {','.join(d.categories)} | {', '.join(d.keywords)}")
         if d.tldr:
             print(f"    {d.tldr}")
 

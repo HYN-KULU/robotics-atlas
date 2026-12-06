@@ -1,4 +1,4 @@
-/* Paper Atlas — styles */
+/* Robotics Atlas — styles */
 :root {
   color-scheme: light;
   --bg: #fbfaf7;
@@ -278,4 +278,16 @@ div.math { overflow-x: auto; margin: 12px 0; }
 @media print {
   .topbar, .paper-side, .paper-toc, .filters { display: none; }
   .paper-layout { display: block; }
+}
+
+/* item type badges */
+.type-badge { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 5px; margin-right: 8px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); vertical-align: 1px; }
+.type-badge.t-paper { color: #1b64be; border-color: color-mix(in srgb, #1b64be 35%, transparent); background: color-mix(in srgb, #1b64be 9%, transparent); }
+.type-badge.t-blog { color: #0f8a5f; border-color: color-mix(in srgb, #0f8a5f 35%, transparent); background: color-mix(in srgb, #0f8a5f 9%, transparent); }
+.type-badge.t-news { color: #b3541e; border-color: color-mix(in srgb, #b3541e 35%, transparent); background: color-mix(in srgb, #b3541e 9%, transparent); }
+.type-badge.t-tweet { color: #5b4fc4; border-color: color-mix(in srgb, #5b4fc4 35%, transparent); background: color-mix(in srgb, #5b4fc4 9%, transparent); }
+.type-badge.t-video { color: #c23a5a; border-color: color-mix(in srgb, #c23a5a 35%, transparent); background: color-mix(in srgb, #c23a5a 9%, transparent); }
+@media (prefers-color-scheme: dark) {
+  .type-badge.t-paper { color: #7fb0f0; } .type-badge.t-blog { color: #5fd0a2; } .type-badge.t-news { color: #f0a06a; }
+  .type-badge.t-tweet { color: #a99cf5; } .type-badge.t-video { color: #f08aa2; }
 }

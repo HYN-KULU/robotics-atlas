@@ -5,7 +5,7 @@ Requires: pip install pypdfium2 pillow
 
   python scripts/pdf_tools.py text  pdfs/x.pdf [--pages 1-5]          # print full text (split by page)
   python scripts/pdf_tools.py pages pdfs/x.pdf --out /tmp/x-pages     # render each page to a 100dpi PNG with a coordinate grid
-  python scripts/pdf_tools.py crop  pdfs/x.pdf 3 80 120 760 520 --out papers/.../figs/fig1.webp
+  python scripts/pdf_tools.py crop  pdfs/x.pdf 3 80 120 760 520 --out items/.../figs/fig1.webp
         # pages start at 1; coords are pixel coords on the `pages` preview images (x0 y0 x1 y1)
         # the crop is taken from a high-res render at --dpi (default 220)
 """

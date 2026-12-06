@@ -1,12 +1,12 @@
 # Site config + category tree. Commit after editing and the site regenerates automatically.
 site:
-  title: Paper Atlas
-  subtitle: My paper reading, notes and thinking
+  title: Robotics Atlas
+  subtitle: Papers, blogs, news and threads I read, with notes and thinking
   # GitHub repo "username/repo", used for the "Edit this page" link
-  repo: HYN-KULU/paper-atlas
+  repo: HYN-KULU/robotics-atlas
   branch: main
 
-# Top-level categories. slug is used as the folder name: papers/<slug>/<paper-id>/
+# Top-level categories. slug is used as the folder name: items/<slug>/<item-id>/
 # Order sets the home page layout and graph colors. Add or adjust any time.
 categories:
   - slug: agentic-robotics
@@ -29,6 +29,14 @@ categories:
     desc: Datasets, benchmarks and simulation environments
 
 # Reading statuses
+# Item types (frontmatter `type:`; default paper). Shown as a badge and a library filter.
+types:
+  paper: Paper
+  blog: Blog
+  news: News
+  tweet: Tweet
+  video: Video
+
 statuses:
   to-read: To read
   skimmed: Skimmed

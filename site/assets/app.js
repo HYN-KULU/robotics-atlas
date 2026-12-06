@@ -1,4 +1,4 @@
-// Paper Atlas — search, list filters, tabs
+// Robotics Atlas — search, list filters, tabs
 (function () {
   const ROOT = document.body.dataset.root || "";
   const $ = (s, el = document) => el.querySelector(s);
@@ -104,10 +104,11 @@
   const lib = $("#library");
   if (lib) {
     const cards = $$("#cards .card");
-    const fText = $("#f-text"), fStatus = $("#f-status"), fSort = $("#f-sort"), fCat = $("#f-cat"), fCount = $("#f-count");
+    const fText = $("#f-text"), fStatus = $("#f-status"), fSort = $("#f-sort"), fCat = $("#f-cat"), fType = $("#f-type"), fCount = $("#f-count");
     const active = new Set();
     const params = new URLSearchParams(location.search);
     if (params.get("kw")) active.add(params.get("kw"));
+    if (params.get("type") && fType) fType.value = params.get("type");
     if (params.get("status")) fStatus.value = params.get("status");
     if (params.get("q")) fText.value = params.get("q");
     $$(".kw-toggle").forEach((b) => {
@@ -135,12 +136,13 @@
         const ok =
           (!q || c.dataset.title.includes(q) || c.dataset.kw.toLowerCase().includes(q)) &&
           (!fStatus.value || c.dataset.status === fStatus.value) &&
+          (!fType || !fType.value || c.dataset.type === fType.value) &&
           (!fCat || !fCat.value || c.dataset.cats.split("|").includes(fCat.value)) &&
           [...active].every((k) => kws.includes(k));
         c.hidden = !ok;
         if (ok) n++;
       });
-      fCount.textContent = `${n} / ${cards.length} papers`;
+      fCount.textContent = `${n} / ${cards.length} items`;
       const key = fSort.value;
       const grid = $("#cards");
       cards.slice().sort((a, b) => {
@@ -149,7 +151,7 @@
         return b.dataset.added.localeCompare(a.dataset.added);
       }).forEach((c) => grid.appendChild(c));
     }
-    [fText, fStatus, fSort, fCat].forEach((el) => el && el.addEventListener("input", apply));
+    [fText, fStatus, fSort, fCat, fType].forEach((el) => el && el.addEventListener("input", apply));
     apply();
   }
 

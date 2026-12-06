@@ -1,4 +1,4 @@
-// Paper Atlas — graph view (dependency-free force layout)
+// Robotics Atlas — graph view (dependency-free force layout)
 (function () {
   const G = window.GRAPH;
   const svg = document.getElementById("graph");

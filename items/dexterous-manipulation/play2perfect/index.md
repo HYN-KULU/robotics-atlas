@@ -7,6 +7,7 @@ venue: CoRL (Best Paper Finalist)
 arxiv: https://arxiv.org/abs/2606.26428
 website: https://play2perfect.github.io/
 code: https://github.com/kushal2000/play2perfect
+type: paper
 categories: [dexterous-manipulation]
 keywords: [dexterous hand, RL pretraining, play data, precise assembly, tight insertion, sim-to-real, sparse reward, SAPG]
 tldr: A multi-fingered hand first "plays" in simulation, moving 1000 objects to random 6D goal poses to learn a general in-hand manipulation prior, then is finetuned to precise assembly with sparse rewards only. This is 33x more sample-efficient than training from scratch (even with dense rewards) and reaches 60% zero-shot success on real 0.5 mm-clearance insertion.
