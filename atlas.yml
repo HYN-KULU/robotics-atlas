@@ -3,7 +3,7 @@ site:
   title: Paper Atlas
   subtitle: 我的文献阅读、整理与思考
   # GitHub 仓库 "用户名/仓库名"，用于页面上的"编辑此页"链接
-  repo: YOUR_GITHUB_USERNAME/paper-atlas
+  repo: HYN-KULU/paper-atlas
   branch: main
 
 # 第一层分类。slug 用作文件夹名：papers/<slug>/<论文id>/
