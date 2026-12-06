@@ -136,6 +136,28 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border)
 .tldr-label { font-weight: 700; color: var(--accent); margin-right: 10px; font-size: 12.5px; letter-spacing: .06em; }
 .paper-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 44px; }
 .paper-side { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 90px); overflow: auto; font-size: 13px; }
+main:has(.paper-layout.three) { max-width: 1480px; }
+.paper-layout.three { grid-template-columns: 210px minmax(0, 1fr) 290px; grid-template-areas: "toc prose side"; gap: 40px; }
+.paper-layout.three > .prose { grid-area: prose; }
+.paper-layout.three > .paper-side { grid-area: side; }
+.paper-toc { grid-area: toc; position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 90px); overflow: auto; font-size: 13px; }
+.paper-toc .toc ul { padding-left: 12px; list-style: none; margin: 0; }
+.paper-toc .toc > ul { padding-left: 0; }
+.paper-toc .toc li { margin: 4px 0; }
+.side-mynotes .side-note { margin: 0 0 10px; padding: 8px 11px; }
+.side-note .callout-title { font-size: 13px; }
+.side-note .callout-body { font-size: 13px; }
+.side-note:target { box-shadow: 0 0 0 2px #c8792a; }
+.note-num { font-size: 11.5px; font-weight: 700; color: #fff; background: #c8792a; border-radius: 999px; padding: 0 7px; flex: none; }
+.note-num:hover { text-decoration: none; opacity: .85; }
+.note-where { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+.side-notes-free { font-size: 13px; border-left: 3px solid #c8792a; padding-left: 10px; }
+.side-notes-free > :first-child { margin-top: 0; }
+.side-empty { font-size: 12.5px; }
+.note-mark { text-align: right; margin: -6px 0 4px; }
+.note-mark a { font-size: 11.5px; font-weight: 700; color: #c8792a; border: 1px solid #c8792a; border-radius: 999px; padding: 0 8px; }
+.note-mark a:hover { text-decoration: none; background: color-mix(in srgb, #f6b26b 15%, transparent); }
+.note-mark:target a { background: #c8792a; color: #fff; }
 .side-block { margin-bottom: 22px; }
 .side-block h4 { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin: 0 0 6px; }
 .side-block ul { margin: 0; padding-left: 16px; }
@@ -239,7 +261,14 @@ div.math { overflow-x: auto; margin: 12px 0; }
 .sr mark { background: #ffe58f; color: inherit; border-radius: 2px; }
 .search-hint { font-size: 12px; color: var(--text-3); padding: 8px 18px; }
 
+@media (max-width: 1200px) {
+  .paper-layout.three { grid-template-columns: minmax(0, 1fr) 270px; grid-template-areas: "prose toc" "prose side"; grid-template-rows: auto 1fr; }
+  .paper-toc, .paper-layout.three > .paper-side { position: static; max-height: none; }
+}
 @media (max-width: 900px) {
+  .paper-layout.three { grid-template-columns: 1fr; grid-template-areas: "toc" "prose" "side"; grid-template-rows: auto; }
+  .paper-toc:not(:empty) { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .paper-layout.three > .paper-side { order: 0; }
   .paper-layout { grid-template-columns: 1fr; }
   .paper-side { position: static; max-height: none; order: -1; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
   .two-col { grid-template-columns: 1fr; }
@@ -247,6 +276,6 @@ div.math { overflow-x: auto; margin: 12px 0; }
   main { padding: 18px 14px 60px; }
 }
 @media print {
-  .topbar, .paper-side, .filters { display: none; }
+  .topbar, .paper-side, .paper-toc, .filters { display: none; }
   .paper-layout { display: block; }
 }

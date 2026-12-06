@@ -95,7 +95,7 @@ related:
 6. `## Claude's Take`: use `> [!claude] Title` callouts, one point each. Take a position: flag numbers that are easy to misread, where the real contribution lies, and possible problems
 7. `## Connection to My Research`: pose concrete questions with `> [!question]`. I am working on a general framework for precise 6-DoF insertion
 8. `## Discussion Log`: after each discussion, append `- **date**: conclusion`
-9. `## My Notes`: **my territory**
+9. `## My Notes`: **my territory** (rendered in the right-hand column of the paper page, not in the body; leave it empty when creating a note)
 10. `## Related Work to Read`
 11. `## TODO`: a `- [ ]` list
 
@@ -107,7 +107,7 @@ related:
 
 > [!question] Question  ← auto-collected under "TODOs & Thoughts → Questions"
 > [!idea] Idea          ← auto-collected
-> [!me] My note         ← auto-collected
+> [!me] My note         ← auto-collected; on paper pages shown as a margin note in the right column
 > [!note] / [!warning] / [!quote]
 ```
 

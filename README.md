@@ -33,7 +33,7 @@ or just say "read this paper and add it to the library" and attach the PDF.
 - `/review [id]`: review a paper (with no id, it picks the one least recently reviewed)
 - `/add-thought <idea>`: turn a cross-paper idea into a thought note
 
-**Add your own notes**: edit `index.md` directly. Write under `## My Notes`, or insert anywhere:
+**Add your own notes**: edit `index.md` directly. Write under `## My Notes`, or insert anywhere. On paper pages both show in the right-hand column (a `[!me]` block leaves a small ✎ marker in the text that links to it):
 ```markdown
 > [!me] Title
 > My thoughts...

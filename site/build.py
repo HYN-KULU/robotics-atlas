@@ -105,6 +105,8 @@ class Doc:
         self.toc = ""
         self.todos = []  # dict(text, done, section)
         self.callouts = []  # dict(type, title, html, section)
+        self.margin_notes = []  # [!me] callouts shown in the right column (papers only)
+        self.my_notes_html = ""  # content of the "## My Notes" section (papers only)
         self.links_out = set()  # wikilink targets
 
     @property
@@ -229,6 +231,8 @@ CALLOUT_NAMES = {
     "quote": ("Quote", "❝"),
 }
 
+MY_NOTES = "My Notes"  # paper section shown in the right column instead of the body
+
 CALLOUT_START = re.compile(r"^>\s*\[!(\w+)\]\s*(.*)$")
 
 
@@ -266,6 +270,11 @@ def extract_callouts(text, doc, store):
         )
         if typ in ("me", "idea", "question"):
             doc.callouts.append({"type": typ, "title": title or name, "html": inner, "section": section})
+        if typ == "me" and doc.kind == "paper" and section != MY_NOTES:
+            # a margin note: shown in the right column, leaving a small marker in the text
+            n = len(doc.margin_notes) + 1
+            doc.margin_notes.append({"n": n, "title": title, "html": inner, "section": section})
+            h = f'<div class="note-mark" id="note-{n}"><a href="#side-note-{n}" title="My note {n}">✎ {n}</a></div>'
         store.append(("html", h))
         out.extend(["", f"\x00PH{len(store) - 1}\x00", ""])
     return "\n".join(out)
@@ -319,8 +328,15 @@ def render_markdown(doc: Doc, docs: dict[str, Doc], root: str):
     doc.toc = md.toc if "<li>" in md.toc else ""
     out = tasks_html(out)
     out = restore(out, store)
-    for c in doc.callouts:
+    for c in doc.callouts + doc.margin_notes:
         c["html"] = restore(c["html"], store)
+    if doc.kind == "paper":
+        # move the "## My Notes" section out of the body and the contents list
+        m = re.search(r'<h2 id="([^"]*)">' + re.escape(MY_NOTES) + r'.*?</h2>(.*?)(?=<h2 |\Z)', out, flags=re.S)
+        if m:
+            doc.my_notes_html = m.group(2).strip()
+            out = out[: m.start()] + out[m.end():]
+            doc.toc = re.sub(r'<li><a[^>]*href="#' + re.escape(m.group(1)) + r'"[^>]*>.*?</a>\s*(<ul>.*?</ul>\s*)?</li>\s*', "", doc.toc, flags=re.S)
     doc.html = out
 
 
@@ -486,9 +502,21 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
     bl_items = [f'<li><a href="{b.url(root)}">{esc(b.label)}</a></li>' for b in bl]
     todo_items = [f"<li>{esc(t['text'])}</li>" for t in d.todos if not t["done"]]
 
-    side = ""
-    if d.toc:
-        side += f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>'
+    notes = ""
+    for n in d.margin_notes:
+        where = f'<div class="note-where">{esc(n["section"])}</div>' if n["section"] else ""
+        notes += (
+            f'<div class="callout callout-me side-note" id="side-note-{n["n"]}"><div class="callout-title">'
+            f'<a class="note-num" href="#note-{n["n"]}" title="Jump to this spot in the text">✎ {n["n"]}</a>'
+            f'<span>{esc(n["title"])}</span></div>{where}'
+            f'<div class="callout-body">{n["html"]}</div></div>'
+        )
+    if d.my_notes_html:
+        notes += f'<div class="side-notes-free">{d.my_notes_html}</div>'
+    if not notes:
+        notes = (f'<p class="muted side-empty">Nothing yet. Add <code>&gt; [!me] …</code> anywhere in the note, '
+                 f'or write under <code>## {MY_NOTES}</code>.</p>')
+    side = f'<div class="side-block side-mynotes"><h4>{MY_NOTES}</h4>{notes}</div>'
     if rel_items:
         side += f'<div class="side-block"><h4>Related papers</h4><ul>{"".join(rel_items)}</ul></div>'
     if bl_items:
@@ -515,7 +543,8 @@ def paper_page(cfg, d: Doc, docs, backlinks, root):
 <div class="paper-meta">{' '.join(meta_bits)}</div>
 {f'<div class="tldr-box"><span class="tldr-label">TL;DR</span>{esc(d.tldr)}</div>' if d.tldr else ''}
 </header>
-<div class="paper-layout">
+<div class="paper-layout three">
+<nav class="paper-toc">{f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>' if d.toc else ''}</nav>
 <div class="prose">{d.html}</div>
 <aside class="paper-side">{side}</aside>
 </div>
