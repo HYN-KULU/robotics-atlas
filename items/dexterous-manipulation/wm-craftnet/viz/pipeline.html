@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WM-Craftnet · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #d9d5cc;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0; --s7: #6a4ce2; --s7-soft: #eeeafc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #3d3c38;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15322b; --s7: #9887ef; --s7-soft: #2a2542;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; line-height: 1.4; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 11px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--s1); color: #fff; font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid; }
+svg { display: block; width: 100%; max-width: 720px; height: auto; }
+.node { cursor: pointer; transition: opacity .15s; }
+.node rect { stroke-width: 1.4; transition: stroke-width .1s; }
+.node:hover rect, .node.on rect, .node:focus-visible rect { stroke-width: 2.6; }
+.node:focus { outline: none; }
+.node .t { font-size: 11.5px; font-weight: 700; fill: var(--text-primary); }
+.node .s { font-size: 9.5px; fill: var(--text-secondary); }
+.c-in rect { fill: var(--s3-soft); stroke: var(--s3); }
+.c-wm rect { fill: var(--s1-soft); stroke: var(--s1); }
+.c-tr rect { fill: var(--s7-soft); stroke: var(--s7); stroke-dasharray: 5 3; }
+.c-pol rect { fill: var(--s2-soft); stroke: var(--s2); }
+.c-misc rect { fill: var(--surface-2); stroke: var(--border); }
+.edge { stroke: var(--text-tertiary); stroke-width: 1.3; fill: none; transition: opacity .15s; }
+.edge.tr { stroke: var(--s7); stroke-dasharray: 4 3; }
+.edge.sg { stroke: var(--s2); }
+.lab { font-size: 9.5px; fill: var(--text-tertiary); }
+.lab.sg { fill: var(--s2); font-weight: 700; }
+.dim { opacity: .18; }
+.detail { margin-top: 8px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 132px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; box-sizing: border-box; max-width: 720px; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.hint { color: var(--text-tertiary); }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 4px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2>WM-Craftnet: what runs when</h2>
+<p class="sub">A Dreamer-style RSSM (the "World Synesthesia Model") is trained on PPO rollouts with reconstruction and prediction losses; the policy only sees its <b>detached</b> recurrent state <i>h<sub>t</sub></i>, squeezed to 16 dims. Click any box for details; switch to <b>Deployment</b> to see what survives on the real hand.</p>
+<div class="row"><span class="seg" id="mode"></span>
+<span class="legend"><span><i style="border-color:var(--s3);background:var(--s3-soft)"></i>On-robot sensors</span><span><i style="border-color:var(--s1);background:var(--s1-soft)"></i>World model</span><span><i style="border-color:var(--s7);background:var(--s7-soft);border-style:dashed"></i>Training-only targets</span><span><i style="border-color:var(--s2);background:var(--s2-soft)"></i>Policy</span></span></div>
+<svg id="svg" viewBox="0 0 720 420" role="img" aria-label="WM-Craftnet pipeline diagram"></svg>
+<div class="detail" id="detail" aria-live="polite"><span class="hint">Click a box. Dashed purple boxes and edges exist only during simulation training.</span></div>
+<p class="src">Source: Paper Sec. 3, Fig. 1, Appendix A (Tables 7, 8). Diagram drawn by Claude.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg");
+const detail = document.getElementById("detail");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
+function txt(parent, x, y, s, cls, anchor) { const t = el("text", { x: x, y: y, class: cls, "text-anchor": anchor || "middle" }, parent); t.textContent = s; return t; }
+
+// id, x, y, w, h, class, title, subtitle lines, trainOnly, detail html
+const N = [
+  ["prop", 10, 40, 135, 38, "c-in", "Proprioception p_t", ["22-DoF joint state"], false,
+    "<b class='h'>Hand proprioception</b>Normalized 22-DoF joint state and previous-target history. The actor sees a short <i>stack</i>; the world model sees the single-step vector (keeps the dynamics compact)."],
+  ["tac", 10, 86, 135, 38, "c-in", "Tactile c_t", ["binary contact per finger"], false,
+    "<b class='h'>Tactile / contact</b>Binary contact stream. In simulation it is thresholded, with dropout and latency noise. At test time, zeroing it entirely costs only 753.3 → 724.9 return (Table 1), so most of its value appears to be absorbed during training."],
+  ["depth", 10, 132, 135, 38, "c-in", "Noisy wrist depth I_t", ["96×72, max 0.4 m"], false,
+    "<b class='h'>Wrist depth</b>RealSense L515 on a 3D-printed wrist bracket. In sim, the WSM input is augmented with temporally correlated dropout (p 0.02, corr. 0.95), Gaussian noise and ±0.3° rotations, so the world model learns to see through real-sensor artifacts."],
+  ["act", 10, 178, 135, 38, "c-in", "Prev. action u_{t−1}", ["+ episode-start flag m_t"], false,
+    "<b class='h'>Action history</b>The previous relative joint-target command, plus an episode-start flag that resets the recurrent state."],
+  ["enc", 170, 92, 100, 66, "c-wm", "Encoder f_enc", ["MLP (prop, tactile)", "CNN (depth)"], false,
+    "<b class='h'>Multimodal encoder</b>e_t = f_enc(p_t, c_t, I_t). MLP branches for low-dimensional streams, a CNN for the depth crop, fused Dreamer-style."],
+  ["rssm", 295, 80, 140, 90, "c-wm", "RSSM (WSM)", ["h_t: 512-d deterministic", "z_t: 32×32 discrete", "z_t,h_t = f_wm(z,h,u,e,m)"], false,
+    "<b class='h'>World Synesthesia Model</b>Dreamer-style recurrent state-space model (deterministic 512, stochastic 32 × 32 discrete, 1 recurrent layer). Observation update every 10 Hz control step. Trained from a 256-row replay ring with 32-step chunks, batch 16, 10 updates per PPO epoch, Adam 1e-4; KL free 1.0, dyn 0.5, rep 0.1. Ablations: recurrence without the predictive losses (LSTM 621.0 / GRU 497.8 return) is clearly worse than full WSM (753.3)."],
+  ["heads", 295, 225, 140, 112, "c-tr", "Prediction heads", ["clean depth I_clean", "proprio · tactile · reward", "aux: object pose · value", "aux: shape (BPS → mesh)"], true,
+    "<b class='h'>Training-only decoders</b>L_wm = L_img + L_prop + λ_c L_tac + λ_r L_reward + KL terms + L_aux. The depth decoder reconstructs the <b>clean</b> simulator depth from the noisy input (noisy-depth targets: 753.3 → 708.0 return). Auxiliary heads use simulator labels; removing all of them gives 688.1, the value head alone 737.0 (Table 10)."],
+  ["sg", 455, 100, 100, 50, "c-pol", "stop-grad + ψ", ["512 → 64 → 32 → 16"], false,
+    "<b class='h'>Detached projection</b>w_t = h_t is detached (no PPO gradient into the world model) and projected by a small MLP to a 16-dim feature ψ(h_t). Using the per-step encoder–decoder latent z_t instead of the recurrent h_t drops return to 667.6 (Table 2)."],
+  ["actor", 590, 80, 120, 90, "c-pol", "Actor π_θ", ["in: o_t, axis a, ψ(h_t)", "MLP [512,256,256] ELU", "out: Δ joint targets"], false,
+    "<b class='h'>Actor</b>u_t = π_θ(o_t, a, ψ(h_t)), where o_t is the stacked proprio/tactile, noisy depth and previous action, and a ∈ {±x, ±y, ±z} is the commanded axis. Trained with PPO (1024 envs, horizon 16, γ 0.99, clip 0.2)."],
+  ["hand", 590, 10, 120, 50, "c-misc", "22-DoF hand", ["q ← q + α·u_t, smoothed"], false,
+    "<b class='h'>Low-level control</b>Relative joint-target update q_target ← q_target + α u_t, then signal-level smoothing and hardware-limit clamping; Sharpa Wave hand at 10 Hz (sim physics 60 Hz)."],
+  ["critic", 590, 225, 120, 60, "c-tr", "Critic", ["+ privileged sim state"], true,
+    "<b class='h'>Asymmetric critic</b>Also receives simulator state (object pose, velocity, contact forces), which also drives the reward. Training only."],
+  ["priv", 460, 225, 105, 60, "c-tr", "Sim state", ["pose, vel., contact F"], true,
+    "<b class='h'>Privileged simulator signals</b>Used for the reward (target-axis spin, drift, off-axis, torque/work, contact and pose terms), the critic, and the WSM pose/shape/value targets. Never an actor input."],
+  ["loop", 10, 355, 225, 55, "c-tr", "Training loop", ["PPO rollout → replay → WSM update", "after each PPO epoch"], true,
+    "<b class='h'>Alternating optimisation</b>PPO rollouts fill the replay buffer with (p, c, noisy I, clean I, u, r, m). After each PPO epoch, replay chunks update the RSSM. The stop-gradient at the actor interface keeps the two optimisation paths separate. The world model is never used for imagined rollouts."],
+  ["prior", 250, 355, 225, 55, "c-tr", "Pretrained prior", ["9 z-axis objects → 49 new objects", "encoder, RSSM, decoders reused"], true,
+    "<b class='h'>Reusable synesthetic prior</b>The WSM is pretrained on the nine-object z-axis setting, then transferred (encoder, RSSM, depth/proprio decoder, reward predictor) and keeps adapting while a new actor–critic is trained. 49 new objects: 9.37 ± 0.13 rad per episode vs 3.28 without the prior. Note: Table 1's “full WSM” (753.3) is also pretrained on those nine objects, vs 414.3 from scratch."],
+  ["s2r", 490, 355, 220, 55, "c-tr", "Sim-to-real", ["SysID Kp/Kd (1 Hz sines, < 0.2°)", "+ domain randomization"], true,
+    "<b class='h'>Sim-to-real</b>Joint Kp/Kd gains fitted to 1 Hz sinusoidal excitation (mean tracking error below 0.2°). Randomized: object mass (train 0.2–0.4 kg, test 0.1–1.4 kg), friction ×0.5–2.0, PD ×0.8–1.2, observation/action noise, reset pose, external forces, and a gravity-direction curriculum 1° → 4°."],
+];
+// from, to, class, label, trainOnly, path override
+const E = [
+  ["prop", "enc", "", "", false], ["tac", "enc", "", "", false], ["depth", "enc", "", "", false], ["act", "rssm", "", "", false],
+  ["enc", "rssm", "", "e_t", false], ["rssm", "heads", "tr", "decode", true], ["rssm", "sg", "sg", "h_t", false],
+  ["sg", "actor", "sg", "ψ(h_t)", false], ["actor", "hand", "", "u_t", false], ["priv", "critic", "tr", "", true],
+  ["priv", "heads", "tr", "labels", true],
+];
+const nodes = {};
+function anchor(n, side) {
+  const [, x, y, w, h] = n;
+  return { l: [x, y + h / 2], r: [x + w, y + h / 2], t: [x + w / 2, y], b: [x + w / 2, y + h] }[side];
+}
+const defs = el("defs", {});
+["a", "a2", "a3"].forEach((id, i) => {
+  const m = el("marker", { id: id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: ["var(--text-tertiary)", "var(--s7)", "var(--s2)"][i] }, m);
+});
+const edges = [];
+E.forEach(([f, t, cls, lab, tr]) => {
+  const A = N.find((n) => n[0] === f), B = N.find((n) => n[0] === t);
+  let p1, p2, d;
+  if (f === "rssm" && t === "heads") { p1 = anchor(A, "b"); p2 = anchor(B, "t"); }
+  else if (f === "actor" && t === "hand") { p1 = anchor(A, "t"); p2 = anchor(B, "b"); }
+  else if (f === "priv" && t === "heads") { p1 = anchor(A, "l"); p2 = anchor(B, "r"); }
+  else if (f === "act" && t === "rssm") { p1 = anchor(A, "r"); p2 = [B[1], B[2] + B[4] - 14]; }
+  else { p1 = anchor(A, "r"); p2 = anchor(B, "l"); }
+  if (Math.abs(p1[1] - p2[1]) < 1 || Math.abs(p1[0] - p2[0]) < 1) d = `M${p1[0]},${p1[1]}L${p2[0]},${p2[1]}`;
+  else { const mx = (p1[0] + p2[0]) / 2; d = `M${p1[0]},${p1[1]}C${mx},${p1[1]} ${mx},${p2[1]} ${p2[0]},${p2[1]}`; }
+  const g = el("g", {});
+  el("path", { d: d, class: "edge " + cls, "marker-end": `url(#${cls === "tr" ? "a2" : cls === "sg" ? "a3" : "a"})` }, g);
+  if (lab) txt(g, (p1[0] + p2[0]) / 2 + (Math.abs(p1[0] - p2[0]) < 1 ? 26 : 0), (p1[1] + p2[1]) / 2 - 4, lab, "lab " + cls);
+  edges.push([g, tr]);
+});
+// o_t direct-to-actor note
+const og = el("g", {});
+el("path", { d: "M145,59 C160,30 300,30 400,30 L560,30 C580,30 580,95 590,100", class: "edge", "marker-end": "url(#a)", "stroke-dasharray": "2 3" }, og);
+txt(og, 380, 25, "o_t (stacked proprio/tactile, noisy depth, u_{t−1}) also goes straight to the actor", "lab");
+edges.push([og, false]);
+
+N.forEach((n) => {
+  const [id, x, y, w, h, cls, title, lines, tr, html] = n;
+  const g = el("g", { class: "node " + cls, tabindex: 0, role: "button", "aria-label": title });
+  el("rect", { x: x, y: y, width: w, height: h, rx: 8 }, g);
+  const total = 1 + lines.length, top = y + h / 2 - (total - 1) * 6.5;
+  txt(g, x + w / 2, top + 4, title, "t");
+  lines.forEach((s, i) => txt(g, x + w / 2, top + 4 + 13 * (i + 1), s, "s"));
+  const pick = () => { document.querySelectorAll(".node").forEach((q) => q.classList.remove("on")); g.classList.add("on"); detail.innerHTML = html + (tr ? " <i style='color:var(--s7)'>(training only)</i>" : ""); };
+  g.addEventListener("click", pick);
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  nodes[id] = [g, tr];
+});
+txt(svg, 10, 348, "AROUND THE CORE LOOP", "lab", "start");
+
+const mode = document.getElementById("mode");
+["Training (sim)", "Deployment (real hand)"].forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s; if (i === 0) b.className = "on";
+  b.onclick = () => {
+    [...mode.children].forEach((x) => x.classList.toggle("on", x === b));
+    const dep = i === 1;
+    Object.values(nodes).forEach(([g, tr]) => g.classList.toggle("dim", dep && tr));
+    edges.forEach(([g, tr]) => g.classList.toggle("dim", dep && tr));
+    detail.innerHTML = dep
+      ? "<b class='h'>Deployment</b>Only sensors → encoder → RSSM → ψ → actor → hand remain. No decoders, no critic, no simulator state: the clean-depth reconstruction is never fed to the actor (Sec. 3.1); its benefit enters only through what h_t has learned. Real evaluation: 10 Hz on the Sharpa Wave hand with a RealSense L515 wrist camera."
+      : "<span class='hint'>Click a box. Dashed purple boxes and edges exist only during simulation training.</span>";
+  };
+  mode.appendChild(b);
+});
+</script>
+</body></html>

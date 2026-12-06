@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAX · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-7: #6a4ce2;
+  --neutral: #aca89f; --blue-a: #9cc6f5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-7: #9887ef;
+    --neutral: #6b6862; --blue-a: #1f5596;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; max-width: 700px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+select { font: inherit; font-size: 12px; padding: 2px 4px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dash { height: 0; width: 14px; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.tw { max-height: 170px; overflow: auto; max-width: 700px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbarPath(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function tableHTML(head, rows) {
+  var h = "<details><summary>Table view</summary><div class='tw'><table><tr>";
+  head.forEach(function (c) { h += "<th>" + c + "</th>"; });
+  h += "</tr>";
+  rows.forEach(function (r) { h += "<tr>"; r.forEach(function (c) { h += "<td>" + (c === null ? "–" : c) + "</td>"; }); h += "</tr>"; });
+  return h + "</table></div></details>";
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach(function (o) {
+    var b = document.createElement("button");
+    b.textContent = o; if (o === cur) b.className = "on";
+    b.onclick = function () { for (var i = 0; i < container.children.length; i++) container.children[i].classList.toggle("on", container.children[i] === b); tip.hidden = true; onPick(o); };
+    container.appendChild(b);
+  });
+}
+
+// ---------------- Data (all from the paper) ----------------
+// DexJoCo Table 5, RAX rows by budget 2,4,8,16,32
+var DEX_B = [2, 4, 8, 16, 32];
+var DEX = {
+  "Average (11 tasks)": [31.9, 44.8, 86.9, 91.3, 96.7],
+  Hammer: [98.7, 98.7, 94.0, 98.0, 100.0], Mouse: [100.0, 97.3, 100.0, 100.0, 100.0],
+  Bucket: [0.0, 93.3, 100.0, 96.7, 100.0], Tongs: [36.7, 2.7, 100.0, 99.3, 100.0],
+  Glasses: [0.7, 0.0, 100.0, 55.3, 93.3], Water: [0.0, 0.0, 91.3, 98.7, 99.3],
+  iPad: [100.0, 100.0, 100.0, 100.0, 100.0], Hanoi: [0.0, 100.0, 100.0, 98.7, 100.0],
+  Assembly: [14.7, 0.7, 0.0, 96.0, 72.0], Microwave: [0.0, 0.0, 84.0, 93.3, 99.3],
+  Photo: [0.0, 0.0, 86.7, 68.7, 100.0]
+};
+var DEX_REF = { "Average (11 tasks)": ["ME-Dex (best published avg)", 65.3] };
+// HumanoidArena Table 4, budgets 2..128
+var HA_B = [2, 4, 8, 16, 32, 64, 128];
+var HA = {
+  "Average (7 tasks)": [52.1, 62.4, 65.5, 71.2, 80.7, null, null],
+  Football: [40.0, 51.7, 76.7, 96.7, 98.3, null, null], DoubleDesk: [0.0, 1.7, 5.0, 28.3, 25.0, 25.0, 56.7],
+  "P&PBox": [0.0, 16.7, 23.3, 20.0, 51.7, 46.7, 83.3], OpenDoor: [98.3, 93.3, 93.3, 93.3, 100.0, null, null],
+  SitSofa: [96.7, 98.3, 100.0, 96.7, 96.7, null, null], Boxing: [58.3, 95.0, 80.0, 80.0, 100.0, null, null],
+  VisNavi: [71.7, 80.0, 80.0, 83.3, 93.3, null, null]
+};
+var HA_REF = { "Average (7 tasks)": ["WB-WAM (100 demos/task)", 81.9], Football: ["WB-WAM", 70.0], DoubleDesk: ["WB-WAM", 65.0], "P&PBox": ["WB-WAM", 86.7], OpenDoor: ["WB-WAM", 98.3], SitSofa: ["WB-WAM", 95.0], Boxing: ["WB-WAM", 81.7], VisNavi: ["WB-WAM", 76.7] };
+// RoboDojo Table 2, budgets 4..64
+var RD_B = [4, 8, 16, 32, 64];
+var RD = {
+  "Make toast random": [null, null, 2.5, 31.7, 47.2], "Hang mugs random": [null, null, 36.9, 33.3, 39.2],
+  "Sweep blocks random": [null, null, 53.3, 68.3, 71.7], "Plug in charger": [26.0, 94.0, null, null, null],
+  "Swap blocks": [34.0, 74.0, 100.0, null, null], "Make kong": [0.0, 0.0, 64.0, 96.0, null],
+  "Pour by language": [94.4, 100.0, null, null, null]
+};
+var RD_REF = { "Make toast random": ["VPP2", 38.0], "Hang mugs random": ["Rex-M1 Preview", 20.2], "Sweep blocks random": ["Rex-M1 Preview", 8.0], "Plug in charger": ["PhysicalRSI", 30.7], "Swap blocks": ["Simate-beta", 38.7], "Make kong": ["PhysicalRSI", 82.0], "Pour by language": ["PhysicalRSI", 10.1] };
+var RD_NOTE = { "Make kong": "No program submitted within 8 episodes (scored 0)." };
+var FIG1_B = [4, 8, 16, 32, 128], FIG1 = [25, 36, 62, 67, 79];
+
+// ---------------- Tab 1: scaling ----------------
+function lineChart(host, xs, series, ref, yLabel) {
+  var W = 680, H = 260, L = 44, R = 150, T = 12, B = 34;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var lx = function (v) { return L + (Math.log2(v) - Math.log2(xs[0])) / (Math.log2(xs[xs.length - 1]) - Math.log2(xs[0])) * (W - L - R); };
+  var ly = function (v) { return T + (100 - v) / 100 * (H - T - B); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (v) { el("line", { x1: L, x2: W - R, y1: ly(v), y2: ly(v) }, g); txt(svg, L - 6, ly(v) + 4, v, { "text-anchor": "end" }); });
+  xs.forEach(function (v) { txt(svg, lx(v), H - B + 15, v, { "text-anchor": "middle" }); });
+  txt(svg, (L + W - R) / 2, H - 3, "Exploration budget (episodes, log scale)", { "text-anchor": "middle" });
+  txt(svg, 10, T + (H - T - B) / 2, yLabel, { transform: "rotate(-90 10 " + (T + (H - T - B) / 2) + ")", "text-anchor": "middle" });
+  if (ref) {
+    el("line", { x1: L, x2: W - R, y1: ly(ref[1]), y2: ly(ref[1]), stroke: "var(--series-2)", "stroke-dasharray": "5 4", "stroke-width": 1.5 }, svg);
+    txt(svg, W - R + 6, ly(ref[1]) + 4, ref[0] + " " + ref[1], { style: "fill:var(--series-2)" });
+  }
+  series.forEach(function (s) {
+    var pts = []; s.v.forEach(function (v, i) { if (v !== null) pts.push([xs[i], v]); });
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + lx(p[0]) + "," + ly(p[1]); }).join("");
+    el("path", { d: d, fill: "none", stroke: s.c, "stroke-width": s.w || 2 }, svg);
+    pts.forEach(function (p) {
+      el("circle", { cx: lx(p[0]), cy: ly(p[1]), r: 3.5, fill: s.c }, svg);
+      if (s.lab) txt(svg, lx(p[0]), ly(p[1]) - 8, p[1], { "class": "val", "text-anchor": "middle" });
+      var h = el("circle", { cx: lx(p[0]), cy: ly(p[1]), r: 10, "class": "hit" }, svg);
+      hover(h, "<b>" + s.name + "</b>Budget " + p[0] + ": " + p[1] + "%");
+    });
+    var last = pts[pts.length - 1];
+    if (last && s.end) txt(svg, lx(last[0]) + 8, ly(last[1]) + 4, s.name, { style: "fill:" + s.c + ";font-weight:600" });
+  });
+}
+function tabScaling(panel) {
+  panel.innerHTML = "<h2>Performance vs exploration budget</h2><p class='sub'>More exploration episodes generally help, but single tasks are non-monotone (one session per cell), so per-task curves are noisy.</p><div class='row'><div class='seg' id='bm'></div><select id='task'></select></div><div id='lg' class='legend'></div><div id='ch'></div><div id='tb'></div><p class='src' id='src'></p>";
+  var cur = "Fig. 1 mean";
+  var data = { "Fig. 1 mean": null, DexJoCo: [DEX_B, DEX, DEX_REF, "Paper Table 5 (DexJoCo rand-obj, 150 eval episodes per task)"], HumanoidArena: [HA_B, HA, HA_REF, "Paper Table 4 (60 official test episodes per task); 64/128 only run on DoubleDesk and P&PBox"], RoboDojo: [RD_B, RD, RD_REF, "Paper Table 2 (30–50 unseen layouts per task); reference = best baseline on that task"] };
+  var sel = document.getElementById("task");
+  function draw() {
+    var ch = document.getElementById("ch"); ch.innerHTML = "";
+    var lg = document.getElementById("lg"), tb = document.getElementById("tb"), src = document.getElementById("src");
+    if (cur === "Fig. 1 mean") {
+      sel.hidden = true;
+      lg.innerHTML = "<span><i style='background:var(--series-1)'></i>RAX, mean over 5 benchmarks</span><span><i class='dash' style='color:var(--series-2)'></i>Mean of strongest prior models (41.2)</span>";
+      lineChart(ch, FIG1_B, [{ name: "RAX", v: FIG1, c: "var(--series-1)", lab: true, end: true, w: 2.5 }], ["Prior SOTA", 41.2], "Mean score (%)");
+      tb.innerHTML = tableHTML(["Budget"].concat(FIG1_B), [["RAX mean (%)"].concat(FIG1)]);
+      src.textContent = "Paper Fig. 1 / Appendix F: equal-weight mean of RoboDojo, BEHAVIOR-1K, HumanoidArena, DexJoCo (bimanual only) and LIBERO-Pro; a task without a run at a budget uses its result at the largest smaller budget. Values as printed (rounded).";
+      return;
+    }
+    var d = data[cur]; sel.hidden = false;
+    var task = sel.value;
+    var avgKey = Object.keys(d[1])[0].indexOf("Average") === 0 ? Object.keys(d[1])[0] : null;
+    var series = [{ name: task, v: d[1][task], c: "var(--series-1)", lab: true, end: false, w: 2.5 }];
+    if (avgKey && task !== avgKey) series.unshift({ name: "avg", v: d[1][avgKey], c: "var(--neutral)", lab: false, end: false, w: 1.5 });
+    var ref = d[2][task] || null;
+    lg.innerHTML = "<span><i style='background:var(--series-1)'></i>RAX: " + task + "</span>" + (avgKey && task !== avgKey ? "<span><i style='background:var(--neutral)'></i>RAX: " + avgKey + "</span>" : "") + (ref ? "<span><i class='dash' style='color:var(--series-2)'></i>" + ref[0] + " (" + ref[1] + ")</span>" : "") + (RD_NOTE[task] && cur === "RoboDojo" ? "<span>" + RD_NOTE[task] + "</span>" : "");
+    lineChart(ch, d[0], series, ref, "Success / score (%)");
+    var rows = Object.keys(d[1]).map(function (k) { return [k].concat(d[1][k]); });
+    tb.innerHTML = tableHTML(["Task \\ budget"].concat(d[0]), rows);
+    src.textContent = d[3] + ".";
+  }
+  seg(document.getElementById("bm"), Object.keys(data), cur, function (o) {
+    cur = o;
+    if (data[o]) { sel.innerHTML = ""; Object.keys(data[o][1]).forEach(function (k) { var op = document.createElement("option"); op.textContent = k; sel.appendChild(op); }); }
+    draw();
+  });
+  sel.onchange = draw;
+  draw();
+}
+
+// ---------------- Tab 2: vs prior ----------------
+var CMP = {
+  "Fig. 1 (vs learned policies)": [
+    ["RoboDojo", "VPP2", 24.9, 78.3], ["BEHAVIOR-1K", "Robot Learning Collective", 8.2, 46.5],
+    ["HumanoidArena", "WB-WAM", 81.9, 89.8], ["DexJoCo (bimanual 5)", "ME-Dex", 48.8, 94.3], ["LIBERO-Pro", "VPP2", 42.3, 84.4]],
+  "Strongest prior of any kind": [
+    ["RoboDojo", "VPP2", 24.9, 78.3], ["BEHAVIOR-1K", "Robot Learning Collective", 8.2, 46.5],
+    ["HumanoidArena", "WB-WAM", 81.9, 89.8], ["DexJoCo (all 11)", "ME-Dex", 65.3, 96.7], ["LIBERO-Pro", "ASPIRE (coding agent)", 63.2, 84.4]]
+};
+function tabPrior(panel) {
+  panel.innerHTML = "<h2>RAX vs the strongest prior result, per benchmark</h2><p class='sub'>The headline +37.4 averages the Fig. 1 margins, which compare against learned policies and use only DexJoCo's bimanual tasks; against the strongest prior of any kind the margins shrink on DexJoCo and LIBERO-Pro.</p><div class='row'><div class='seg' id='cm'></div></div><div class='legend'><span><i style='background:var(--neutral)'></i>Strongest prior</span><span><i style='background:var(--series-1)'></i>RAX (largest budget per task)</span></div><div id='ch'></div><div id='tb'></div><p class='src'>Paper Appendix F and Tables 2–6. RoboDojo/HumanoidArena/DexJoCo/LIBERO-Pro: fully automated program; BEHAVIOR-1K: agent-in-the-loop on 5 of 6 tasks, 10 test instances.</p>";
+  var cur = Object.keys(CMP)[0];
+  function draw() {
+    var ch = document.getElementById("ch"); ch.innerHTML = "";
+    var rows = CMP[cur];
+    var W = 680, H = 250, L = 36, R = 10, T = 16, B = 40;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, ch);
+    var ly = function (v) { return T + (100 - v) / 100 * (H - T - B); };
+    var g = el("g", { "class": "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (v) { el("line", { x1: L, x2: W - R, y1: ly(v), y2: ly(v) }, g); txt(svg, L - 6, ly(v) + 4, v, { "text-anchor": "end" }); });
+    var gw = (W - L - R) / rows.length, bw = 22;
+    rows.forEach(function (r, i) {
+      var cx = L + gw * (i + 0.5);
+      [[r[2], "var(--neutral)", r[1]], [r[3], "var(--series-1)", "RAX"]].forEach(function (b, j) {
+        var x = cx + (j ? 3 : -bw - 3);
+        el("path", { d: barPath(x, ly(b[0]), bw, ly(0) - ly(b[0])), fill: b[1] }, svg);
+        txt(svg, x + bw / 2, ly(b[0]) - 4, b[0], { "class": "val", "text-anchor": "middle" });
+        var h = el("rect", { x: x, y: T, width: bw, height: ly(0) - T, "class": "hit" }, svg);
+        hover(h, "<b>" + r[0] + "</b>" + b[2] + ": " + b[0] + "%<br>Margin: +" + (r[3] - r[2]).toFixed(1));
+      });
+      txt(svg, cx, H - B + 15, r[0], { "text-anchor": "middle" });
+      txt(svg, cx, H - B + 29, "+" + (r[3] - r[2]).toFixed(1), { "text-anchor": "middle", style: "fill:var(--series-1);font-weight:600" });
+    });
+    var mean = rows.reduce(function (a, r) { return a + (r[3] - r[2]); }, 0) / rows.length;
+    txt(svg, W - R, T - 4, "mean margin +" + mean.toFixed(1), { "text-anchor": "end", style: "font-weight:600" });
+    document.getElementById("tb").innerHTML = tableHTML(["Benchmark", "Strongest prior", "Prior (%)", "RAX (%)", "Margin"], rows.map(function (r) { return [r[0], r[1], r[2], r[3], "+" + (r[3] - r[2]).toFixed(1)]; }));
+  }
+  seg(document.getElementById("cm"), Object.keys(CMP), cur, function (o) { cur = o; draw(); });
+  draw();
+}
+
+// ---------------- Tab 3: LIBERO-Pro ----------------
+var SUITES = ["Spatial", "Object", "Goal", "Long", "Avg"];
+var LP = [
+  ["π0.5", [20.0, 17.0, 38.0, 8.0, 20.8], "var(--neutral)"],
+  ["VPP2", [54.0, 58.0, 37.0, 20.0, 42.3], "var(--series-2)"],
+  ["ASPIRE†", [51.0, 98.0, 81.0, 22.6, 63.2], "var(--series-7)"],
+  ["RAX, no adaptation", [79.2, 100.0, 73.4, 51.2, 76.0], "var(--blue-a)"],
+  ["RAX, ≤5 adaptation eps", [79.2, 100.0, 87.0, 71.4, 84.4], "var(--series-1)"]
+];
+function tabLP(panel) {
+  var lg = LP.map(function (m) { return "<span><i style='background:" + m[2] + "'></i>" + m[0] + "</span>"; }).join("");
+  panel.innerHTML = "<h2>LIBERO-Pro position perturbation</h2><p class='sub'>On unperturbed LIBERO everyone is ~95–99% (RAX 98.5, VPP2 98.8). When objects swap regions, demo-trained policies collapse while RAX's programs, which re-perceive every object, keep most of their success.</p><div class='legend'>" + lg + "</div><div id='ch'></div><div id='tb'></div><p class='src'>Paper Table 6 (50 perturbed states per task). †ASPIRE is developed on the perturbed setting itself (up to 75 rollouts + evolutionary search per task); its Long number is zero-shot from a LIBERO-90 skill library. OpenVLA, π0 and X-VLA score ≤ 2% and are omitted.</p>";
+  var ch = document.getElementById("ch");
+  var W = 680, H = 240, L = 36, R = 10, T = 12, B = 24;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, ch);
+  var ly = function (v) { return T + (100 - v) / 100 * (H - T - B); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (v) { el("line", { x1: L, x2: W - R, y1: ly(v), y2: ly(v) }, g); txt(svg, L - 6, ly(v) + 4, v, { "text-anchor": "end" }); });
+  var gw = (W - L - R) / SUITES.length, bw = 17;
+  SUITES.forEach(function (s, i) {
+    var x0 = L + gw * (i + 0.5) - (LP.length * (bw + 3)) / 2;
+    LP.forEach(function (m, j) {
+      var v = m[1][i], x = x0 + j * (bw + 3);
+      el("path", { d: barPath(x, ly(v), bw, Math.max(ly(0) - ly(v), 0.5)), fill: m[2] }, svg);
+      if (j === LP.length - 1) txt(svg, x + bw / 2, ly(v) - 4, v, { "class": "val", "text-anchor": "middle" });
+      var h = el("rect", { x: x, y: T, width: bw, height: ly(0) - T, "class": "hit" }, svg);
+      hover(h, "<b>" + m[0] + "</b>" + s + ": " + v + "%");
+    });
+    txt(svg, L + gw * (i + 0.5), H - 6, s, { "text-anchor": "middle", style: i === 4 ? "font-weight:600" : "" });
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Method"].concat(SUITES), LP.map(function (m) { return [m[0]].concat(m[1]); }));
+}
+
+// ---------------- Tab 4: agent -> code ----------------
+// [label, agent value, program value]
+var AC = {
+  "Inference time": { unit: "s", log: true, rows: [
+    ["Air fryer (real Franka)", 72.3 * 60, 18], ["Bandu tower (real Franka)", 17.2 * 60, 10],
+    ["Loading the car (BEHAVIOR, first vs last success)", 123 * 60, 4 * 60], ["Make toast random (RoboDojo)", 17 * 60, 6]],
+    note: "Paper Table 9 and Section 5.3.3. Wall-clock time outside robot/simulator calls; the agent's first success includes its exploration." },
+  "Robot time": { unit: "min", log: false, rows: [["Air fryer (real Franka)", 2.9, 2.5], ["Bandu tower (real Franka)", 9.3, 10.9]],
+    note: "Paper Table 9. Time spent executing arm, gripper and perception calls. Bandu: the agent placed 6 pieces, the program 7." },
+  "Output tokens": { unit: "k", log: true, rows: [["Air fryer (real Franka)", 262.4, 2.0], ["Bandu tower (real Franka)", 88.4, 2.2], ["Loading the car (BEHAVIOR, first vs last success)", 254, 4]],
+    note: "Paper Table 9 and Section 5.3.3. Program-side tokens come from background monitoring." }
+};
+function fmt(v, u) { if (u === "s") return v >= 60 ? (v / 60).toFixed(v >= 600 ? 0 : 1) + " min" : v + " s"; return v + (u === "k" ? "k" : " " + u); }
+function tabAC(panel) {
+  panel.innerHTML = "<h2>From agent to code: cost of one success</h2><p class='sub'>Compiling to a program removes LLM deliberation (the \"241×\" headline), but physical robot time stays the same: the speed-up is in thinking, not in moving.</p><div class='row'><div class='seg' id='mt'></div></div><div class='legend'><span><i style='background:var(--neutral)'></i>Agent acting (first success)</span><span><i style='background:var(--series-1)'></i>Compiled program</span></div><div id='ch'></div><div id='tb'></div><p class='src' id='src'></p>";
+  var cur = "Inference time";
+  function draw() {
+    var m = AC[cur], ch = document.getElementById("ch"); ch.innerHTML = "";
+    var W = 680, L = 230, R = 70, rowH = 40, T = 8;
+    var H = T + m.rows.length * rowH + 22;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, ch);
+    var maxV = 0, minV = 1e9; m.rows.forEach(function (r) { maxV = Math.max(maxV, r[1], r[2]); minV = Math.min(minV, r[1], r[2]); });
+    var lo = m.log ? Math.pow(10, Math.floor(Math.log10(minV))) : 0, hi = m.log ? Math.pow(10, Math.ceil(Math.log10(maxV))) : Math.ceil(maxV / 2) * 2;
+    var sx = function (v) { return m.log ? L + (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - R) : L + v / hi * (W - L - R); };
+    var g = el("g", { "class": "grid" }, svg);
+    var ticks = []; if (m.log) { for (var t = lo; t <= hi; t *= 10) ticks.push(t); } else { for (var t2 = 0; t2 <= hi; t2 += hi / 4) ticks.push(t2); }
+    ticks.forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: T, y2: H - 18 }, g); txt(svg, sx(t), H - 5, fmt(Math.round(t * 10) / 10, m.unit), { "text-anchor": "middle" }); });
+    m.rows.forEach(function (r, i) {
+      var y = T + i * rowH;
+      txt(svg, L - 8, y + 18, r[0], { "text-anchor": "end" });
+      [[r[1], "var(--neutral)", "Agent"], [r[2], "var(--series-1)", "Program"]].forEach(function (b, j) {
+        var yy = y + 4 + j * 15, x0 = m.log ? sx(lo) : L;
+        el("path", { d: hbarPath(x0, yy, Math.max(sx(b[0]) - x0, 1), 12), fill: b[1] }, svg);
+        txt(svg, sx(b[0]) + 5, yy + 10, fmt(b[0], m.unit), { "class": "val" });
+        var h = el("rect", { x: L, y: yy, width: W - L - R, height: 13, "class": "hit" }, svg);
+        hover(h, "<b>" + r[0] + "</b>" + b[2] + ": " + fmt(b[0], m.unit) + (j ? "<br>ratio agent/program: " + (r[1] / r[2]).toFixed(1) + "×" : ""));
+      });
+    });
+    document.getElementById("tb").innerHTML = tableHTML(["Task", "Agent", "Program", "Ratio"], m.rows.map(function (r) { return [r[0], fmt(r[1], m.unit), fmt(r[2], m.unit), (r[1] / r[2]).toFixed(1) + "×"]; }));
+    document.getElementById("src").textContent = m.note + (m.log ? " Log scale." : "");
+  }
+  seg(document.getElementById("mt"), Object.keys(AC), cur, function (o) { cur = o; draw(); });
+  draw();
+}
+
+var TABS = [["Scaling with budget", tabScaling], ["vs strongest prior", tabPrior], ["LIBERO-Pro robustness", tabLP], ["Agent → code", tabAC]];
+var tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(function (t, i) {
+  var b = document.createElement("button"); b.textContent = t[0]; if (!i) b.className = "on";
+  b.onclick = function () { for (var k = 0; k < tabs.children.length; k++) tabs.children[k].classList.toggle("on", tabs.children[k] === b); tip.hidden = true; t[1](panel); };
+  tabs.appendChild(b);
+});
+TABS[0][1](panel);
+</script>
+</body></html>

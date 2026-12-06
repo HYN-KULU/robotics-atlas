@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAX · Exploration-to-program pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6;
+  --s3: #00b894; --s3-soft: #e0f6f0; --s7: #6a4ce2; --s7-soft: #eeeafc; --n: #8b877f; --n-soft: #f1efea;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518;
+    --s3: #00a888; --s3-soft: #15322b; --s7: #9887ef; --s7-soft: #2a2540; --n: #7f7c75; --n-soft: #2a2927;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 4px; }
+.row { display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; }
+.arrow { display: flex; align-items: center; color: var(--text-tertiary); font-size: 15px; }
+.box { --c: var(--s1); --soft: var(--s1-soft); flex: 1 1 110px; min-width: 100px; border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c); outline: none; }
+.box b { display: block; font-size: 12px; color: var(--c); }
+.box span { display: block; font-size: 11px; color: var(--text-secondary); line-height: 1.35; margin-top: 2px; }
+.box.mem { --c: var(--s7); --soft: var(--s7-soft); }
+.box.out { --c: var(--s3); --soft: var(--s3-soft); }
+.box.back { --c: var(--n); --soft: var(--n-soft); }
+.box.exc { --c: var(--s2); --soft: var(--s2-soft); }
+.boundary { border-top: 1.5px dashed var(--border); margin: 10px 0 2px; position: relative; }
+.boundary em { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--surface-1); padding: 0 8px; font-size: 10.5px; color: var(--text-tertiary); font-style: normal; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 132px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2>How a RAX session turns exploration into a program</h2>
+<p class="sub">A frozen coding agent explores through robot tools, compiles what worked into a program, rehearses it, and submits it. Click any box for details.</p>
+
+<div class="tag">Frontend: agent workspace (one session = one task, fixed episode budget)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="input"><b>Task input</b><span>Instruction + a few goal images, budget N</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="explore"><b>Interactive exploration</b><span>Agent drives the robot via tool calls</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="compile"><b>Compile to program</b><span>Perceive → plan → act → verify, in Python</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="rehearse"><b>Rehearsal</b><span>Program alone, fresh scene, costs 1 episode</span></div>
+  <div class="arrow">→</div>
+  <div class="box out" tabindex="0" data-k="eval"><b>Submit &amp; evaluate</b><span>Unseen scenes, no edits</span></div>
+</div>
+<div class="row" style="margin-top:6px">
+  <div class="box exc" tabindex="0" data-k="unsure"><b>raise Unsure() ↺</b><span>Program hits a state it was not built for → control returns to the agent, which patches the code</span></div>
+  <div class="box mem" tabindex="0" data-k="notes"><b>Notes (in-session)</b><span>PROGRESS.md, TIPS.md, hand-off note</span></div>
+  <div class="box mem" tabindex="0" data-k="skills"><b>Skill repository</b><span>Versioned, merged only with evidence of unattended success</span></div>
+</div>
+
+<div class="boundary"><em>tool interface (isolation boundary)</em></div>
+
+<div class="tag">Tools exposed to agent and program alike</div>
+<div class="row">
+  <div class="box back" tabindex="0" data-k="obs"><b>Observation</b><span>RGB-D, intrinsics, camera poses, pixel→3D</span></div>
+  <div class="box back" tabindex="0" data-k="ctrl"><b>Raw control + helpers</b><span>Joint/EEF targets, FK/IK, motion planning, robot-only preview</span></div>
+  <div class="box back" tabindex="0" data-k="vlm"><b>VLM call</b><span>Gemini 3.8 Flash, $10/session (sim)</span></div>
+  <div class="box back" tabindex="0" data-k="backend"><b>Backend</b><span>Drivers/simulator, low-level control, safeguards</span></div>
+</div>
+
+<div class="detail" id="detail"></div>
+<p class="src">Source: paper Figs. 2 and 4, Sections 3, 4 and Appendix B–C. Drawn by Claude.</p>
+</div>
+<script>
+var D = {
+  input: ["Task input",
+    "A natural-language instruction (in simulation, generated from the public task definition; on RoboDojo it is the public scoring rubric, on some tasks plus a summary of the official task code), at most a few completion images or keyframes (no actions, no states), and an exploration budget N counted in episodes. HumanoidArena is the exception: the agent may read 3 teleoperated demonstrations and cut motion segments (e.g. a gait cycle) from them. The workspace starts empty except for instructions and platform skill documents."],
+  explore: ["Interactive exploration",
+    "The agent (Claude Code with Claude Opus 5.5, or Codex with GPT-6 on 4 RoboDojo tasks and 1 BEHAVIOR task) controls the robot step by step through tools, inspecting images and structured state. Each episode is a new scene from the training distribution, in a fixed order the agent cannot choose. It may ask the benchmark evaluator whether the task is complete. With multiple environments it may spawn subagents that share the workspace and the budget. No weights are updated."],
+  compile: ["Compile to program",
+    "After a confirmed manual success the agent writes code that encodes the decision logic: agent-built 3D perception (back-projected depth, robust circle/plane fits, hue segmentation, sometimes VLM pointing), planning with IK and collision checks, and per-stage checks. Measurements from exploration become program constants (e.g. a grasp offset, a gait step length). Programs call exactly the tools the agent called, so interactively developed code runs unchanged."],
+  rehearse: ["Rehearsal",
+    "The agent freezes a bundle with an entry point; it runs alone in a fresh isolated container on a new exploration scene while the agent is paused, consuming one episode of the budget. The agent reads the logs and may revise and rehearse again. Only a bundle that completed a rehearsal without error can be submitted; submission ends exploration, so the budget is an upper bound (DexJoCo: 592 of 682 budgeted episodes used over 55 sessions)."],
+  eval: ["Submit & evaluate",
+    "Two forms. Fully automated program: the bundle runs on each unseen evaluation scene with no agent, no edits, no retries (RoboDojo, HumanoidArena, DexJoCo, LIBERO, BEHAVIOR boxing books). Agent-in-the-loop program: a fresh copy of the agent starts from the frozen workspace on each test scene and may run code, observe and act (5 of 6 BEHAVIOR-1K tasks). Scored by the benchmark's native evaluator."],
+  unsure: ["Exceptions hand control back",
+    "Programs check preconditions and raise an exception (raise Unsure()) when perception or planning falls outside what they were built for, e.g. a lid circle outside 4.5–8 cm on the air fryer. During exploration and real-robot deployment this returns control to the agent, which perceives, fixes the relevant module, and resumes. On the real Franka this is how the find-the-cube program safely stopped when the operator changed how the cube was hidden."],
+  notes: ["Notes",
+    "Within a session the agent keeps files for current strategy, confirmed results, failed approaches and useful parameters (e.g. 'chair grasp 4 cm deeper'), which survive context compression. Before exploration ends it writes a hand-off note for a later session on new layouts. In simulation benchmarks no memory carries over between sessions."],
+  skills: ["Skill repository",
+    "Across sessions (real robots), each skill stores code, the conditions under which it applies, and evidence of execution. Every session works on its own branch, and a contribution is merged only after its structure, entry point and evidence of unattended success are validated. On the RB-Y1, chair, cups, bucket and box skills from 5 earlier sessions were composed into a 6-stage tidy-up task."],
+  obs: ["Observation tools",
+    "RGB-D images with intrinsics and camera poses, back-projection of pixels to metric 3D points, kinematic chain from cameras to end-effectors. On real robots the backend records everything continuously; tools return compact results (structured state + final image) and full images are stored as episodic evidence retrieved on demand, which keeps the agent's context small."],
+  ctrl: ["Control tools",
+    "Raw control (joint targets, EEF deltas, whole-body references on the humanoid) plus model-based helpers where the platform offers them: FK/IK, collision-aware motion planning (cuRobo), and a robot-only preview that runs a motion on the robot model without the scene. Motion planning never accounts for task objects. The real Franka gets straight-line EEF moves, joint moves and force-controlled grasps, and no motion planner."],
+  vlm: ["VLM inside the program",
+    "The agent and its programs may call Gemini 3.8 Flash (budget $10 per session, shared by exploration and evaluation), mostly to name or point at objects while geometry comes from depth. The air-fryer program uses no VLM and no learned detector at all."],
+  backend: ["Backend (agent cannot touch)",
+    "Vendor drivers or simulator, low-level controllers (joint PD/impedance, OSC, the SONIC whole-body tracker on the G1), sensing, and safeguards: on real robots motion works only while armed by an operator, and every command is checked against workspace, joint limits, self-collision (and joint load on RB-Y1) and refused with the violated limit. A new robot joins RAX by implementing this backend plus interface documentation."]
+};
+var det = document.getElementById("detail");
+var boxes = document.querySelectorAll(".box");
+function select(k) {
+  for (var i = 0; i < boxes.length; i++) boxes[i].classList.toggle("on", boxes[i].getAttribute("data-k") === k);
+  det.innerHTML = "<b class='h'>" + D[k][0] + "</b>" + D[k][1];
+}
+for (var i = 0; i < boxes.length; i++) {
+  (function (b) {
+    b.addEventListener("click", function () { select(b.getAttribute("data-k")); });
+    b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(b.getAttribute("data-k")); } });
+  })(boxes[i]);
+}
+select("explore");
+</script>
+</body></html>

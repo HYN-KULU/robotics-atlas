@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WM-Craftnet · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --neutral: #aca89f; --blue-soft: #94c0f2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --neutral: #6b6862; --blue-soft: #2a5f9e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 7px; max-width: 700px; line-height: 1.4; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .sec { fill: var(--text-tertiary); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; line-height: 1.4; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 3px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function hbarPath(x0, x1, y, h, r) {
+  // bar from x0 to x1 (either direction), rounded at the far end
+  const w = Math.abs(x1 - x0); r = Math.min(r, w, h / 2);
+  if (x1 >= x0) return `M${x0},${y}H${x1 - r}Q${x1},${y} ${x1},${y + r}V${y + h - r}Q${x1},${y + h} ${x1 - r},${y + h}H${x0}Z`;
+  return `M${x0},${y}H${x1 + r}Q${x1},${y} ${x1},${y + r}V${y + h - r}Q${x1},${y + h} ${x1 + r},${y + h}H${x0}Z`;
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o, i) => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    if (i === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(i); };
+    container.appendChild(b);
+  });
+}
+const GCOL = { base: "var(--neutral)", var: "var(--blue-soft)", ours: "var(--series-1)", scratch: "var(--series-2)", np: "var(--neutral)", small: "var(--blue-soft)" };
+const GNAME = { base: "Baseline (reimplemented)", var: "WM-Craftnet variant / ablation", ours: "WM-Craftnet (full)", scratch: "WM-Craftnet from scratch", np: "No prior (from scratch)", small: "Smaller prior" };
+
+// ---------------- Data (all from the paper) ----------------
+// z-axis, nine objects. [name, group, section, Return, ±, EpLen, ±, RotR, ±, OffAxis, ±, AngVar, ±]
+const Z = [
+  ["Open-loop Replay", "base", "Baselines (Table 1)", 306.3, 48.3, 320.2, 35.0, 0.332, 0.080, 1.789, 0.295, 2.241, 0.679],
+  ["Blind RL Policy", "base", "Baselines (Table 1)", 304.1, 3.8, 295.8, 2.3, 0.944, 0.004, 1.539, 0.007, 1.810, 0.011],
+  ["Touch Dexterity [1]", "base", "Baselines (Table 1)", 386.9, 3.1, 362.5, 2.3, 1.018, 0.004, 1.601, 0.008, 1.764, 0.053],
+  ["RL Policy (depth, no tactile)", "base", "Baselines (Table 1)", 362.2, 4.7, 351.0, 3.6, 0.978, 0.004, 1.806, 0.009, 2.222, 0.065],
+  ["In-Hand Rotation [6]", "base", "Baselines (Table 1)", 236.1, 2.7, 272.5, 2.8, 0.882, 0.003, 1.986, 0.009, 2.487, 0.074],
+  ["WM-Craftnet from scratch", "scratch", "Baselines (Table 1)", 414.3, 15.7, 264.2, 8.8, 0.742, 0.012, 1.285, 0.010, 1.735, 0.052],
+  ["Full WSM (pretrained)", "ours", "Full method", 753.3, 3.6, 435.2, 1.9, 1.293, 0.004, 1.225, 0.006, 1.324, 0.027],
+  ["25% tactile dropout", "var", "Test-time tactile masking (Table 1)", 743.4, 4.2, 427.9, 3.2, 1.287, 0.004, 1.243, 0.006, 1.434, 0.032],
+  ["50% tactile dropout", "var", "Test-time tactile masking (Table 1)", 737.8, 4.4, 425.1, 3.6, 1.276, 0.004, 1.279, 0.006, 1.511, 0.061],
+  ["75% tactile dropout", "var", "Test-time tactile masking (Table 1)", 735.2, 4.1, 429.8, 2.7, 1.272, 0.004, 1.224, 0.006, 1.390, 0.031],
+  ["All-zero tactile", "var", "Test-time tactile masking (Table 1)", 724.9, 4.4, 428.8, 2.8, 1.252, 0.004, 1.224, 0.006, 1.388, 0.031],
+  ["WSM pretrained, prop-only", "var", "WSM modality heads (Table 1)", 684.5, 4.3, 424.0, 2.2, 1.191, 0.003, 1.310, 0.007, 1.234, 0.013],
+  ["WSM pretrained, prop+tac", "var", "WSM modality heads (Table 1)", 698.9, 4.3, 435.4, 1.9, 1.192, 0.002, 1.165, 0.006, 1.373, 0.024],
+  ["Noisy-depth supervision", "var", "Controlled variants (Table 2)", 708.0, 3.5, 431.1, 2.0, 1.265, 0.005, 1.299, 0.006, 1.456, 0.045],
+  ["No h(t−1) recurrent input", "var", "Controlled variants (Table 2)", 705.4, 4.3, 434.3, 2.3, 1.282, 0.005, 1.125, 0.006, 1.185, 0.008],
+  ["Encoder–decoder z(t) policy", "var", "Controlled variants (Table 2)", 667.6, 4.7, 417.4, 2.6, 1.254, 0.003, 1.323, 0.006, 1.343, 0.018],
+  ["LSTM (no predictive obj.)", "var", "Recurrent history only (Table 9)", 621.0, 4.3, 424.3, 2.7, 1.186, 0.004, 1.297, 0.006, 1.392, 0.028],
+  ["GRU (no predictive obj.)", "var", "Recurrent history only (Table 9)", 497.8, 4.5, 377.1, 2.5, 1.095, 0.003, 1.226, 0.007, 1.357, 0.013],
+  ["No auxiliary heads", "var", "Auxiliary heads (Table 10)", 688.1, 3.7, 433.7, 2.0, 1.239, 0.006, 1.229, 0.005, 1.778, 0.138],
+  ["Only value head", "var", "Auxiliary heads (Table 10)", 737.0, 4.9, 435.7, 2.2, 1.291, 0.003, 1.258, 0.007, 1.346, 0.045],
+  ["Only pose head", "var", "Auxiliary heads (Table 10)", 690.0, 5.8, 432.3, 2.5, 1.221, 0.007, 1.228, 0.008, 1.231, 0.011],
+  ["Only object-shape head", "var", "Auxiliary heads (Table 10)", 689.2, 4.2, 428.1, 2.2, 1.261, 0.002, 1.255, 0.006, 1.535, 0.032],
+];
+const ZM = [["Return", "↑", 1], ["EpLen", "↑", 1], ["RotR", "↑", 3], ["OffAxis", "↓", 3], ["AngVar", "↓", 3]];
+
+// y-axis (Table 4, 9 tool-like objects) and x-axis (Table 5, 4 objects). [name, group, Return, ±, EpLen, ±, RotR, ±, Fall, ±, ObjVel, ±]
+const AXES = {
+  "y-axis (Table 4)": [
+    ["Open-loop Replay", "base", -52.4, 5.2, 85.8, 10.0, 0.031, 0.063, 0.784, 0.082, 0.0366, 0.0042],
+    ["Blind RL Policy", "base", 177.8, 9.2, 192.4, 7.6, 0.545, 0.016, 0.164, 0.002, 0.0737, 0.0014],
+    ["Touch Dexterity [1]", "base", 105.3, 5.8, 172.0, 6.2, 0.297, 0.030, 0.208, 0.003, 0.0760, 0.0021],
+    ["RL Policy (depth, no tactile)", "base", 154.8, 6.9, 178.4, 5.4, 0.288, 0.033, 0.103, 0.002, 0.0909, 0.0015],
+    ["In-Hand Rotation [6]", "base", 142.8, 5.5, 162.5, 4.8, 0.377, 0.025, 0.063, 0.003, 0.0787, 0.0021],
+    ["WM-Craftnet", "ours", 272.7, 13.5, 215.0, 8.7, 1.025, 0.026, 0.049, 0.001, 0.0682, 0.0013],
+  ],
+  "x-axis (Table 5)": [
+    ["Open-loop Replay", "base", 18.0, 6.8, 129.4, 22.3, 0.411, 0.054, 0.164, 0.064, 0.0448, 0.0019],
+    ["Blind RL Policy", "base", 44.0, 0.8, 63.4, 1.0, 0.867, 0.002, 0.033, 0.001, 0.0311, 0.0001],
+    ["Touch Dexterity [1]", "base", 37.8, 0.2, 42.7, 0.2, 1.023, 0.002, 0.039, 0.002, 0.0334, 0.0001],
+    ["RL Policy (depth, no tactile)", "base", 38.2, 0.2, 43.7, 0.4, 1.079, 0.003, 0.033, 0.001, 0.0323, 0.0001],
+    ["In-Hand Rotation [6]", "base", 295.1, 3.3, 365.1, 3.1, 0.839, 0.001, 0.103, 0.003, 0.0433, 0.0001],
+    ["WM-Craftnet", "ours", 432.8, 2.1, 435.4, 1.8, 1.114, 0.001, 0.020, 0.001, 0.0460, 0.0001],
+  ],
+};
+const AM = [["Return", "↑", 1], ["EpLen", "↑", 1], ["RotR", "↑", 3], ["Fall", "↓", 3], ["ObjVel", "↓", 4]];
+
+// Table 6: held-out objects (4 per axis), sim recovery, real 20-object protocol
+// [name, group, RotR x, Ret x, RotR y, Ret y, RotR z, Ret z, Recovery %, ±, Time s, ±, Real SR /200]
+const T6 = [
+  ["Blind RL Policy", "base", 0.852, 134.7, 0.300, 135.7, 0.665, 277.1, 4.7, 3.7, 3.62, 2.25, 41],
+  ["Touch Dexterity [1]", "base", 0.923, 35.8, 0.174, 78.7, 0.605, 242.2, 6.2, 4.2, 3.33, 1.41, 33],
+  ["RL Policy (no tactile)", "base", 0.853, 33.8, 0.378, 168.9, 0.696, 301.7, 5.5, 4.0, 3.14, 0.79, 45],
+  ["In-Hand Rotation [6]", "base", 0.732, 246.0, 0.309, 193.0, 0.468, 156.1, 0.0, 0.0, null, null, 53],
+  ["WM-Craftnet", "ours", 1.002, 333.6, 0.715, 203.5, 0.842, 533.1, 14.1, 6.0, 2.56, 0.77, 175],
+];
+// Table 3: real z-axis, 10 trials per object. [name, group, Duck RR, SR, Cross RR, SR, Corner RR, SR, Unseen RR, SR]
+const T3 = [
+  ["Open-loop Replay", "base", 2.32, 6, 3.04, 6, 5.19, 7, 0.23, 0],
+  ["Touch Dexterity [1]", "base", 1.54, 4, 0.34, 2, 0.22, 0, 0.27, 0],
+  ["In-Hand Rotation [6]", "base", 1.83, 5, 0.45, 1, 0.36, 1, 0.39, 0],
+  ["IHR + WSM-denoised depth", "var", 2.76, 8, 1.21, 8, 2.43, 10, 0.80, 0],
+  ["WM-Craftnet", "ours", 16.179, 10, 8.01, 10, 8.48, 10, 4.32, 8],
+];
+const OBJ = ["Duck", "Cross block", "Corner block", "Double-notched (unseen)"];
+
+// ---------------- Generic horizontal bar chart ----------------
+// rows: {name, grp, v, ci, sec, extra}; opts: {dir, dec, unit, fixedMax}
+function hbars(box, rows, opts) {
+  box.innerHTML = "";
+  const W = 700, rh = 17, m = { l: 210, r: 70, t: 18, b: 4 };
+  let n = 0, lastSec = null;
+  rows.forEach((r) => { if (r.sec && r.sec !== lastSec) { n += 1.15; lastSec = r.sec; } n += 1; });
+  const H = m.t + n * rh + m.b;
+  const vals = rows.map((r) => r.v).filter((v) => v !== null);
+  const lo = Math.min(0, ...vals), hi = opts.fixedMax || Math.max(...vals.map((v, i) => v)) * 1.08;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria || "bar chart" }, box);
+  const x = (v) => m.l + ((v - lo) / (hi - lo)) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  const step = niceStep(hi - lo);
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+    el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, g);
+    txt(svg, x(v), 10, fmtTick(v, step), { "text-anchor": "middle" });
+  }
+  let y = m.t; lastSec = null;
+  const best = opts.dir === "↓" ? Math.min(...vals) : Math.max(...vals);
+  rows.forEach((r) => {
+    if (r.sec && r.sec !== lastSec) { txt(svg, 4, y + rh * 0.95, r.sec, { class: "sec" }); y += rh * 1.15; lastSec = r.sec; }
+    const cy = y + rh / 2;
+    const strong = r.grp === "ours";
+    txt(svg, m.l - 8, cy + 4, r.name, { "text-anchor": "end", style: `fill:var(--text-primary);${strong ? "font-weight:600" : ""}` });
+    if (r.v === null) {
+      txt(svg, x(0) + 5, cy + 4, "N/A", { class: "val" });
+    } else {
+      if (r.v !== 0) el("path", { d: hbarPath(x(0), x(r.v), cy - 5, 10, 4), fill: GCOL[r.grp] }, svg);
+      else el("line", { x1: x(0), x2: x(0), y1: cy - 5, y2: cy + 5, stroke: GCOL[r.grp], "stroke-width": 2 }, svg);
+      if (r.ci) {
+        el("line", { x1: x(r.v - r.ci), x2: x(r.v + r.ci), y1: cy, y2: cy, stroke: "var(--text-secondary)", "stroke-width": 1 }, svg);
+      }
+      const lab = r.label || r.v.toFixed(opts.dec) + (opts.unit || "");
+      const tx = r.v >= 0 ? Math.max(x(r.v), r.ci ? x(r.v + r.ci) : 0) + 5 : x(0) + 5;
+      txt(svg, tx, cy + 4, lab + (r.v === best ? " ★" : ""), { class: "val" });
+    }
+    const h = el("rect", { x: 0, y: y, width: W, height: rh, class: "hit" }, svg);
+    hover(h, `<b>${r.name}</b>${GNAME[r.grp]}${r.sec ? " · " + r.sec : ""}<br>${r.tipv || ""}${r.extra ? "<br>" + r.extra : ""}`);
+    y += rh;
+  });
+  el("line", { x1: x(0), x2: x(0), y1: m.t - 4, y2: H - m.b, class: "base" }, svg);
+}
+function niceStep(span) {
+  const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+function fmtTick(v, step) { const d = step >= 1 ? 0 : Math.ceil(-Math.log10(step)); return (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d); }
+function tableHTML(head, rows) {
+  return `<details><summary>Table view</summary><div style="overflow-x:auto"><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></div></details>`;
+}
+const legend = (gs) => `<div class="legend">${gs.map((g) => `<span><i style="background:${GCOL[g]}"></i>${GNAME[g]}</span>`).join("")}<span>★ best on this metric · whisker = 95% CI where reported</span></div>`;
+const pm = (v, c, d) => `${v.toFixed(d)} ± ${c.toFixed(d)}`;
+
+// ---------------- Tabs ----------------
+let zMetric = 0, axKey = 0, axMetric = 2, realView = 0, t6View = 0;
+const TABS = [
+  {
+    name: "z-axis sim & ablations",
+    render(p) {
+      p.innerHTML = `<h2>z-axis rotation, nine objects: every variant the paper reports</h2>
+      <p class="sub">The full pretrained WSM tops Return and RotR, but almost every WSM variant sits near 670–750, while the same architecture trained <b>from scratch</b> scores 414 with the lowest RotR of any learned policy. Pretraining explains more of the gap than any single component.</p>
+      <div class="row"><span class="lbl">Metric</span><span class="seg" id="s"></span></div>${legend(["base", "scratch", "ours", "var"])}
+      <div id="c"></div>
+      <p class="note">128 simulation episodes per row; CIs are over episodes, not training seeds. The paper does not say whether the Table 2/9/10 variants were also WSM-pretrained on the nine-object data before PPO (Full WSM is). OffAxis/AngVar: lower is better. Tactile masking is applied at test time only.</p>
+      <p class="src">Source: Paper Tables 1, 2, 9, 10</p>` +
+        tableHTML(["Method", "Section", "Return", "EpLen", "RotR", "OffAxis", "AngVar"], Z.map((r) => [r[0], r[2], pm(r[3], r[4], 1), pm(r[5], r[6], 1), pm(r[7], r[8], 3), pm(r[9], r[10], 3), pm(r[11], r[12], 3)]));
+      const draw = () => {
+        const [nm, dir, dec] = ZM[zMetric], k = 3 + 2 * zMetric;
+        hbars(p.querySelector("#c"), Z.map((r) => ({ name: r[0], grp: r[1], sec: r[2], v: r[k], ci: r[k + 1],
+          tipv: `${nm} ${dir}: <b style="display:inline">${pm(r[k], r[k + 1], dec)}</b>`,
+          extra: `Return ${r[3]} · RotR ${r[7]} · OffAxis ${r[9]} · AngVar ${r[11]}` })), { dir, dec, aria: "z-axis " + nm });
+      };
+      seg(p.querySelector("#s"), ZM.map((m) => m[0] + " " + m[1]), zMetric, (i) => { zMetric = i; draw(); });
+      draw();
+    },
+  },
+  {
+    name: "x / y axes",
+    render(p) {
+      p.innerHTML = `<h2>Harder rotation axes: one WM-Craftnet policy (and WSM) per axis</h2>
+      <p class="sub">On y-axis, WM-Craftnet nearly doubles the best baseline RotR (0.545 → 1.025). On x-axis, blind/touch/depth baselines have competitive RotR but episodes end after ~43–63 steps, so RotR alone flatters them; look at EpLen and Fall.</p>
+      <div class="row"><span class="lbl">Axis</span><span class="seg" id="a"></span><span class="lbl">Metric</span><span class="seg" id="s"></span></div>${legend(["base", "ours"])}
+      <div id="c"></div>
+      <p class="note">y-axis: nine tool-like objects. x-axis: four objects. Fall and ObjVel: lower is better (open-loop replay has the lowest y-axis ObjVel because it barely moves the object).</p>
+      <p class="src">Source: Paper Tables 4 and 5</p><div id="t"></div>`;
+      const keys = Object.keys(AXES);
+      const draw = () => {
+        const rows = AXES[keys[axKey]], [nm, dir, dec] = AM[axMetric], k = 2 + 2 * axMetric;
+        hbars(p.querySelector("#c"), rows.map((r) => ({ name: r[0], grp: r[1], v: r[k], ci: r[k + 1],
+          tipv: `${nm} ${dir}: <b style="display:inline">${pm(r[k], r[k + 1], dec)}</b>`,
+          extra: `Return ${r[2]} · EpLen ${r[4]} · RotR ${r[6]} · Fall ${r[8]}` })), { dir, dec, aria: keys[axKey] + " " + nm });
+        p.querySelector("#t").innerHTML = tableHTML(["Method", "Return", "EpLen", "RotR", "Fall", "ObjVel"], rows.map((r) => [r[0], pm(r[2], r[3], 1), pm(r[4], r[5], 1), pm(r[6], r[7], 3), pm(r[8], r[9], 3), pm(r[10], r[11], 4)]));
+      };
+      seg(p.querySelector("#a"), keys, axKey, (i) => { axKey = i; draw(); });
+      seg(p.querySelector("#s"), AM.map((m) => m[0] + " " + m[1]), axMetric, (i) => { axMetric = i; draw(); });
+      draw();
+    },
+  },
+  {
+    name: "Held-out & recovery (sim)",
+    render(p) {
+      const views = ["RotR held-out x", "RotR held-out y", "RotR held-out z", "Return held-out z", "Recovery success", "Recovery time"];
+      p.innerHTML = `<h2>Stress tests in simulation: unseen objects and perturbation recovery</h2>
+      <p class="sub">WM-Craftnet has the highest held-out RotR on every axis. Recovery from severe perturbations is still rare: 14.1% vs 6.2% for the best baseline, with overlapping 95% intervals.</p>
+      <div class="row"><span class="lbl">View</span><span class="seg" id="s"></span></div>${legend(["base", "ours"])}
+      <div id="c"></div>
+      <p class="note">Held-out sets have four unseen objects per axis (x: small corner block, narrow block, large step block, small Lego; y: double-notched block, large flashlight, narrow block, V-cut block; z: lidded jar, tilted tumbler, handled pot, pedal bin). Recovery time is the mean among recovered trials (lower is better); In-Hand Rotation never recovered.</p>
+      <p class="src">Source: Paper Table 6</p>` +
+        tableHTML(["Method", "RotR, Ret (x)", "RotR, Ret (y)", "RotR, Ret (z)", "Sim recovery", "Sim time (s)", "Real SR"], T6.map((r) => [r[0], `${r[2].toFixed(3)}, ${r[3]}`, `${r[4].toFixed(3)}, ${r[5]}`, `${r[6].toFixed(3)}, ${r[7]}`, `${r[8].toFixed(1)}% ± ${r[9].toFixed(1)}%`, r[10] === null ? "N/A" : pm(r[10], r[11], 2), `${r[12]}/200`]));
+      const draw = () => {
+        const V = [
+          { k: 2, dec: 3, dir: "↑" }, { k: 4, dec: 3, dir: "↑" }, { k: 6, dec: 3, dir: "↑" }, { k: 7, dec: 1, dir: "↑" },
+          { k: 8, ci: 9, dec: 1, dir: "↑", unit: "%" }, { k: 10, ci: 11, dec: 2, dir: "↓", unit: " s" },
+        ][t6View];
+        hbars(p.querySelector("#c"), T6.map((r) => ({ name: r[0], grp: r[1], v: r[V.k], ci: V.ci ? r[V.ci] : 0,
+          tipv: `${views[t6View]}: <b style="display:inline">${r[V.k] === null ? "N/A" : r[V.k].toFixed(V.dec) + (V.unit || "") + (V.ci && r[V.ci] !== null ? " ± " + r[V.ci].toFixed(V.dec) + (V.unit || "") : "")}</b>`,
+          extra: `Held-out RotR x/y/z: ${r[2]} / ${r[4]} / ${r[6]}` })), { dir: V.dir, dec: V.dec, unit: V.unit, aria: views[t6View] });
+      };
+      seg(p.querySelector("#s"), views, t6View, (i) => { t6View = i; draw(); });
+      draw();
+    },
+  },
+  {
+    name: "Real robot",
+    render(p) {
+      const views = OBJ.map((o) => "SR: " + o).concat(OBJ.map((o) => "RR: " + o)).concat(["SR: 20 objects × 10 trials"]);
+      p.innerHTML = `<h2>Real Sharpa Wave hand, z-axis rotation</h2>
+      <p class="sub">WM-Craftnet succeeds on 10/10 trials for each seen object and 8/10 on the unseen block; on the separate 20-object protocol it gets 175/200 vs 33–53/200. Note the reimplemented baselines are often <i>worse than open-loop replay</i> on hardware.</p>
+      <div class="row"><span class="lbl">View</span><span class="seg" id="s"></span></div>${legend(["base", "var", "ours"])}
+      <div id="c"></div>
+      <p class="note">SR = success over 10 trials per object (success = more than a half-spin); RR = radians rotated in a 20-s episode, averaged over four annotators' video measurements. The 20-object protocol combines the nine training objects with eleven unseen ones; only the In-Hand Rotation, Touch Dexterity, Blind and depth-only RL baselines were run there.</p>
+      <p class="src">Source: Paper Table 3 (four objects) and Table 6 (Real Rot. SR)</p>` +
+        tableHTML(["Method"].concat(OBJ.map((o) => o + " RR / SR")), T3.map((r) => [r[0]].concat(OBJ.map((o, i) => `${r[2 + 2 * i]} / ${r[3 + 2 * i]}/10`))));
+      const draw = () => {
+        let rows;
+        if (realView < 4) {
+          const i = realView;
+          rows = T3.map((r) => ({ name: r[0], grp: r[1], v: r[3 + 2 * i], label: `${r[3 + 2 * i]}/10`, tipv: `${OBJ[i]}: SR <b style="display:inline">${r[3 + 2 * i]}/10</b>, RR ${r[2 + 2 * i]} rad`, extra: "" }));
+          hbars(p.querySelector("#c"), rows, { dir: "↑", dec: 0, fixedMax: 10, aria: "real SR " + OBJ[i] });
+        } else if (realView < 8) {
+          const i = realView - 4;
+          rows = T3.map((r) => ({ name: r[0], grp: r[1], v: r[2 + 2 * i], label: `${r[2 + 2 * i]} rad`, tipv: `${OBJ[i]}: RR <b style="display:inline">${r[2 + 2 * i]} rad / 20 s</b>, SR ${r[3 + 2 * i]}/10`, extra: "" }));
+          hbars(p.querySelector("#c"), rows, { dir: "↑", dec: 2, aria: "real RR " + OBJ[i] });
+        } else {
+          rows = T6.map((r) => ({ name: r[0], grp: r[1], v: r[12], label: `${r[12]}/200`, tipv: `Real rotation SR: <b style="display:inline">${r[12]}/200</b> (${(r[12] / 2).toFixed(1)}%)`, extra: "20 objects × 10 trials" }));
+          hbars(p.querySelector("#c"), rows, { dir: "↑", dec: 0, fixedMax: 200, aria: "real 200-trial SR" });
+        }
+      };
+      seg(p.querySelector("#s"), views, realView, (i) => { realView = i; draw(); });
+      draw();
+    },
+  },
+  {
+    name: "Prior transfer",
+    render(p) {
+      p.innerHTML = `<h2>Reusing the nine-object WSM as a prior</h2>
+      <p class="sub">Initialising a 49-object policy's world model from the nine-object WSM triples per-episode rotation (3.28 → 9.37 rad). In a five-block diagnostic, RotR grows with the size of the pretraining set.</p>
+      ${legend(["np", "small", "ours"])}
+      <div id="c1"></div><div id="c2" style="margin-top:8px"></div>
+      <p class="note">49-object result is after 3000 epochs of downstream training; the paper reports the training fall rate dropping from 6% to 0.3% from start to end (with prior). Five-block diagnostic: diagonal, narrow, double-notched, step and V-cut blocks. Only point values are reported (no curves are digitised here).</p>
+      <p class="src">Source: Paper Section 4.3 ("Reusable synesthetic prior"), Fig. 5</p>` +
+        tableHTML(["Setting", "Value"], [["49 objects, no prior: rad / episode", "3.28"], ["49 objects, 9-object WSM prior: rad / episode", "9.37 ± 0.13"], ["5-block RotR, from scratch", "1.10"], ["5-block RotR, 9-object prior", "1.34"], ["5-block RotR, 49-object prior", "1.46"]]);
+      hbars(p.querySelector("#c1"), [
+        { name: "No prior", grp: "np", v: 3.28, sec: "49 new objects: rotation per episode (rad)", label: "3.28 rad", tipv: "3.28 rad per episode", extra: "after 3000 epochs" },
+        { name: "9-object WSM prior", grp: "ours", v: 9.37, ci: 0.13, sec: "49 new objects: rotation per episode (rad)", label: "9.37 ± 0.13 rad", tipv: "9.37 ± 0.13 rad per episode", extra: "after 3000 epochs" },
+      ], { dir: "↑", dec: 2, aria: "49-object transfer" });
+      hbars(p.querySelector("#c2"), [
+        { name: "From scratch", grp: "np", v: 1.10, sec: "Five-block diagnostic: RotR", tipv: "RotR 1.10", extra: "" },
+        { name: "9-object prior", grp: "small", v: 1.34, sec: "Five-block diagnostic: RotR", tipv: "RotR 1.34", extra: "" },
+        { name: "49-object prior", grp: "ours", v: 1.46, sec: "Five-block diagnostic: RotR", tipv: "RotR 1.46", extra: "" },
+      ], { dir: "↑", dec: 2, aria: "prior scaling" });
+    },
+  },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.textContent = t.name;
+  b.onclick = () => { [...tabs.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; t.render(panel); };
+  if (i === 0) b.className = "on";
+  tabs.appendChild(b);
+});
+TABS[0].render(panel);
+</script>
+</body></html>

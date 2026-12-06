@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ENPIRE · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --neutral: #aca89f;
+  --b1: #9cc5f4; --b2: #5a9fea; --b3: #1c5fae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --neutral: #6b6862;
+    --b1: #1f4f8a; --b2: #2f7bd4; --b3: #8cc0f7;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 10px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 14px; max-width: 700px; }
+.trio h3 { font-size: 12.5px; margin: 0 0 2px; font-weight: 600; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o); }; container.appendChild(b); });
+}
+const READ = "≈ values read off the paper's plot (±2–3 units); the paper gives no table.";
+
+// ---------- Data ----------
+// Fig. 12 / Fig. 2 annotated milestones (exact, printed in the figure); "Re-evaluate" only on the project page
+const MILE = [
+  ["I16 Online RL + demo mixing", 3.8, "paper"],
+  ["I37 BC regularization", 10.8, "paper"],
+  ["Re-evaluate (no code change)", 12.5, "web"],
+  ["I56 Tweak BC term weight", 0.4, "paper"],
+  ["I66 Batch size 1024 → 512", 0.9, "paper"],
+  ["I76 Compensate controller", 1.3, "paper"],
+];
+// Fig. 3 left panels, per coding agent (approx. plot reads)
+const AGENT = {
+  "Pin insertion": { x: [0, 1.33, 2.67, 4], unit: "%", y: "Success rate", series: [
+    ["Codex (GPT-5.5)", "var(--s1)", [48, 78, 91, 95]],
+    ["Claude Code (Opus 4.7)", "var(--s2)", [57, 82, 92, 97]],
+    ["Kimi Code (K2.6)", "var(--neutral)", [49, 68, 78, 79]] ], xmax: 4 },
+  "Push-T (real)": { x: [0, 2.67, 5.33, 8], unit: "%", y: "Normalized score", series: [
+    ["Codex (GPT-5.5)", "var(--s1)", [0, 62, 78, 94]],
+    ["Claude Code (Opus 4.7)", "var(--s2)", [0, 44, 65, 75]],
+    ["Kimi Code (K2.6)", "var(--neutral)", [0, 52, 60, 63]] ], xmax: 8 },
+};
+// Fig. 3 middle panels, per team size (approx. plot reads); points as [hours, value%]
+const FLEET = {
+  "Pin insertion": { xmax: 1.5, series: [
+    ["1 agent", "var(--b1)", [[0, 0], [0.5, 56], [0.9, 86], [1.3, 94], [1.5, 94]]],
+    ["4 agents", "var(--b2)", [[0, 0], [0.33, 76], [0.6, 93], [0.9, 100]]],
+    ["8 agents", "var(--b3)", [[0, 0], [0.15, 35], [0.5, 98], [0.67, 100]]] ] },
+  "Push-T (real)": { xmax: 5, series: [
+    ["1 agent", "var(--b1)", [[0, 0], [0.25, 25], [0.8, 50], [2.8, 75], [4.7, 100]]],
+    ["4 agents", "var(--b2)", [[0, 0], [0.6, 25], [1.1, 50], [2.05, 75], [3.1, 100]]],
+    ["8 agents", "var(--b3)", [[0, 0], [1.4, 50], [1.95, 75], [2.0, 100]]] ] },
+};
+// Fig. 7 (pin insertion), approx. plot reads
+const RES = {
+  teams: ["1 agent", "4 agents", "8 agents"],
+  robot: [49, 31, 30], gpu: [29, 32, 49],
+  mtu: [9, 40, 141], mtuLin: [9, 37, 74],
+  tok: [2.5, 7.7, 16.9], time: [4.5, 3.2, 2.0],
+};
+
+const charts = {
+  mile: {
+    tab: "Pin: what moved the needle",
+    render(p) {
+      p.innerHTML = `<h2>Pin insertion: gains attributed to individual agent ideas</h2>
+      <p class="sub">Two early ideas (demo mixing, BC regularization) carry most of the climb; late tuning adds ~1 pp each. The project page also credits a pure <b>re-evaluation</b> with +12.5 pp, larger than any code change.</p>
+      <div class="legend"><span><i style="background:var(--s1)"></i>Code change by the agent (paper Fig. 12)</span><span><i style="background:var(--neutral)"></i>Re-evaluation only (project page)</span></div>
+      <svg id="c" viewBox="0 0 680 236"></svg>
+      <p class="note">Gains are in percentage points of the <b>team-average best</b> success rate, a running maximum: it can only go up, so a lucky evaluation counts as progress. 86 ideas were tried in this run; only the circled milestones are annotated.</p>
+      ${table(MILE.map((m) => [m[0], "+" + m[1].toFixed(1) + " pp", m[2] === "web" ? "Project page hill-climb" : "Paper Fig. 2 / Fig. 12"]), ["Idea", "Gain", "Source"])}
+      <p class="note">Source: paper Fig. 2 and Fig. 12 (printed annotations); "Re-evaluate" from the project-page hill-climb graphic.</p>`;
+      const s = document.getElementById("c"); const L = 220, W = 400, top = 14, bh = 22, gap = 12, max = 14;
+      const g = el("g", { class: "grid" }, s);
+      [0, 5, 10].forEach((v) => { const x = L + (v / max) * W; el("line", { x1: x, x2: x, y1: top - 4, y2: top + MILE.length * (bh + gap) }, g); txt(s, x, top + MILE.length * (bh + gap) + 14, v + " pp", { "text-anchor": "middle" }); });
+      MILE.forEach((m, i) => {
+        const y = top + i * (bh + gap), w = (m[1] / max) * W;
+        txt(s, L - 8, y + bh / 2 + 4, m[0], { "text-anchor": "end", fill: "var(--text-primary)" });
+        const b = el("path", { d: hbarPath(L, y, Math.max(w, 2), bh), fill: m[2] === "web" ? "var(--neutral)" : "var(--s1)" }, s);
+        txt(s, L + w + 6, y + bh / 2 + 4, "+" + m[1].toFixed(1), { class: "val" });
+        hover(b, `<b>${m[0]}</b>+${m[1]} pp team-avg best success<br>${m[2] === "web" ? "Project page only" : "Paper Fig. 12"}`);
+      });
+    },
+  },
+  agent: {
+    tab: "Coding agents",
+    sel: "Pin insertion",
+    render(p) {
+      p.innerHTML = `<h2>Which coding agent hill-climbs faster?</h2>
+      <p class="sub" id="tk"></p>
+      <div class="row"><span class="lbl">Task</span><span class="seg" id="sg"></span><span class="legend" id="lg"></span></div>
+      <svg id="c" viewBox="0 0 680 260"></svg><div id="tb"></div>
+      <p class="note">${READ} Mean over runs (the paper's shaded bands show wide spread; number of runs per agent not stated). Pin insertion curves start near 50% at t = 0, whereas the team-size curves start at 0%: the starting policy differs between the two panels and the paper does not explain it.</p>
+      <p class="note">Source: paper Fig. 3 (left panels).</p>`;
+      const draw = () => {
+        const D = AGENT[this.sel];
+        document.getElementById("tk").innerHTML = this.sel === "Pin insertion"
+          ? "Codex and Claude Code converge to ≈95–97% within 4 h; Kimi Code plateaus near 79%."
+          : "On real Push-T only Codex gets close to the target in 8 h; the paper says two of three agents fail in the real world despite all solving it in simulation.";
+        document.getElementById("lg").innerHTML = D.series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("");
+        lineChart(document.getElementById("c"), D.series.map((s) => [s[0], s[1], D.x.map((x, i) => [x, s[2][i]])]), D.xmax, "Research time (h)", D.y);
+        document.getElementById("tb").innerHTML = table(D.series.map((s) => [s[0], ...s[2].map((v) => "≈" + v + "%")]), ["Agent", ...D.x.map((x) => "t=" + x + " h")]);
+      };
+      seg(document.getElementById("sg"), Object.keys(AGENT), this.sel, (o) => { this.sel = o; draw(); });
+      draw();
+    },
+  },
+  fleet: {
+    tab: "Fleet size",
+    sel: "Pin insertion",
+    render(p) {
+      p.innerHTML = `<h2>More robots, less wall-clock time</h2>
+      <p class="sub" id="tk"></p>
+      <div class="row"><span class="lbl">Task</span><span class="seg" id="sg"></span><span class="legend" id="lg"></span></div>
+      <svg id="c" viewBox="0 0 680 260"></svg><div id="tb"></div>
+      <p class="note">${READ} One run per fleet size as far as the figure shows (no error bars); The figure does not say which coding agent was used. Plotted are only the markers in the paper; lines just connect them.</p>
+      <p class="note">Source: paper Fig. 3 (middle panels) and Sec. 3.3 text.</p>`;
+      const draw = () => {
+        const D = FLEET[this.sel];
+        document.getElementById("tk").innerHTML = this.sel === "Pin insertion"
+          ? "Text: 1 agent needs more than 1.5 h to reach near-perfect success, 8 agents ≈40 min."
+          : "Text: going from 1 to 8 agents cuts time to a 1.0 normalized score from roughly 5 h to 2 h.";
+        document.getElementById("lg").innerHTML = D.series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("");
+        lineChart(document.getElementById("c"), D.series, D.xmax, "Research time (h)", this.sel === "Pin insertion" ? "Success rate" : "Normalized score");
+        document.getElementById("tb").innerHTML = table(D.series.map((s) => [s[0], s[2].map((q) => `${q[0]} h → ≈${q[1]}%`).join("; ")]), ["Team", "Markers (time → value)"]);
+      };
+      seg(document.getElementById("sg"), Object.keys(FLEET), this.sel, (o) => { this.sel = o; draw(); });
+      draw();
+    },
+  },
+  res: {
+    tab: "Cost of scaling",
+    render(p) {
+      p.innerHTML = `<h2>Pin insertion: what an 8-robot fleet costs</h2>
+      <p class="sub">8 agents finish ≈2.3× sooner than 1 agent but burn ≈7× the tokens, and each robot sits idle ~70% of the time.</p>
+      <div class="legend"><span><i style="background:var(--b1)"></i>1 agent</span><span><i style="background:var(--b2)"></i>4 agents</span><span><i style="background:var(--b3)"></i>8 agents</span></div>
+      <div class="trio">
+        <div><h3>Robot utilization (%)</h3><svg id="r1" viewBox="0 0 200 150"></svg></div>
+        <div><h3>GPU utilization (%)</h3><svg id="r2" viewBox="0 0 200 150"></svg></div>
+        <div><h3>Tokens / min (MTU, K)</h3><svg id="r3" viewBox="0 0 200 150"></svg></div>
+        <div><h3>Tokens to success (M)</h3><svg id="r4" viewBox="0 0 200 150"></svg></div>
+        <div><h3>Time to success (h)</h3><svg id="r5" viewBox="0 0 200 150"></svg></div>
+      </div>
+      ${table(RES.teams.map((t, i) => [t, "≈" + RES.robot[i], "≈" + RES.gpu[i], "≈" + RES.mtu[i] + "K (linear proj. ≈" + RES.mtuLin[i] + "K)", "≈" + RES.tok[i], "≈" + RES.time[i]]), ["Team", "Robot util %", "GPU util %", "MTU", "Tokens to success (M)", "Time to success (h)"])}
+      <p class="note">${READ} Error bars in the paper are large (robot utilization for 1 agent spans ≈24–74%). Time-to-success here (≈4.5 h for 1 agent) does not match the >1.5 h single-agent pin curve in Fig. 3; the paper does not reconcile the two. The paper defines MTU both as "average token consumption" (Sec. 2.2) and "tokens consumed per minute" (Sec. 3.6).</p>
+      <p class="note">Source: paper Fig. 7 (pin insertion, Sec. 3.6).</p>`;
+      const mini = (id, vals, max, fmt, extra) => {
+        const s = document.getElementById(id), L = 28, B = 128, H = 112, bw = 34, gap = 22;
+        const g = el("g", { class: "grid" }, s);
+        [0, max / 2, max].forEach((v) => { const y = B - (v / max) * H; el("line", { x1: L, x2: 196, y1: y, y2: y }, g); txt(s, L - 4, y + 4, String(v), { "text-anchor": "end" }); });
+        vals.forEach((v, i) => {
+          const x = L + 12 + i * (bw + gap), h = (v / max) * H;
+          const b = el("path", { d: barPath(x, B - h, bw, h), fill: ["var(--b1)", "var(--b2)", "var(--b3)"][i] }, s);
+          txt(s, x + bw / 2, B - h - 4, fmt(v), { "text-anchor": "middle", class: "val" });
+          txt(s, x + bw / 2, B + 14, ["1", "4", "8"][i], { "text-anchor": "middle" });
+          hover(b, `<b>${RES.teams[i]}</b>≈${fmt(v)}${extra ? "<br>" + extra(i) : ""}`);
+        });
+        el("line", { x1: L, x2: 196, y1: B, y2: B, class: "base" }, s);
+      };
+      mini("r1", RES.robot, 100, (v) => v + "%");
+      mini("r2", RES.gpu, 100, (v) => v + "%");
+      mini("r3", RES.mtu, 160, (v) => v + "K", (i) => "linear projection ≈" + RES.mtuLin[i] + "K");
+      mini("r4", RES.tok, 20, (v) => v + "M");
+      mini("r5", RES.time, 5, (v) => v + " h");
+    },
+  },
+};
+
+function lineChart(s, series, xmax, xl, yl) {
+  s.innerHTML = "";
+  const L = 46, R = 660, T = 12, B = 214, X = (x) => L + (x / xmax) * (R - L), Y = (y) => B - (y / 100) * (B - T);
+  const g = el("g", { class: "grid" }, s);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: R, y1: Y(v), y2: Y(v) }, g); txt(s, L - 6, Y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const step = xmax <= 2 ? 0.25 : 1;
+  for (let x = 0; x <= xmax + 1e-9; x += step) txt(s, X(x), B + 16, (Math.round(x * 100) / 100) + "", { "text-anchor": "middle" });
+  txt(s, (L + R) / 2, B + 34, xl, { "text-anchor": "middle" });
+  txt(s, 10, T + 2, yl, {});
+  el("line", { x1: L, x2: R, y1: B, y2: B, class: "base" }, s);
+  series.forEach(([name, col, pts]) => {
+    el("polyline", { points: pts.map((q) => X(q[0]) + "," + Y(q[1])).join(" "), fill: "none", stroke: col, "stroke-width": 2.2 }, s);
+    pts.forEach((q) => { const c = el("circle", { cx: X(q[0]), cy: Y(q[1]), r: 4.5, fill: col, stroke: "var(--surface-1)", "stroke-width": 1.5 }, s); hover(c, `<b>${name}</b>t = ${q[0]} h: ≈${q[1]}%`); });
+    const last = pts[pts.length - 1];
+    txt(s, Math.min(X(last[0]) + 7, R - 2), Y(last[1]) + 4, name.split(" (")[0], { class: "val", "text-anchor": X(last[0]) + 70 > R ? "end" : "start", dy: X(last[0]) + 70 > R ? 14 : 0 });
+  });
+}
+
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "mile";
+function show() { tabsEl.innerHTML = ""; Object.entries(charts).forEach(([k, c]) => { const b = document.createElement("button"); b.textContent = c.tab; if (k === cur) b.className = "on"; b.onclick = () => { cur = k; tip.hidden = true; show(); }; tabsEl.appendChild(b); }); charts[cur].render(panel); }
+show();
+</script>
+</body></html>

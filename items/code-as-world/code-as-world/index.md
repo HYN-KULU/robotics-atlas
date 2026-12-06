@@ -11,12 +11,16 @@ code: https://github.com/mirros-lab/code-as-world
 categories: [code-as-world, world-action-model]
 keywords: [executable world representation, code as world model, agentic discovery, real-to-sim, inverse simulation, MuJoCo, quantitative physical reasoning, VLM, GRPO, QuantiPhy]
 tldr: Represents a physical scene as executable code (objects and physical parameters, dynamics, camera/appearance) and recovers it from text or real video with an LLM agent that proposes, simulates in MuJoCo, renders, verifies and refines the world. The verified worlds then label world-space VQA for training a VLM, which reaches 55.4 MRA on QuantiPhy at 9B (vs 54.8 for Gemini-3.1 Flash) and 58.6 with a 27B reasoning variant.
-status: reading
+status: to-read
 rating:
 added: 2026-12-06
 reviewed: 2026-12-06
 cover: figs/fig1-teaser.webp
 related:
+  - id: quantiphy
+    note: The benchmark all of its physical-reasoning results are reported on (validation split, MRA)
+  - id: aspire
+    note: Cited as agentic discovery for robotics; same propose-execute-verify loop, but over robot programs instead of world models
   - id: play2perfect
     note: Both get their training signal from MuJoCo worlds; Play2Perfect builds them from CAD, this paper builds them from video or text
 ---
@@ -99,7 +103,7 @@ Also: [blog post](https://mirros.ai/blog/representing-physical-world) (MirroS).
 
 > [!claude] Where the QuantiPhy gain actually comes from
 > The headline is "beats proprietary models", but:
-> - the 9B's lead over Gemini-3.1 Flash is **0.6 points** on a validation set of **159 questions** (~40 per subset);
+> - the 9B's lead over Gemini-3.1 Flash is **0.6 points** on a validation set of **159 questions** (~40 per subset) drawn from only **24 videos**, so the questions aren't independent (see [[quantiphy]]);
 > - the **image-space-only** 9B already scores 50.9, far above every open-weight baseline (best: 40.2). Most of the margin comes from plain pixel-measurement SFT on 73k QA pairs. Executable worlds add +4.5 (9B) / +6.4 (4B) from only ~2.6k samples, which is real and data-efficient, but it's the smaller part;
 > - per-subset ablation numbers are non-monotone (9B 3D: video-only 61.5 > full 58.1), consistent with noise at this sample size;
 > - the 27B result is one sampled run at training step 60, evaluated on the same validation set. The paper doesn't say how step 60 was chosen.

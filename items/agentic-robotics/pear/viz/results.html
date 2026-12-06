@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PEAR · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647;
+  --neutral: #aca89f; --blue-a: #9cc5f4; --fail: #f1efea;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263;
+    --neutral: #6b6862; --blue-a: #2160ad; --fail: #2a2927;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.grid30 { display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); gap: 3px 6px; max-width: 700px; font-size: 11.5px; }
+.grid30 .h { font-weight: 600; color: var(--text-secondary); padding-bottom: 2px; }
+.grid30 .nm { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+.cells { display: flex; gap: 3px; }
+.cell { flex: 1; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: default; }
+.cell.S { background: var(--s1); color: #fff; font-weight: 600; }
+.cell.F { background: var(--fail); color: var(--text-tertiary); border: 1px solid var(--border); box-sizing: border-box; }
+.grp { grid-column: 1 / -1; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-tertiary); margin-top: 4px; }
+.tot { font-weight: 700; color: var(--text-primary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach(function (o) {
+    var b = document.createElement("button");
+    b.textContent = o; if (o === cur) b.className = "on";
+    b.onclick = function () { Array.prototype.forEach.call(container.children, function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; onPick(o); };
+    container.appendChild(b);
+  });
+}
+function legend(items) { return "<span class='legend'>" + items.map(function (it) { return "<span><i style='background:" + it[1] + "'></i>" + it[0] + "</span>"; }).join("") + "</span>"; }
+
+// Grouped vertical bar chart. groups: [label], series: [{name,col,vals:[...]}]
+function grouped(box, groups, series, opt) {
+  box.innerHTML = "";
+  var W = 680, H = opt.H || 250, m = { l: 36, r: 8, t: 14, b: 34 };
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria }, box);
+  var ymax = opt.ymax || 100;
+  var y = function (v) { return m.t + (1 - v / ymax) * (H - m.t - m.b); };
+  var g = el("g", { "class": "grid" }, svg);
+  for (var v = 0; v <= ymax; v += opt.step || 25) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v, { "text-anchor": "end" }); }
+  var gw = (W - m.l - m.r) / groups.length, n = series.length, bw = Math.min(26, (gw - 18) / n);
+  groups.forEach(function (gl, gi) {
+    var x0 = m.l + gi * gw + (gw - bw * n - 3 * (n - 1)) / 2;
+    series.forEach(function (s, si) {
+      var v = s.vals[gi]; if (v === null || v === undefined) return;
+      var x = x0 + si * (bw + 3);
+      el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: s.col }, svg);
+      if (bw >= 14 || opt.labels) txt(svg, x + bw / 2, y(v) - 4, opt.fmt ? opt.fmt(v) : v, { "class": "val", "text-anchor": "middle" });
+      var h = el("rect", { x: x - 1, y: m.t, width: bw + 2, height: H - m.t - m.b, "class": "hit" }, svg);
+      hover(h, "<b>" + s.name + "</b>" + gl + ": " + v + (opt.unit || "%") + (s.extra ? "<br>" + s.extra[gi] : ""));
+    });
+    txt(svg, m.l + gi * gw + gw / 2, H - m.b + 16, gl, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), "class": "base" }, svg);
+  return svg;
+}
+
+// ---------- Data (all from the paper) ----------
+// Table 2: Spatial, Object, Goal, Long, Average
+var LIB = [
+  ["Qwen3.8-27B base (xhigh)", [1.2, 1.8, 2.8, 0.4, 1.6], "var(--neutral)"],
+  ["GPT-6.1 Sol (medium)", [22.8, 69.2, 58.2, 42.2, 48.1], "var(--s3)"],
+  ["GPT-6 Astra (medium)", [26.0, 67.0, 59.4, 44.6, 49.3], "var(--s4)"],
+  ["Ours, LIBERO only (low)", [30.4, 35.9, 18.9, 2.5, 21.9], "var(--blue-a)"],
+  ["Ours, LIBERO only (xhigh)", [85.8, 97.0, 61.4, 53.2, 74.4], "var(--s1)"],
+  ["GPT-6.1 Sol (max)", [78.8, 83.4, 76.8, 65.8, 76.2], "var(--s3)"],
+  ["GPT-6 Astra (max)", [82.6, 82.2, 80.2, 77.4, 80.6], "var(--s4)"],
+  ["π0.5 (SFT on LIBERO demos)", [98.8, 98.2, 98.0, 92.4, 96.9], "var(--s2)"]
+];
+var SUITES = ["Average", "Spatial", "Object", "Goal", "Long"];
+var SIDX = { Spatial: 0, Object: 1, Goal: 2, Long: 3, Average: 4 };
+// Table 3 LIBERO-Pro: Task, Position, Semantic, Object, Mean (+ LIBERO reference)
+var PRO = { cats: ["LIBERO (trained)", "Task", "Position", "Semantic", "Object"],
+  pi: [96.9, 0.75, 20.8, 95.8, 96.0], ours: [74.4, 57.4, 57.5, 73.3, 60.2] };
+// Fig. 10c LIBERO-Plus by dimension (ours only)
+var PLUS = [["Background", 70.8], ["Lighting", 69.8], ["Language", 68.4], ["Camera", 67.5], ["Layout", 65.4], ["Noise", 60.0], ["Initial state", 37.9]];
+// Table 5 RoboLab-120: All, Simple, Moderate, Complex, Score
+var RL = [
+  ["Qwen3.8-27B base", [5.4, 5.2, 7.7, 1.2, 12.1], "var(--neutral)"],
+  ["GR00T N1.6", [7.2, 8.8, 7.9, 0.0, 17.1], "var(--s4)"],
+  ["Ours (LIBERO only)", [22.1, 28.6, 19.5, 3.5, 35.0], "var(--blue-a)"],
+  ["DreamZero", [25.7, 26.1, 30.0, 14.1, 39.8], "var(--s3)"],
+  ["π0.5 (DROID)", [28.0, 29.7, 31.5, 13.5, 43.4], "var(--s2)"],
+  ["Cosmos3-Nano-Policy", [36.8, 40.6, 35.4, 25.3, 51.9], "var(--s8)"],
+  ["Ours (final)", [37.3, 44.6, 35.8, 13.2, 51.3], "var(--s1)"]
+];
+var SHORT = { "Qwen3.8-27B base": "Base", "GR00T N1.6": "GR00T N1.6", "Ours (LIBERO only)": "Ours (LIBERO)", "DreamZero": "DreamZero", "π0.5 (DROID)": "π0.5", "Cosmos3-Nano-Policy": "Cosmos3-Nano", "Ours (final)": "Ours" };
+var RLK = ["All", "Simple", "Moderate", "Complex", "Score"];
+// Table 7: [group, object/scene, trial, base, libero-only, final]  each = result|rounds|context
+var TR = [
+  ["Align blocks", "Scene 1", 1, "F: unaligned|12|40.0k", "F: unsafe|20|78.2k", "S|10|54.8k"],
+  ["Align blocks", "Scene 1", 2, "F: rounds|25|77.7k", "S|24|57.8k", "F: unaligned|9|34.5k"],
+  ["Align blocks", "Scene 2", 1, "F: rounds|25|103.4k", "F: 32k tokens|10|99.4k", "S|14|47.1k"],
+  ["Align blocks", "Scene 2", 2, "F: rounds|25|60.6k", "F: rounds|25|106.0k", "S|8|26.1k"],
+  ["Align blocks", "Scene 3", 1, "F: rounds|25|69.6k", "F: rounds|25|131.8k", "S|18|80.0k"],
+  ["Align blocks", "Scene 3", 2, "F: rounds|25|54.6k", "F: rounds|25|72.0k", "F: rounds|25|119.6k"],
+  ["Align blocks", "Scene 4", 1, "F: rounds|25|72.1k", "F: rounds|25|121.0k", "F: unaligned|8|44.5k"],
+  ["Align blocks", "Scene 4", 2, "F: rounds|25|176.4k", "F: rounds|25|117.2k", "S|20|72.0k"],
+  ["Align blocks", "Scene 5", 1, "F: rounds|25|66.2k", "F: rounds|25|136.8k", "S|13|40.1k"],
+  ["Align blocks", "Scene 5", 2, "F: rounds|25|141.8k", "F: rounds|25|98.5k", "F: unaligned|11|40.7k"],
+  ["General pickup", "Air pump", 1, "F: toppled|5|17.6k", "F: toppled|6|22.0k", "F: toppled|7|28.9k"],
+  ["General pickup", "Air pump", 2, "F: toppled|3|7.4k", "F: toppled|13|33.4k", "F: toppled|6|20.6k"],
+  ["General pickup", "Brush", 1, "F: rounds|25|66.0k", "F: unsafe|19|86.4k", "F: rounds|25|107.5k"],
+  ["General pickup", "Brush", 2, "F: rounds|25|71.8k", "F: rounds|25|126.2k", "F: rounds|25|92.1k"],
+  ["General pickup", "Dishwashing liquid", 1, "F: rounds|25|40.0k", "F: 32k tokens|15|79.7k", "F: rounds|25|108.3k"],
+  ["General pickup", "Dishwashing liquid", 2, "F: rounds|25|74.8k", "F: 32k tokens|17|131.4k", "S|13|33.8k"],
+  ["General pickup", "Stapler", 1, "F: rounds|25|85.0k", "F: wrong object|10|59.7k", "S|13|52.5k"],
+  ["General pickup", "Stapler", 2, "F: rounds|25|103.1k", "F: rounds|25|93.4k", "F: rounds|25|138.8k"],
+  ["General pickup", "Remote control", 1, "F: rounds|25|100.0k", "F: rounds|25|157.9k", "S|14|48.9k"],
+  ["General pickup", "Remote control", 2, "F: rounds|25|87.7k", "S|21|76.5k", "S|7|23.5k"],
+  ["General pickup", "Rope", 1, "F: rounds|25|75.4k", "S|22|135.7k", "S|9|47.6k"],
+  ["General pickup", "Rope", 2, "F: rounds|25|38.4k", "S|7|15.2k", "S|9|25.6k"],
+  ["General pickup", "Screw", 1, "F: rounds|25|46.6k", "S|13|31.8k", "S|18|82.3k"],
+  ["General pickup", "Screw", 2, "F: rounds|25|77.6k", "S|11|33.4k", "S|24|132.0k"],
+  ["General pickup", "Spray can", 1, "F: toppled|16|51.9k", "F: toppled|6|21.1k", "F: rounds|25|129.4k"],
+  ["General pickup", "Spray can", 2, "F: toppled|15|31.3k", "F: toppled|8|21.5k", "S|8|36.8k"],
+  ["General pickup", "Tennis ball", 1, "F: rounds|25|60.8k", "F: 32k tokens|15|141.1k", "S|22|91.5k"],
+  ["General pickup", "Tennis ball", 2, "F: rounds|25|90.3k", "S|19|69.1k", "F: rolled|17|81.9k"],
+  ["General pickup", "Turtle plush toy", 1, "F: rounds|25|54.2k", "F: not lifted|11|33.1k", "S|15|28.2k"],
+  ["General pickup", "Turtle plush toy", 2, "F: rounds|25|67.3k", "F: not lifted|10|27.3k", "S|10|23.6k"]
+];
+var MODELS = ["Base", "LIBERO only", "Final"];
+// Table 6 general benchmarks: name, base, ours, change, lo, hi
+var GEN = [
+  ["AIME 2026", 98.3, 98.5, 0.2, -1.7, 2.9], ["GPQA Diamond", 89.6, 89.7, 0.1, -1.0, 1.2],
+  ["IFBench", 73.0, 72.7, -0.3, -4.0, 3.3], ["LiveCodeBench v6", 88.0, 88.4, 0.4, -2.1, 2.9],
+  ["RealWorldQA", 84.1, 83.7, -0.4, -2.4, 1.6], ["ERQA", 68.5, 66.5, -2.0, -6.2, 2.2],
+  ["MMMU (val)", 80.7, 81.0, 0.3, -1.3, 2.0], ["MMMU-Pro standard", 77.3, 77.6, 0.3, -1.1, 1.7],
+  ["MMMU-Pro vision", 75.4, 75.4, 0.1, -1.4, 1.5]
+];
+
+var libKey = "Average", rlKey = "All";
+var charts = {
+  lib: { tab: "LIBERO vs frontier VLMs", render: function (p) {
+    p.innerHTML = "<h2>LIBERO success (%) under the same robot-use protocol</h2>" +
+      "<p class='sub'>RL takes Qwen3.8-27B from 1.6% to 74.4%, beating GPT-6 models at medium effort and nearing them at max; it leads on Spatial/Object but trails on Goal and Long. π0.5 (trained on LIBERO demos) is still far ahead in-distribution.</p>" +
+      "<div class='row'><span class='lbl'>Suite</span><span class='seg' id='sseg'></span></div><div id='c'></div>" +
+      "<p class='note'>2,000 episodes (50 × 40 tasks). Low-effort row is the mean of two runs. 19% (Goal) and 33% (Long) of our model's episodes end because the 256k-token context is exhausted. Teal = GPT-6.1 Sol, yellow = GPT-6 Astra, light blue = ours at low effort.</p>" +
+      "<p class='src'>Source: Paper Table 2 (Fig. 3b, 9b)</p>" +
+      table(LIB.map(function (r) { return [r[0]].concat(r[1].map(function (v, i) { return i === 4 ? "<b>" + v + "</b>" : v; })); }), ["Model", "Spatial", "Object", "Goal", "Long", "Average"]);
+    var draw = function () {
+      var k = SIDX[libKey], box = p.querySelector("#c"); box.innerHTML = "";
+      var W = 680, rh = 24, m = { l: 210, r: 50, t: 8, b: 20 }, H = m.t + LIB.length * rh + m.b;
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "LIBERO " + libKey + " success by model" }, box);
+      var x = function (v) { return m.l + v / 100 * (W - m.l - m.r); };
+      var g = el("g", { "class": "grid" }, svg);
+      for (var v = 0; v <= 100; v += 25) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, g); txt(svg, x(v), H - 5, v, { "text-anchor": "middle" }); }
+      LIB.forEach(function (r, i) {
+        var cy = m.t + i * rh + rh / 2, val = r[1][k], ours = r[0].indexOf("Ours") === 0;
+        txt(svg, m.l - 8, cy + 4, r[0], { "text-anchor": "end", style: "fill:var(--text-primary);" + (ours ? "font-weight:600" : "") });
+        var w = x(val) - m.l, h = 12, y0 = cy - 6, rr = Math.min(4, w);
+        el("path", { d: "M" + m.l + "," + y0 + "H" + (m.l + w - rr) + "Q" + (m.l + w) + "," + y0 + " " + (m.l + w) + "," + (y0 + rr) + "V" + (y0 + h - rr) + "Q" + (m.l + w) + "," + (y0 + h) + " " + (m.l + w - rr) + "," + (y0 + h) + "H" + m.l + "Z", fill: r[2] }, svg);
+        txt(svg, x(val) + 5, cy + 4, val.toFixed(1), { "class": "val" });
+        var hh = el("rect", { x: 0, y: cy - rh / 2, width: W, height: rh, "class": "hit" }, svg);
+        hover(hh, "<b>" + r[0] + "</b>Spatial " + r[1][0] + " · Object " + r[1][1] + "<br>Goal " + r[1][2] + " · Long " + r[1][3] + "<br>Average " + r[1][4]);
+      });
+      el("line", { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, "class": "base" }, svg);
+    };
+    seg(p.querySelector("#sseg"), SUITES, libKey, function (k) { libKey = k; draw(); });
+    draw();
+  } },
+  rob: { tab: "Robustness vs π0.5", render: function (p) {
+    p.innerHTML = "<h2>LIBERO-Pro: when the task changes, imitation collapses</h2>" +
+      "<p class='sub'>Both trained only on LIBERO. π0.5 keeps ~96% when only wording or object style changes, but drops to 0.75% when the same scene asks for a different task; ours loses 1–17 points on every perturbation.</p>" +
+      legend([["Ours, LIBERO only (RURL)", "var(--s1)"], ["π0.5 (SFT on demos)", "var(--s2)"]]) + "<div id='c1'></div>" +
+      "<h2 style='margin-top:10px'>LIBERO-Plus (ours only): observation perturbations</h2><p class='sub'>The robot's initial state is the one perturbation that hurts badly (−36.5 points from 74.4).</p><div id='c2'></div>" +
+      "<p class='note'>π0.5 numbers are taken from prior work (openpi README; Zhou et al. 2025 per-suite averages), not re-run by the authors. Ours: 2,000 episodes per LIBERO-Pro type; 10,030 LIBERO-Plus episodes. LIBERO-Plus mean: π0.5 85.7, ours 62.2.</p>" +
+      "<p class='src'>Source: Paper Table 3, Fig. 4, Fig. 10c</p>" +
+      table(PRO.cats.map(function (c, i) { return [c, PRO.ours[i], PRO.pi[i]]; }).concat(PLUS.map(function (r) { return ["LIBERO-Plus: " + r[0], r[1], "–"]; })), ["Condition", "Ours", "π0.5"]);
+    grouped(p.querySelector("#c1"), PRO.cats, [
+      { name: "Ours, LIBERO only", col: "var(--s1)", vals: PRO.ours },
+      { name: "π0.5", col: "var(--s2)", vals: PRO.pi }], { aria: "LIBERO-Pro by perturbation", H: 210 });
+    grouped(p.querySelector("#c2"), PLUS.map(function (r) { return r[0]; }), [
+      { name: "Ours, LIBERO only", col: "var(--s1)", vals: PLUS.map(function (r) { return r[1]; }) }], { aria: "LIBERO-Plus by dimension", H: 170, labels: true });
+  } },
+  tr: { tab: "Zero-shot transfer", render: function (p) {
+    p.innerHTML = "<h2>RoboLab-120 (never trained on): success (%) by difficulty</h2>" +
+      "<p class='sub'>The final model ties Cosmos3-Nano-Policy overall (37.3 vs 36.8) by winning on simple tasks; on complex tasks it falls to 13.2 vs 25.3.</p>" +
+      "<div class='row'><span class='lbl'>Split</span><span class='seg' id='rseg'></span></div><div id='c'></div>" +
+      "<p class='note'>Baselines are DROID checkpoints evaluated by the RoboLab organisers (leaderboard data); ours is the mean of two runs (2,400 episodes). 64 simple / 39 moderate / 17 complex tasks × 10 episodes, so the complex split has only 170 episodes per run. Score = RoboLab's partial-credit measure. Other zero-shot results: LIBERO-Long 0.4 → 39.0 (before it was added to training); RoboDojo pickup 10.7 → 39.9 and align blocks 13.0 → 17.0 after LIBERO-only RL.</p>" +
+      "<p class='src'>Source: Paper Table 5, Fig. 5</p>" +
+      table(RL.map(function (r) { return [r[0]].concat(r[1]); }), ["Model"].concat(RLK));
+    var draw = function () {
+      var k = RLK.indexOf(rlKey), box = p.querySelector("#c"); box.innerHTML = "";
+      var rows = RL.slice().sort(function (a, b) { return a[1][k] - b[1][k]; });
+      grouped(box, rows.map(function (r) { return SHORT[r[0]]; }),
+        [{ name: rlKey, col: "var(--s1)", vals: rows.map(function (r) { return r[1][k]; }) }], { aria: "RoboLab-120 " + rlKey, H: 230, ymax: 60, step: 20, labels: true, unit: rlKey === "Score" ? "" : "%" });
+      var paths = box.querySelectorAll("path");
+      rows.forEach(function (r, i) { if (paths[i]) paths[i].setAttribute("fill", r[2]); });
+    };
+    seg(p.querySelector("#rseg"), RLK, rlKey, function (k) { rlKey = k; draw(); });
+    draw();
+  } },
+  real: { tab: "Real robot, trial by trial", render: function (p) {
+    var tot = [0, 0, 0];
+    TR.forEach(function (r) { for (var j = 0; j < 3; j++) if (r[3 + j].charAt(0) === "S") tot[j]++; });
+    p.innerHTML = "<h2>All 30 real-robot trials on a dual-arm YAM (zero-shot, no real data)</h2>" +
+      "<p class='sub'>Final model 18/30, LIBERO-only 7/30, base 0/30. The two tasks were trained in RoboDojo on a different robot; the gains concentrate on a few objects, and no model ever lifts the air pump or brush.</p>" +
+      "<div class='grid30' id='g'></div>" +
+      "<p class='note'>Each cell = one trial (2 per scene/object). Blue = success; grey = failure, labelled with its cause (R = ran out of 25 rounds, T = toppled, U = blocks unaligned, 32k = over 32k reasoning tokens in one round, X = unsafe stop, N = not lifted, W = wrong object, B = ball rolled). Hover for rounds and context length.</p>" +
+      "<p class='src'>Source: Paper Table 7 (Appendix G)</p>" +
+      table(TR.map(function (r) { return [r[0], r[1], r[2], r[3].split("|")[0], r[4].split("|")[0], r[5].split("|")[0]]; }), ["Task", "Scene / object", "Trial", "Base", "LIBERO only", "Final"]);
+    var g = p.querySelector("#g");
+    var add = function (cls, html) { var d = document.createElement("div"); d.className = cls; d.innerHTML = html; g.appendChild(d); return d; };
+    add("h", ""); MODELS.forEach(function (mn, j) { add("h", mn + " <span class='tot'>" + tot[j] + "/30</span>"); });
+    var AB = { "rounds": "R", "toppled": "T", "unaligned": "U", "32k tokens": "32k", "unsafe": "X", "not lifted": "N", "wrong object": "W", "rolled": "B" };
+    var lastGroup = "";
+    for (var i = 0; i < TR.length; i += 2) {
+      var a = TR[i], b = TR[i + 1];
+      if (a[0] !== lastGroup) { add("grp", a[0] + (a[0] === "Align blocks" ? " · 5 scenes" : " · 10 objects")); lastGroup = a[0]; }
+      add("nm", a[1]);
+      for (var j = 0; j < 3; j++) {
+        var c = add("cells", "");
+        [a, b].forEach(function (r) {
+          var parts = r[3 + j].split("|"), ok = parts[0] === "S";
+          var cell = document.createElement("div"); cell.className = "cell " + (ok ? "S" : "F");
+          cell.textContent = ok ? "✓" : AB[parts[0].replace("F: ", "")];
+          c.appendChild(cell);
+          hover(cell, "<b>" + MODELS[j] + " · " + r[1] + " #" + r[2] + "</b>" + (ok ? "Success" : "Failure: " + parts[0].replace("F: ", "")) + "<br>" + parts[1] + " rounds · " + parts[2] + " context");
+        });
+      }
+    }
+  } },
+  gen: { tab: "General capabilities", render: function (p) {
+    p.innerHTML = "<h2>Change in score after robot-use RL (points, paired 95% CI)</h2>" +
+      "<p class='sub'>Every interval includes zero; mean change −0.15. ERQA (embodied reasoning) moves most, by −2.0, but with a wide interval.</p><div id='c'></div>" +
+      "<p class='note'>Final model vs base on the same questions; paired bootstrap over questions, 2,000 resamples. AIME 2026 has only 30 questions (×16 samples).</p>" +
+      "<p class='src'>Source: Paper Table 6, Fig. 8</p>" +
+      table(GEN.map(function (r) { return [r[0], r[1], r[2], (r[3] > 0 ? "+" : "") + r[3], "[" + r[4] + ", " + r[5] + "]"]; }), ["Benchmark", "Base", "Ours", "Change", "95% CI"]);
+    var box = p.querySelector("#c");
+    var W = 680, rh = 24, m = { l: 230, r: 30, t: 8, b: 22 }, H = m.t + GEN.length * rh + m.b;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Change on general benchmarks" }, box);
+    var x = function (v) { return m.l + (v + 7) / 10 * (W - m.l - m.r); };
+    var gg = el("g", { "class": "grid" }, svg);
+    for (var v = -6; v <= 3; v += 1) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, gg); if (v % 2 === 0) txt(svg, x(v), H - 6, (v > 0 ? "+" : "") + v, { "text-anchor": "middle" }); }
+    el("line", { x1: x(0), x2: x(0), y1: m.t, y2: H - m.b, "class": "base" }, svg);
+    GEN.forEach(function (r, i) {
+      var cy = m.t + i * rh + rh / 2;
+      txt(svg, m.l - 8, cy + 4, r[0] + "  " + r[1] + " → " + r[2], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+      el("line", { x1: x(r[4]), x2: x(r[5]), y1: cy, y2: cy, stroke: "var(--s1)", "stroke-width": 2, "stroke-linecap": "round", opacity: 0.55 }, svg);
+      el("circle", { cx: x(r[3]), cy: cy, r: 4.5, fill: "var(--s1)" }, svg);
+      var h = el("rect", { x: 0, y: cy - rh / 2, width: W, height: rh, "class": "hit" }, svg);
+      hover(h, "<b>" + r[0] + "</b>Base " + r[1] + " → ours " + r[2] + "<br>Change " + (r[3] > 0 ? "+" : "") + r[3] + " [" + r[4] + ", " + r[5] + "]");
+    });
+  } }
+};
+var tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(charts).forEach(function (k, i) {
+  var b = document.createElement("button"); b.textContent = charts[k].tab; if (i === 0) b.className = "on";
+  b.onclick = function () { Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; charts[k].render(panel); };
+  tabs.appendChild(b);
+});
+charts.lib.render(panel);
+</script>
+</body></html>

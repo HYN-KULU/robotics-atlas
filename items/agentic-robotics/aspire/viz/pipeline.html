@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASPIRE · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c-blue: #257de0; --c-orange: #f47230; --c-teal: #00b894; --c-yellow: #f2a600; --c-green: #008a17; --c-purple: #6a4ce2;
+  --tint-blue: #e6f0fc; --tint-orange: #fdeee6; --tint-teal: #e0f6f0; --tint-yellow: #fdf4e0; --tint-green: #e3f2e5; --tint-purple: #edeafc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c-blue: #338ced; --c-orange: #e76624; --c-teal: #00a888; --c-yellow: #d28e05; --c-green: #0aac23; --c-purple: #9887ef;
+    --tint-blue: #1a2a3d; --tint-orange: #3a2519; --tint-teal: #15302a; --tint-yellow: #352b14; --tint-green: #183019; --tint-purple: #27233f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+svg { display: block; width: 100%; max-width: 700px; }
+svg text { pointer-events: none; }
+.node rect { stroke-width: 1.5; cursor: pointer; transition: stroke-width .12s; }
+.node:hover rect { stroke-width: 2.6; }
+.node.on rect { stroke-width: 3; }
+.node .t { font-size: 13px; font-weight: 600; fill: var(--text-primary); }
+.node .s { font-size: 10.5px; fill: var(--text-secondary); }
+.edge { fill: none; stroke: var(--text-tertiary); stroke-width: 1.4; }
+.elab { font-size: 10.5px; fill: var(--text-tertiary); paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-width: 700px; box-sizing: border-box; font-size: 12.8px; line-height: 1.45; min-height: 150px; background: var(--surface-2); }
+.detail h3 { margin: 0 0 4px; font-size: 13.5px; }
+.detail ul { margin: 4px 0 0 18px; padding: 0; }
+.detail li { margin: 2px 0; }
+.detail code { font-size: 11.5px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+</style></head>
+<body><div class="viz-root">
+<h2>ASPIRE: one task's trip through the loop (click any box)</h2>
+<p class="sub">Per task, an actor writes a program, debugs it against per-primitive traces, optionally evolves it, and hands verified repairs to a shared skill library that the next tasks read.</p>
+<svg id="g" viewBox="-14 0 714 352" role="img" aria-label="ASPIRE pipeline diagram"></svg>
+<div class="detail" id="detail"></div>
+<p class="src">Drawn by Claude from Paper §2 (Fig. 1, Algorithm 1), §3.1–3.3 and Appendix G. Arrows are a simplified reading of the text.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const g = document.getElementById("g");
+const detail = document.getElementById("detail");
+
+const defs = el("defs", {}, g);
+const mk = el("marker", { id: "arr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+
+const W = 165, H = 52;
+const N = {
+  coord: { x: 15, y: 15, c: "purple", t: "Coordinator", s: "curriculum · dispatch · admission",
+    d: `<h3>Coordinator (main agent)</h3><ul>
+<li>Spawns one <b>actor</b> (coding agent) per task; actors run in parallel and never share chat histories or raw rollouts — only the skill library.</li>
+<li>Acts as a <b>curriculum agent</b>: picks the next task to fill a library gap, try an existing skill on a new task, or follow a recent finding in the same suite.</li>
+<li>Promotes a proposed skill only if it complies with the allowed-API policy <i>and</i> a verifier reproduced its success.</li>
+<li><b>Backward transfer</b>: after all tasks finish, low-scoring early tasks get one rerun with the complete library (LIBERO-Pro Long, Opus 5: 74.6% → 82.2%, Table 2).</li></ul>` },
+  actor: { x: 268, y: 15, c: "blue", t: "Actor agent", s: "Claude Code / Codex CLI",
+    d: `<h3>Actor agent</h3><ul>
+<li>A coding agent (main runs: Claude Code with Claude Opus 4.6, 1M-token context) writing <b>executable Python robot programs</b> against a unified code-as-policy API (perception, geometry, motion planning) shared by LIBERO-Pro, Robosuite and BEHAVIOR-1K.</li>
+<li>Providers behind the API include SAM3, GraspNet, cuRobo and PyRoki (Appendix G.1).</li>
+<li>Retrieves skill-library entries as <b>in-context guidance</b>; the library is never compiled into code automatically.</li>
+<li>Output for LIBERO-Pro / Robosuite: <b>one program per task</b>, reused on all held-out seeds (CaP-Agent0, the baseline, regenerates a program per seed).</li></ul>` },
+  engine: { x: 520, y: 15, c: "teal", t: "Robot execution engine", s: "per-primitive multimodal traces",
+    d: `<h3>Robot execution engine</h3><ul>
+<li>Runs the program in sim (or on the real robot) and logs, for <b>every primitive call</b>: API, inputs/outputs, return status, and evidence such as RGB keyframes, overlays, grasp candidates, object poses, motion-plan results.</li>
+<li>Keeps only frames <b>immediately before and after</b> each call rather than full video, so the agent can zoom into the implicated calls.</li>
+<li>Fig. 2 example (BEHAVIOR-1K radio): the trace shows perception succeeded but <code>navigate_to_pose</code> kept returning <code>PLANNING_ERROR</code> because goals fell inside the table's collision buffer (~20 cm).</li>
+<li>Ablation: adding the engine (with library) raises LIBERO-Pro macro success from <b>14% → 62%</b> — the largest single gain.</li></ul>` },
+  debug: { x: 520, y: 140, c: "teal", t: "Iterative debugging", s: "diagnose → patch → re-run",
+    d: `<h3>Iterative debugging (on debug seeds)</h3><ul>
+<li>Execute → inspect trace → localize failing primitive → patch → re-execute, on a small <b>debug split</b> (e.g. LIBERO-Pro seeds 51–65, Robosuite 101–125, BEHAVIOR-1K 26–35).</li>
+<li>The actor reports structured findings: failure mode, validated fix, transferable pattern (proposed skill), task quirks, debug success.</li>
+<li>With strong models this alone reaches 96–99% on LIBERO-Pro Object/Goal/Spatial (Opus 5, Opus 5.5, GPT-6 Astra).</li></ul>` },
+  evo: { x: 268, y: 140, c: "orange", t: "Evolutionary search", s: "K candidates × T rounds",
+    d: `<h3>Evolutionary search (Algorithm 1)</h3><ul>
+<li>Run on tasks still below <b>90%</b> after iterative debugging (Table 20 note).</li>
+<li>Each round the actor proposes <b>K</b> programs conditioned on the <b>Top-3</b> programs so far, their failure traces and the library; all are executed on the debug seeds.</li>
+<li>Stops when the best reaches threshold θ or after T rounds; the best program is then run <b>once</b> on the held-out seeds.</li>
+<li>Opus 4.6: 62% → 72% macro on LIBERO-Pro; for Opus 5/5.5/Astra suite averages move ≤2% on Object/Goal/Spatial, but it fixes specific hard tasks (e.g. mug-in-microwave 0% → 42% with Opus 5).</li></ul>` },
+  eval: { x: 15, y: 140, c: "yellow", t: "Held-out evaluation", s: "one program, disjoint seeds",
+    d: `<h3>Held-out evaluation</h3><ul>
+<li>Disjoint seeds: LIBERO-Pro seeds 1–50 (10 tasks × 50 per suite/perturbation), Robosuite 1–100, BEHAVIOR-1K 1–25.</li>
+<li>Opus 4.6 per-task numbers: the final ASPIRE entry is the <b>per-task winner</b> between the debugged program and the evo-search program, chosen on a separate validation split (seeds 66–80).</li>
+<li>BEHAVIOR-1K is different: <b>incremental block execution</b>, generating each next code block from the current multimodal trace at test time.</li></ul>` },
+  lib: { x: 15, y: 265, c: "green", t: "Skill library (/skills)", s: "markdown in-context guidance",
+    d: `<h3>Skill library</h3><ul>
+<li>Stores <b>repair knowledge</b>, not whole task programs: failure signature, when-to-apply guard, strategy, optional code sketch, provenance.</li>
+<li>Categories emerge (not prescribed): localization, navigation, motion primitives, object-level grasping, scene understanding, debugging workflows. Files: <code>grasp.md, localize.md, transport.md, manipulation.md, task-exploration.md</code>.</li>
+<li>Examples: multi-object disambiguation by sorting SAM3 masks along X/Y; multi-angle approach on <code>PLANNING_ERROR</code>; OBB-aligned bottle grasp; floor-plane push for objects &lt; 2 cm tall.</li>
+<li>Zero-shot transfer LIBERO-90 → LIBERO-Pro Long rises with library size N: 4.7% (N=0) → 30.5% (N=90).</li></ul>` },
+  verify: { x: 268, y: 265, c: "purple", t: "Verifier actor", s: "fresh agent re-solves from proposal",
+    d: `<h3>Verifier actor</h3><ul>
+<li>A <b>fresh</b> agent receives only the proposed skill and attempts the source task on a subset of seeds, marking entries sound / defective / untested.</li>
+<li>A lint step (<code>lint_skills.py</code>) checks a proposal before a verifier is spent on it.</li>
+<li>Admission is checked <b>once</b>: entries are not re-validated later, which the authors flag as a limitation (stale or misleading skills).</li></ul>` },
+  real: { x: 520, y: 265, c: "blue", t: "Real robot (YAM)", s: "sim skills as guidance · online skills",
+    d: `<h3>Real-robot use</h3><ul>
+<li><b>Transfer</b>: three sim skills (bowl-on-plate, soda-can pickup, drawer) given as text guidance to Codex + GPT-5.5 on a bimanual YAM, with a different embodiment and API. Tokens to first success drop (e.g. soda can 61.94M → 6.58M total) and success rises (drawer 0/20 → 11/20).</li>
+<li><b>Online learning</b>: GPT-6 Astra solves a Rubik's Cube over 3 episodes; time per completed turn 16.97 → 7.80 → 3.09 min, tokens per turn 11.27M → 5.56M → 2.01M.</li>
+<li>Human still scrambles, resets and gives initial task guidance.</li></ul>` },
+};
+
+function c(k) { return `var(--c-${N[k].c})`; }
+function mid(k, side) {
+  const n = N[k];
+  return { l: [n.x, n.y + H / 2], r: [n.x + W, n.y + H / 2], t: [n.x + W / 2, n.y], b: [n.x + W / 2, n.y + H] }[side];
+}
+function edge(a, as, b, bs, label, lx, ly, curve) {
+  const p = mid(a, as), q = mid(b, bs);
+  let d = `M${p[0]},${p[1]}L${q[0]},${q[1]}`;
+  if (curve) d = `M${p[0]},${p[1]}Q${curve[0]},${curve[1]} ${q[0]},${q[1]}`;
+  el("path", { d, class: "edge", "marker-end": "url(#arr)" }, g);
+  if (label) { const t = el("text", { x: lx, y: ly, class: "elab", "text-anchor": "middle" }, g); t.textContent = label; }
+}
+edge("coord", "r", "actor", "l", "task + skills", 224, 34);
+edge("actor", "r", "engine", "l", "program", 476, 34);
+edge("engine", "b", "debug", "t", "", 0, 0, [570, 112]);
+edge("debug", "t", "engine", "b", "", 0, 0, [650, 112]);
+el("text", { x: 610, y: 103, class: "elab", "text-anchor": "middle" }, g).textContent = "traces ⇄ repairs";
+edge("debug", "l", "evo", "r", "if < 90%", 476, 159);
+edge("evo", "l", "eval", "r", "best P*", 224, 159);
+edge("debug", "b", "verify", "r", "proposed skill", 520, 236, [560, 290]);
+edge("verify", "l", "lib", "r", "reproduced → admit", 224, 284);
+el("path", { d: "M15,291H-4V41H15", class: "edge", "marker-end": "url(#arr)" }, g);
+el("text", { x: -8, y: 166, class: "elab", "text-anchor": "middle", transform: "rotate(-90 -8 166)" }, g).textContent = "retrieve skills";
+edge("lib", "b", "real", "b", "selected skills → real robot", 350, 348, [350, 350]);
+
+let cur = "engine";
+const nodes = {};
+for (const k in N) {
+  const n = N[k];
+  const grp = el("g", { class: "node", tabindex: 0, role: "button" }, g);
+  el("rect", { x: n.x, y: n.y, width: W, height: H, rx: 9, fill: `var(--tint-${n.c})`, stroke: c(k) }, grp);
+  el("text", { x: n.x + W / 2, y: n.y + 22, class: "t", "text-anchor": "middle" }, grp).textContent = n.t;
+  el("text", { x: n.x + W / 2, y: n.y + 39, class: "s", "text-anchor": "middle" }, grp).textContent = n.s;
+  grp.addEventListener("click", () => pick(k));
+  grp.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(k); } });
+  nodes[k] = grp;
+}
+function pick(k) {
+  cur = k;
+  for (const j in nodes) nodes[j].classList.toggle("on", j === k);
+  detail.innerHTML = N[k].d;
+}
+pick(cur);
+</script>
+</body></html>

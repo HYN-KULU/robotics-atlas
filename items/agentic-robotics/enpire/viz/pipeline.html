@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ENPIRE · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2; --neutral: #aca89f;
+  --s1-bg: #e8f1fc; --s2-bg: #fdeee6; --s3-bg: #e3f7f2; --s7-bg: #eeeafc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef; --neutral: #6b6862;
+    --s1-bg: #1a2a3d; --s2-bg: #3a2519; --s3-bg: #15302a; --s7-bg: #27223f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 10px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+svg { display: block; width: 100%; max-width: 700px; }
+svg text { font-size: 12px; fill: var(--text-primary); pointer-events: none; }
+svg text.small { font-size: 10.5px; fill: var(--text-secondary); }
+svg text.stage { font-size: 11px; fill: var(--text-tertiary); letter-spacing: .06em; }
+.node rect { stroke-width: 1.5; cursor: pointer; transition: stroke-width .1s; }
+.node:hover rect, .node.on rect { stroke-width: 3; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; line-height: 1.45; max-width: 700px; box-sizing: border-box; min-height: 190px; }
+.detail h3 { font-size: 13.5px; margin: 0 0 4px; }
+.detail ul { margin: 4px 0 0 16px; padding: 0; }
+.detail li { margin: 2px 0; }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; }
+.tag.ro { background: var(--s2-bg); color: var(--s2); }
+.tag.rw { background: var(--s1-bg); color: var(--s1); }
+.tag.code { background: var(--surface-2); color: var(--text-secondary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+</style></head>
+<body><div class="viz-root">
+<h2>ENPIRE: build the environment once, then let agents hill-climb on real robots</h2>
+<p class="sub">Stage 1 (EN) is human-guided and then frozen; Stage 2 (PIRE) runs without humans. Click a box. Switch to <b>Pin insertion</b> to see exactly how that task is instantiated.</p>
+<div class="row"><span class="lbl">View</span><span class="seg" id="mode"></span>
+<span class="lbl">Orange tag = read-only to the policy agent · blue = agent may edit</span></div>
+<svg id="svg" viewBox="0 0 700 268" role="img" aria-label="ENPIRE pipeline diagram"></svg>
+<div class="detail" id="detail"></div>
+<p class="src">Source: paper Sec. 2, 3.2, App. A–B (Figs. 2, 9, 10, 12); pin-insertion policy details from the released repo (NVlabs/ENPIRE, <code>pin_insertion_delta_eef.yaml</code>, <code>autoresearch_instruction.md</code>). Diagram drawn by Claude.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg");
+const detail = document.getElementById("detail");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, p); t.textContent = s; return t; }
+
+const RO = '<span class="tag ro">read-only</span>';
+const RW = '<span class="tag rw">agent edits</span>';
+
+const NODES = [
+  { id: "human", x: 10, y: 34, w: 120, h: 50, c: "neutral", t: "Human", s: "task spec + feedback" },
+  { id: "safety", x: 170, y: 20, w: 150, h: 34, c: "s2", t: "Safety limits", s: "" },
+  { id: "verify", x: 170, y: 62, w: 150, h: 34, c: "s2", t: "Auto verification", s: "" },
+  { id: "reset", x: 170, y: 104, w: 150, h: 34, c: "s2", t: "Auto reset", s: "" },
+  { id: "gym", x: 360, y: 52, w: 120, h: 58, c: "s2", t: "Frozen Gym API", s: "+ FastAPI endpoints" },
+  { id: "pi", x: 520, y: 20, w: 170, h: 50, c: "s1", t: "PI: Policy Improvement", s: "lit. review → hypothesis → code" },
+  { id: "r", x: 520, y: 108, w: 170, h: 50, c: "s3", t: "R: Rollout", s: "1 / 4 / 8 robots in parallel" },
+  { id: "e", x: 360, y: 190, w: 200, h: 52, c: "s7", t: "E: Evolution", s: "logs, videos → git share / merge" },
+  { id: "metric", x: 110, y: 190, w: 200, h: 52, c: "neutral", t: "Success metric", s: "what gets hill-climbed" },
+];
+
+const INFO = {
+  generic: {
+    human: ["Human (Stage 1 only)", `<ul><li>Gives the task description and critiques the agent-built reset / reward on real trials.</li><li>For reward synthesis: records "a few minutes" of success and failure demos and states target precision, recall and latency.</li><li>Effort is meant to be a one-time cost, reused on every robot in the fleet.</li></ul>`],
+    safety: ["Hard safety constraints " + RO, `<ul><li>Restricted configuration space and kinematic limits; violation = immediate failure + automatic reset.</li><li>Also serves as an episode-termination signal.</li><li>Gripper runs in force-limited mode so a misaligned contact stalls instead of breaking hardware (App. B.3).</li></ul>`],
+    verify: ["Automated verification (binary reward) " + RO, `<ul><li>Coding agent composes a binary success detector from tool calls (SAM3, depth, proprioception, torque-based force estimates).</li><li>Optimized on a held-out set of labeled success/failure clips for accuracy <i>and</i> latency.</li><li>Zip tie: two-view SAM3 geometric test, ONNX-compiled to under 150 ms.</li></ul>`],
+    reset: ["Automated reset " + RO, `<ul><li>CaP-X–style procedural tool calls: SAM3 detection, BundleSDF 6-DoF tracking, cuRobo motion planning, torque-verified grasps, bimanual handover.</li><li>Resets to the <b>start of the hardest phase</b> (e.g. pin hovering over the hole), not to the beginning of the task.</li><li>Retries until the reset itself succeeds (per project page).</li></ul>`],
+    gym: ["Immutable environment interface " + RO, `<ul><li>Safety + verification + reset = EN module; frozen after Stage 1.</li><li>FastAPI per station: <code>/start</code>, <code>/restart</code> (fresh rollout buffer dir per hypothesis), <code>/home</code>; Push-T adds <code>/avoid</code>, <code>/resume</code>.</li></ul>`],
+    pi: ["PI: Policy Improvement " + RW, `<ul><li>Agent gets write access to a streamlined training codebase; goal = maximize real-world success.</li><li>Paradigms it may pick or combine: heuristic learning / code-as-policy, BC, iterative BC, offline / online / offline-to-online RL with BC regularization, VLA + tool calls.</li><li>Agents benchmarked: Codex (GPT-5.5 xhigh), Claude Code (Opus 4.7 High), Kimi Code (K2.6).</li></ul>`],
+    r: ["R: Rollout", `<ul><li>Policies read visual + proprioceptive input and send actions at 30 Hz; joint PD at 100 Hz.</li><li>8 identical stations: 2 × 6-DoF YAM arms, 1 top + 2 wrist RealSense D405, one RTX 5090 each.</li><li>One coding agent per robot.</li></ul>`],
+    e: ["E: Evolution (multi-agent)", `<ul><li>N agents on N robots branch from the same baseline repo and coordinate <b>only through Git</b>: cherry-pick, copy or merge peers' recipes; abandon ideas by average success rate.</li><li>Experience transfer: a markdown summary of the pin-insertion session is prepended to the GPU-insertion task.</li></ul>`],
+    metric: ["Success metric", `<ul><li>Success = completing the task in one rollout with up to <b>8 in-context retries</b> (not i.i.d. best-of-8).</li><li>Fleet experiments report wall-clock time to reach a target, MRU, GPU utilization, MTU and tokens-to-success.</li></ul>`],
+  },
+  pin: {
+    human: ["Pin insertion: task spec", `<ul><li>Task (Fig. 9): "if the pin is fully inserted and held in place, give a reward of 1; otherwise, give a reward of 0. At the start of each episode, the robot needs to pick up a pin, place it in a good pose, and hover over the hole."</li><li>Holes are <b>4 mm diameter</b> (Sec. 3); Sec. 2.2 instead says "tight 4mm clearance". The actual pin–hole clearance is never given.</li></ul>`],
+    safety: ["Pin insertion: safety " + RO, `<ul><li>Workspace limits as above; force-limited compliant gripper.</li><li>Released config caps each policy step at <b>0.3 mm in x/y and 0.6 mm in z</b> (at 30 Hz), a strong implicit safety and precision prior.</li></ul>`],
+    verify: ["Pin insertion: reward = AND of three checks " + RO, `<ul><li><b>Aligned:</b> SAM3 masks of pin and hole, centers aligned.</li><li><b>Deep enough:</b> end-effector z ≤ configured height.</li><li><b>Force OK:</b> end-effector force estimated from joint torques + joint angles.</li><li>Failure classes shown: out-of-range, too high, too much force. No precision/recall numbers are reported for this detector.</li></ul>`],
+    reset: ["Pin insertion: reset " + RO, `<ul><li>If pin is on the table: SAM3 detect → hover → compliant grasp with the left arm (force 0.5) → cuRobo handover → pre-insertion hover pose.</li><li>If pin is in the hole: unplug.</li><li>So every episode starts with the pin already grasped and hovering over the hole: the policy only learns the final approach and insertion.</li></ul>`],
+    gym: ["Pin insertion: interface " + RO, `<ul><li>Same FastAPI endpoints; RL data flows by disk: each episode is written to a rollout-buffer dir and ingested by the learner (SERL-style actor/learner, PLD-RL pipeline).</li><li>Transitions labelled by action source: RL → online buffer, human/manual → demo buffer (RLPD-style mixing).</li></ul>`],
+    pi: ["Pin insertion: what the agent edits " + RW, `<ul><li>Methods tried: BC, iterative BC with online data aggregation, online / offline / offline-to-online RL with a BC regularizer; tuned batch size, actor-critic update rate, BC weight.</li><li>Released starting point: <b>SACMini</b> (plain SAC, no residual/base policy), frozen ResNet-10 encoder, <b>right wrist camera only</b> + R_z, R_rot6d, R_grip; action = <b>3-D delta position</b>, rotation and gripper fixed; batch 1024; human-success demo buffer.</li><li>Contract: may not touch env, reset, verifier, safety, eval seeds or scoring.</li></ul>`],
+    r: ["Pin insertion: rollouts", `<ul><li>Fleet sizes 1, 4, 8; one agent per robot.</li><li>Time to near-perfect success: <b>&gt;1.5 h</b> with 1 agent vs <b>≈40 min</b> with 8 (Sec. 3.3).</li></ul>`],
+    e: ["Pin insertion: idea tree (Fig. 12)", `<ul><li>86 ideas (I1–I86) over a bit more than 3 h of wall-clock research.</li><li>Big wins: I16 online RL + demo mixing <b>+3.8 pp</b>, I37 BC regularization <b>+10.8 pp</b>.</li><li>Late refinements: I56 BC weight +0.4, I66 batch 1024→512 +0.9, I76 controller compensation +1.3 pp.</li><li>Project-page version also shows a "Re-evaluate" step worth +12.5 pp.</li></ul>`],
+    metric: ["Pin insertion: success target", `<ul><li>Prompt (Fig. 10): "Achieve a 100% success rate over each window of 50 consecutive episodes."</li><li>Released scorer: rolling 50-episode success on the online episode stream (terminal event == success), with a separate "pure-RL" variant excluding episodes with human actions.</li><li>Hill-climb plots use <b>team-average best</b> success rate.</li></ul>`],
+  },
+};
+
+let mode = "generic", cur = "verify";
+const fill = { neutral: "var(--surface-2)", s1: "var(--s1-bg)", s2: "var(--s2-bg)", s3: "var(--s3-bg)", s7: "var(--s7-bg)" };
+const stroke = { neutral: "var(--neutral)", s1: "var(--s1)", s2: "var(--s2)", s3: "var(--s3)", s7: "var(--s7)" };
+
+function draw() {
+  svg.innerHTML = "";
+  const defs = el("defs", {}, svg);
+  const m = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, m);
+  // stage bands
+  el("rect", { x: 158, y: 4, width: 334, height: 146, rx: 10, fill: "none", stroke: "var(--s2)", "stroke-dasharray": "4 4", "stroke-width": 1 }, svg);
+  txt(svg, 166, 15, "STAGE 1 · EN (human-guided, then frozen)", { class: "stage" });
+  el("rect", { x: 100, y: 160, width: 596, height: 104, rx: 10, fill: "none", stroke: "var(--s1)", "stroke-dasharray": "4 4", "stroke-width": 1 }, svg);
+  txt(svg, 572, 258, "STAGE 2 · PIRE (no humans)", { class: "stage", "text-anchor": "end" });
+  const A = (d) => el("path", { d, class: "arrow", "marker-end": "url(#ah)" }, svg);
+  A("M130,59 L168,40"); A("M130,59 L168,79"); A("M130,59 L168,121");
+  A("M320,37 L358,70"); A("M320,79 L358,81"); A("M320,121 L358,94");
+  A("M480,70 L518,48"); // gym -> pi (api access)
+  A("M605,70 L605,106"); // pi -> r
+  A("M605,158 Q605,216 562,216"); // r -> e
+  A("M360,216 L312,216"); // e -> metric
+  A("M560,200 Q640,190 650,72"); // e -> pi feedback
+  txt(svg, 636, 185, "next idea", { class: "small", "text-anchor": "end" });
+  txt(svg, 612, 92, "train + deploy", { class: "small" });
+  NODES.forEach((n) => {
+    const g = el("g", { class: "node" + (n.id === cur ? " on" : ""), tabindex: 0 }, svg);
+    el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 7, fill: fill[n.c], stroke: stroke[n.c] }, g);
+    const cy = n.s ? n.y + n.h / 2 - 3 : n.y + n.h / 2 + 4;
+    txt(g, n.x + n.w / 2, cy, n.t, { "text-anchor": "middle", "font-weight": 600 });
+    if (n.s) txt(g, n.x + n.w / 2, cy + 15, n.s, { "text-anchor": "middle", class: "small" });
+    g.addEventListener("click", () => { cur = n.id; draw(); });
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter") { cur = n.id; draw(); } });
+  });
+  const [h, body] = INFO[mode][cur];
+  detail.innerHTML = `<h3>${h}</h3>${body}`;
+}
+
+const segEl = document.getElementById("mode");
+[["generic", "Generic framework"], ["pin", "Pin insertion"]].forEach(([k, lab]) => {
+  const b = document.createElement("button");
+  b.textContent = lab; if (k === mode) b.className = "on";
+  b.onclick = () => { mode = k; [...segEl.children].forEach((x) => x.classList.toggle("on", x === b)); draw(); };
+  segEl.appendChild(b);
+});
+draw();
+</script>
+</body></html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PEAR · Robot-use RL pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.loopnote b { color: var(--s1); }
+.train { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cur { position: relative; height: 62px; margin-top: 2px; }
+.seg { position: absolute; top: 16px; height: 26px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; overflow: hidden; white-space: nowrap; transition: filter .1s; }
+.seg:hover, .seg.on, .seg:focus-visible { filter: brightness(1.12); outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.tick { position: absolute; top: 46px; font-size: 10.5px; color: var(--text-tertiary); transform: translateX(-50%); white-space: nowrap; }
+.mk { position: absolute; top: 13px; width: 2px; height: 32px; background: var(--text-primary); opacity: .55; }
+.mkl { position: absolute; top: 0; font-size: 10.5px; color: var(--text-primary); transform: translateX(-50%); white-space: nowrap; font-weight: 600; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 158px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; overflow-x: auto; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .train { grid-template-columns: 1fr 1fr; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>Robot-use RL (RURL) with PEAR: one round, one RL step, one curriculum</h2>
+<p class="sub">The VLM itself is the policy: no perception tools, planners or skills. It only writes a JSON pose delta; IK and each robot's own controller do the rest. Click any box for details.</p>
+
+<div class="tag">1 · One round of robot use (repeats until success, step/token limit, or invalid action)</div>
+<div class="row" id="round">
+  <div class="box" tabindex="0" data-k="prompt" style="--c:var(--s7);--soft:var(--s7-soft)"><b>System prompt</b><span>Protocol + ENVIRONMENT (frame, cameras) + task</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="obs" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Observe</b><span>Arm state as JSON + camera frames</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="reason" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Reason</b><span>Chain of thought, ~3.23k tokens/round at xhigh</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="act" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Act</b><span>JSON: change of every pose quantity (cm, rad)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="exec" style="--c:var(--s2);--soft:var(--s2-soft)"><b>IK + controller</b><span>Outside the model; robot-specific</span></div>
+</div>
+<div class="loopnote">↺ next round: every earlier round stays in context. RL episodes average <b>~94k tokens</b>, <b>19.7 rounds</b>, 39–59 images.</div>
+
+<div class="tag">2 · One RL step (GRPO-style, binary reward)</div>
+<div class="train" id="train">
+  <div class="box" tabindex="0" data-k="group" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Sample groups</b><span>128 groups × 8 episodes, same task + initial state</span></div>
+  <div class="box" tabindex="0" data-k="reward" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Reward &amp; advantage</b><span>R = 1 if sim reports success; group-normalised</span></div>
+  <div class="box" tabindex="0" data-k="update" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Policy update</b><span>REINFORCE, no clipping, no KL; score centering</span></div>
+  <div class="box" tabindex="0" data-k="infra" style="--c:var(--s3);--soft:var(--s3-soft)"><b>PEAR infra</b><span>verl + LMCache, whole episode = one sequence</span></div>
+</div>
+
+<div class="tag">3 · Curriculum (RL steps, Qwen3.8-27B → Qwen3.8-27B-PEAR)</div>
+<div class="cur" id="cur"></div>
+
+<div class="detail" id="detail"><span class="hint">Click a box or a curriculum stage. Numbers are from the paper (Sections 3–4, Appendix A, H).</span></div>
+<p class="src">Drawn by Claude from Paper Sections 3.1–3.3, 4, Table 1 and Appendices A, H.</p>
+</div>
+<script>
+var D = {
+  prompt: "<b class='h'>System prompt (Appendix H)</b>One protocol shared by every environment: the robot is a set of named parts with named quantities; state is a JSON object of current values; the action is a JSON object of the same shape giving the <i>change</i> of every quantity (lengths in cm, angles in rad). Then an ENVIRONMENT section specific to the benchmark (coordinate frame, gripper orientation conventions, what each camera sees and how image axes map to robot axes), then the task.<div class='note'>On the real YAM the prompt reuses the RoboDojo template. For the two 'reasoning tasks' (drawing, chemistry) the authors had to describe the embodiment and task in detail (Limitations).</div>",
+  obs: "<b class='h'>Observe</b>Current value of every quantity, grouped by part, e.g. <code>left_arm: {x, y, z, roll, pitch, yaw}</code>, <code>left_gripper: {width}</code>, followed by camera frames (LIBERO: agentview + wrist; RoboDojo / YAM: head + two wrist cams).<div class='note'>No segmentation, no object poses, no depth: the model must localise objects from pixels itself.</div>",
+  reason: "<b class='h'>Reason</b>Free-form chain of thought before each move. The LIBERO-only model uses 3.23k thinking tokens/round at xhigh vs 0.86k at low effort, and LIBERO success drops from 74.4% to 21.9% (Fig. 9). Real-robot trials fail if a single round exceeds 32k reasoning tokens.<div class='note'>Roughly 4.3 s per round at 747 tok/s on one GB300 (NVFP4); evaluations use BF16.</div>",
+  act: "<b class='h'>Act</b>One fenced JSON block, nothing after it. Example from the RoboDojo prompt:<pre>{\"left_arm\": {\"x\":0,\"y\":0,\"z\":0,\"roll\":0,\"pitch\":0,\"yaw\":0},\n \"right_arm\": {\"x\":0,\"y\":0,\"z\":-5,\"roll\":0,\"pitch\":0,\"yaw\":0},\n \"left_gripper\": {\"width\":0}, \"right_gripper\": {\"width\":-1}}</pre>A single pose target per round; no action chunks (the authors say the model cannot plan chunks reliably yet).",
+  exec: "<b class='h'>IK + controller</b>Moves until every target is reached and the robot is at rest, or until blocked. LIBERO: Franka operational-space controller. RoboDojo: Cartesian waypoints with IK on a dual-arm ARX. Real: the YAM's own IK + controller. An IK-infeasible action on the real robot triggers a retry that also counts as a round.<div class='note'>Because the interface is pose-level, swapping robots only changes the part list and the ENVIRONMENT text, which is what makes zero-shot cross-embodiment transfer possible.</div>",
+  group: "<b class='h'>Sample groups</b>Each step: 128 groups of 8 rollouts, counted after filtering. All episodes in a group share task and initial state. Temperature 1.0, xhigh effort in every rollout. Max sequence length 256k tokens on LIBERO, 160k on RoboDojo.",
+  reward: "<b class='h'>Reward and advantage</b>R(τ) = 1 if the simulator reports success by the end of the episode, else 0. Advantage Â<sub>i</sub> = (R<sub>i</sub> − mean) / (std + ε), shared by <i>every</i> token of the episode (reasoning and action, all rounds).<div class='note'>Groups that are all-success or all-failure have zero advantage and are discarded and resampled (DAPO filter). With a base success of ~2%, this is why a curriculum is needed.</div>",
+  update: "<b class='h'>Policy update</b>REINFORCE with the group mean as baseline, no PPO clipping, no KL penalty, no entropy bonus, token-mean loss, AdamW lr 1e-6, one update per step. Rollouts are fully asynchronous, so the behaviour policy lags 1–2 versions; this is corrected with score centering alone (subtract each token's expected score under the rollout policy), without truncated importance sampling.",
+  infra: "<b class='h'>PEAR infrastructure</b>Built on verl and LMCache. Prefix KV cache offloaded to CPU on H100; concurrency capped (64 rollouts/engine at 160k, 32 at 256k) to keep prefix-cache hits ≈95%+. Training: FSDP8 × SP8 on H100 (32,512 tokens/GPU), FSDP4 × SP4 on GB300. ~11,000 tokens/s rollout per node, MTP self-drafting (acceptance 2.4). LIBERO rendered on CPU; RoboDojo in Isaac containers on separate GPU nodes.<div class='note'>Total cost: about 50,000 H100-equivalent GPU-hours (estimated 30,000 with the current PEAR).</div>",
+  s1: "<b class='h'>Stage 1 · steps 1–148: LIBERO Goal, Spatial, Object</b>Base success ≈2% on these suites, but enough mixed groups exist to start learning; training success rises to about 70% within 148 steps. At step 148 the model gets 64.0% on all of LIBERO and <b>39.0%</b> on the never-trained LIBERO-Long (base 0.4%).",
+  s2: "<b class='h'>Stage 2 · steps 149–225: all four LIBERO suites</b>LIBERO-Long is added once transfer makes it learnable. LIBERO success: 69.5% at step 184, <b>74.4%</b> at step 225 (LIBERO-Long 53.2%). The step-225 checkpoint is the <i>LIBERO-only model</i>, used for the robustness, RoboDojo zero-shot and low-effort experiments.",
+  s3: "<b class='h'>Stage 3 · steps 226–340: two RoboDojo tasks</b>general pickup and align blocks on the dual-arm ARX (the two tasks with the strongest signal after LIBERO). Training success ≈25% → ≈70% in 115 steps; eval 39.9% → 71.2% (pickup) and 17.0% → 78.8% (align). Final checkpoint = Qwen3.8-27B-PEAR, deployed zero-shot on the real dual-arm YAM (18/30 trials)."
+};
+var det = document.getElementById("detail");
+var all = [];
+function pick(node) {
+  all.forEach(function (n) { n.classList.toggle("on", n === node); });
+  det.innerHTML = D[node.getAttribute("data-k")];
+}
+function bind(node) {
+  all.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+}
+Array.prototype.forEach.call(document.querySelectorAll(".box"), bind);
+
+// curriculum bar, 0..340 steps
+var cur = document.getElementById("cur");
+var TOT = 340;
+var stages = [
+  { k: "s1", a: 0, b: 148, label: "LIBERO Goal/Spatial/Object", col: "var(--b1)", fg: "var(--text-primary)" },
+  { k: "s2", a: 148, b: 225, label: "+ LIBERO-Long", col: "var(--b2)", fg: "#fff" },
+  { k: "s3", a: 225, b: 340, label: "RoboDojo ×2 tasks", col: "var(--b3)", fg: "#fff" }
+];
+function pct(v) { return (v / TOT * 100) + "%"; }
+stages.forEach(function (s) {
+  var d = document.createElement("div");
+  d.className = "seg"; d.tabIndex = 0; d.setAttribute("data-k", s.k);
+  d.style.left = "calc(" + pct(s.a) + " + 1px)"; d.style.width = "calc(" + pct(s.b - s.a) + " - 2px)";
+  d.style.background = s.col; d.style.color = s.fg;
+  d.textContent = s.label;
+  cur.appendChild(d); bind(d);
+});
+[0, 148, 225, 340].forEach(function (v) {
+  var t = document.createElement("div"); t.className = "tick"; t.style.left = pct(v); t.textContent = v;
+  if (v === 0) t.style.transform = "none";
+  if (v === 340) t.style.transform = "translateX(-100%)";
+  cur.appendChild(t);
+});
+[[148, "64.0%"], [184, "69.5%"], [225, "74.4%"]].forEach(function (m) {
+  var k = document.createElement("div"); k.className = "mk"; k.style.left = pct(m[0]); cur.appendChild(k);
+  var l = document.createElement("div"); l.className = "mkl"; l.style.left = pct(m[0]); l.textContent = m[1]; cur.appendChild(l);
+});
+var lab = document.createElement("div"); lab.className = "mkl"; lab.style.left = "0"; lab.style.transform = "none"; lab.style.fontWeight = "400"; lab.style.color = "var(--text-tertiary)";
+lab.textContent = "LIBERO eval (base 1.6%) →"; cur.appendChild(lab);
+</script>
+</body></html>

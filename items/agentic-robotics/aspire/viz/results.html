@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASPIRE · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-7: #6a4ce2;
+  --neutral: #aca89f;
+  --blue-a: #b9d6f7; --blue-b: #7fb3ee;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-7: #9887ef;
+    --neutral: #6b6862;
+    --blue-a: #1b4a85; --blue-b: #2466b5;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => showTip(e, html)); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", hideTip); }
+function barPath(x, y, w, h, r = 4) { if (h <= 0) return ""; r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on"; b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); hideTip(); onPick(o); }; container.appendChild(b); });
+}
+function legend(items) { return `<span class="legend">${items.map(([n, c, cls]) => `<span><i class="${cls || ""}" style="background:${c}"></i>${n}</span>`).join("")}</span>`; }
+
+// Grouped vertical bars. cats: [label], series: [{name,color,vals}], ymax, fmt, unit
+function vbars(host, cats, series, opt = {}) {
+  const Wd = 680, Hd = opt.h || 250, L = 34, R = 6, T = 14, B = 34;
+  const ymax = opt.ymax || 100;
+  const svg = el("svg", { viewBox: `0 0 ${Wd} ${Hd}` }, host);
+  const gr = el("g", { class: "grid" }, svg);
+  const y = (v) => T + (Hd - T - B) * (1 - v / ymax);
+  const ticks = opt.ticks || [0, 25, 50, 75, 100];
+  ticks.forEach((t) => { el("line", { x1: L, x2: Wd - R, y1: y(t), y2: y(t) }, gr); txt(svg, L - 5, y(t) + 4, t + (opt.tickUnit || ""), { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: Wd - R, y1: y(0), y2: y(0), class: "base" }, svg);
+  const gw = (Wd - L - R) / cats.length;
+  const bw = Math.min(26, (gw - 14) / series.length);
+  cats.forEach((c, i) => {
+    const gx = L + i * gw + (gw - bw * series.length) / 2;
+    txt(svg, L + i * gw + gw / 2, Hd - B + 16, c, { "text-anchor": "middle" });
+    series.forEach((s, j) => {
+      const v = s.vals[i]; if (v == null) return;
+      const x = gx + j * bw + 1, w = bw - 2;
+      const p = el("path", { d: barPath(x, y(v), w, y(0) - y(v)), fill: s.color }, svg);
+      if (v === 0) el("line", { x1: x, x2: x + w, y1: y(0) - 1, y2: y(0) - 1, stroke: s.color, "stroke-width": 2 }, svg);
+      if (opt.labels !== false) txt(svg, x + w / 2, y(v) - 4, (opt.fmt || ((a) => a))(v), { class: "val", "text-anchor": "middle" });
+      const hit = el("rect", { x: x - 1, y: T, width: bw, height: Hd - T - B, fill: "transparent" }, svg);
+      hover(hit, `<b>${s.name}</b>${c}: ${(opt.fmt || ((a) => a))(v)}${opt.unit || ""}${opt.extra ? "<br>" + opt.extra(s, i) : ""}`);
+    });
+  });
+  return svg;
+}
+
+const C = { aspire: "var(--series-1)", cap: "var(--series-2)", pi05: "var(--series-3)", human: "var(--series-4)", nul: "var(--neutral)" };
+
+// ---------- Data ----------
+// Paper Table 5 (LIBERO-Pro, Opus 4.6): [Object Pos, Object Task, Goal Pos, Goal Task, Spatial Pos, Spatial Task]
+const LP = {
+  "OpenVLA": [0, 0, 0, 0, 0, 0],
+  "π0": [0, 0, 0, 0, 0, 0],
+  "π0.5": [17, 1, 38, 0, 20, 1],
+  "CaP-Agent0": [22, 18, 26, 17, 12, 14],
+  "ASPIRE": [98, 95, 81, 45, 51, 60],
+};
+const LP_CATS = ["Obj·Pos", "Obj·Task", "Goal·Pos", "Goal·Task", "Spat·Pos", "Spat·Task"];
+// Paper Table 6 (Robosuite, Opus 4.6)
+const RS = [["cube_lift", 97, 97], ["cube_stack", 98, 99], ["cube_restack", 89, 100], ["spill_wipe", 100, 99], ["two_arm_handover", 20, 92], ["two_arm_lift", 74, 71], ["nut_assembly", 0, 9]];
+// Paper Table 17 (Robosuite, model ablation)
+const RS_M = { "Opus 4.6": [97, 99, 100, 99, 92, 71, 9], "Opus 5": [100, 100, 100, 99, 99, 96, 98], "Opus 5.5": [100, 100, 100, 100, 100, 100, 100], "GPT-6 Astra": [100, 99, 100, 99, 95, 100, 99] };
+// Paper Table 7 (BEHAVIOR-1K, Opus 4.6): Human / CaP / ASPIRE, Nav & Task
+const BH = { "Soda can · Nav": [80, 84, 92], "Soda can · Task": [72, 72, 88], "Radio · Nav": [88, 80, 100], "Radio · Task": [36, 56, 88] };
+// Paper Tables 10/11 overall means (Opus 4.6)
+const ABL = { Pos: [20, 62, 77], Task: [9, 61, 67] };
+const ABL_SUITE = { // [noEngine, w/o Evo, ASPIRE] per suite, Tables 10/11
+  Pos: { Object: [24, 98, 98], Goal: [27, 47, 81], Spatial: [9, 42, 51] },
+  Task: { Object: [17, 95, 95], Goal: [5, 42, 45], Spatial: [4, 47, 60] },
+};
+// Paper Table 25 (three iterative-debugging runs, Goal·Pos, Opus 4.6)
+const VAR = [["Open middle drawer", 0, 100, 0], ["Bowl on stove", 8, 0, 0], ["Wine bottle on cabinet", 100, 96, 96], ["Open drawer + bowl inside", 62, 0, 0], ["Bowl on cabinet top", 96, 80, 96], ["Push plate to stove", 0, 0, 0], ["Cream cheese in bowl", 100, 100, 100], ["Turn on stove", 100, 100, 100], ["Bowl on plate", 92, 100, 100], ["Wine bottle on rack", 70, 98, 100]];
+// Paper Table 8 (zero-shot LIBERO-Pro Long)
+const ZS = [["N=0", 0.0, 9.4, 4.7], ["N=25", 5.6, 21.8, 13.7], ["N=50", 13.8, 29.2, 21.5], ["N=90", 22.6, 38.3, 30.5]];
+const ZS_BASE = [["CaP-Agent0", 5.2, 2.4, 3.8], ["π0.5", 8.0, 1.0, 5.0]];
+// Paper Table 18
+const MODELS = [
+  ["Claude Opus 5.5", 99.2, 18.29, "claude"], ["Claude Sonnet 5.5", 98.8, 12.11, "claude"], ["Claude Fable 5.1", 96.6, 42.24, "claude"], ["Claude Opus 5", 90.6, 59.72, "claude"], ["Claude Haiku 5.5", 68.0, 3.97, "claude"], ["Claude Opus 4.6", 55.6, 23.58, "claude"],
+  ["GPT-6 Astra", 94.4, 35.37, "gpt"], ["GPT-6.1 Sol", 88.0, 9.52, "gpt"], ["GPT-6 Sol", 59.2, 7.64, "gpt"], ["GPT-6 Luna", 14.8, 0.83, "gpt"],
+  ["Kimi K3", 78.4, 58.19, "open"], ["Qwen 3.8 Max", 56.0, 39.82, "open"],
+];
+// Paper Table 1 (real robot)
+const REAL = [["Put bowl on plate", 0.05, 0.04, 8.65, 5.11, 20, 20], ["Lift soda can", 0.18, 0.03, 61.94, 6.58, 13, 19], ["Open/push drawer", 1.33, 0.36, 334.92, 81.67, 0, 11]];
+
+let lpMode = "Opus 4.6 vs baselines", rsMode = "vs CaP-Agent0", ablMode = "Pos", zsKey = "Both";
+
+const charts = {
+  main: { tab: "Main benchmarks", render(p) {
+    p.innerHTML = `<h2>Held-out success vs. baselines (Claude Opus 4.6 as the agent)</h2>
+    <p class="sub">The headline “+77%” is the Object suite (avg of Pos/Task, 96.5 vs 20); the weakest suites, Goal·Task (45%) and Spatial·Pos (51%), are far from solved with Opus 4.6.</p>
+    <div class="row"><span class="lbl">Benchmark</span><span class="seg" id="bSeg"></span></div>
+    <div id="bChart"></div>`;
+    const draw = (b) => {
+      const h = document.getElementById("bChart"); h.innerHTML = "";
+      if (b === "LIBERO-Pro") {
+        h.innerHTML = legend([["ASPIRE", C.aspire], ["CaP-Agent0", C.cap], ["π0.5", C.pi05], ["OpenVLA, π0 (all 0%)", C.nul]]);
+        vbars(h, LP_CATS, [{ name: "ASPIRE", color: C.aspire, vals: LP["ASPIRE"] }, { name: "CaP-Agent0", color: C.cap, vals: LP["CaP-Agent0"] }, { name: "π0.5", color: C.pi05, vals: LP["π0.5"] }, { name: "OpenVLA / π0", color: C.nul, vals: LP["OpenVLA"] }], { unit: "%" });
+        h.insertAdjacentHTML("beforeend", `<p class="note">10 tasks × 50 held-out seeds per cell. ASPIRE writes one program per task (debugged on seeds 51–65); CaP-Agent0 regenerates a program per seed with test-time retries. Overall: ASPIRE 72%, CaP-Agent0 18%, π0.5 13%.</p>` +
+          table(Object.entries(LP).map(([k, v]) => [k, ...v.map((x) => x + "%")]), ["Method", ...LP_CATS]) + `<p class="note">Source: Paper Table 5 (= Fig. 4a).</p>`);
+      } else if (b === "Robosuite") {
+        h.innerHTML = `<div class="row"><span class="seg" id="rsSeg"></span><span id="rsLeg"></span></div><div id="rsC"></div>`;
+        const drawRS = (m) => {
+          rsMode = m; const c = document.getElementById("rsC"); c.innerHTML = "";
+          const names = RS.map((r) => r[0].replace("two_arm_", "2A-").replace("cube_", "").replace("spill_", "").replace("nut_assembly", "nut_assembly"));
+          if (m === "vs CaP-Agent0") {
+            document.getElementById("rsLeg").innerHTML = legend([["ASPIRE (Opus 4.6)", C.aspire], ["CaP-Agent0", C.cap]]);
+            vbars(c, names, [{ name: "ASPIRE (Opus 4.6)", color: C.aspire, vals: RS.map((r) => r[2]) }, { name: "CaP-Agent0", color: C.cap, vals: RS.map((r) => r[1]) }], { unit: "%" });
+            c.insertAdjacentHTML("beforeend", `<p class="note">100 held-out trials per task. Mean: ASPIRE 81%, CaP-Agent0 68%. nut_assembly (peg-in-hole style insertion) is the one task Opus 4.6 barely moves: 0% → 9%.</p>` + table(RS.map((r) => [r[0], r[1] + "%", r[2] + "%"]), ["Task", "CaP-Agent0", "ASPIRE"]) + `<p class="note">Source: Paper Table 6.</p>`);
+          } else {
+            const cols = ["var(--blue-a)", "var(--blue-b)", C.aspire, "var(--series-7)"];
+            const ks = Object.keys(RS_M);
+            document.getElementById("rsLeg").innerHTML = legend(ks.map((k, i) => [k, cols[i]]));
+            vbars(c, names, ks.map((k, i) => ({ name: k, color: cols[i], vals: RS_M[k] })), { unit: "%", labels: false });
+            c.insertAdjacentHTML("beforeend", `<p class="note">Same harness, different LLM. nut_assembly: 9% (Opus 4.6) → 98% (Opus 5) → 100% (Opus 5.5) → 99% (Astra). Mean 81 / 99 / 100 / 99%.</p>` + table(RS.map((r, i) => [r[0], ...ks.map((k) => RS_M[k][i] + "%")]), ["Task", ...ks]) + `<p class="note">Source: Paper Table 17.</p>`);
+          }
+        };
+        seg(document.getElementById("rsSeg"), ["vs CaP-Agent0", "by LLM"], rsMode, drawRS); drawRS(rsMode);
+      } else {
+        h.innerHTML = legend([["ASPIRE", C.aspire], ["CaP-Agent0", C.cap], ["Human-written", C.human]]);
+        const cats = Object.keys(BH);
+        vbars(h, cats, [{ name: "ASPIRE", color: C.aspire, vals: cats.map((k) => BH[k][2]) }, { name: "CaP-Agent0", color: C.cap, vals: cats.map((k) => BH[k][1]) }, { name: "Human-written", color: C.human, vals: cats.map((k) => BH[k][0]) }], { unit: "%" });
+        h.insertAdjacentHTML("beforeend", `<p class="note">Only two BEHAVIOR-1K tasks, 25 held-out seeds each (one seed = 4 pp). ASPIRE here uses incremental block execution (code generated block-by-block at test time).</p>` + table(cats.map((k) => [k, BH[k][0] + "%", BH[k][1] + "%", BH[k][2] + "%"]), ["", "Human", "CaP-Agent0", "ASPIRE"]) + `<p class="note">Source: Paper Table 7.</p>`);
+      }
+    };
+    seg(document.getElementById("bSeg"), ["LIBERO-Pro", "Robosuite", "BEHAVIOR-1K"], "LIBERO-Pro", draw); draw("LIBERO-Pro");
+  } },
+
+  abl: { tab: "Ablation & run variance", render(p) {
+    p.innerHTML = `<h2>What each component adds (LIBERO-Pro, Opus 4.6)</h2>
+    <p class="sub">The execution engine + library does most of the work; evolutionary search adds ~10 pp. But three repeat runs of the same debugging loop swing single tasks between 0% and 100%.</p>
+    <div class="row"><span class="lbl">Perturbation</span><span class="seg" id="aSeg"></span>${legend([["No engine / evo (zero-shot, 15 example programs)", "var(--blue-a)"], ["+ engine & library", "var(--blue-b)"], ["+ evo search (ASPIRE)", C.aspire]])}</div>
+    <div id="aChart"></div>
+    <h2 style="margin-top:10px">Run-to-run variance: three independent debugging runs (Goal · Pos)</h2>
+    <div id="vChart"></div>`;
+    const draw = (m) => {
+      ablMode = m; const h = document.getElementById("aChart"); h.innerHTML = "";
+      const S = ABL_SUITE[m]; const cats = [...Object.keys(S), "Overall"];
+      const get = (i) => cats.map((c) => (c === "Overall" ? ABL[m][i] : S[c][i]));
+      vbars(h, cats, [{ name: "No engine / evo", color: "var(--blue-a)", vals: get(0) }, { name: "+ engine & library (w/o evo)", color: "var(--blue-b)", vals: get(1) }, { name: "+ evo search (ASPIRE)", color: C.aspire, vals: get(2) }], { unit: "%", h: 200 });
+      h.insertAdjacentHTML("beforeend", table(cats.map((c, i) => [c, get(0)[i] + "%", get(1)[i] + "%", get(2)[i] + "%"]), ["Suite", "No engine/evo", "w/o evo", "ASPIRE"]) + `<p class="note">Source: Paper Tables 10–11 (means). ASPIRE = per-task winner of debugged vs evo program, chosen on validation seeds 66–80. Macro over both perturbations: 14% → 62% → 72% (§3.8).</p>`);
+    };
+    seg(document.getElementById("aSeg"), ["Pos", "Task"], ablMode, draw); draw(ablMode);
+    // variance dot plot
+    const host = document.getElementById("vChart");
+    const Wd = 680, rowH = 17, T = 18, L = 175, R = 20, Hd = T + rowH * VAR.length + 22;
+    const svg = el("svg", { viewBox: `0 0 ${Wd} ${Hd}` }, host);
+    const x = (v) => L + (Wd - L - R) * v / 100;
+    const gr = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((t) => { el("line", { x1: x(t), x2: x(t), y1: T - 6, y2: Hd - 20 }, gr); txt(svg, x(t), Hd - 6, t + "%", { "text-anchor": "middle" }); });
+    const rc = [C.aspire, "var(--series-7)", "var(--series-3)"];
+    VAR.forEach((r, i) => {
+      const yy = T + i * rowH + rowH / 2;
+      txt(svg, L - 8, yy + 4, r[0], { "text-anchor": "end" });
+      const vs = r.slice(1);
+      el("line", { x1: x(Math.min(...vs)), x2: x(Math.max(...vs)), y1: yy, y2: yy, stroke: "var(--neutral)", "stroke-width": 2 }, svg);
+      vs.forEach((v, j) => el("circle", { cx: x(v) + (j - 1) * 3, cy: yy, r: 4.2, fill: rc[j], stroke: "var(--surface-1)", "stroke-width": 1 }, svg));
+      const hit = el("rect", { x: 0, y: yy - rowH / 2, width: Wd, height: rowH, fill: "transparent" }, svg);
+      hover(hit, `<b>${r[0]}</b>Run 1: ${vs[0]}% · Run 3: ${vs[1]}% · Run 4: ${vs[2]}%<br>spread ${Math.max(...vs) - Math.min(...vs)} pp`);
+    });
+    host.insertAdjacentHTML("afterbegin", `<div class="row">${legend([["Run 1 (mean 62.8%)", rc[0], "dot"], ["Run 3 (67.4%)", rc[1], "dot"], ["Run 4 (59.2%)", rc[2], "dot"]])}</div>`);
+    host.insertAdjacentHTML("beforeend", table(VAR.map((r) => [r[0], r[1] + "%", r[2] + "%", r[3] + "%"]), ["Task", "Run 1", "Run 3", "Run 4"]) + `<p class="note">Source: Paper Table 25 (run labels as in the paper; there is no “Run 2”). Suite mean is stable (63.1 ± 3.4%) but per-task outcomes are not; dots are nudged ±3 px so ties stay visible.</p>`);
+  } },
+
+  zs: { tab: "Library size → zero-shot", render(p) {
+    p.innerHTML = `<h2>Zero-shot transfer: LIBERO-90 skills → LIBERO-Pro Long</h2>
+    <p class="sub">No debugging at test time. Success grows with the number of source tasks N whose skills seed the library; at N=90 the overall mean is 30.5% vs 3.8% for CaP-Agent0.</p>
+    <div class="row">${legend([["Position perturbation", "var(--blue-b)"], ["Task perturbation", C.aspire]])}</div>
+    <div id="zChart"></div>`;
+    const h = document.getElementById("zChart");
+    const cats = [...ZS.map((r) => "ASPIRE " + r[0]), ...ZS_BASE.map((r) => r[0])];
+    const pos = [...ZS.map((r) => r[1]), ...ZS_BASE.map((r) => r[1])];
+    const tsk = [...ZS.map((r) => r[2]), ...ZS_BASE.map((r) => r[2])];
+    const svg = vbars(h, cats, [{ name: "Position", color: "var(--blue-b)", vals: pos }, { name: "Task", color: C.aspire, vals: tsk }], { unit: "%", ymax: 50, ticks: [0, 10, 20, 30, 40, 50], h: 230, fmt: (v) => v.toFixed(1) });
+    h.insertAdjacentHTML("beforeend", `<p class="note">Four library snapshots only (N = 0, 25, 50, 90); per-task results are very uneven: at N=90, 3 of 10 tasks are 0% under both perturbations, and some tasks drop as N grows (e.g. Stove + moka pot, Task: 68% at N=50 → 26% at N=90).</p>` +
+      table([...ZS, ...ZS_BASE].map((r) => [r[0], r[1].toFixed(1) + "%", r[2].toFixed(1) + "%", r[3].toFixed(1) + "%"]), ["Library / method", "Pos", "Task", "Overall (as reported)"]) + `<p class="note">Source: Paper Tables 8–9. Opus 4.6. The two right-most groups are the baselines (same Pos/Task colors).</p>`);
+  } },
+
+  model: { tab: "LLM vs cost", render(p) {
+    p.innerHTML = `<h2>Same harness, twelve LLMs: success vs. API cost per task</h2>
+    <p class="sub">The harness is only as good as the model: 14.8% → 99.2% on the same 10 tasks. Sonnet 5.5 nearly matches Opus 5.5 at two-thirds the cost.</p>
+    <div class="row">${legend([["Claude", C.aspire, "dot"], ["GPT", C.cap, "dot"], ["Open-weight", C.pi05, "dot"]])}</div>
+    <div id="mChart"></div>`;
+    const host = document.getElementById("mChart");
+    const Wd = 680, Hd = 300, L = 40, R = 20, T = 12, B = 34;
+    const svg = el("svg", { viewBox: `0 0 ${Wd} ${Hd}` }, host);
+    const lx = (c) => L + (Wd - L - R) * (Math.log10(c) - Math.log10(0.5)) / (Math.log10(100) - Math.log10(0.5));
+    const y = (v) => T + (Hd - T - B) * (1 - v / 100);
+    const gr = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((t) => { el("line", { x1: L, x2: Wd - R, y1: y(t), y2: y(t) }, gr); txt(svg, L - 5, y(t) + 4, t + "%", { "text-anchor": "end" }); });
+    [1, 3, 10, 30, 100].forEach((t) => { el("line", { x1: lx(t), x2: lx(t), y1: T, y2: Hd - B }, gr); txt(svg, lx(t), Hd - B + 16, "$" + t, { "text-anchor": "middle" }); });
+    txt(svg, (Wd + L) / 2, Hd - 3, "Estimated API cost per task (USD, log scale)", { "text-anchor": "middle" });
+    const col = { claude: C.aspire, gpt: C.cap, open: C.pi05 };
+    const offs = { "Claude Opus 5.5": [-6, 16, "end"], "Claude Sonnet 5.5": [-6, -8, "end"], "Claude Fable 5.1": [6, 14], "GPT-6 Astra": [-6, 16, "end"], "Claude Opus 5": [6, 16], "Kimi K3": [6, 4], "GPT-6.1 Sol": [-6, 4, "end"], "GPT-6 Sol": [-6, 4, "end"], "Qwen 3.8 Max": [6, 4], "Claude Opus 4.6": [-6, 4, "end"], "Claude Haiku 5.5": [6, 4], "GPT-6 Luna": [6, 4] };
+    MODELS.forEach((m) => {
+      const cx = lx(m[2]), cy = y(m[1]);
+      el("circle", { cx, cy, r: 5, fill: m[3] === "open" ? "var(--surface-1)" : col[m[3]], stroke: col[m[3]], "stroke-width": 2 }, svg);
+      const o = offs[m[0]] || [6, 4];
+      txt(svg, cx + o[0], cy + o[1], m[0], { "text-anchor": o[2] || "start", style: "font-size:10.5px" });
+      const hit = el("circle", { cx, cy, r: 10, fill: "transparent" }, svg);
+      hover(hit, `<b>${m[0]}</b>Success ${m[1]}%<br>$${m[2].toFixed(2)} per task`);
+    });
+    host.insertAdjacentHTML("beforeend", `<p class="note">LIBERO-Pro Goal, position perturbation, 10 tasks × 50 seeds; iterative debugging only (no evo search), empty initial skill library — so these numbers differ from Figure 9. Hollow = open weights.</p>` +
+      table(MODELS.map((m) => [m[0], m[1] + "%", "$" + m[2].toFixed(2)]), ["Model", "Success", "Cost / task"]) + `<p class="note">Source: Paper Table 18 (= Fig. 8).</p>`);
+  } },
+
+  real: { tab: "Real robot", render(p) {
+    p.innerHTML = `<h2>Sim-discovered skills as guidance on a real bimanual YAM</h2>
+    <p class="sub">Retrieving one simulation skill cuts total debugging tokens 1.7–9.4× and raises success on two of three tasks (the third was already 20/20).</p>
+    <div class="row">${legend([["w/o skills", C.nul], ["w/ sim skill", C.aspire]])}</div>
+    <div id="rChart"></div>`;
+    const h = document.getElementById("rChart");
+    const cats = REAL.map((r) => r[0]);
+    vbars(h, cats, [{ name: "w/o skills", color: C.nul, vals: REAL.map((r) => r[5] * 5) }, { name: "w/ sim skill", color: C.aspire, vals: REAL.map((r) => r[6] * 5) }], { unit: "%", h: 200, fmt: (v) => v / 5 + "/20", extra: (s, i) => `Total tokens: ${s.name === "w/o skills" ? REAL[i][3] : REAL[i][4]}M` });
+    h.insertAdjacentHTML("beforeend", `<p class="note">Bars: evaluation success out of 20 trials (axis in %). Hover for total tokens. Agent: Codex + GPT-5.5 (xhigh); one run per condition. The drawer “w/o” run exhausted its budget without a successful program.</p>` +
+      table(REAL.map((r) => [r[0], r[1] + " / " + r[2], r[3] + " / " + r[4], r[5] + "/20 → " + r[6] + "/20"]), ["Task", "Output tokens M (w/o / w/)", "Total tokens M (w/o / w/)", "Success"]) + `<p class="note">Source: Paper Table 1.</p>`);
+  } },
+};
+
+let curTab = "main";
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c]) => { const b = document.createElement("button"); b.textContent = c.tab; b.onclick = () => go(k); b.dataset.k = k; tabs.appendChild(b); });
+function go(k) { curTab = k; hideTip(); [...tabs.children].forEach((b) => b.classList.toggle("on", b.dataset.k === k)); panel.innerHTML = ""; charts[k].render(panel); }
+go(curTab);
+</script>
+</body></html>

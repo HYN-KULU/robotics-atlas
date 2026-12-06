@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantiPhy · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-8: #ec4647;
+  --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-8: #eb6263;
+    --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.dash { height: 0; width: 14px; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o[1];
+    if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); };
+    container.appendChild(b);
+  });
+}
+const f1 = (v) => (v == null ? "–" : v.toFixed(1));
+
+// ---------- Data ----------
+// name | group | full set: 2S 2D 3S 3D Avg (Paper Table 1) | validation: 2S 2D 3S 3D Avg (project-page leaderboard, "Validation Set" tab)
+const LB = [
+  ["ChatGPT-5.1", "prop", [46.3, 56.2, 51.5, 58.3, 53.1], [56.9, 34.6, 45.6, 56.4, 48.4]],
+  ["Gemini-2.5 Pro", "prop", [44.8, 57.5, 42.4, 53.7, 49.6], [45.9, 38.6, 40.7, 60.2, 46.4]],
+  ["Gemini-2.5 Flash", "prop", [40.3, 53.2, 43.6, 57.4, 48.6], [42.8, 31.9, 47.0, 54.7, 44.1]],
+  ["Grok 4.1 (Fast Reasoning)", "prop", [39.4, 49.5, 42.4, 48.6, 45.0], [23.4, 30.5, 46.3, 46.8, 36.8]],
+  ["ChatGPT-5", "prop", [36.6, 35.0, 25.9, 33.1, 32.6], [32.2, 24.6, 35.6, 38.1, 32.6]],
+  ["Claude Sonnet 4.5", "prop", [19.6, 23.0, 19.6, 29.1, 22.8], [20.9, 10.0, 34.7, 34.7, 25.1]],
+  ["Qwen3-VL-Instruct-32B", "open", [35.8, 51.6, 43.2, 53.4, 46.0], [38.1, 39.7, 39.8, 43.0, 40.2]],
+  ["InternVL-3.5-30B", "open", [36.7, 45.4, 38.6, 42.0, 40.7], [33.1, 33.0, 31.4, 44.7, 35.5]],
+  ["Qwen3-VL-Instruct-8B", "open", [26.0, 47.8, 35.1, 46.3, 38.8], [17.2, 27.6, 36.0, 48.3, 32.3]],
+  ["InternVL-3.5-8B", "open", [27.3, 41.8, 34.4, 38.3, 35.4], [26.9, 23.2, 38.4, 31.7, 30.0]],
+  ["Molmo-7B", "open", [30.0, 43.1, 24.4, 36.6, 33.5], [13.8, 20.3, 19.1, 41.7, 23.7]],
+  ["Phi-4-Multimodal-Instruct", "open", [33.4, 42.3, 25.4, 28.4, 32.4], [26.6, 26.5, 31.6, 23.8, 27.1]],
+  ["Qwen3-VL-Instruct-2B", "open", [27.1, 39.0, 17.6, 32.1, 29.0], [25.0, 28.6, 16.0, 39.1, 27.2]],
+  ["SmolVLM-Instruct", "open", [31.6, 34.4, 20.0, 27.8, 28.5], [30.0, 21.4, 22.8, 33.0, 26.8]],
+  ["InternVL-3.5-2B", "open", [25.0, 31.1, 16.6, 27.4, 25.0], [24.4, 22.7, 15.3, 34.9, 24.3]],
+  ["VILA-7B", "open", [23.0, 29.8, 14.4, 23.0, 22.6], [14.4, 19.5, 8.8, 30.4, 18.3]],
+  ["CogVLM2 Video", "open", [19.4, 28.7, 12.7, 27.9, 22.2], [18.1, 16.8, 16.3, 24.0, 18.8]],
+  ["Phi-3-Mini-128K-Instruct", "open", [17.3, 14.7, 19.5, 18.6, 17.5], [14.7, 12.4, 21.6, 19.6, 17.1]],
+  ["LLaVA-13B", "open", [14.4, 22.1, 8.0, 16.5, 15.2], [11.2, 10.8, 8.1, 21.9, 13.0]],
+  ["MiniCPM-V 4.5", "open", [27.6, 26.3, 0.4, 0.0, 13.6], [27.5, 33.2, 0.0, 0.0, 15.2]],
+  ["Fuyu-8B", "open", [9.5, 14.7, 9.5, 16.2, 12.5], [9.1, 7.6, 9.8, 19.4, 11.4]],
+];
+const HUMAN = [50.0, 59.1, 55.2, 57.9, 55.6]; // Table 1 human baseline (also shown unchanged on the validation tab)
+const KEYS = ["2S", "2D", "3S", "3D", "Avg"];
+// Table 2 (2D-only analysis subset, 161 instances): Video+Prior | Prior only | Counterfactual | CoT. Rows in Table 1 order.
+const T2 = [
+  [56.1, 39.0, 15.4, 27.7], [60.9, 46.1, 29.9, 49.8], [49.8, 36.1, 14.4, 22.4], [47.5, 44.3, 31.6, 39.5],
+  [34.2, 50.8, 29.6, 53.7], [25.4, 16.6, 11.6, 25.9], [50.1, 37.2, 34.0, 23.1], [45.4, null, 12.1, 17.6],
+  [40.5, 24.9, 12.0, 21.0], [37.0, 19.3, 29.7, 18.2], [39.8, null, 14.7, 15.9], [40.0, 20.1, 9.2, 23.5],
+  [34.9, 28.2, 25.2, 25.6], [38.9, null, 14.3, 17.8], [32.7, 25.1, 22.5, 21.5], [31.8, null, 14.1, 10.0],
+  [28.5, null, 9.5, 26.4], [11.1, 10.3, 8.4, 7.2], [20.2, null, 13.9, 14.4], [29.7, null, 19.9, 24.1],
+  [14.3, null, 9.0, 21.1],
+];
+const PROBES = { 1: "Prior only (video removed)", 2: "Counterfactual prior (×α)", 3: "Chain-of-thought (4 steps)" };
+
+let tab = "lb", key = "Avg", probe = 1;
+const TABS = { lb: "Full set vs validation", probe: "Faithfulness probes" };
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k) => {
+  const b = document.createElement("button");
+  b.textContent = TABS[k];
+  b.onclick = () => { tab = k; render(); };
+  tabsEl.appendChild(b);
+});
+
+// Dumbbell: rows [{name, a, b, extra}], a = blue reference, b = orange comparison
+function dumbbell(host, rows, opts) {
+  host.innerHTML = "";
+  const W = 680, rowH = 17, m = { l: 172, r: 44, t: 22, b: 8 }, H = m.t + m.b + rows.length * rowH;
+  const max = opts.max || 70;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, host);
+  const x = (v) => m.l + v / max * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += 10) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 9, v, { "text-anchor": "middle" }); }
+  txt(svg, m.l - 8, m.t - 9, "MRA (%)", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+  if (opts.ref != null) {
+    el("line", { x1: x(opts.ref), x2: x(opts.ref), y1: m.t - 4, y2: H - m.b, stroke: "var(--series-8)", "stroke-width": 1.3, "stroke-dasharray": "4 3" }, svg);
+  }
+  rows.forEach((r, i) => {
+    const yc = m.t + i * rowH + rowH / 2;
+    const h = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    hover(h, r.tip);
+    txt(svg, m.l - 8, yc + 4, r.name, { "text-anchor": "end", style: r.bold ? "fill:var(--text-primary);font-weight:600" : "" });
+    if (r.b != null) el("line", { x1: x(r.a), x2: x(r.b), y1: yc, y2: yc, stroke: "var(--neutral)", "stroke-width": 2 }, svg);
+    el("circle", { cx: x(r.a), cy: yc, r: 4.5, fill: "var(--series-1)" }, svg);
+    if (r.b != null) el("rect", { x: x(r.b) - 4, y: yc - 4, width: 8, height: 8, rx: 1.5, fill: "var(--series-2)" }, svg);
+    const d = r.b == null ? "n/a" : (r.b - r.a >= 0 ? "+" : "−") + Math.abs(r.b - r.a).toFixed(1);
+    txt(svg, W - m.r + 6, yc + 4, d, { style: "fill:var(--text-tertiary)" });
+  });
+}
+
+function render() {
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", Object.keys(TABS)[i] === tab));
+  tip.hidden = true;
+  if (tab === "lb") renderLB(); else renderProbe();
+}
+
+function renderLB() {
+  panel.innerHTML = `<h2>Same models, two splits: full benchmark vs the 159-QA validation split</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Category</span><span class="seg" id="ks"></span></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>Full set (3,355 QA)</span><span><i style="background:var(--series-2);border-radius:2px"></i>Validation (159 QA)</span><span><i class="dash" style="border-color:var(--series-8)"></i>Human baseline (full set)</span><span style="color:var(--text-tertiary)">right column: validation − full</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Full set: paper Table 1. Validation: QuantiPhy project-page leaderboard, “Validation Set” tab (also used by Code-as-World Table 1). The validation tab also lists ChatGPT-5 Pro (Avg 19.5), which is not in the paper. Sorted by the full-set score.</p>`;
+  seg(document.getElementById("ks"), KEYS.map((k) => [k, k]), key, (k) => { key = k; draw(); });
+  function draw() {
+    const j = KEYS.indexOf(key);
+    const rows = LB.map((r) => ({ name: r[0], a: r[2][j], b: r[3][j], bold: r[1] === "prop",
+      tip: `<b>${r[0]}</b>${key}: full ${f1(r[2][j])} · validation ${f1(r[3][j])}<br>Full: 2S ${f1(r[2][0])} · 2D ${f1(r[2][1])} · 3S ${f1(r[2][2])} · 3D ${f1(r[2][3])}<br>Val: 2S ${f1(r[3][0])} · 2D ${f1(r[3][1])} · 3S ${f1(r[3][2])} · 3D ${f1(r[3][3])}` }))
+      .sort((p, q) => q.a - p.a);
+    dumbbell(document.getElementById("plot"), rows, { ref: HUMAN[j], aria: `Dumbbell chart of full vs validation MRA on ${key}` });
+    const diffs = LB.map((r) => r[3][j] - r[2][j]);
+    const big = diffs.filter((d) => Math.abs(d) >= 10).length;
+    document.getElementById("take").innerHTML = key === "Avg"
+      ? `18 of 21 models average lower on validation (ChatGPT-5.1: 53.1 → 48.4; Qwen3-VL-32B: 46.0 → 40.2), mostly because the 2D-Dynamic column is much harder there. Validation numbers are not comparable to the paper's Table 1. Bold names are proprietary models.`
+      : `On ${key}, ${big} of 21 models shift by ≥10 MRA points between the two splits. Per-category validation scores rest on only 32–47 questions each.`;
+  }
+  draw();
+  document.getElementById("tb").innerHTML = `<tr><th>Model</th>${KEYS.map((k) => `<th>Full ${k}</th>`).join("")}${KEYS.map((k) => `<th>Val ${k}</th>`).join("")}</tr>` +
+    LB.map((r) => `<tr><td>${r[0]}</td>${r[2].map((v) => `<td>${f1(v)}</td>`).join("")}${r[3].map((v) => `<td>${f1(v)}</td>`).join("")}</tr>`).join("") +
+    `<tr><td>Human baseline</td>${HUMAN.map((v) => `<td>${f1(v)}</td>`).join("")}${HUMAN.map((v) => `<td>${f1(v)}</td>`).join("")}</tr>`;
+}
+
+function renderProbe() {
+  panel.innerHTML = `<h2>Do models use the video and the prior? (2D analysis subset, 161 items)</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Compare Video + Prior with</span><span class="seg" id="ps"></span></div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>Video + Prior (default)</span><span><i style="background:var(--series-2);border-radius:2px"></i><span id="pl"></span></span><span style="color:var(--text-tertiary)">right column: change</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Paper Table 2 (rows follow Table 1 order; “–” = not reported). Counterfactual: the prior is multiplied by α ∈ {0.001, 0.01, 0.1, 0.2, 5, 50, 100, 200, 500, 700} and the target scales by α. CoT: pixel source → scale → pixel target → world target, each step's answer fed into the next.</p>`;
+  const TAKE = {
+    1: "Removing the video costs the four strongest models 13–17 points (Gemini-2.5 Pro 60.9 → 46.1, ChatGPT-5.1 56.1 → 39.0), more than the paper's “only modest differences” suggests. Still, text-only scores of 36–51 for five of the six proprietary models show how much guessing earns, and ChatGPT-5 scores higher without the video.",
+    2: "Scaling the prior collapses almost every model: ChatGPT-5.1 drops from 56.1 to 15.4 (−73%). Answers stay near real-world magnitudes instead of following the given (counterfactual) scale.",
+    3: "Explicit four-step prompting helps only 3 of 21 models (ChatGPT-5 +19.5, Fuyu-8B +6.8, Claude +0.5); for the rest it hurts, e.g. Qwen3-VL-32B 50.1 → 23.1.",
+  };
+  seg(document.getElementById("ps"), [[1, "Prior only"], [2, "Counterfactual"], [3, "CoT"]], probe, (p) => { probe = p; draw(); });
+  function draw() {
+    document.getElementById("pl").textContent = PROBES[probe];
+    document.getElementById("take").textContent = TAKE[probe];
+    const rows = LB.map((r, i) => ({ name: r[0], a: T2[i][0], b: T2[i][probe], bold: r[1] === "prop",
+      tip: `<b>${r[0]}</b>Video + Prior ${f1(T2[i][0])}<br>Prior only ${f1(T2[i][1])}<br>Counterfactual ${f1(T2[i][2])}<br>CoT ${f1(T2[i][3])}` }))
+      .sort((p, q) => q.a - p.a);
+    dumbbell(document.getElementById("plot"), rows, { aria: `Dumbbell chart of Video+Prior vs ${PROBES[probe]}` });
+  }
+  draw();
+  document.getElementById("tb").innerHTML = `<tr><th>Model</th><th>Video + Prior</th><th>Prior only</th><th>Counterfactual</th><th>CoT</th></tr>` +
+    LB.map((r, i) => `<tr><td>${r[0]}</td>${T2[i].map((v) => `<td>${f1(v)}</td>`).join("")}</tr>`).join("");
+}
+render();
+</script>
+</body></html>

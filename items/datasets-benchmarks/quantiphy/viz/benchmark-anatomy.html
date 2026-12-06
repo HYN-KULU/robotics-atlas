@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantiPhy · Benchmark anatomy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.grid4 { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 6px; max-width: 700px; font-size: 12.5px; }
+.grid4 .hd { font-weight: 600; color: var(--text-secondary); text-align: center; align-self: end; }
+.grid4 .rh { font-weight: 600; color: var(--text-secondary); align-self: center; }
+.cell { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; cursor: pointer; background: var(--surface-1); }
+.cell:hover { background: var(--surface-2); }
+.cell.on { border-color: var(--series-1); box-shadow: inset 0 0 0 1px var(--series-1); }
+.cell .code { font-weight: 700; font-size: 14px; color: var(--series-1); }
+.cell .meta { color: var(--text-secondary); font-size: 11.5px; }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-width: 700px; box-sizing: border-box; font-size: 12.5px; background: var(--surface-2); }
+.detail h3 { font-size: 13px; margin: 0 0 4px; }
+.detail .kv { display: grid; grid-template-columns: 96px 1fr; gap: 2px 8px; margin: 4px 0 6px; }
+.detail .kv span:nth-child(odd) { color: var(--text-tertiary); }
+.detail .recipe { margin: 4px 0 0; padding-left: 18px; color: var(--text-secondary); }
+.detail .recipe li { margin: 1px 0; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+input[type=range] { width: 260px; accent-color: var(--series-1); }
+.cells { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
+.cells div { width: 58px; border: 1px solid var(--border); border-radius: 6px; padding: 3px 0; text-align: center; font-size: 11px; color: var(--text-tertiary); }
+.cells div.pass { background: var(--series-1); color: #fff; border-color: var(--series-1); }
+.out { font-size: 13px; }
+.out b { font-size: 15px; color: var(--series-1); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; margin-right: 5px; vertical-align: 3px; }
+.legend i.dash { border-top-style: dashed; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function hbarPath(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o[1];
+    if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); onPick(o[0]); };
+    container.appendChild(b);
+  });
+}
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+// ---------- Data ----------
+// Full-set QA share: Paper Fig. 3 (3,355 QA). Validation counts: quantiphy_validation.csv in the official repo (158 rows).
+// Examples: real records from quantiphy_validation.csv.
+const TASKS = {
+  "2S": {
+    dim: "2D", prior: "Static", full: 14.9, val: 32,
+    ex: { vid: "internet_0027 (S2MC, 25 fps)", prior: "billiard ball diameter = 57.2 mm", q: "What is the velocity of the orange ball at 1.00s in cm/s?", gt: "24.99", depth: "none (2D)" },
+    recipe: [
+      "Measure the prior object in pixels: ball diameter S<sup>px</sup>.",
+      "One scale for the whole plane: γ = S<sup>world</sup> / S<sup>px</sup> (world units per pixel).",
+      "Track the target across frames, finite-difference to V<sup>px</sup> at t = 1.00 s.",
+      "Answer γ · V<sup>px</sup>. Everything happens in one depth plane, so one γ suffices.",
+    ],
+  },
+  "2D": {
+    dim: "2D", prior: "Dynamic", full: 32.3, val: 37,
+    ex: { vid: "internet_0013 (V2MC, 30 fps)", prior: "pedestrian walking speed ~1.1 m/s", q: "What is the diameter of the center island planter in meters?", gt: "20.41", depth: "none (2D)" },
+    recipe: [
+      "Track the pedestrian over frames to get the pixel speed V<sup>px</sup>.",
+      "γ = V<sup>world</sup> / V<sup>px</sup>: the scale now comes from motion, so timing (fps) matters.",
+      "Measure the planter in pixels and answer γ · S<sup>px</sup>.",
+      "Note: “Dynamic” names the <i>prior</i>. The target here is a static size, as in 66 of 158 validation rows (type DS).",
+    ],
+  },
+  "3S": {
+    dim: "3D", prior: "Static", full: 19.6, val: 42,
+    ex: { vid: "simulation_0015 (S3MC, 33 fps)", prior: "height of the person = 1.87 m", q: "What is the height of the central sculpture itself (excluding the pedestal) in meters?", gt: "1.97", depth: "t=0s human–camera 12.26 m; t=1s 10.97 m; sculpture–camera 9.460 m (+ others)" },
+    recipe: [
+      "Objects sit at different depths, so there is no single γ: under a pinhole camera, metres per pixel grow with distance.",
+      "Use the given object–camera distances: S<sub>t</sub> ≈ S<sub>p</sub> · (px<sub>t</sub> / px<sub>p</sub>) · (d<sub>t</sub> / d<sub>p</sub>).",
+      "Here d<sub>t</sub> = 9.46 m vs d<sub>p</sub> = 12.26 m (t=0) or 10.97 m (t=1), so pixel ratios must be corrected for the depth ratio.",
+      "The paper only says depth values are “logically sufficient”; the formula above is Claude's sketch of the intended computation.",
+    ],
+  },
+  "3D": {
+    dim: "3D", prior: "Dynamic", full: 33.2, val: 47,
+    ex: { vid: "simulation_0009 (V3MC, 24 fps)", prior: "speed of the boat = 1.5 m/s", q: "What is the length of the boat in meters?", gt: "3.62", depth: "t=0s boat–camera 11.827 m; t=1s 13.154 m; pier 18.920 m; stairs 23.125 m" },
+    recipe: [
+      "The boat moves away from the camera (11.83 → 13.15 m), so its image shrinks and pixel speed mixes in-plane and depth motion.",
+      "Calibrate a depth-dependent scale from the known 1.5 m/s and the depth change, then read the boat length at a known depth.",
+      "Hardest cell by construction: dynamic prior, varying depth, and an error in the velocity estimate propagates multiplicatively.",
+    ],
+  },
+};
+const ORDER = ["2S", "2D", "3S", "3D"];
+
+// Split sizes
+const SPLITS = [
+  { name: "Paper (Sec. 3.1)", qa: 3355, vid: 569, note: "Size reported in the paper; Table 1 scores are on this set." },
+  { name: "Official test set", qa: 3289, vid: 568, note: "HF PaulineLi/QuantiPhy, per the repo README. Ground truth withheld (NeurIPS 2026 competition)." },
+  { name: "Analysis subset", qa: 161, vid: null, note: "2D-only subset used for the video-ablation, counterfactual and CoT probes (Sec. 5.2–5.3, Table 2)." },
+  { name: "Validation", qa: 159, vid: 24, note: "HF PaulineLi/QuantiPhy-validation: 159 QA in the README; the current CSV has 158 rows (one removed in an erratum) from 24 videos, ~4% of the benchmark. Code-as-World reports on this split." },
+];
+
+// MRA thresholds
+const C_MAIN = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]; // Sec. 4.1 + evaluator.py
+const C_APPX = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]; // Appendix A.2 (VSI-Bench style)
+const mra = (ratio, C) => { const r = Math.abs(ratio - 1); return C.filter((t) => r < 1 - t).length / 10; };
+
+let tab = "tasks", sel = "2D", logR = 0, thr = "main";
+const TABS = { tasks: "Four task types", mra: "How MRA scores", splits: "Split sizes" };
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k) => {
+  const b = document.createElement("button");
+  b.textContent = TABS[k];
+  b.onclick = () => { tab = k; render(); };
+  tabsEl.appendChild(b);
+});
+
+function render() {
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", Object.keys(TABS)[i] === tab));
+  tip.hidden = true;
+  if (tab === "tasks") renderTasks();
+  else if (tab === "mra") renderMRA();
+  else renderSplits();
+}
+
+function renderTasks() {
+  panel.innerHTML = `<h2>The 2 × 2 task grid: dimensionality × type of prior</h2>
+  <p class="sub">Each item gives one world-unit prior (size, velocity or acceleration) and asks for another quantity. The category is set by the <b>prior</b> and by whether depth varies. Click a cell for a real validation item and the computation it is meant to test.</p>
+  <div class="grid4" id="g"></div><div class="detail" id="d"></div>
+  <p class="src">Source: paper Sec. 3.1 and Fig. 3 (full-set QA shares, of 3,355); validation counts and examples from <code>quantiphy_validation.csv</code> in the official repo.</p>`;
+  const g = document.getElementById("g");
+  g.innerHTML = `<div></div><div class="hd">Static prior (size S)</div><div class="hd">Dynamic prior (V<sub>t</sub> or A<sub>t</sub>)</div>`;
+  ["2D", "3D"].forEach((dim) => {
+    const rh = document.createElement("div");
+    rh.className = "rh";
+    rh.innerHTML = dim === "2D" ? "2D<br><span class='meta' style='font-weight:400'>constant depth</span>" : "3D<br><span class='meta' style='font-weight:400'>depth varies; depths given</span>";
+    g.appendChild(rh);
+    ["Static", "Dynamic"].forEach((pr) => {
+      const k = ORDER.find((c) => TASKS[c].dim === dim && TASKS[c].prior === pr);
+      const t = TASKS[k];
+      const c = document.createElement("div");
+      c.className = "cell" + (k === sel ? " on" : "");
+      c.innerHTML = `<span class="code">${k}</span> <span class="meta">${dim}-${pr}</span><div class="meta">Full set: ${t.full}% of QA · Validation: ${t.val} QA</div>`;
+      c.onclick = () => { sel = k; renderTasks(); };
+      g.appendChild(c);
+    });
+  });
+  const t = TASKS[sel];
+  document.getElementById("d").innerHTML = `<h3>${sel}: ${t.dim}-${t.prior} · example from QuantiPhy-validation</h3>
+    <div class="kv"><span>Video</span><span>${esc(t.ex.vid)}</span><span>Prior</span><span>${esc(t.ex.prior)}</span><span>Depth info</span><span>${esc(t.ex.depth)}</span><span>Question</span><span>${esc(t.ex.q)}</span><span>Ground truth</span><span><b>${t.ex.gt}</b></span></div>
+    <div class="lbl">How it is meant to be solved</div><ol class="recipe">${t.recipe.map((r) => `<li>${r}</li>`).join("")}</ol>`;
+}
+
+function renderMRA() {
+  panel.innerHTML = `<h2>How MRA scores one answer, by how far off the prediction is</h2>
+  <p class="sub">Credit is the share of 10 tolerances that the relative error |ŷ − y| / y beats. Because the error is relative to the ground truth, <b>under</b>-estimates are capped at 100% error while <b>over</b>-estimates are not: answering half the true value earns 0.4, answering double earns 0.</p>
+  <div class="row"><span class="lbl">Prediction ŷ / ground truth y</span><input type="range" id="r" min="-1.3" max="1.3" step="0.01" value="${logR}"><span class="out" id="o"></span></div>
+  <div class="row"><span class="lbl">Threshold set</span><span class="seg" id="ts"></span></div>
+  <div class="cells" id="cells"></div>
+  <div id="plot"></div>
+  <div class="legend"><span><i style="border-color:var(--series-1)"></i>Code & Sec. 4.1: θ ∈ {0.1, …, 0.9, 0.95}</span><span><i class="dash" style="border-color:var(--series-2)"></i>Appendix A.2: θ ∈ {0.5, 0.55, …, 0.95}</span></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Computed from the metric definition (paper Sec. 4.1, Appendix A.2; <code>evaluator.py</code> uses the Sec. 4.1 set). Not model data. A failed or unparseable answer scores 0 in the released evaluator.</p>`;
+  seg(document.getElementById("ts"), [["main", "Code / Sec. 4.1"], ["appx", "Appendix A.2"]], thr, (v) => { thr = v; upd(); });
+  const W = 660, H = 190, m = { l: 40, r: 14, t: 10, b: 30 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "MRA credit as a function of prediction / ground-truth ratio" }, document.getElementById("plot"));
+  const x = (lr) => m.l + (lr + 1.3) / 2.6 * (W - m.l - m.r);
+  const y = (v) => m.t + (1 - v) * (H - m.t - m.b);
+  const gg = el("g", { class: "grid" }, svg);
+  [0, 0.2, 0.4, 0.6, 0.8, 1].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, gg); txt(svg, m.l - 6, y(v) + 4, v.toFixed(1), { "text-anchor": "end" }); });
+  [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 10, 20].forEach((r) => { const lr = Math.log10(r); el("line", { x1: x(lr), x2: x(lr), y1: m.t, y2: H - m.b }, gg); txt(svg, x(lr), H - m.b + 14, r + "×", { "text-anchor": "middle" }); });
+  txt(svg, W - m.r, H - 2, "ŷ / y (log scale)", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+  const path = (C) => { let d = ""; for (let i = 0; i <= 520; i++) { const lr = -1.3 + 2.6 * i / 520; const v = mra(Math.pow(10, lr), C); d += (i ? "L" : "M") + x(lr).toFixed(1) + "," + y(v).toFixed(1); } return d; };
+  el("path", { d: path(C_APPX), fill: "none", stroke: "var(--series-2)", "stroke-width": 1.8, "stroke-dasharray": "5 4" }, svg);
+  el("path", { d: path(C_MAIN), fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }, svg);
+  const cur = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--text-tertiary)", "stroke-width": 1 }, svg);
+  const dot = el("circle", { r: 4.5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+  const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: "hit" }, svg);
+  hover(hit, () => "");
+  hit.addEventListener("mousemove", (ev) => {
+    const b = svg.getBoundingClientRect();
+    const px = (ev.clientX - b.left) / b.width * W;
+    const lr = Math.max(-1.3, Math.min(1.3, (px - m.l) / (W - m.l - m.r) * 2.6 - 1.3));
+    const r = Math.pow(10, lr);
+    tip.innerHTML = `<b>ŷ = ${r.toFixed(2)} × y</b>relative error ${(Math.abs(r - 1) * 100).toFixed(0)}%<br>MRA (code): ${mra(r, C_MAIN).toFixed(1)}<br>MRA (Appendix A.2): ${mra(r, C_APPX).toFixed(1)}`;
+  });
+  const inp = document.getElementById("r");
+  inp.oninput = () => { logR = +inp.value; upd(); };
+  function upd() {
+    const r = Math.pow(10, logR), C = thr === "main" ? C_MAIN : C_APPX, err = Math.abs(r - 1);
+    const v = mra(r, C);
+    document.getElementById("o").innerHTML = `ŷ = <b>${r.toFixed(2)}×</b> y · error ${(err * 100).toFixed(0)}% · MRA <b>${v.toFixed(1)}</b>`;
+    document.getElementById("cells").innerHTML = C.map((t) => `<div class="${err < 1 - t ? "pass" : ""}">θ=${t}<br>err&lt;${Math.round((1 - t) * 100)}%</div>`).join("");
+    cur.setAttribute("x1", x(logR)); cur.setAttribute("x2", x(logR));
+    dot.setAttribute("cx", x(logR)); dot.setAttribute("cy", y(v));
+    dot.setAttribute("fill", thr === "main" ? "var(--series-1)" : "var(--series-2)");
+  }
+  const rows = [0.1, 0.25, 0.5, 0.67, 0.8, 0.9, 0.95, 1, 1.05, 1.1, 1.25, 1.5, 2, 4];
+  document.getElementById("tb").innerHTML = `<tr><th>ŷ / y</th><th>relative error</th><th>MRA (code)</th><th>MRA (Appendix A.2)</th></tr>` +
+    rows.map((r) => `<tr><td>${r}×</td><td>${Math.round(Math.abs(r - 1) * 100)}%</td><td>${mra(r, C_MAIN).toFixed(1)}</td><td>${mra(r, C_APPX).toFixed(1)}</td></tr>`).join("");
+  upd();
+}
+
+function renderSplits() {
+  panel.innerHTML = `<h2>How big is each QuantiPhy split?</h2>
+  <p class="sub">The validation split that Code-as-World reports on is about 1/20 of the full benchmark and comes from only 24 videos, so its questions are far from independent.</p>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Sources: paper Sec. 3.1, 5.2; official repo README; HF dataset card for QuantiPhy-validation; <code>quantiphy_validation.csv</code>.</p>`;
+  const W = 660, rowH = 34, m = { l: 132, r: 120, t: 6, b: 6 }, H = m.t + m.b + SPLITS.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Number of QA pairs per QuantiPhy split" }, document.getElementById("plot"));
+  const x = (v) => (v / 3355) * (W - m.l - m.r);
+  SPLITS.forEach((s, i) => {
+    const y0 = m.t + i * rowH;
+    txt(svg, m.l - 8, y0 + 19, s.name, { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    const fill = i < 2 ? "var(--neutral)" : "var(--series-1)";
+    el("path", { d: hbarPath(m.l, y0 + 8, Math.max(2, x(s.qa)), 16, 4), fill: fill }, svg);
+    txt(svg, m.l + x(s.qa) + 6, y0 + 20, `${s.qa.toLocaleString()} QA` + (s.vid ? ` · ${s.vid} videos` : ""), { class: "val" });
+    const h = el("rect", { x: 0, y: y0, width: W, height: rowH, class: "hit" }, svg);
+    hover(h, `<b>${s.name}</b>${s.qa.toLocaleString()} QA${s.vid ? ", " + s.vid + " videos" : ""}<br>${s.note}`);
+  });
+  document.getElementById("tb").innerHTML = `<tr><th>Split</th><th>QA pairs</th><th>Videos</th><th>Note</th></tr>` +
+    SPLITS.map((s) => `<tr><td>${s.name}</td><td>${s.qa}</td><td>${s.vid || "–"}</td><td>${s.note}</td></tr>`).join("");
+}
+render();
+</script>
+</body></html>
