@@ -15,6 +15,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import hashlib
 import re
 import shutil
 import sys
@@ -372,7 +373,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)} · {esc(s["title"])}</title>
-<link rel="stylesheet" href="{root}assets/style.css">
+<link rel="stylesheet" href="{root}assets/style.css?v={asset_v('style.css')}">
 {extra_head}{mathjs}
 </head><body data-root="{root}">
 <header class="topbar"><div class="topbar-inner">
@@ -386,7 +387,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
   <div id="search-results"></div><div class="search-hint">↑↓ select · Enter open · Esc close</div></div>
 </div>
 <script src="{root}assets/search-index.js"></script>
-<script src="{root}assets/app.js"></script>
+<script src="{root}assets/app.js?v={asset_v('app.js')}"></script>
 </body></html>"""
 
 
@@ -469,6 +470,16 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
 <div class="kw-row">{kwh}</div>
 </section>
 <section class="grid" id="cards">{cards}</section>"""
+
+
+_ASSET_V = {}
+
+
+def asset_v(name):
+    """Short content hash for cache-busting, so browsers never mix new HTML with stale CSS/JS."""
+    if name not in _ASSET_V:
+        _ASSET_V[name] = hashlib.sha1((ROOT / "site" / "assets" / name).read_bytes()).hexdigest()[:8]
+    return _ASSET_V[name]
 
 
 def paper_page(cfg, d: Doc, docs, backlinks, root):
@@ -727,7 +738,7 @@ def graph_page(cfg, docs, backlinks, root):
 <div class="graph-legend" id="graph-legend"></div>
 <div class="graph-wrap"><svg id="graph" role="img" aria-label="Paper graph"></svg><div class="graph-tip" id="graph-tip" hidden></div></div>
 <script>window.GRAPH={data};</script>
-<script src="{root}assets/graph.js"></script>"""
+<script src="{root}assets/graph.js?v={asset_v('graph.js')}"></script>"""
     return page(cfg, root, "Graph", body, "graph")
 
 
