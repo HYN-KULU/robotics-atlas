@@ -4,7 +4,7 @@ short: Reading queue
 keywords: [reading list, agentic robotics, code as world model, physical reasoning, precise insertion]
 tldr: My to-read list as of 2026-12-06. Assigned papers are in the library (status to-read) and tick off here as I read them; suggested papers are not in the library yet.
 added: 2026-12-06
-related: [code-as-world, quantiphy, aspire, enpire, pear, rax, wm-craftnet]
+related: [code-as-world, quantiphy, aspire, enpire, pear, rax, wm-craftnet, agentic-robotics-behind-schedule]
 ---
 
 ## Assigned
@@ -18,6 +18,7 @@ Suggested order: start with the benchmark, then the code-as-world paper that use
 - [ ] [[rax]]: a coding agent explores online and compiles verified skills, no demos
 - [ ] [[pear]]: a reasoning model trained with RL in simulation to control real robots directly
 - [ ] [[wm-craftnet]]: world model over proprioception, depth and touch for robust in-hand rotation
+- [ ] [[agentic-robotics-behind-schedule]]: Kevin Black's blog post on why frontier-VLM robot control arrived late; short, good framing for the agentic-robotics cluster
 
 ## Suggested (not in the library yet)
 
