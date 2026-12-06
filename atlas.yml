@@ -1,0 +1,37 @@
+# 站点配置 + 分类树。改完提交，网站会自动重新生成。
+site:
+  title: Paper Atlas
+  subtitle: 我的文献阅读、整理与思考
+  # GitHub 仓库 "用户名/仓库名"，用于页面上的"编辑此页"链接
+  repo: YOUR_GITHUB_USERNAME/paper-atlas
+  branch: main
+
+# 第一层分类。slug 用作文件夹名：papers/<slug>/<论文id>/
+# 顺序决定首页排列和图谱颜色。可以随时新增/调整。
+categories:
+  - slug: agentic-robotics
+    name: Agentic Robotics
+    desc: LLM/VLM 驱动的机器人智能体、规划与工具使用
+  - slug: foundation-model
+    name: Foundation Model
+    desc: 机器人基础模型、VLA、大规模预训练
+  - slug: dexterous-manipulation
+    name: Dexterous Manipulation
+    desc: 多指手、灵巧操作、接触丰富任务与精密装配
+  - slug: world-action-model
+    name: World Action Model
+    desc: 世界模型、视频预测与动作生成的统一
+  - slug: code-as-world
+    name: Code as World
+    desc: 用代码表示策略、环境、奖励与世界
+  - slug: datasets-benchmarks
+    name: Datasets & Benchmarks
+    desc: 数据集、评测基准与仿真环境
+
+# 阅读状态
+statuses:
+  to-read: 待读
+  skimmed: 略读
+  reading: 在读
+  read: 已读
+  revisit: 需重读

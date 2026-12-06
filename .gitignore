@@ -1,0 +1,6 @@
+_site/
+pdfs/
+__pycache__/
+.DS_Store
+*.pyc
+.venv/

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play2Perfect · 两阶段流程</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #008a17; --s3-soft: #e3f4e6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #0aac23; --s3-soft: #173020;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 16px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.flow { display: grid; grid-template-columns: 1fr 28px 1fr 28px 0.75fr; align-items: stretch; }
+.stage { border: 1.5px solid var(--c); background: var(--soft); border-radius: 12px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.stage h3 { margin: 0; font-size: 14px; color: var(--c); }
+.stage .what { font-size: 12px; color: var(--text-secondary); margin: 0 0 2px; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 20px; }
+.item { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; cursor: pointer; transition: border-color .1s, transform .1s; }
+.item:hover, .item.on { border-color: var(--c); transform: translateX(2px); }
+.item b { font-size: 12.5px; }
+.item span { display: block; color: var(--text-secondary); font-size: 11.5px; }
+.budget { margin-top: auto; font-size: 11.5px; color: var(--text-secondary); border-top: 1px dashed var(--border); padding-top: 6px; }
+.prior { text-align: center; font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; }
+.shared { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.shared .item { --c: var(--text-tertiary); }
+.detail { margin-top: 12px; background: var(--surface-2); border-radius: 10px; padding: 10px 14px; min-height: 58px; font-size: 13px; line-height: 1.6; }
+.detail b { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.tag { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 4px; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 24px; } .shared { grid-template-columns: 1fr 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<div class="flow">
+  <div class="stage" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>① Play 预训练</h3><p class="what">与任务无关：在空中把各种物体摆到各种 6D 目标位姿</p>
+    <div class="item" data-k="objects"><b>1000 个程序化物体</b><span>长方体 / 胶囊组合，随机尺寸和密度</span></div>
+    <div class="item" data-k="goals"><b>6D 目标位姿链</b><span>每个新目标距上一个 ≤0.1 m、≤90°</span></div>
+    <div class="item" data-k="reward1"><b>奖励：接近+抬起+目标进度</b><span>进入 1 cm 以内给稀疏 bonus</span></div>
+    <div class="item" data-k="dr"><b>域随机化</b><span>位姿噪声、延迟、质量、桌高、外力</span></div>
+    <div class="budget">24,576 个并行环境 × 7 天</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="stage" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>② Perfect：任务 finetune</h3><p class="what">从 play 先验出发，只用稀疏奖励学精密装配</p>
+    <div class="item" data-k="abd"><b>CAD → 拆卸反推装配</b><span>assembly-by-disassembly 自动生成路径点</span></div>
+    <div class="item" data-k="reward2"><b>稀疏奖励</b><span>平滑项 + 路径点 bonus，去掉抓取/抬起奖励</span></div>
+    <div class="item" data-k="tasks"><b>任务</b><span>Tight-Insertion · Assemble-Beam · Screw-Leg</span></div>
+    <div class="item" data-k="sdf"><b>SDF 接触网格</b><span>只在接触关键区域用精细碰撞</span></div>
+    <div class="budget">每个任务 12,288 个环境 × 1 天</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="stage" style="--c:var(--s3);--soft:var(--s3-soft)">
+    <h3>③ 真机部署</h3><p class="what">zero-shot sim-to-real</p>
+    <div class="item" data-k="hw"><b>KUKA iiwa 14 + Sharpa 手</b><span>7 + 22 = 29 个自由度</span></div>
+    <div class="item" data-k="fp"><b>FoundationPose 追踪</b><span>提供物体位姿 → 关键点观测</span></div>
+    <div class="item" data-k="real"><b>结果</b><span>0.5 mm 间隙插入 6/10</span></div>
+  </div>
+</div>
+<p class="prior">同一个策略网络贯穿 ① → ②：② 用 ① 的权重初始化</p>
+<div class="tag">两个阶段共享的策略设置</div>
+<div class="shared">
+  <div class="item" data-k="algo"><b>SAPG</b><span>PPO 式群体 RL</span></div>
+  <div class="item" data-k="arch"><b>LSTM actor + 非对称 critic</b><span>critic 能看特权状态</span></div>
+  <div class="item" data-k="obs"><b>140 维观测</b><span>本体 + 当前/目标关键点 + 尺寸</span></div>
+  <div class="item" data-k="act"><b>29 维动作</b><span>臂 delta，手绝对位置，EMA 平滑</span></div>
+</div>
+<div class="detail" id="detail"><span class="hint">点击任意方块查看细节和它为什么重要。</span></div>
+</div>
+<script>
+const D = {
+  objects: ["物体多样性", "物体用简单几何体程序化生成，默认 1000 个。消融里 10 → 100 → 1000 个物体，下游成功率稳步上升：形状越多样，学到的手内操作越通用。"],
+  goals: ["目标位姿链", "第一个目标在整个工作空间里采样，之后的目标在上一个附近（≤0.1 m 平移、≤90° 旋转）。这会迫使策略连续做手内重定向，而不是抓住物体后只移动手臂。消融：在线随机采样的轨迹学得最快、平台最高；固定的 10 条或 100 条轨迹库效果相近、都更差。"],
+  reward1: ["预训练奖励", "平滑项 + 接近/抬起 + 目标进度，进入 1 cm 以内时给稀疏 bonus。目标容差是关键超参：10 cm 时完全不能迁移，5 cm 时平台约 60%，默认用 1 cm。容差太松，策略就学不到精确对准。"],
+  dr: ["域随机化", "位姿噪声、动作/观测延迟、质量、桌面高度、随机外力和力矩。这是 zero-shot 真机迁移和抗扰动的基础：加 10 N 外力时，从零训练的策略掉到约 20%，Play2Perfect 在最大扰动下仍高于 75%。"],
+  abd: ["Assembly-by-disassembly", "从装配好的 CAD 出发，反向把零件拆开，得到一串路径点（例如预插入位姿、每 90° 一个的拧螺丝偏移）。这些路径点直接作为 finetune 阶段的目标，所以不需要人工设计多阶段奖励。"],
+  reward2: ["稀疏 finetune 奖励", "只有平滑项和到达路径点的 bonus，去掉了预训练里的抓取/抬起奖励。从零训练用同样的稀疏奖励时，24 小时毫无进展；从 play 先验出发 2–5 小时就能学会，这就是先验的价值。"],
+  tasks: ["任务", "Tight-Insertion：T 形销，间隙从 5 mm 一直到 0.5 mm，另有一个固定夹具版本。Assemble-Beam：放大 3 倍的 Fabrica 梁，两步装配。Screw-Leg：加长 3 倍的 FurnitureBench 桌腿，先插入再拧紧。另外在仿真里测了 iPhone 插头和 YCB 叉子：仿真成功率 90%。"],
+  sdf: ["SDF 碰撞", "只在接触关键区域用 SDF 网格，保证亚毫米间隙的接触仿真足够准确，同时不拖慢大规模并行训练。"],
+  hw: ["硬件", "22 自由度的 Sharpa 五指手装在 7 自由度的 KUKA iiwa 14 上，共 29 个驱动关节。仿真在 Isaac Sim 里跑：物理 120 Hz，策略 60 Hz。"],
+  fp: ["位姿追踪", "真机上用 FoundationPose 估计物体 6D 位姿，再转换成和仿真一致的关键点观测。这也是最大的脆弱点：60 次 rollout 里有 4 次因为严重的跟踪丢失而失败。策略本身看不到夹具或周围几何。"],
+  real: ["真机结果", "Tight-Insertion：10 mm 10/10，2 mm 9/10，0.5 mm 6/10（Play-only 在 0.5 mm 是 0/10）。Assemble-Beam 端到端 12/20，Screw-Leg 端到端 5/10。"],
+  algo: ["SAPG", "Split and Aggregate Policy Gradients：把大量环境分成多个子群体分别探索，再聚合回来。作者引用的前人工作表明它在灵巧 play 上优于 PPO。"],
+  arch: ["网络结构", "LSTM actor + MLP head。非对称 actor-critic：critic 能看到 actor 看不到的特权状态，这是 sim-to-real 灵巧操作的常见做法。"],
+  obs: ["观测", "140 维：本体感受 + 物体当前关键点 + 目标关键点 + 物体尺寸。用关键点表示目标，同一个接口就能同时覆盖 play 阶段（随机目标）和 finetune 阶段（CAD 路径点）。"],
+  act: ["动作", "29 维关节位置：手臂输出 delta，手输出绝对目标，全部经过 EMA（α=0.1）平滑。"],
+};
+const det = document.getElementById("detail");
+document.querySelectorAll(".item").forEach((it) => it.addEventListener("click", () => {
+  document.querySelectorAll(".item").forEach((x) => x.classList.toggle("on", x === it));
+  const [t, b] = D[it.dataset.k];
+  det.innerHTML = `<b>${t}</b>${b}`;
+}));
+</script></body></html>

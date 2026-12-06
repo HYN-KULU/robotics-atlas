@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>示意：目标链与目标容差</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --obj: #257de0; --goal: #f47230; --trail: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --obj: #338ced; --goal: #e76624; --trail: #4a4843;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); margin-left: 6px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.lbl { color: var(--text-tertiary); font-size: 12px; margin-right: 4px; }
+.main { display: grid; grid-template-columns: 1fr 200px; gap: 14px; }
+canvas { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); display: block; }
+.stats { display: flex; flex-direction: column; gap: 10px; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 9px 12px; }
+.stat b { display: block; font-size: 22px; line-height: 1.2; }
+.stat span { color: var(--text-secondary); font-size: 12px; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-top: 8px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 6px; border-radius: 2px; margin-right: 5px; vertical-align: 1px; }
+.takeaway { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--text-secondary); }
+@media (max-width: 640px) { .main { grid-template-columns: 1fr; } .stats { flex-direction: row; } }
+</style></head>
+<body><div class="viz-root">
+<h2>为什么目标容差要 1 cm，目标要在线随机采样？<span class="badge">示意动画 · 非论文数据</span></h2>
+<p class="sub">俯视图里的一个"物体"在追一串 6D 目标（这里简化成 2D 位置 + 朝向）。物体关键点和目标关键点的平均距离小于容差，就算到达，立刻换下一个目标。</p>
+<div class="controls">
+  <span><span class="lbl">目标容差</span><span class="seg" id="tol"><button data-v="0.01" class="on">1 cm</button><button data-v="0.05">5 cm</button><button data-v="0.10">10 cm</button></span></span>
+  <span><span class="lbl">目标来源</span><span class="seg" id="src"><button data-v="online" class="on">在线随机</button><button data-v="bank">固定 10 条轨迹</button></span></span>
+  <span><span class="seg" id="ctl"><button data-v="reset">重置</button></span></span>
+</div>
+<div class="main">
+  <canvas id="cv" width="900" height="560" aria-label="目标链动画"></canvas>
+  <div class="stats">
+    <div class="stat"><b id="s-n">0</b><span>已到达的目标数</span></div>
+    <div class="stat"><b id="s-pos">—</b><span>到达瞬间的平均位置误差</span></div>
+    <div class="stat"><b id="s-rot">—</b><span>到达瞬间的平均朝向误差</span></div>
+    <div class="stat"><b id="s-cov">0%</b><span>访问过的目标区域覆盖率（工作空间被分成网格）</span></div>
+  </div>
+</div>
+<div class="legend"><span><i style="background:var(--obj)"></i>物体（当前位姿）</span><span><i style="background:var(--goal)"></i>当前目标 + 容差圈</span><span><i style="background:var(--trail)"></i>历史目标</span></div>
+<p class="takeaway"><b>可以观察到：</b>容差为 10 cm 时，物体还没对准就被算作"到达"，朝向误差尤其大，策略学不到精细对准，对应论文里 10 cm 不能迁移、5 cm 平台约 60%。选"固定 10 条轨迹"时，目标反复落在同几处，覆盖率很快停住；在线随机则一直扩张。论文里在线随机也学得最快、平台最高。</p>
+</div>
+<script>
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const css = (v) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const WX = 0.6, WY = 0.37, L = 0.08, Wd = 0.025; // 工作空间与物体尺寸 (m)
+const S = cv.width / WX;
+let tol = 0.01, src = "online";
+let rng = mulberry(7);
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function nextGoal(prev, r) {
+  if (!prev) return { x: 0.08 + r() * (WX - 0.16), y: 0.08 + r() * (WY - 0.16), th: (r() * 2 - 1) * Math.PI };
+  const d = r() * 0.1, a = r() * Math.PI * 2;
+  return { x: clamp(prev.x + Math.cos(a) * d, 0.06, WX - 0.06), y: clamp(prev.y + Math.sin(a) * d, 0.06, WY - 0.06), th: wrap(prev.th + (r() * 2 - 1) * Math.PI / 2) };
+}
+// 固定轨迹库：10 条，每条 8 个目标
+const bank = (() => { const r = mulberry(42), out = []; for (let i = 0; i < 10; i++) { const tr = []; let g = null; for (let j = 0; j < 8; j++) { g = nextGoal(g, r); tr.push(g); } out.push(tr); } return out; })();
+let obj, goal, history, reached, errP, errR, bankIdx, stepIdx, visited;
+function kp(p) { // 两个端点关键点
+  const c = Math.cos(p.th) * L / 2, s = Math.sin(p.th) * L / 2;
+  return [[p.x + c, p.y + s], [p.x - c, p.y - s]];
+}
+function kpErr(a, b) { const ka = kp(a), kb = kp(b); return (Math.hypot(ka[0][0] - kb[0][0], ka[0][1] - kb[0][1]) + Math.hypot(ka[1][0] - kb[1][0], ka[1][1] - kb[1][1])) / 2; }
+function pickGoal() {
+  if (src === "online") return nextGoal(goal, rng);
+  if (stepIdx >= 8) { bankIdx = Math.floor(rng() * 10); stepIdx = 0; }
+  return bank[bankIdx][stepIdx++];
+}
+function reset() {
+  rng = mulberry(7); obj = { x: WX / 2, y: WY / 2, th: 0 }; goal = null; bankIdx = 0; stepIdx = 0;
+  goal = pickGoal(); history = []; reached = 0; errP = []; errR = []; visited = new Set();
+}
+function step() {
+  // 简化的"策略"：平移收敛快、朝向收敛慢、带噪声
+  const dx = goal.x - obj.x, dy = goal.y - obj.y, dth = wrap(goal.th - obj.th);
+  const v = Math.min(0.006, Math.hypot(dx, dy) * 0.12);
+  const n = Math.hypot(dx, dy) || 1;
+  obj.x += (dx / n) * v + (rng() - 0.5) * 0.0012;
+  obj.y += (dy / n) * v + (rng() - 0.5) * 0.0012;
+  obj.th += clamp(dth * 0.045, -0.05, 0.05) + (rng() - 0.5) * 0.01;
+  if (kpErr(obj, goal) < tol) {
+    reached++;
+    errP.push(Math.hypot(goal.x - obj.x, goal.y - obj.y));
+    errR.push(Math.abs(wrap(goal.th - obj.th)) * 180 / Math.PI);
+    if (errP.length > 40) { errP.shift(); errR.shift(); }
+    history.push(goal);
+    if (history.length > 60) history.shift();
+    visited.add(Math.floor(goal.x / 0.05) + "," + Math.floor(goal.y / 0.05));
+    goal = pickGoal();
+  }
+}
+function drawRect(p, fill, stroke, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x * S, p.y * S); ctx.rotate(p.th);
+  const w = L * S, h = Wd * S;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 4);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(w / 2 - 6, 0, 3, 0, Math.PI * 2); ctx.fillStyle = stroke || "#fff"; ctx.globalAlpha = alpha; if (fill) ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.restore();
+}
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  // 网格
+  ctx.strokeStyle = css("--border"); ctx.lineWidth = 1;
+  for (let x = 0; x <= WX; x += 0.05) { ctx.beginPath(); ctx.moveTo(x * S, 0); ctx.lineTo(x * S, cv.height); ctx.stroke(); }
+  for (let y = 0; y <= WY; y += 0.05) { ctx.beginPath(); ctx.moveTo(0, y * S); ctx.lineTo(cv.width, y * S); ctx.stroke(); }
+  // 历史目标
+  const tr = css("--trail");
+  ctx.strokeStyle = tr; ctx.lineWidth = 1.5; ctx.beginPath();
+  history.forEach((g, i) => (i ? ctx.lineTo(g.x * S, g.y * S) : ctx.moveTo(g.x * S, g.y * S))); ctx.stroke();
+  history.forEach((g) => { ctx.fillStyle = tr; ctx.beginPath(); ctx.arc(g.x * S, g.y * S, 4, 0, 7); ctx.fill(); });
+  // 当前目标与容差
+  const gc = css("--goal");
+  ctx.fillStyle = gc; ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.arc(goal.x * S, goal.y * S, tol * S + L * S * 0.0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = gc; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.beginPath(); ctx.arc(goal.x * S, goal.y * S, tol * S, 0, 7); ctx.stroke();
+  drawRect(goal, null, gc);
+  drawRect(obj, css("--obj"), null);
+  // 比例尺
+  ctx.fillStyle = css("--text-secondary"); ctx.font = "22px sans-serif";
+  ctx.fillRect(20, cv.height - 26, 0.1 * S, 3); ctx.fillText("10 cm", 20, cv.height - 34);
+}
+function stats() {
+  const avg = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);
+  document.getElementById("s-n").textContent = reached;
+  const p = avg(errP), r = avg(errR);
+  document.getElementById("s-pos").textContent = isNaN(p) ? "—" : (p * 100).toFixed(1) + " cm";
+  document.getElementById("s-rot").textContent = isNaN(r) ? "—" : r.toFixed(0) + "°";
+  const cells = Math.ceil(WX / 0.05) * Math.ceil(WY / 0.05);
+  document.getElementById("s-cov").textContent = Math.round((visited.size / cells) * 100) + "%";
+}
+function seg(id, cb) {
+  const el = document.getElementById(id);
+  el.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    if (id !== "ctl") el.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    cb(b.dataset.v);
+  }));
+}
+seg("tol", (v) => { tol = +v; reset(); });
+seg("src", (v) => { src = v; reset(); });
+seg("ctl", () => reset());
+reset();
+let last = 0;
+function loop(t) {
+  for (let i = 0; i < 3; i++) step();
+  draw();
+  if (t - last > 200) { stats(); last = t; }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

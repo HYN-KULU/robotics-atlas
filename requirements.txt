@@ -1,0 +1,4 @@
+pyyaml
+markdown
+pypdfium2   # scripts/pdf_tools.py
+pillow      # scripts/pdf_tools.py
