@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2607.00272
 website: https://research.nvidia.com/labs/gear/aspire/
 code: https://github.com/NVlabs/ASPIRE
-categories: [agentic-robotics, code-as-world]
+categories: [agentic-robotics, code-as-representation]
 keywords: [code as policies, coding agent, skill library, agentic discovery, evolutionary search, continual learning, execution traces, LIBERO-Pro, Robosuite, BEHAVIOR-1K, sim-to-real]
 tldr: A coding agent (Claude Code / Codex) writes Python robot programs against a fixed perception-planning-control API, debugs them from per-primitive multimodal execution traces, widens the search with evolutionary sampling, and distills verified repairs into a shared markdown skill library. With Claude Opus 4.6 it reaches 72% macro success on LIBERO-Pro vs 18% for the CaP-Agent0 coding-agent baseline; with Opus 5.5 it hits 99% on all 80 LIBERO-Pro tasks and 100% on the reported Robosuite and BEHAVIOR-1K tasks.
 status: to-read

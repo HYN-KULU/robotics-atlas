@@ -21,8 +21,8 @@ categories:
   - slug: world-action-model
     name: World Action Model
     desc: Unifying world models, video prediction and action generation
-  - slug: code-as-world
-    name: Code as World
+  - slug: code-as-representation
+    name: Code as Representation
     desc: Representing policies, environments, rewards and worlds as code
   - slug: datasets-benchmarks
     name: Datasets & Benchmarks
