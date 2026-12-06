@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Illustration: A Good Fit Is Not a True Mechanism</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --b: #257de0; --a: #f47230; --ok: #008a17; --warn: #f2a600; --bad: #ec4647; --floor: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --b: #338ced; --a: #e76624; --ok: #0aac23; --warn: #d28e05; --bad: #eb6263; --floor: #4a4843;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); margin-left: 6px; vertical-align: 1px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+.btns button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+.btns button:hover { background: var(--surface-2); }
+.btns label { color: var(--text-secondary); font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+.cvwrap { position: relative; }
+canvas { width: 100%; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); display: block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; color: var(--text-primary); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 6px 0 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 6px; border-radius: 2px; margin-right: 5px; vertical-align: 1px; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 14px; margin: 4px 0 8px; }
+.sl { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); }
+.sl .top { display: flex; justify-content: space-between; }
+.sl .top b { color: var(--b); font-weight: 600; }
+.sl input { width: 100%; accent-color: var(--b); margin: 2px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 7px 10px; }
+.stat b { display: block; font-size: 17px; line-height: 1.25; }
+.stat span { color: var(--text-secondary); font-size: 11.5px; line-height: 1.35; display: block; }
+.verdict { margin-top: 8px; padding: 7px 10px; border-radius: 8px; border-left: 4px solid var(--text-tertiary); background: var(--surface-2); font-size: 12.5px; line-height: 1.45; }
+.callout { margin-top: 8px; padding: 7px 10px; border-radius: 8px; border-left: 4px solid var(--b); background: var(--surface-2); font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); transition: box-shadow .3s; }
+.callout.flash { box-shadow: 0 0 0 2px var(--b); }
+.callout b { color: var(--text-primary); }
+h3 { font-size: 13px; margin: 12px 0 3px; }
+.why { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+details { margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+code { font-size: 12px; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>A video-perfect fit is not a true mechanism<span class="badge">Illustrative · not paper data</span></h2>
+<p class="sub"><b>Takeaway:</b> very different physical parameters can produce the same ball trajectory on camera, so an executable world that reproduces a video well may still have the wrong physics. Side view of a thrown ball bouncing on a floor; hypothesis A is fixed, you control B.</p>
+
+<div class="btns">
+  <button id="bt-heavy">Same motion, heavy ball (3.68 kg)</button>
+  <button id="bt-match">Match with wrong gravity (g = 9.23)</button>
+  <button id="bt-off">Clearly wrong fit</button>
+  <button id="bt-pause">Pause</button>
+  <label><input type="checkbox" id="cb-frames"> show 30 fps frames</label>
+</div>
+
+<div class="cvwrap">
+  <canvas id="cv" aria-label="Two simulated ball trajectories overlaid"></canvas>
+  <div class="tip" id="tip" hidden></div>
+</div>
+<div class="legend">
+  <span><i style="background:var(--a)"></i>A · realistic (0.43 kg, g = 9.81, e = 0.80), filled ball</span>
+  <span><i style="background:var(--b)"></i>B · fitted hypothesis (your sliders), hollow ball</span>
+</div>
+
+<div class="sliders">
+  <div class="sl"><div class="top">mass m<b id="v-m"></b></div><input type="range" id="s-m" min="0.1" max="5" step="0.01"></div>
+  <div class="sl"><div class="top">gravity g<b id="v-g"></b></div><input type="range" id="s-g" min="7" max="12" step="0.001"></div>
+  <div class="sl"><div class="top">restitution e<b id="v-e"></b></div><input type="range" id="s-e" min="0.5" max="0.95" step="0.001"></div>
+  <div class="sl"><div class="top">launch v<sub>x</sub><b id="v-vx"></b></div><input type="range" id="s-vx" min="1" max="5" step="0.001"></div>
+  <div class="sl"><div class="top">launch v<sub>y</sub><b id="v-vy"></b></div><input type="range" id="s-vy" min="2" max="7" step="0.001"></div>
+</div>
+
+<div class="stats">
+  <div class="stat"><b id="st-shape">-</b><span>Path-shape mismatch (timing ignored), mean over 3 bounces</span></div>
+  <div class="stat"><b id="st-same">-</b><span>Same-timestamp mismatch, mean over A's first 3 bounces</span></div>
+  <div class="stat"><b id="st-dt">-</b><span>First-bounce timing, B minus A</span></div>
+</div>
+<div class="verdict" id="verdict"></div>
+
+<div class="callout" id="mass-callout"><b>Mass is unidentifiable from this video.</b> Drag the mass slider anywhere from 0.1 to 5 kg: nothing moves and both mismatch numbers stay exactly the same (<span id="mass-delta">change: 0</span>). With no drag and a rigid bounce, m cancels in a = F/m = −g, and the bounce rule v⁺ = −e·v⁻ has no m in it. The paper's soccer-ball fit landed at about 3.68 kg against a real ~0.43 kg, and this is the kind of freedom that allows it.</div>
+
+<h3>Why this matters for contact-rich manipulation</h3>
+<p class="why">This is my interpretation, not a claim from the paper. In insertion or assembly, friction, contact stiffness and clearance can trade off against each other in the same way, so a simulator that reproduces a few demo videos may still have the wrong contact parameters. That matters once you train a policy in that simulator at sub-millimeter tolerances, where exactly those parameters decide whether the peg goes in.</p>
+
+<details>
+  <summary>What's being computed</summary>
+  <p>Both balls are point masses integrated with semi-implicit Euler at dt = 0.1 ms: <code>F = −m·g</code>, <code>v<sub>y</sub> += (F/m)·dt</code>, <code>x += v<sub>x</sub>·dt</code>, <code>y += v<sub>y</sub>·dt</code>. When y &lt; 0 the ball bounces: <code>v<sub>y</sub> ← −e·v<sub>y</sub></code>, with no friction (v<sub>x</sub> unchanged) and no drag. Mass enters only as F/m, so it cancels.</p>
+  <p><b>Matching with wrong gravity.</b> Launched from the floor, each arc has apex h = v<sub>y</sub>²/(2g), range R = 2·v<sub>x</sub>·v<sub>y</sub>/g and flight time T = 2·v<sub>y</sub>/g. Choosing v<sub>B</sub> = v<sub>A</sub>·√(g<sub>B</sub>/g<sub>A</sub>) for both components (with e<sub>B</sub> = e<sub>A</sub>) keeps h and R identical for every arc, so the path in space is the same. Time does not stay the same: T<sub>B</sub> = T<sub>A</sub>·√(g<sub>A</sub>/g<sub>B</sub>), about 3% longer for 9.23 vs 9.81, which is roughly +28 ms (under one frame at 30 fps) at the first bounce and grows with each bounce. Whether a fit notices this depends on frame timing, tracking noise and, above all, on knowing the metric scale of the scene: with a monocular camera and unknown scale, only g divided by the scale is observable, and a smaller g with a slightly smaller world reproduces the video exactly.</p>
+  <p><b>Mismatch metrics.</b> <i>Same-timestamp</i>: mean |p<sub>A</sub>(t) − p<sub>B</sub>(t)| over 120 evenly spaced times up to A's third bounce. <i>Path shape</i>: for points along each path (up to its own third bounce), the distance to the nearest point of the other path, averaged both ways, so timing is ignored. Pixel figures assume the 8.6 m-wide scene fills a 640-px-wide video (≈ 74 px/m). The verdict uses a 2-px threshold as a stand-in for typical tracking noise.</p>
+  <table id="tbl"></table>
+</details>
+<p class="src">Source: illustrative simulation. Context from Code as Worlds, Fig. 13 (fitted soccer ball: mass ≈ 3.68 kg, g ≈ 9.23 m/s², friction 0, restitution ≈ 0.81) and the paper's limitation that the loop "may converge to a locally plausible EWR without recovering a mechanistically accurate explanation".</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), tip = document.getElementById("tip");
+
+  const A = { m: 0.43, g: 9.81, e: 0.80, vx: 3.0, vy: 4.5 };
+  const B = { m: 3.68, g: 9.81, e: 0.80, vx: 3.0, vy: 4.5 };
+  const X0 = -0.3, X1 = 8.3, Y0 = -0.25, Y1 = 2.6;      // world view box (m)
+  const PX_PER_M = 640 / (X1 - X0);                       // pixel scale of a hypothetical 640-px video
+  const DT = 1e-4, STORE = 20;                            // integrate at 0.1 ms, store every 2 ms
+  const TS = DT * STORE;
+  const THRESH_PX = 2;
+
+  const T3 = (p) => (2 * p.vy / p.g) * (1 + p.e + p.e * p.e);  // time of third bounce (analytic)
+
+  function simulate(p, tmax) {
+    let x = 0, y = 0, vx = p.vx, vy = p.vy;
+    const xs = [0], ys = [0];
+    const n = Math.ceil(tmax / DT);
+    for (let i = 1; i <= n; i++) {
+      const F = -p.m * p.g;          // gravity force
+      vy += (F / p.m) * DT;          // a = F/m: mass cancels
+      x += vx * DT;
+      y += vy * DT;
+      if (y < 0) { y = -y * p.e; vy = -vy * p.e; }   // rigid bounce, no friction
+      if (i % STORE === 0) { xs.push(x); ys.push(y); }
+    }
+    return { xs, ys };
+  }
+  function at(s, t) {
+    const f = t / TS, i = Math.min(Math.floor(f), s.xs.length - 2), r = Math.min(f - i, 1);
+    return [s.xs[i] + (s.xs[i + 1] - s.xs[i]) * r, s.ys[i] + (s.ys[i + 1] - s.ys[i]) * r];
+  }
+
+  let simA, simB, tA3, tB3, tEnd, metrics = {};
+  function nearestMean(src, srcN, dst, dstN, step) {
+    let sum = 0, cnt = 0;
+    for (let i = 0; i <= srcN; i += step) {
+      const x = src.xs[i], y = src.ys[i];
+      let best = Infinity;
+      for (let j = 0; j <= dstN; j++) {
+        const dx = dst.xs[j] - x, dy = dst.ys[j] - y, d = dx * dx + dy * dy;
+        if (d < best) best = d;
+      }
+      sum += Math.sqrt(best); cnt++;
+    }
+    return sum / cnt;
+  }
+  function recompute() {
+    tA3 = T3(A); tB3 = T3(B);
+    tEnd = Math.max(tA3, tB3) + 0.5;
+    simA = simulate(A, tEnd + 0.1); simB = simulate(B, tEnd + 0.1);
+    // same-timestamp mismatch
+    let s = 0; const N = 120;
+    for (let k = 0; k <= N; k++) {
+      const t = (k / N) * tA3, pa = at(simA, t), pb = at(simB, t);
+      s += Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
+    }
+    const same = s / (N + 1);
+    const nA = Math.min(Math.round(tA3 / TS), simA.xs.length - 1), nB = Math.min(Math.round(tB3 / TS), simB.xs.length - 1);
+    const shape = 0.5 * (nearestMean(simA, nA, simB, nB, 8) + nearestMean(simB, nB, simA, nA, 8));
+    const dtms = (2 * B.vy / B.g - 2 * A.vy / A.g) * 1000;
+    metrics = { same, shape, dtms };
+  }
+
+  // ---- UI ----
+  const ids = ["m", "g", "e", "vx", "vy"];
+  const fmt = { m: (v) => v.toFixed(2) + " kg", g: (v) => v.toFixed(2) + " m/s²", e: (v) => v.toFixed(2), vx: (v) => v.toFixed(2) + " m/s", vy: (v) => v.toFixed(2) + " m/s" };
+  const cmpx = (d) => (d * 100).toFixed(1) + " cm · " + (d * PX_PER_M).toFixed(1) + " px";
+  function syncSliders() {
+    ids.forEach((k) => { document.getElementById("s-" + k).value = B[k]; document.getElementById("v-" + k).textContent = fmt[k](B[k]); });
+  }
+  function updateText() {
+    const m = metrics;
+    document.getElementById("st-shape").textContent = cmpx(m.shape);
+    document.getElementById("st-same").textContent = cmpx(m.same);
+    const fr = m.dtms / (1000 / 30);
+    document.getElementById("st-dt").textContent = (m.dtms >= 0 ? "+" : "") + m.dtms.toFixed(0) + " ms (" + Math.abs(fr).toFixed(2) + " frames @30fps)";
+    const v = document.getElementById("verdict");
+    const shapePx = m.shape * PX_PER_M, samePx = m.same * PX_PER_M;
+    if (samePx < THRESH_PX) {
+      v.style.borderLeftColor = css("--ok");
+      v.innerHTML = "<b>Camera can't tell.</b> A and B produce the same motion to within tracking noise (&lt; " + THRESH_PX + " px), position and timing alike, even though their parameters differ.";
+    } else if (shapePx < THRESH_PX) {
+      v.style.borderLeftColor = css("--warn");
+      v.innerHTML = "<b>Camera can't tell the path; only timing differs.</b> The arcs coincide in space, but B reaches the first bounce " + Math.abs(m.dtms).toFixed(0) + " ms " + (m.dtms >= 0 ? "later" : "earlier") + " (" + Math.abs(fr).toFixed(2) + " frames at 30 fps), and the lag grows each bounce. Telling A from B needs accurate frame timing <i>and</i> a known metric scale.";
+    } else {
+      v.style.borderLeftColor = css("--bad");
+      v.innerHTML = "<b>Distinguishable.</b> B's path itself deviates from A's by " + shapePx.toFixed(1) + " px on average, so a fit to the video would reject it.";
+    }
+    const row = (name, a, b) => "<tr><td>" + name + "</td><td>" + a + "</td><td>" + b + "</td></tr>";
+    const h = (p) => (p.vy * p.vy / (2 * p.g)).toFixed(3), R = (p) => (2 * p.vx * p.vy / p.g).toFixed(3), T = (p) => (2 * p.vy / p.g).toFixed(4);
+    document.getElementById("tbl").innerHTML = "<tr><th>Quantity</th><th>A (realistic)</th><th>B (fitted)</th></tr>" +
+      ids.map((k) => row(k === "vx" ? "launch v_x" : k === "vy" ? "launch v_y" : k === "m" ? "mass" : k === "g" ? "gravity" : "restitution", fmt[k](A[k]), fmt[k](B[k]))).join("") +
+      row("first apex height (m)", h(A), h(B)) + row("first arc range (m)", R(A), R(B)) + row("first bounce time (s)", T(A), T(B)) +
+      row("path-shape mismatch", "", cmpx(m.shape)) + row("same-timestamp mismatch", "", cmpx(m.same));
+  }
+  let flashTimer = null;
+  ids.forEach((k) => {
+    document.getElementById("s-" + k).addEventListener("input", (ev) => {
+      const before = metrics;
+      B[k] = parseFloat(ev.target.value);
+      document.getElementById("v-" + k).textContent = fmt[k](B[k]);
+      recompute(); updateText();
+      if (k === "m") {
+        const d = Math.abs(metrics.same - before.same) + Math.abs(metrics.shape - before.shape);
+        document.getElementById("mass-delta").textContent = "change from this mass move: " + (d * 100).toFixed(3) + " cm";
+        const c = document.getElementById("mass-callout");
+        c.classList.add("flash"); clearTimeout(flashTimer); flashTimer = setTimeout(() => c.classList.remove("flash"), 600);
+      }
+    });
+  });
+  function setB(p) { Object.assign(B, p); syncSliders(); recompute(); updateText(); simT = 0; }
+  document.getElementById("bt-heavy").addEventListener("click", () => setB({ m: 3.68, g: A.g, e: A.e, vx: A.vx, vy: A.vy }));
+  document.getElementById("bt-match").addEventListener("click", () => {
+    const gB = 9.23, k = Math.sqrt(gB / A.g);   // keep apex v_y²/2g and range 2·v_x·v_y/g equal
+    setB({ m: 3.68, g: gB, e: A.e, vx: A.vx * k, vy: A.vy * k });
+  });
+  document.getElementById("bt-off").addEventListener("click", () => setB({ m: 3.68, g: 9.23, e: 0.70, vx: 3.0, vy: 4.5 }));
+  let paused = false;
+  document.getElementById("bt-pause").addEventListener("click", (e) => { paused = !paused; e.target.textContent = paused ? "Play" : "Pause"; });
+  const cbFrames = document.getElementById("cb-frames");
+
+  // ---- drawing ----
+  let W = 0, H = 0, S = 1, dpr = 1;
+  const wx = (x) => (x - X0) * S, wy = (y) => (Y1 - y) * S;
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = cv.clientWidth; S = W / (X1 - X0); H = (Y1 - Y0) * S;
+    cv.style.height = H + "px";
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  function pathTo(sim, tmax) {
+    const n = Math.min(Math.floor(tmax / TS), sim.xs.length - 1);
+    ctx.beginPath(); ctx.moveTo(wx(sim.xs[0]), wy(sim.ys[0]));
+    for (let i = 1; i <= n; i++) ctx.lineTo(wx(sim.xs[i]), wy(sim.ys[i]));
+  }
+  function apexOf(p) { return [p.vx * p.vy / p.g, p.vy * p.vy / (2 * p.g)]; }
+  let simT = 0, lastTs = null;
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const fs = Math.max(10, Math.min(12, S * 0.14));
+    ctx.font = fs + "px -apple-system, Segoe UI, sans-serif";
+    // grid
+    ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1;
+    for (let x = 0; x <= X1; x += 1) { ctx.beginPath(); ctx.moveTo(wx(x), wy(Y1)); ctx.lineTo(wx(x), wy(0)); ctx.stroke(); }
+    for (let y = 0.5; y <= Y1; y += 0.5) { ctx.beginPath(); ctx.moveTo(wx(X0), wy(y)); ctx.lineTo(wx(X1), wy(y)); ctx.stroke(); }
+    // floor
+    ctx.fillStyle = css("--floor"); ctx.fillRect(0, wy(0), W, 2);
+    ctx.fillStyle = css("--text-tertiary"); ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let x = 0; x <= 8; x += 1) ctx.fillText(x + " m", wx(x), wy(0) + 4);
+    ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    for (let y = 1; y <= 2; y += 1) ctx.fillText(y + " m", wx(X0) + 3, wy(y));
+
+    const ca = css("--a"), cb = css("--b");
+    // full paths (faint) up to each third bounce
+    ctx.globalAlpha = 0.25; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = ca; pathTo(simA, tA3); ctx.stroke();
+    ctx.strokeStyle = cb; ctx.setLineDash([5, 4]); pathTo(simB, tB3); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    // trails up to current time
+    ctx.lineWidth = 3; ctx.strokeStyle = ca; pathTo(simA, Math.min(simT, tA3)); ctx.stroke();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = cb; ctx.setLineDash([6, 4]); pathTo(simB, Math.min(simT, tB3)); ctx.stroke(); ctx.setLineDash([]);
+    // 30 fps frame samples
+    if (cbFrames.checked) {
+      for (let t = 0; t <= Math.min(simT, tA3); t += 1 / 30) { const p = at(simA, t); ctx.fillStyle = ca; ctx.beginPath(); ctx.arc(wx(p[0]), wy(p[1]), 2.6, 0, 7); ctx.fill(); }
+      for (let t = 0; t <= Math.min(simT, tB3); t += 1 / 30) { const p = at(simB, t); ctx.strokeStyle = cb; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(wx(p[0]), wy(p[1]), 4, 0, 7); ctx.stroke(); }
+    }
+    // balls (radius 0.11 m, a soccer ball; size does not depend on mass)
+    const r = 0.11 * S;
+    const pa = at(simA, Math.min(simT, tA3)), pb = at(simB, Math.min(simT, tB3));
+    ctx.fillStyle = ca; ctx.beginPath(); ctx.arc(wx(pa[0]), wy(pa[1]) - r, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = cb; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(wx(pb[0]), wy(pb[1]) - r, r, 0, 7); ctx.stroke();
+    // direct labels near each first apex (stacked so they never collide)
+    const aa = apexOf(A), ab = apexOf(B);
+    const top = Math.min(wy(aa[1]), wy(ab[1]));
+    ctx.textBaseline = "bottom"; ctx.textAlign = "left"; ctx.font = "600 " + fs + "px -apple-system, Segoe UI, sans-serif";
+    const lx = Math.min(wx(Math.max(aa[0], ab[0])) + 10, W - 230);
+    ctx.fillStyle = ca; ctx.fillText("A · realistic: 0.43 kg, g 9.81", lx, Math.max(top - 6 - fs * 1.3, fs + 2));
+    ctx.fillStyle = cb; ctx.fillText("B · fitted: " + B.m.toFixed(2) + " kg, g " + B.g.toFixed(2), lx, Math.max(top - 6, fs * 2.3 + 4));
+    ctx.fillStyle = css("--text-tertiary"); ctx.font = fs + "px -apple-system, Segoe UI, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText("t = " + simT.toFixed(2) + " s (shown at 0.6× speed)", W - 8, 6);
+  }
+  function loop(ts) {
+    if (lastTs !== null && !paused) { simT += Math.min(ts - lastTs, 50) / 1000 * 0.6; if (simT > tEnd) simT = 0; }
+    lastTs = ts;
+    draw();
+    requestAnimationFrame(loop);
+  }
+  // hover tooltip: nearest stored point on either drawn path
+  cv.addEventListener("mousemove", (ev) => {
+    const rect = cv.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    let best = null;
+    [[simA, tA3, "A"], [simB, tB3, "B"]].forEach(([s, tm, name]) => {
+      const n = Math.min(Math.floor(tm / TS), s.xs.length - 1);
+      for (let i = 0; i <= n; i += 2) {
+        const d = Math.hypot(wx(s.xs[i]) - mx, wy(s.ys[i]) - my);
+        if (!best || d < best.d) best = { d, name, t: i * TS, x: s.xs[i], y: s.ys[i] };
+      }
+    });
+    if (!best || best.d > 14) { tip.hidden = true; return; }
+    tip.hidden = false;
+    tip.textContent = best.name + " · t = " + best.t.toFixed(3) + " s · x = " + best.x.toFixed(2) + " m, y = " + best.y.toFixed(2) + " m";
+    tip.style.left = Math.min(mx + 12, rect.width - 260) + "px"; tip.style.top = (my + 12) + "px";
+  });
+  cv.addEventListener("mouseleave", () => { tip.hidden = true; });
+
+  window.addEventListener("resize", resize);
+  syncSliders(); recompute(); updateText(); resize();
+  requestAnimationFrame(loop);
+})();
+</script></body></html>

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code as Worlds · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --neutral: #aca89f;
+  --blue-a: #b9d6f7; --blue-b: #84b9f3; --blue-c: #5a9fea;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --neutral: #6b6862;
+    --blue-a: #1b4a85; --blue-b: #2160ad; --blue-c: #2a78d6;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dash { height: 0; width: 14px; border-top: 2px dashed; border-radius: 0; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .axis line, svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.scroll { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; max-width: 700px; box-sizing: border-box; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; cursor: default; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; max-width: 700px; }
+.panels .pn { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px 4px; }
+.panels .pn h3 { font-size: 12.5px; margin: 0 0 2px; font-weight: 600; }
+.panels .pn .chg { font-size: 11.5px; color: var(--text-secondary); margin: 0; }
+.mra-out { font-size: 13px; }
+.mra-out b { font-size: 15px; color: var(--series-1); }
+input[type=range] { width: 260px; accent-color: var(--series-1); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => showTip(e, typeof html === "function" ? html() : html));
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", hideTip);
+}
+// Vertical bar: flat bottom, 4px rounded top
+function barPath(x, y, w, h, r = 4) {
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+// Horizontal bar: flat left, 4px rounded end
+function hbarPath(x, y, w, h, r = 4) {
+  r = Math.min(r, w, h / 2);
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+function table(rows, head) {
+  return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    if (o === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); hideTip(); onPick(o); };
+    container.appendChild(b);
+  });
+}
+const f1 = (v) => v.toFixed(1);
+const sgn = (d, n = 1) => (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(n);
+
+// ---------- Data ----------
+const KEYS = ["Avg", "2S", "2D", "3S", "3D"];
+const COL = { "2S": 2, "2D": 3, "3S": 4, "3D": 5, Avg: 6 };
+const GROUP = { ours: "Ours (Code-as-World-VL)", prop: "Proprietary", open: "Open-weight" };
+const GCOL = { ours: "var(--series-1)", prop: "var(--series-2)", open: "var(--neutral)" };
+// name | size | 2S | 2D | 3S | 3D | Avg | group   (Paper Table 1)
+const LB = [
+  ["Gemini-3.1 Flash", "–", 49.4, 47.5, 61.4, 61.1, 54.8, "prop"],
+  ["ChatGPT-5.1", "–", 56.9, 34.6, 45.6, 56.4, 48.4, "prop"],
+  ["Gemini-2.5 Pro", "–", 45.9, 38.6, 40.7, 60.2, 46.4, "prop"],
+  ["Gemini-2.5 Flash", "–", 42.8, 31.9, 47.0, 54.7, 44.1, "prop"],
+  ["Grok 4.1 (Fast Reasoning)", "–", 23.4, 30.5, 46.3, 46.8, 36.8, "prop"],
+  ["ChatGPT-5", "–", 32.2, 24.6, 35.6, 38.1, 32.6, "prop"],
+  ["ChatGPT-5 Pro", "–", 16.2, 22.7, 20.2, 18.9, 19.5, "prop"],
+  ["Qwen3-VL-32B-Instruct", "32B", 38.1, 39.7, 39.8, 43.0, 40.2, "open"],
+  ["InternVL-3.5-30B", "30B", 33.1, 33.0, 31.4, 44.7, 35.5, "open"],
+  ["Qwen3-VL-8B-Instruct", "8B", 17.2, 27.6, 36.0, 48.3, 32.3, "open"],
+  ["Qwen3.5-4B", "4B", 26.6, 35.7, 19.8, 41.3, 31.2, "open"],
+  ["InternVL-3.5-8B", "8B", 26.9, 23.2, 38.4, 31.7, 30.0, "open"],
+  ["Qwen3-VL-2B-Instruct", "2B", 25.0, 28.6, 16.0, 39.1, 27.2, "open"],
+  ["Phi-4-Multimodal-Instruct", "5.6B", 26.6, 26.5, 31.6, 23.8, 27.1, "open"],
+  ["SmolVLM-Instruct", "0.26B", 30.0, 21.4, 22.8, 33.0, 26.8, "open"],
+  ["Qwen3.5-2B", "2B", 28.7, 29.7, 17.9, 25.9, 25.6, "open"],
+  ["InternVL-3.5-2B", "2B", 24.4, 22.7, 15.3, 34.9, 24.3, "open"],
+  ["Molmo-7B", "7B", 13.8, 20.3, 19.1, 41.7, 23.7, "open"],
+  ["CogVLM2 Video", "12B", 18.1, 16.8, 16.3, 24.0, 18.8, "open"],
+  ["VILA-7B", "7B", 14.4, 19.5, 8.8, 30.4, 18.3, "open"],
+  ["Phi-3-Mini-128K-Instruct", "3.8B", 14.7, 12.4, 21.6, 19.6, 17.1, "open"],
+  ["MiniCPM-V 4.5", "8B", 27.5, 33.2, 0.0, 0.0, 15.2, "open"],
+  ["LLaVA-13B", "13B", 11.2, 10.8, 8.1, 21.9, 13.0, "open"],
+  ["Code-as-World-VL-4B", "4B", 45.4, 55.4, 45.8, 56.0, 50.6, "ours"],
+  ["Code-as-World-VL-9B", "9B", 55.0, 52.9, 55.6, 58.1, 55.4, "ours"],
+  ["Code-as-World-VL-27B (Reasoning)†", "27B", 48.7, 62.4, 60.5, 62.8, 58.6, "ours"],
+];
+// variant | size | 2S | 2D | 3S | 3D | Avg   (Paper Table 4)
+const AB = [
+  ["Image-Space Only", "4B", 45.3, 45.1, 31.6, 54.6, 44.2],
+  ["+ Text-Driven Worlds", "4B", 47.5, 49.4, 40.0, 57.0, 48.5],
+  ["+ Video-Driven Worlds", "4B", 42.2, 52.7, 46.5, 49.8, 47.8],
+  ["Full Code-as-World-VL", "4B", 45.4, 55.4, 45.8, 56.0, 50.6],
+  ["Image-Space Only", "9B", 44.3, 51.9, 51.4, 60.0, 50.9],
+  ["+ Text-Driven Worlds", "9B", 47.2, 48.1, 53.5, 61.1, 52.5],
+  ["+ Video-Driven Worlds", "9B", 43.1, 50.5, 57.4, 61.5, 53.1],
+  ["Full Code-as-World-VL", "9B", 55.0, 52.9, 55.6, 58.1, 55.4],
+];
+const AB_SHORT = ["Pix only", "+Text", "+Video", "Full"];
+const AB_COL = ["var(--blue-a)", "var(--blue-b)", "var(--blue-c)", "var(--series-1)"];
+// model | size | RefCOCO | RefCOCOg | RefCOCO+ | RefCLEF | GOT-10K   (Paper Table 3)
+const PXD = ["RefCOCO", "RefCOCOg", "RefCOCO+", "RefCLEF", "GOT-10K"];
+const PX = [
+  ["Qwen3-VL-32B-Instruct", "32B", 49.1, 40.3, 44.9, 32.5, 15.8, "base"],
+  ["Qwen3.5-27B", "27B", 47.0, 44.8, 46.8, 31.6, 6.1, "base"],
+  ["Qwen3.5-9B", "9B", 38.6, 33.0, 38.6, 37.8, 15.9, "base"],
+  ["MiniCPM-V 4.5", "8B", 55.6, 53.2, 54.1, 38.6, 15.9, "base"],
+  ["InternVL-3.5-8B", "8B", 36.4, 30.9, 35.2, 24.2, 14.4, "base"],
+  ["Qwen3-VL-8B-Instruct", "8B", 43.4, 43.0, 41.8, 40.0, 18.9, "base"],
+  ["Qwen3.5-4B", "4B", 28.6, 26.1, 30.4, 20.9, 3.0, "base"],
+  ["InternVL-3.5-4B", "4B", 36.9, 32.5, 35.9, 27.5, 8.4, "base"],
+  ["Code-as-World-VL-4B (Image-Space)", "4B", 56.1, 51.6, 56.2, 31.2, 18.7, "pix"],
+  ["Code-as-World-VL-4B", "4B", 62.9, 60.2, 63.3, 39.8, 20.5, "full"],
+  ["Code-as-World-VL-9B (Image-Space)", "9B", 63.7, 61.1, 61.5, 47.2, 20.1, "pix"],
+  ["Code-as-World-VL-9B", "9B", 68.3, 65.6, 66.4, 61.9, 26.6, "full"],
+];
+const PXCOL = { base: "var(--neutral)", pix: "var(--blue-b)", full: "var(--series-1)" };
+// Paper Table 2
+const S2R = [
+  { m: "JEDi MMD", dir: "↓", unit: "", a: 3.000, b: 1.484, dec: 3 },
+  { m: "TRAJAN Fréchet", dir: "↓", unit: "", a: 406.872, b: 185.321, dec: 3 },
+  { m: "Traj-ADE", dir: "↓", unit: "%D", a: 1.682, b: 1.677, dec: 3 },
+  { m: "Velocity-ADE", dir: "↓", unit: "%D/step", a: 0.404, b: 0.472, dec: 3 },
+  { m: "Accuracy@2%D", dir: "↑", unit: "%", a: 78.81, b: 77.49, dec: 2, pct: true },
+];
+// MRA tolerances (1 − θ) in percent, θ ∈ {0.1, …, 0.9, 0.95}  (Appendix B.4, Eq. 15)
+const THETA = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95];
+const TOL = [90, 80, 70, 60, 50, 40, 30, 20, 10, 5];
+const mraScore = (r) => TOL.filter((t) => r < t).length / 10;
+
+// ---------- UI state ----------
+let lbKey = "Avg", abKey = "Avg", pxKey = "RefCOCO", mraR = 10;
+
+const charts = {
+  lb: {
+    tab: "QuantiPhy leaderboard",
+    render(p) {
+      p.innerHTML = `<h2>QuantiPhy-validation: MRA (%) by model</h2>
+      <p class="sub">The 9B direct-answer model edges out the best proprietary model (Gemini-3.1 Flash) by 0.6 points on Avg; the 27B reasoning variant leads by 3.8. <span id="lbDyn"></span></p>
+      <div class="row"><span class="lbl">Sort by</span><span class="seg" id="lbSeg"></span>
+      <span class="legend"><span><i style="background:${GCOL.ours}"></i>${GROUP.ours}</span><span><i style="background:${GCOL.prop}"></i>${GROUP.prop} (size “API”)</span><span><i style="background:${GCOL.open}"></i>${GROUP.open}</span></span></div>
+      <div class="scroll" id="lbChart"></div>
+      <p class="note">QuantiPhy-validation has 159 questions (≈40 per subset); differences of a few points are within plausible noise. The 27B (Reasoning) row is a single sampled run (temperature 1.0) at training step 60 and is not a controlled comparison (Appendix B.5). † marks that row. Avg is the macro-average of the four subsets.</p>
+      <p class="src">Source: Paper Table 1</p>` +
+        table(LB.slice().sort((a, b) => b[6] - a[6]).map((r) => [r[0], r[1], f1(r[2]), f1(r[3]), f1(r[4]), f1(r[5]), "<b>" + f1(r[6]) + "</b>", GROUP[r[7]]]), ["Model", "Size", "2S", "2D", "3S", "3D", "Avg", "Group"]);
+      seg(p.querySelector("#lbSeg"), KEYS, lbKey, (k) => { lbKey = k; draw(); });
+      const draw = () => {
+        const k = COL[lbKey];
+        const rows = LB.slice().sort((a, b) => b[k] - a[k]);
+        const best = rows[0], bestProp = rows.find((r) => r[7] === "prop");
+        p.querySelector("#lbDyn").textContent = lbKey === "Avg" ? "" : `On ${lbKey}: top is ${best[0].replace("†", "")} (${f1(best[k])}); best proprietary is ${bestProp[0]} (${f1(bestProp[k])}).`;
+        const box = p.querySelector("#lbChart");
+        box.innerHTML = "";
+        const W = 680, rh = 17, m = { l: 300, r: 40, t: 20, b: 4 };
+        const H = m.t + rows.length * rh + m.b;
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Horizontal bar chart of QuantiPhy MRA, sorted by ${lbKey}` }, box);
+        const x = (v) => m.l + (v / 70) * (W - m.l - m.r);
+        const g = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= 70; v += 10) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, g); txt(svg, x(v), 11, v, { "text-anchor": "middle" }); }
+        txt(svg, m.l - 6, 11, "Size", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+        txt(svg, m.l - 44, 11, `MRA ${lbKey} (%)`, { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+        rows.forEach((r, i) => {
+          const y0 = m.t + i * rh, cy = y0 + rh / 2, v = r[k], ours = r[7] === "ours";
+          txt(svg, m.l - 44, cy + 4, `${i + 1}. ${r[0]}`, { "text-anchor": "end", style: `fill:var(--text-primary);${ours ? "font-weight:600" : ""}` });
+          txt(svg, m.l - 6, cy + 4, r[7] === "prop" ? "API" : r[1], { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+          if (v > 0) el("path", { d: hbarPath(m.l, cy - 5.5, x(v) - m.l, 11), fill: GCOL[r[7]] }, svg);
+          else el("line", { x1: m.l, x2: m.l, y1: cy - 5.5, y2: cy + 5.5, stroke: GCOL[r[7]], "stroke-width": 2 }, svg);
+          txt(svg, x(v) + 5, cy + 4, f1(v), { class: "val" });
+          const h = el("rect", { x: 0, y: y0, width: W, height: rh, class: "hit" }, svg);
+          hover(h, `<b>${r[0]}</b>${GROUP[r[7]]}${r[1] !== "–" ? " · " + r[1] : ""}<br>2S ${f1(r[2])} · 2D ${f1(r[3])} · 3S ${f1(r[4])} · 3D ${f1(r[5])}<br>Avg <b style="display:inline">${f1(r[6])}</b> · rank ${i + 1}/${rows.length} on ${lbKey}` +
+            (r[0].startsWith("MiniCPM") ? "<br>3S/3D reported as 0.0" : "") + (r[0].endsWith("†") ? "<br>Single sampled run (T=1.0), step 60" : ""));
+        });
+        el("line", { x1: m.l, x2: m.l, y1: m.t - 4, y2: H - m.b, class: "base" }, svg);
+      };
+      draw();
+    },
+  },
+  ab: {
+    tab: "Where the gain comes from",
+    render(p) {
+      p.innerHTML = `<h2>Data-source ablation: what each training stage adds (QuantiPhy MRA %)</h2>
+      <p class="sub">Most of the margin over open-weight baselines already comes from the pixel-space measurement SFT stage (9B Image-Space only = 50.9 vs Qwen3-VL-32B 40.2); executable-world RL adds +4.5 to +6.4 on top (Avg).</p>
+      <div class="row"><span class="lbl">Metric</span><span class="seg" id="abSeg"></span>
+      <span class="legend">${AB_SHORT.map((s, i) => `<span><i style="background:${AB_COL[i]}"></i>${s}</span>`).join("")}<span><i class="dash" style="border-color:var(--series-2)"></i>Gemini-3.1 Flash</span><span><i class="dash" style="border-color:var(--neutral)"></i>Qwen3-VL-32B</span></span></div>
+      <div id="abChart"></div>
+      <p class="note">Pix only = trained on image-space data (D<sub>pix</sub>) only; +Text / +Video add text-driven or video-driven executable worlds; Full uses pix + text + video. The world-space data is tiny: 73,335 image-space QA pairs vs only 1,585 text-driven + 988 video-driven world-space VQA samples (Appendix A). Per-subset results are non-monotonic (e.g. 9B 3D: video-only 61.5 &gt; full 58.1). Reference lines are those models' scores on the same metric (Table 1); gains are differences of reported numbers.</p>
+      <p class="src">Source: Paper Table 4 (reference lines: Paper Table 1)</p>` +
+        table(AB.map((r) => [r[1], r[0], f1(r[2]), f1(r[3]), f1(r[4]), f1(r[5]), "<b>" + f1(r[6]) + "</b>"]), ["Size", "Variant", "2S", "2D", "3S", "3D", "Avg"]);
+      seg(p.querySelector("#abSeg"), KEYS, abKey, (k) => { abKey = k; draw(); });
+      const gem = LB.find((r) => r[0] === "Gemini-3.1 Flash"), qw = LB.find((r) => r[0] === "Qwen3-VL-32B-Instruct");
+      const draw = () => {
+        const k = COL[abKey];
+        const box = p.querySelector("#abChart");
+        box.innerHTML = "";
+        const W = 680, H = 262, m = { l: 36, r: 150, t: 30, b: 42 };
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Grouped bars of ablation MRA on ${abKey}` }, box);
+        const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 70) * ih;
+        const g = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= 70; v += 10) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v, { "text-anchor": "end" }); }
+        const gw = (W - m.l - m.r) / 2, bw = 30, gap = 8;
+        ["4B", "9B"].forEach((size, gi) => {
+          const rows = AB.filter((r) => r[1] === size);
+          const cx = m.l + gw * gi + gw / 2, x0 = cx - (4 * bw + 3 * gap) / 2;
+          rows.forEach((r, j) => {
+            const v = r[k], x = x0 + j * (bw + gap);
+            el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: AB_COL[j] }, svg);
+            txt(svg, x + bw / 2, y(v) - 5, f1(v), { class: "val", "text-anchor": "middle" });
+            txt(svg, x + bw / 2, H - m.b + 14, AB_SHORT[j], { "text-anchor": "middle" });
+            const d = v - rows[0][k];
+            hover(el("rect", { x: x - gap / 2, y: m.t, width: bw + gap, height: ih, class: "hit" }, svg),
+              `<b>${size} · ${r[0]}</b>MRA ${abKey}: ${f1(v)}${j ? `<br>vs Image-Space only: ${sgn(d)}` : ""}<br>2S ${f1(r[2])} · 2D ${f1(r[3])} · 3S ${f1(r[4])} · 3D ${f1(r[5])} · Avg ${f1(r[6])}`);
+          });
+          txt(svg, cx, H - m.b + 32, `Code-as-World-VL-${size}`, { "text-anchor": "middle", style: "fill:var(--text-primary);font-weight:600" });
+          const a = rows[0][k], b = rows[3][k];
+          txt(svg, cx, 14, `Pix only → Full: ${f1(a)} → ${f1(b)} (${sgn(b - a)})`, { "text-anchor": "middle", style: "fill:var(--series-1);font-weight:600" });
+        });
+        [[gem, "var(--series-2)", "Gemini-3.1 Flash"], [qw, "var(--neutral)", "Qwen3-VL-32B"]].forEach(([r, col, name]) => {
+          const v = r[k];
+          el("line", { x1: m.l, x2: W - m.r + 4, y1: y(v), y2: y(v), stroke: col, "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+          txt(svg, W - m.r + 8, y(v) + 4, `${name} ${f1(v)}`, { style: `fill:${col};font-weight:600` });
+          hover(el("rect", { x: W - m.r, y: y(v) - 8, width: m.r, height: 16, class: "hit" }, svg), `<b>${r[0]}</b>${r[7] === "prop" ? "Best proprietary model on Avg" : "Best open-weight baseline on Avg"}<br>MRA ${abKey}: ${f1(v)} (Table 1)`);
+        });
+        el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      };
+      draw();
+    },
+  },
+  px: {
+    tab: "Pixel-space measurement",
+    render(p) {
+      p.innerHTML = `<h2>Pixel-space measurement: MRA (%) on grounding / tracking datasets</h2>
+      <p class="sub">World-space RL also improves pixel-space scores: going from the Image-Space variant to the full model raises MRA on all five datasets for both sizes. <span id="pxDyn"></span></p>
+      <div class="row"><span class="lbl">Dataset</span><span class="seg" id="pxSeg"></span>
+      <span class="legend"><span><i style="background:${PXCOL.full}"></i>Code-as-World-VL (full)</span><span><i style="background:${PXCOL.pix}"></i>Image-Space variant</span><span><i style="background:${PXCOL.base}"></i>Baselines</span></span></div>
+      <div id="pxChart"></div>
+      <p class="note">“Image-Space” = the variant trained on image-space data only (same as “Pix only” in the ablation tab). Gains shown are differences of reported numbers. All datasets use the same 0–70 axis.</p>
+      <p class="src">Source: Paper Table 3</p>` +
+        table(PX.map((r) => [r[0], r[1], ...r.slice(2, 7).map(f1)]), ["Model", "Size", ...PXD]);
+      seg(p.querySelector("#pxSeg"), PXD, pxKey, (k) => { pxKey = k; draw(); });
+      const draw = () => {
+        const k = 2 + PXD.indexOf(pxKey);
+        const get = (n) => PX.find((r) => r[0] === n)[k];
+        const g4 = get("Code-as-World-VL-4B") - get("Code-as-World-VL-4B (Image-Space)");
+        const g9 = get("Code-as-World-VL-9B") - get("Code-as-World-VL-9B (Image-Space)");
+        p.querySelector("#pxDyn").textContent = `On ${pxKey}: 4B ${sgn(g4)}, 9B ${sgn(g9)}.`;
+        const rows = PX.slice().sort((a, b) => b[k] - a[k]);
+        const box = p.querySelector("#pxChart");
+        box.innerHTML = "";
+        const W = 680, rh = 20, m = { l: 280, r: 150, t: 18, b: 4 };
+        const H = m.t + rows.length * rh + m.b;
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Horizontal bars of pixel-space MRA on ${pxKey}` }, box);
+        const x = (v) => m.l + (v / 70) * (W - m.l - m.r);
+        const gg = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= 70; v += 10) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), 10, v, { "text-anchor": "middle" }); }
+        txt(svg, m.l - 6, 10, "Size", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+        txt(svg, m.l - 44, 10, `MRA on ${pxKey} (%)`, { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+        rows.forEach((r, i) => {
+          const y0 = m.t + i * rh, cy = y0 + rh / 2, v = r[k], ours = r[7] !== "base";
+          txt(svg, m.l - 44, cy + 4, r[0], { "text-anchor": "end", style: `fill:var(--text-primary);${ours ? "font-weight:600" : ""}` });
+          txt(svg, m.l - 6, cy + 4, r[1], { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+          el("path", { d: hbarPath(m.l, cy - 6, x(v) - m.l, 12), fill: PXCOL[r[7]] }, svg);
+          txt(svg, x(v) + 5, cy + 4, f1(v), { class: "val" });
+          let extra = "";
+          if (r[7] === "full") {
+            const d = v - get(r[0] + " (Image-Space)");
+            txt(svg, x(v) + 36, cy + 4, `${sgn(d)} vs Image-Space`, { style: "fill:var(--series-1);font-weight:600" });
+            extra = `<br>vs Image-Space variant: ${sgn(d)}`;
+          }
+          hover(el("rect", { x: 0, y: y0, width: W, height: rh, class: "hit" }, svg),
+            `<b>${r[0]}</b>${pxKey}: ${f1(v)}${extra}<br>${PXD.map((d, j) => `${d} ${f1(r[2 + j])}`).join(" · ")}`);
+        });
+        el("line", { x1: m.l, x2: m.l, y1: m.t - 4, y2: H - m.b, class: "base" }, svg);
+      };
+      draw();
+    },
+  },
+  s2r: {
+    tab: "Sim-to-real video",
+    render(p) {
+      p.innerHTML = `<h2>Simulator render vs sim-to-real re-rendered video</h2>
+      <p class="sub">Re-rendering makes videos much more realistic (JEDi and TRAJAN roughly halved) while trajectory error is about unchanged; velocity error rises ~17% (0.404 → 0.472).</p>
+      <div class="row"><span class="legend"><span><i style="background:var(--series-2)"></i>Simulator Render</span><span><i style="background:var(--series-1)"></i>Sim-to-Real Video</span></span>
+      <span class="lbl">Each panel has its own axis (units differ). ↓ lower is better, ↑ higher is better.</span></div>
+      <div class="panels" id="s2r"></div>
+      <p class="note">Change = (Sim-to-Real − Simulator) / Simulator, computed from the reported numbers; for Accuracy@2%D it is the difference in percentage points. %D = percent of the frame diagonal D = √(W² + H²) (Appendix B.1).</p>
+      <p class="src">Source: Paper Table 2</p>` +
+        table(S2R.map((s) => [`${s.m} ${s.dir}${s.unit ? " (" + s.unit + ")" : ""}`, s.a.toFixed(s.dec), s.b.toFixed(s.dec)]), ["Metric", "Simulator Render", "Sim-to-Real Video"]);
+      const wrap = p.querySelector("#s2r");
+      const niceMax = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))); for (const mm of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (mm * e >= v * 1.12) return mm * e; return 10 * e; };
+      const fmt = (v) => String(+v.toFixed(3));
+      S2R.forEach((s) => {
+        const pn = document.createElement("div");
+        pn.className = "pn";
+        const better = s.dir === "↓" ? s.b < s.a : s.b > s.a;
+        const chg = s.pct ? `${sgn(s.b - s.a, 2)} pts` : `${sgn(((s.b - s.a) / s.a) * 100)}%`;
+        pn.innerHTML = `<h3>${s.m} ${s.dir}${s.unit ? ` <span style="font-weight:400;color:var(--text-tertiary)">(${s.unit})</span>` : ""}</h3><p class="chg">Change: <b>${chg}</b> (${better ? "better" : "worse"})</p>`;
+        wrap.appendChild(pn);
+        const W = 190, H = 120, m = { l: 36, r: 6, t: 16, b: 20 };
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${s.m}: ${s.a} vs ${s.b}` }, pn);
+        const max = s.pct ? 100 : niceMax(Math.max(s.a, s.b));
+        const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / max) * ih;
+        const g = el("g", { class: "grid" }, svg);
+        [0, 0.25, 0.5, 0.75, 1].forEach((f) => { el("line", { x1: m.l, x2: W - m.r, y1: y(f * max), y2: y(f * max) }, g); txt(svg, m.l - 5, y(f * max) + 4, fmt(f * max), { "text-anchor": "end", style: "font-size:10.5px" }); });
+        const bw = 32, cx = m.l + (W - m.l - m.r) / 2;
+        [[s.a, "var(--series-2)", "Simulator Render", "Simulator"], [s.b, "var(--series-1)", "Sim-to-Real Video", "Sim-to-real"]].forEach(([v, col, name, short], j) => {
+          const x = j ? cx + 12 : cx - 12 - bw;
+          el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: col }, svg);
+          txt(svg, x + bw / 2, y(v) - 5, v.toFixed(s.dec), { class: "val", "text-anchor": "middle" });
+          txt(svg, x + bw / 2, H - 6, short, { "text-anchor": "middle", style: "font-size:10.5px" });
+          hover(el("rect", { x: x - 4, y: m.t, width: bw + 8, height: ih, class: "hit" }, svg), `<b>${name}</b>${s.m} ${s.dir}: ${v.toFixed(s.dec)}${s.unit ? " " + s.unit : ""}`);
+        });
+        el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      });
+    },
+  },
+  mra: {
+    tab: "How MRA scores",
+    render(p) {
+      p.innerHTML = `<h2>How MRA scores one answer (exact metric definition, Appendix B.4 Eq. 15)</h2>
+      <p class="sub">MRA is the fraction of 10 thresholds θ ∈ {0.1, 0.2, …, 0.9, 0.95} for which the relative error r satisfies r &lt; 1 − θ: under 5% error earns full credit, 10% error earns 0.8, and anything ≥ 90% off earns 0.</p>
+      <div class="row"><span class="lbl">Relative error r</span><input type="range" id="mraR" min="0" max="120" step="0.5" value="${mraR}"><span class="mra-out" id="mraOut"></span></div>
+      <div id="mraCells"></div>
+      <div id="mraPlot"></div>
+      <p class="note">Each threshold passes only if r is strictly below its tolerance 1 − θ, so r = 10% fails θ = 0.9 (tolerance 10%). Benchmark MRA is this score averaged over questions (and reported ×100 as %). Hover or click the step plot to set r.</p>
+      <p class="src">Source: Paper Appendix B.4, Eq. 15</p>` +
+        table(THETA.map((t, i) => [t, TOL[i] + "%", `r &lt; ${TOL[i]}%`]), ["θ", "Tolerance 1 − θ", "Passes when"]) ;
+      const slider = p.querySelector("#mraR");
+      const cells = p.querySelector("#mraCells"), plot = p.querySelector("#mraPlot");
+      // Step plot (static)
+      const W = 680, H = 190, m = { l: 40, r: 14, t: 10, b: 30 };
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "MRA score as a function of relative error" }, plot);
+      const x = (r) => m.l + (r / 120) * (W - m.l - m.r), ih = H - m.t - m.b, y = (s) => m.t + ih - s * ih;
+      const g = el("g", { class: "grid" }, svg);
+      [0, 0.2, 0.4, 0.6, 0.8, 1].forEach((s) => { el("line", { x1: m.l, x2: W - m.r, y1: y(s), y2: y(s) }, g); txt(svg, m.l - 6, y(s) + 4, s.toFixed(1), { "text-anchor": "end" }); });
+      [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].forEach((r) => txt(svg, x(r), H - m.b + 15, r + "%", { "text-anchor": "middle" }));
+      txt(svg, W - m.r, H - 2, "relative error r →", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+      txt(svg, m.l + 4, m.t + 10, "score", { style: "fill:var(--text-tertiary)" });
+      let d = `M${x(0)},${y(1)}`, s = 10;
+      [5, 10, 20, 30, 40, 50, 60, 70, 80, 90].forEach((b) => { d += `H${x(b)}`; s--; d += `V${y(s / 10)}`; });
+      d += `H${x(120)}`;
+      el("path", { d, fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }, svg);
+      el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      const vline = el("line", { y1: m.t, y2: y(0), stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3" }, svg);
+      const dot = el("circle", { r: 5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 2 }, svg);
+      const dotLbl = txt(svg, 0, 0, "", { class: "val" });
+      const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: ih, class: "hit", style: "cursor:pointer" }, svg);
+      const rAt = (ev) => { const bb = svg.getBoundingClientRect(); const sx = ((ev.clientX - bb.left) / bb.width) * W; return Math.max(0, Math.min(120, Math.round(((sx - m.l) / (W - m.l - m.r)) * 240) / 2)); };
+      hit.addEventListener("mousemove", (ev) => { const r = rAt(ev); showTip(ev, `<b>r = ${r.toFixed(1)}%</b>score = ${mraScore(r).toFixed(1)} (${Math.round(mraScore(r) * 10)}/10 thresholds pass)<br>Click to set the slider`); });
+      hit.addEventListener("mouseleave", hideTip);
+      hit.addEventListener("click", (ev) => { mraR = rAt(ev); slider.value = mraR; update(); });
+      // Threshold cells
+      const CW = 680, CH = 46;
+      const csvg = el("svg", { viewBox: `0 0 ${CW} ${CH}`, role: "img", "aria-label": "Which thresholds pass" }, cells);
+      const cw = (CW - m.l) / 10;
+      const cellEls = THETA.map((t, i) => {
+        const cx = m.l + i * cw;
+        const rect = el("rect", { x: cx + 2, y: 2, width: cw - 4, height: CH - 6, rx: 4, "stroke-width": 1.5 }, csvg);
+        const t1 = txt(csvg, cx + cw / 2, 18, `θ = ${t}`, { "text-anchor": "middle" });
+        const t2 = txt(csvg, cx + cw / 2, 33, `r < ${TOL[i]}%`, { "text-anchor": "middle" });
+        hover(rect, () => `<b>θ = ${t}</b>Passes when r &lt; ${TOL[i]}%<br>At r = ${mraR.toFixed(1)}%: ${mraR < TOL[i] ? "pass ✓" : "fail ✕"}`);
+        return { rect, t1, t2, tol: TOL[i] };
+      });
+      txt(csvg, m.l - 6, 27, "θ", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+      const update = () => {
+        const r = mraR, sc = mraScore(r);
+        p.querySelector("#mraOut").innerHTML = `r = ${r.toFixed(1)}% → MRA score = <b>${sc.toFixed(1)}</b> (${Math.round(sc * 10)}/10 thresholds pass)`;
+        cellEls.forEach((c) => {
+          const pass = r < c.tol;
+          c.rect.setAttribute("fill", pass ? "var(--series-1)" : "var(--surface-1)");
+          c.rect.setAttribute("stroke", pass ? "var(--series-1)" : "var(--border)");
+          const col = pass ? "#ffffff" : "var(--text-tertiary)";
+          c.t1.style.fill = col; c.t2.style.fill = col;
+          c.t2.textContent = `${pass ? "✓" : "✕"} r < ${c.tol}%`;
+        });
+        vline.setAttribute("x1", x(r)); vline.setAttribute("x2", x(r));
+        dot.setAttribute("cx", x(r)); dot.setAttribute("cy", y(sc));
+        dotLbl.textContent = sc.toFixed(1);
+        dotLbl.setAttribute("x", x(r) + (r > 108 ? -30 : 8)); dotLbl.setAttribute("y", y(sc) - 8);
+      };
+      slider.addEventListener("input", () => { mraR = +slider.value; update(); });
+      update();
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button");
+  b.textContent = c.tab;
+  b.onclick = () => { [...tabs.children].forEach((x) => x.classList.toggle("on", x === b)); hideTip(); c.render(panel); };
+  tabs.appendChild(b);
+  if (i === 0) b.click();
+});
+</script></body></html>
