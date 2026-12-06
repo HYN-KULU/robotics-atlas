@@ -34,11 +34,6 @@ related: []
 > [!claude] Point title
 > Content
 
-## Connection to My Research
-
-> [!question] Question
-> Content
-
 ## Discussion Log
 
 - **YYYY-MM-DD**: Initial write-up.

@@ -99,17 +99,6 @@ Main claims: LIBERO 1.6% → **74.4%** (near GPT-6.1 Sol / GPT-6 Astra at max ef
 > [!claude] What is genuinely useful: the recipe and the interface, not the policy
 > The transferable contributions are: (1) a **robot-agnostic pose-delta JSON protocol** that let one model move from a Franka to a dual-arm ARX to a real YAM with only prompt changes; (2) evidence that **RL from ~2% base success works with a transfer-driven curriculum**, adding a task only once it gives signal; (3) evidence that this RL does **not erode general capabilities** (paired CIs on nine benchmarks); (4) the systems work (prefix-cache-aware async RL over 256k-token multimodal episodes). As a controller it is slow (seconds per waypoint) and kinematic: it never sees forces and cannot do anything faster than "move to pose, stop, look again".
 
-## Connection to My Research
-
-> [!question] Could a reasoning RUA be the "task-level" layer above a precise insertion policy?
-> PEAR picks and aligns at centimetre scale with ~4 s per move and no force feedback, which is hopeless for sub-mm, contact-rich 6-DoF insertion. But its strengths (reading novel instructions, choosing which part goes where, recovering from layout changes: LIBERO-Pro task 57.4% vs π0.5 0.75%) are exactly what a general insertion framework lacks. Would a split work, with the RUA emitting a coarse pre-insertion pose plus a target-frame description, and a learned insertion skill (e.g. [[play2perfect]]-style) handling the last centimetre? What should the interface between them be: a pose, a peg/hole frame pair, or a call to a skill (which reintroduces a harness)?
-
-> [!question] Can binary-reward RL with a transfer curriculum bootstrap insertion from near-zero success?
-> Their key trick is training only on tasks with nonzero group variance and letting transfer unlock the rest (LIBERO-Long 0.4% → 39.0% before it was trained). In an insertion task family ordered by clearance, does the same "add a task once it starts succeeding" curriculum work for a non-LLM policy, or does it depend on the reasoning model's prior?
-
-> [!question] Is "pose delta + IK + controller" a sufficient action space for any contact task?
-> The authors already note that accuracy depends on the controller and that the model cannot output action chunks. For insertion, the action space would at least need compliance or force targets (e.g. stiffness, wrench limits) in the JSON. Is there evidence that a VLM can learn to set impedance parameters through RL in sim, and would that keep the embodiment-agnostic property of their protocol?
-
 ## Discussion Log
 
 - **2026-12-06**: Initial write-up.

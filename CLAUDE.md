@@ -75,19 +75,19 @@ I usually give you a link (arXiv, blog, X/Twitter, YouTube, news site) or a PDF 
      - Comparisons with other papers in the library.
    - Follow "Visualization guidelines" below. Put them in `viz/xxx.html` and embed in the body with `{{viz: viz/xxx.html height=500 caption="..."}}`.
 
-5. **Discuss**: the paper's core idea, the 2–3 points you think are most worth discussing, and which items in the library / parts of my research it relates to.
+5. **Discuss**: the paper's core idea, the 2–3 points you think are most worth discussing, and which items in the library it relates to.
 
 ### Blog post / video (`type: blog` / `type: video`): medium note
 
 - Read the whole post (WebFetch). For videos, use the description, transcript or chapters if available; if you can't get the content, ask me for a transcript or my notes rather than summarizing from the title.
-- Fill in `templates/blog.md`: Summary, Key Points, Claude's Take, Connection to My Research. Set `url`, `source` (e.g. "Physical Intelligence blog", "Two Minute Papers on YouTube") and `date`.
+- Fill in `templates/blog.md`: Summary, Key Points, Claude's Take. Set `url`, `source` (e.g. "Physical Intelligence blog", "Two Minute Papers on YouTube") and `date`.
 - If it describes a paper, link it via `related` / `[[id]]` (and mention if the paper itself isn't in the library yet).
 - A visualization or a figure only if it genuinely helps (e.g. the post has numbers worth comparing with other items). Embed videos with `{{video: URL}}` where useful.
 - **Discuss**: the main claim, 1–2 points worth discussing, and connections.
 
 ### News / tweet (`type: news` / `type: tweet`): short card
 
-- Fill in `templates/short.md`: Gist (2–5 sentences), Why It Matters, and optionally Connection to My Research. Set `url`, `source` (e.g. "The Verge", "@handle on X") and `date`.
+- Fill in `templates/short.md`: Gist (2–5 sentences) and Why It Matters. Set `url`, `source` (e.g. "The Verge", "@handle on X") and `date`.
 - For threads, cover the whole thread, not just the first post. Quote only text you actually have.
 - Link related items via `related` / `[[wikilinks]]`. **No visualizations, no figures.**
 - **Discuss**: one or two sentences on why it matters and what it connects to.
@@ -147,15 +147,16 @@ authors: [A]                # Optional
 4. Paper-specific sections (e.g. `## What matters: Ablations`)
 5. `## Limitations (per the authors)`
 6. `## Claude's Take`: use `> [!claude] Title` callouts, one point each. Take a position: flag numbers that are easy to misread, where the real contribution lies, and possible problems
-7. `## Connection to My Research`: pose concrete questions with `> [!question]`. I am working on a general framework for precise 6-DoF insertion
-8. `## Discussion Log`: after each discussion, append `- **date**: conclusion`
-9. `## My Notes`: **my territory** (rendered in the right-hand column of the item page, not in the body; leave it empty when creating a note)
-10. `## Related Work to Read`
-11. `## TODO`: a `- [ ]` list
+7. `## Discussion Log`: after each discussion, append `- **date**: conclusion`
+8. `## My Notes`: **my territory** (rendered in the right-hand column of the item page, not in the body; leave it empty when creating a note)
+9. `## Related Work to Read`
+10. `## TODO`: a `- [ ]` list (at most 2–3 concrete items)
 
-**Blog / video** (`templates/blog.md`): `## Summary`, `## Key Points`, `## Claude's Take`, `## Connection to My Research`, `## Discussion Log`, `## My Notes`, `## TODO`. Same rules as for papers for each section.
+**Don't relate items to my own research** (no "connection to my research" sections, no questions about how a paper applies to my work), and don't pad notes with open-ended discussion questions. Use `[!question]` only for genuine uncertainties about the item itself (e.g. an unclear number or protocol).
 
-**News / tweet** (`templates/short.md`): `## Gist`, `## Why It Matters`, `## Connection to My Research` (optional; drop it if there's nothing concrete), `## My Notes`, `## TODO`.
+**Blog / video** (`templates/blog.md`): `## Summary`, `## Key Points`, `## Claude's Take`, `## Discussion Log`, `## My Notes`, `## TODO`. Same rules as for papers for each section.
+
+**News / tweet** (`templates/short.md`): `## Gist`, `## Why It Matters`, `## My Notes`, `## TODO`.
 
 `## My Notes` and `> [!me]` blocks render in the right-hand column for every item type.
 
@@ -190,7 +191,7 @@ Leave a blank line between callouts.
 
 ## During discussion
 
-- When I ask a question, answer first, then consider whether it belongs in the note: append important conclusions to "Discussion Log", write new questions as `[!question]`, and new action items as TODOs.
+- When I ask a question, answer first, then consider whether it belongs in the note: append important conclusions to "Discussion Log" and new action items as TODOs.
 - When I say "review" an item: first give me 3–5 recall questions (1–2 for news/tweets), wait for my answers, then fill in gaps against the note, and finally update the `reviewed` date.
 - When I raise a cross-item idea, suggest writing it up as `thoughts/<id>.md`, connected to the relevant items via `related` and `[[ ]]`.
 

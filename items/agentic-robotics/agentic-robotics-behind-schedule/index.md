@@ -55,14 +55,6 @@ Black's thesis is the reverse of the hype: **this capability is late, not early.
 > [!claude] Read with the author's position in mind
 > Black works at Physical Intelligence, which builds robot foundation models trained on robot data, and he says the views are his own. The "behind schedule" framing and the claim that the jump came from targeted data and RL environments both fit a robot-data-first worldview. That doesn't make them wrong, and he says he never had a stake in "non-agentic robotics". The PEAR result above is independent evidence on the same question.
 
-## Connection to My Research
-
-> [!question] Is precise insertion one of the "RL environments" frontier labs will build?
-> If manipulation ability came from computer-use and spatial RL environments, what would a "verifiable insertion environment" look like as a product? It would need a sim with trustworthy contact (see [[code-as-world]]'s identifiability problem), a binary success check like [[enpire]]'s, and procedurally generated parts. A general insertion framework could double as that environment.
-
-> [!question] Where does real-time control force a split?
-> Text end-effector poses at seconds per step can't do compliant sub-millimetre insertion. Is the right architecture a frontier model choosing grasp, approach pose and strategy, with a learned contact policy (like [[play2perfect]]) finishing? If so, what interface between the two (target pose plus tolerance? a force/compliance spec?) would let either side be swapped?
-
 ## Discussion Log
 
 <!-- After each discussion with Claude, append conclusions here with the date -->

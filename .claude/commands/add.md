@@ -14,7 +14,7 @@ Steps:
 4. Run `python site/build.py --catalog` to check for duplicates (tell me if it's already in the library) and to find related items and existing keywords.
 5. Copy the matching template (`templates/paper.md`, `templates/blog.md` for blogs/videos, `templates/short.md` for news/tweets) to `items/<category>/<id>/index.md` and follow that type's workflow in CLAUDE.md:
    - paper: read the full paper (including key experiments in the appendix) and the project page; key figures; at least 1 interactive visualization that genuinely aids understanding.
-   - blog / video: Summary, Key Points, Claude's Take, Connection to My Research; a visualization only if it genuinely helps.
+   - blog / video: Summary, Key Points, Claude's Take; a visualization only if it genuinely helps.
    - news / tweet: a short card (Gist in 2–5 sentences, Why It Matters, `related` / `[[id]]` links); no visualizations.
 6. `python site/build.py --strict` must produce 0 warnings; for papers (or anything with visualizations) check the page in a browser or via screenshots.
-7. When done, tell me what it is, the points most worth discussing, and which items in the library / parts of my research it relates to. Commit, but don't push yet.
+7. When done, tell me what it is, the points most worth discussing, and which items in the library it relates to. Commit, but don't push yet.

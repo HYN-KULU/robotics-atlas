@@ -57,7 +57,7 @@ Tasks are on bimanual 6-DoF YAM stations: Push-T, pin insertion into a pin box (
 
 ### Pin insertion in detail
 
-This is the task closest to precise insertion, so here is everything the paper and the released code say about it.
+This is the paper's most precision-critical task, so here is everything the paper and the released code say about it.
 
 | Aspect | What ENPIRE does | Source |
 |---|---|---|
@@ -122,17 +122,6 @@ The paper has **no results tables**. All quantitative results are in plots, and 
 
 > [!claude] Where it is genuinely useful
 > The agent-built **success detector** for insertion (vision alignment + depth from proprioception + joint-torque force) and the **reset-to-hover** routine are directly reusable patterns. The Git-only multi-agent coordination is a clean, debuggable way to run parallel hypothesis testing on real hardware. MRU and tokens-to-success are the right metrics to report. The honest finding that robot utilization falls as fleets grow (≈49% → 30%) is more informative than the speed-up headline.
-
-## Connection to My Research
-
-> [!question] Can an agent-built verifier be trusted at sub-millimetre tolerance?
-> Their pin reward ANDs SAM3 alignment, end-effector height and torque-estimated force, but they report no false-positive or false-negative rates for it. For a general 6-DoF insertion framework, what verifier would be reliable enough to run unattended: F/T thresholds plus depth, a contact-signature classifier, or vision? How would I measure its precision and recall the way ENPIRE does for the zip tie (held-out labeled clips, a latency budget)?
-
-> [!question] Reset-to-hover plus a frozen contract as my real-world training setup
-> Could I adopt their pattern directly: a scripted reset that re-grasps the part and parks it at a randomized pre-insertion pose, a frozen verifier, and an online RL learner with demo mixing and a BC regularizer? Their two biggest gains (demo mixing +3.8 pp, BC regularization +10.8 pp) suggest those two ingredients matter more than anything an agent searched for. Would the same hold with full 6-DoF actions and tighter clearance than their 3-D-action, fixed-rotation pin task?
-
-> [!question] What would an autoresearch agent find on a harder insertion?
-> On pin insertion the agent's search mostly re-discovered RLPD-style tricks. If I give a similar harness my task family (various clearances and orientations) and a policy codebase, does it find anything non-obvious (e.g. compliance or controller changes like their "compensate controller" step), or does evaluation noise swamp single-digit-pp ideas, as the +12.5 pp "Re-evaluate" step suggests?
 
 ## Discussion Log
 

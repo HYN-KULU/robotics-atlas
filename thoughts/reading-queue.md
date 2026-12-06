@@ -1,7 +1,7 @@
 ---
 title: "Reading queue: agentic robotics, code as world, physical reasoning"
 short: Reading queue
-keywords: [reading list, agentic robotics, code as world model, physical reasoning, precise insertion]
+keywords: [reading list, agentic robotics, code as world model, physical reasoning]
 tldr: My to-read list as of 2026-12-06. Assigned papers are in the library (status to-read) and tick off here as I read them; suggested papers are not in the library yet.
 added: 2026-12-06
 related: [code-as-world, quantiphy, aspire, enpire, pear, rax, wm-craftnet, agentic-robotics-behind-schedule]
@@ -9,11 +9,11 @@ related: [code-as-world, quantiphy, aspire, enpire, pear, rax, wm-craftnet, agen
 
 ## Assigned
 
-Suggested order: start with the benchmark, then the code-as-world paper that uses it, then the agentic-robotics cluster from most to least relevant to precise insertion.
+Suggested order: start with the benchmark, then the code-as-world paper that uses it, then the agentic-robotics cluster.
 
 - [ ] [[quantiphy]]: the benchmark behind Code-as-World's headline numbers; read first so the MRA results make sense
 - [ ] [[code-as-world]]: executable MuJoCo worlds recovered from video/text by an LLM agent
-- [ ] [[enpire]]: coding agents improving real-robot policies, including a pin-insertion task (most relevant to my insertion work)
+- [ ] [[enpire]]: coding agents improving real-robot policies, including a pin-insertion task
 - [ ] [[aspire]]: coding agents discovering reusable robot skills (same NVIDIA GEAR group as ENPIRE)
 - [ ] [[rax]]: a coding agent explores online and compiles verified skills, no demos
 - [ ] [[pear]]: a reasoning model trained with RL in simulation to control real robots directly
@@ -22,7 +22,7 @@ Suggested order: start with the benchmark, then the code-as-world paper that use
 
 ## Suggested (not in the library yet)
 
-Picked for relevance to these papers and to precise insertion; all from established groups.
+Picked for relevance to these papers; all from established groups.
 
 **Precise insertion, sim-to-real**
 - *Blind Precise Assembly: Proprioceptive Sim-to-Real Peg-in-Hole for Diverse Parts*, Bronars, Park, Kedia, Agrawal (Pulkit Agrawal's group, MIT; Kedia is also a [[play2perfect]] author), [arXiv 2610.23849](https://arxiv.org/abs/2610.23849). Insertion, gear meshing and nut threading from proprioception only; 73% zero-shot real peg insertion; open-source MuJoCo assembly generator.

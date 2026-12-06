@@ -99,8 +99,6 @@ Original Fig. 6 (project page version):
 > [!claude] The sim-to-real details are worth borrowing
 > SDF meshes are used only in contact-critical regions, balancing accuracy and parallel throughput. Domain randomization includes random external forces and torques, which is likely the direct cause of the strong disturbance robustness. Also, delta actions for the arm, absolute actions for the hand, plus EMA smoothing is a combination worth trying in my own system.
 
-## Connection to My Research
-
 ## Discussion Log
 
 <!-- After each discussion with Claude, append conclusions here with the date -->

@@ -137,17 +137,6 @@ All on the 161-item 2D analysis subset (Table 2), Video+Prior → alternative:
 > [!claude] Sloppy bookkeeping in places; trust the data files over the paper's figures
 > Several numbers don't line up. Fig. 2's ground-truth labels repeat suspiciously (81.17 three times, 4.5 three times), and the released CSV has different answers for the same questions (sculpture height 1.97 m, wooden steps 1.56 m vs 4.5 in the figure). The Blender video count is 300 in Table 4 vs 312 in Appendix C.1.3. The text says lab videos are 3D-only, while Table 4 lists three 2D captured clips. The QA count is 3,355 in the paper vs 3,289 + 159 in the release. The human-study appendix says average human performance "is not higher than model performance", which contradicts Table 1 (55.6 vs 53.1). None of this undermines the main finding. But Fig. 2 shouldn't be used as a reference for ground truth, and the leaderboard numbers should be taken from the released evaluator.
 
-## Connection to My Research
-
-> [!question] A QuantiPhy-style "prior-faithfulness" test for my perception stack
-> For 6-DoF insertion I care about millimetre-level metric estimates (hole position, peg-hole clearance, approach velocity), not semantic plausibility. If I use a VLM or VLA anywhere for metric reasoning (e.g. estimating clearance from a wrist camera given a known peg diameter), does it pass the counterfactual test: if I tell it the peg is 2× larger, does its clearance estimate scale by 2? This is cheap to build from my own sim scenes with known geometry, and it would show whether a component is measuring or recalling.
-
-> [!question] MRA is the wrong metric at insertion tolerances
-> MRA gives full credit only below 5% relative error and still pays 0.5 at 40%. For a 10 mm peg with 0.5 mm clearance, a 5% position error is already a jam. If I benchmark metric perception for insertion, I'd need absolute-error thresholds in mm/deg tied to the task's clearance, not relative error. Could one evaluation report both, so it stays comparable to this literature?
-
-> [!question] Is "given one prior, infer the rest" a useful formulation for in-context calibration?
-> QuantiPhy's structure, one known quantity fixing the scale for everything else, is exactly what a robot does with a known fiducial or a known part dimension. Could a policy or perception model for insertion be conditioned on a single known dimension (e.g. CAD peg diameter) to fix monocular scale, instead of relying on depth sensors that are noisy at close range on shiny parts? QuantiPhy's 3D results (with depths given) suggest current VLMs can't do this reliably yet.
-
 ## Discussion Log
 
 <!-- After each discussion with Claude, append conclusions here with the date -->

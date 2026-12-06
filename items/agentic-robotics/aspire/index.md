@@ -107,17 +107,6 @@ A coordinator runs the tasks as a curriculum, spawns one actor (coding agent) pe
 > [!claude] Real-robot evidence is thin but suggestive
 > Table 1 has three tasks, one run per condition, and 20 trials each. The token savings are large (up to 9.4×), but with n=1 runs we can't separate the skill's effect from run-to-run variance, which Table 25 shows is large. The Rubik's Cube is a striking demo of context-level learning: time per turn falls 5.5× over 3 episodes. But it is three episodes with a human providing guidance and resets, and the agent calls the Kociemba solver for the move sequence. The other real tasks in Fig. 18 (unscrewing a cap, putting a pill in a bottle and tightening the cap) are shown qualitatively, with no success rates.
 
-## Connection to My Research
-
-> [!question] Can trace-guided debugging help precise insertion, or does it stop at the API's resolution?
-> The one insertion-like task, Robosuite nut_assembly, is the clearest failure for Opus 4.6 (9%; CaP-Agent0 0%), and it jumps to 98–100% with stronger models. What did the winning programs actually do: compliant search, wiggle, or just better pose alignment from perception? The predefined API exposes end-effector poses and motion planning, but no force/torque or impedance primitives. For a 6-DoF insertion framework, the question is which primitives (F/T thresholds, spiral search, compliance settings) must be in the API for a coding agent to discover insertion strategies at all, and whether the trace should include contact wrenches. [[rax]] reports real 0.1 mm-clearance peg insertion with a similar frozen-coding-agent setup, which makes it the better place to look for this.
-
-> [!question] Skills-as-markdown for insertion know-how
-> Their skill format (failure signature, when-to-apply guard, strategy, code sketch, verified by a fresh agent) is a neat container for insertion heuristics: chamfer-first approach, tilt-and-slide, jam recovery. Could a library like this sit *above* a learned insertion policy (e.g. a [[play2perfect]]-style RL controller) and choose or parameterize it per part, with the trace engine logging insertion-phase failures (misalignment vs jamming vs wedging)?
-
-> [!question] Is "one program, many seeds" the right unit for precision tasks?
-> ASPIRE freezes one program per task and evaluates it across 50–100 seeds. That works when perception absorbs pose variation. For sub-millimetre clearances, does a frozen program generalize across part tolerances and calibration drift, or would per-episode closed-loop correction (as in their BEHAVIOR-1K block-by-block mode) be required?
-
 ## Discussion Log
 
 - **2026-12-06**: Initial write-up.

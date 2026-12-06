@@ -110,21 +110,10 @@ The paper has no dedicated limitations section. What it does concede:
 > RAX gets things the baselines don't: metric depth with calibrated camera poses, IK/motion planning, a VLM (Gemini) callable inside the program, the benchmark's evaluator as a success oracle during exploration, and task descriptions built from the public rubric (on two RoboDojo tasks, a summary of the official task code). On BEHAVIOR-1K, 5 of 6 tasks are scored as **agent-in-the-loop** with a fresh frontier agent per test instance, and on three tasks each copy also receives review-model reports of the program's runs **on the other nine test instances**. With only 10 test instances, that is close to test-set feedback. Most cells are single sessions with no variance reported, and per-task curves are visibly non-monotone (Assembly 96 → 72), so budget-scaling claims on individual tasks are weak. The "budget" also hides cost: a 32-episode DexJoCo session runs about 1.8 h of agent time, and the humanoid DoubleDesk session ran 10.7 h.
 
 > [!claude] The 0.1 mm peg insertion is a supervised demonstration, not an evaluation
-> It is the most interesting result for insertion, but: one board, three pegs, no unattended program, the user giving advice in chat (e.g. to lower the peg further before turning it upright), the board taped down after slipping, and the operator extracting pegs the robot couldn't pull out. The tightest row (0.02 mm) was not attempted, and there is no success rate. What *is* convincing is the strategy the agent arrived at, because it matches how a skilled engineer would do it: calibrate the surface and camera by touch, probe in a pattern around the predicted hole, enter corner-first on a tilt, then right the peg while wiggling. Treat it as evidence that a frontier agent can *design* a contact strategy, not that RAX solves tight insertion reliably.
+> It is the most interesting result for insertion, but: one board, three pegs, no unattended program, a human operator giving advice in chat (e.g. to lower the peg further before turning it upright), the board taped down after slipping, and the operator extracting pegs the robot couldn't pull out. The tightest row (0.02 mm) was not attempted, and there is no success rate. What *is* convincing is the strategy the agent arrived at, because it matches how a skilled engineer would do it: calibrate the surface and camera by touch, probe in a pattern around the predicted hole, enter corner-first on a tilt, then right the peg while wiggling. Treat it as evidence that a frontier agent can *design* a contact strategy, not that RAX solves tight insertion reliably.
 
 > [!claude] What is genuinely valuable: re-perceiving programs and the infrastructure
 > The LIBERO-Pro result explains itself. Programs that locate every object from depth each episode don't memorize positions, so they keep 76% under perturbation where π0/OpenVLA/X-VLA drop to ~0. Interpretable code also makes failures diagnosable (the stage tables in App. D.3) and repairable with tiny edits (a 36-line mirror layer fixed a mirrored cabinet, 0 → 100%). The "241× faster" claim is about LLM deliberation, not task time: robot time is unchanged (2.9 vs 2.5 min). The reusable parts are the tool-contract design (agent and program share one interface; safeguards in the backend), the rehearsal-before-submit protocol, and the session-log dataset, which is probably the most useful artifact for anyone wanting to distill agent behavior into policies.
-
-## Connection to My Research
-
-> [!question] Can agent-discovered contact strategies seed a general insertion policy?
-> The agent rediscovered a classic tight-fit recipe: touch-calibrate the surface, probe-pattern search, tilted corner-first entry, then rotate upright while wiggling. For a general 6-DoF insertion framework, could an agent like this generate per-geometry strategies (or rollouts from them) as a teacher or prior, and could the session logs on HuggingFace serve as a first dataset? What fraction of its 0.1 mm success came from the strategy itself versus the user's hints and the taped board?
-
-> [!question] What control interface would let an agent reach the 0.02 mm row?
-> On the Franka the agent only had straight-line EEF moves, joint moves and force-controlled grasps over joint impedance, and it sensed contact as "force drops by 3–4 N" during 1.5 mm stepped descents. It never ran a compliant, closed-loop insertion controller. If my framework exposed a hybrid force/position or impedance-insertion primitive with F/T readings at control rate, would an agent compose L4 insertions, or is 20 µm clearance fundamentally a reactive-policy problem that per-step tool calls can't reach?
-
-> [!question] Code for perception, learned policy for contact?
-> RAX's strength is agent-written geometric perception (circle/plane fits, CAD registration, re-measurement before every step, sub-mm checks like the 0.66 mm Hanoi placement error). [[play2perfect]] has the opposite profile: a learned contact policy with simpler perception. Is the right split for insertion an agent-built, verifiable pose-estimation and approach program that hands off to an RL-trained contact-phase policy at the hole mouth?
 
 ## Discussion Log
 
@@ -142,5 +131,5 @@ The paper has no dedicated limitations section. What it does concede:
 
 ## TODO
 
-- [ ] Look through the peg-insertion session in the HuggingFace session logs to separate the agent's own strategy from the user's chat advice
+- [ ] Look through the peg-insertion session in the HuggingFace session logs to separate the agent's own strategy from the operator's chat advice
 - [ ] Check in the RAX repo which force/torque signals the Franka backend exposes and at what rate

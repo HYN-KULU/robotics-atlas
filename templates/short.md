@@ -20,8 +20,6 @@ related: []
 
 ## Why It Matters
 
-## Connection to My Research
-
 ## My Notes
 
 ## TODO

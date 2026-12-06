@@ -115,17 +115,6 @@ The [project page](https://wmcraftnet.github.io/) has real-robot and simulation 
 > [!claude] The genuinely useful part: a denoising, predictive state you can bolt on
 > The cleanest experiment in the paper is **In-Hand Rotation + WSM-denoised depth** on hardware: same baseline policy, only the depth input swapped, and seen-object success goes 5/1/1 → 8/8/10 out of 10. That isolates the noisy-in / clean-out reconstruction trick as a real sim-to-real tool. The broader design is also practical: train the world model only as a representation (detached, no imagination, 16-dim interface), supervise it with whatever privileged simulator labels you have (pose, shape, value), and reuse it across object sets. Code and weights are released.
 
-## Connection to My Research
-
-> [!question] A WSM-style state for insertion: what should it reconstruct?
-> Here the decoder targets are clean depth plus privileged pose/shape/value, and the value head alone gave most of the gain. For 6-DoF insertion, the natural targets are the peg-in-hole relative pose, contact state and clearance or contact-normal labels from simulation, with noisy wrist depth + F/T/tactile as input. Would an RSSM trained to predict those make contact parameters recoverable in a way that pixel-level verification cannot (cf. the identifiability point in [[code-as-world]])? Or would it just learn the same pose estimate a feed-forward network would? The LSTM/GRU vs WSM comparison (621.0/497.8 vs 753.3) suggests the predictive losses, not just the memory, are what matter.
-
-> [!question] Pretraining the world model on play, then reusing it for precise insertion
-> WM-Craftnet transfers its world model from 9 to 49 objects (3.28 → 9.37 rad/episode). [[play2perfect]] instead transfers a *play policy* to 0.5 mm-clearance assembly. Would a WSM trained on Play2Perfect-style random-goal play data give a better starting state for sparse-reward insertion fine-tuning than the play policy's own features? With a sparse insertion reward, the reward and value heads would carry almost no signal; would the reconstruction heads alone still help?
-
-> [!question] Is binary touch at 10 Hz enough for tight clearances?
-> The tactile here is binary contact at 10 Hz, and zeroing it at test time costs only ~4% return. Rotation tolerates that; jamming and wedging in tight insertion may not. Does the WSM framework still help when the signals that matter are high-rate forces (shear, F/T), or does the 10 Hz recurrent update become the bottleneck?
-
 ## Discussion Log
 
 - **2026-12-06**: Initial write-up.

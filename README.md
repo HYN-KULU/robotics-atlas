@@ -34,7 +34,7 @@ Claude detects the type from the link (arXiv/OpenReview/PDF → paper, x.com/twi
 | Type | Template | What you get |
 |---|---|---|
 | `paper` | `templates/paper.md` | Full note: method, results, figures, interactive visualizations, Claude's take |
-| `blog`, `video` | `templates/blog.md` | Summary, key points, Claude's take, connection to my research |
+| `blog`, `video` | `templates/blog.md` | Summary, key points, Claude's take |
 | `news`, `tweet` | `templates/short.md` | Short card: gist, why it matters, links to related items |
 
 The type is stored in the `type:` frontmatter field (default `paper`) and shown as a badge and a library filter. Non-papers also carry `url` (the original link), `source` (e.g. "@handle on X", "The Verge") and `date`. X/Twitter usually needs login, so for tweets Claude may ask you to paste the text or a screenshot. You can also just say "add this to the library" and attach a PDF or link.

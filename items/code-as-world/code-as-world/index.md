@@ -111,17 +111,6 @@ Also: [blog post](https://mirros.ai/blog/representing-physical-world) (MirroS).
 > [!claude] The genuinely useful idea: a verifiable, editable world as a data and reward source
 > Setting the claims aside, the pipeline (evidence adapters → LLM proposes scene code → simulate → render → compare → local edit) is a practical **real-to-sim** recipe. Its output is a simulator scene you can re-run with interventions (Fig. 4) and query for exact labels. The data-efficiency of the world-space RL stage (2.6k samples for +4.5–6.4 MRA) suggests simulator-verified labels are a strong signal. The iteration-vs-Best-of-N comparison under a matched budget is also the right control for an agentic loop. Note that the loop needs ~4 rounds before it pulls ahead.
 
-## Connection to My Research
-
-> [!question] Real-to-sim for insertion environments
-> Could a loop like this build insertion training environments from a few demo videos (part poses, fixture geometry, rough friction) instead of hand-built CAD scenes like [[play2perfect]]? The catch: insertion success depends on clearance, friction and contact stiffness. Those are exactly the parameters that pixel-level verification can't pin down (see the identifiability point above). What extra evidence (F/T traces, tactile, joint torques) would the verifier need to make contact parameters identifiable?
-
-> [!question] Is a kinematic "world" enough for my use?
-> Their best reconstructions use the animation engine. For insertion, a kinematic replay of a demo is useless as a training environment because the policy needs contact dynamics. Does their physics-engine variant (much worse trajectory fit) degrade gracefully with small rigid parts, or does it break down exactly where precise insertion lives?
-
-> [!question] Executable worlds as verifiable rewards
-> They list "verifiable reward construction" as a use. For a general insertion framework, could an LLM write a per-task scene-and-success-check program (as code) that serves as both the sim environment and the sparse reward, similar to Play2Perfect's assembly-by-disassembly waypoints but generated from a task description?
-
 ## Discussion Log
 
 <!-- After each discussion with Claude, append conclusions here with the date -->
