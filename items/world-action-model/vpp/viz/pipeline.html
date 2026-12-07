@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Prediction Policy · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --neutral: #aca89f;
+  --b1: #cfe2f9; --b2: #a5c9f4; --b3: #7cb0ee; --b4: #4f93e6; --b5: #257de0; --b6: #1b5fae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --neutral: #6b6862;
+    --b1: #173a63; --b2: #1d4c82; --b3: #2460a3; --b4: #2a75c6; --b5: #338ced; --b6: #7ab5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 18px 1.6fr; gap: 0; align-items: stretch; }
+.stage { border: 1.5px solid var(--c); background: var(--soft); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.stage h3 { margin: 0; font-size: 13px; color: var(--c); }
+.stage .what { font-size: 11.5px; color: var(--text-secondary); margin: 0; line-height: 1.35; }
+.s1 { --c: var(--s1); --soft: var(--s1-soft); }
+.s2 { --c: var(--s2); --soft: var(--s2-soft); }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 17px; }
+.chain { display: flex; flex-direction: column; gap: 4px; }
+.chain.row { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+.chain.row .item { flex: 1 1 110px; }
+.item { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; cursor: pointer; transition: border-color .1s; text-align: left; font: inherit; color: inherit; }
+.item:hover, .item.on, .item:focus-visible { border-color: var(--c); outline: none; box-shadow: 0 0 0 1px var(--c) inset; }
+.item b { font-size: 12px; display: block; }
+.item span { display: block; color: var(--text-secondary); font-size: 11px; line-height: 1.35; }
+.down { text-align: center; color: var(--text-tertiary); font-size: 12px; line-height: 1; }
+.frozen { font-size: 11px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 4px; margin-top: auto; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; min-height: 182px; font-size: 12.5px; line-height: 1.5; box-sizing: border-box; }
+.detail b.h { display: block; font-size: 13px; margin-bottom: 2px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.detail .k { color: var(--s1); font-weight: 600; }
+.mix { display: flex; height: 18px; border-radius: 4px; overflow: hidden; margin: 6px 0 3px; max-width: 640px; }
+.mix div { height: 100%; cursor: default; }
+.mixleg { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 11px; color: var(--text-secondary); }
+.mixleg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 240px; z-index: 9; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+@media (max-width: 560px) { .flow { grid-template-columns: 1fr; } .flow .arrow { transform: rotate(90deg); height: 18px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>VPP in two stages: fine-tune a video model, then read its first forward pass as the policy's "eyes"</h2>
+<p class="sub">Click any block for details. The video model is trained once and then frozen; the policy never waits for a denoised video.</p>
+<div class="flow">
+  <div class="stage s1">
+    <h3>Stage 1 · Manipulation TVP model</h3>
+    <p class="what">Text-guided video prediction: (first frame, instruction) → 16 future frames, trained with a diffusion loss.</p>
+    <div class="chain">
+      <button class="item" data-k="data"><b>Video data mix</b><span>375,192 trajectories: human, internet robot, CALVIN/MetaWorld, own robots</span></button>
+      <div class="down">↓</div>
+      <button class="item" data-k="svd"><b>Stable Video Diffusion 1.5B</b><span>+ CLIP text via cross-attention, 16×256×256 output</span></button>
+    </div>
+    <div class="frozen">❄ frozen after this stage · 2–3 days on 8× A100</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="stage s2">
+    <h3>Stage 2 · Action learning (one policy per domain)</h3>
+    <p class="what">Per control step: one TVP forward pass per camera, aggregate, compress to tokens, diffuse an action chunk.</p>
+    <div class="chain row">
+      <button class="item" data-k="fwd"><b>1 forward pass</b><span>current frame + pure-noise latent, no denoising loop</span></button>
+      <button class="item" data-k="agg"><b>Feature aggregation</b><span>all up-sampling layers, interpolated &amp; stacked</span></button>
+      <button class="item" data-k="former"><b>Video Former</b><span>learnable tokens, spatial + temporal attention</span></button>
+      <button class="item" data-k="dit"><b>DiT diffusion policy</b><span>denoises a 10-step action chunk</span></button>
+    </div>
+    <div class="frozen">trainable: Video Former + DiT head · 6–12 h on 4× A100 (CALVIN / MetaWorld)</div>
+  </div>
+</div>
+<div class="detail" id="detail"></div>
+<p class="src">Source: Paper Sec. 4, Sec. 5.1, Fig. 2, Tables 4, 8, 10–13 (diagram drawn by Claude)</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const tip = document.getElementById("tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 250 > innerWidth) x = ev.clientX - 252; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+
+// Paper Table 8: dataset | type | trajectories | sample ratio
+const MIX = [
+  ["Something-Something-v2", "Internet human", 191642, 0.30, "var(--s2)"],
+  ["RT-1", "Internet robot", 87212, 0.15, "var(--b6)"],
+  ["Bridge", "Internet robot", 23377, 0.15, "var(--b5)"],
+  ["BC-Z", "Internet robot", 43264, 0.08, "var(--b4)"],
+  ["Taco-Play", "Internet robot", 3603, 0.01, "var(--b3)"],
+  ["Jaco-Play", "Internet robot", 1085, 0.01, "var(--b2)"],
+  ["Calvin-ABC", "Downstream sim", 18033, 0.10, "var(--s3)"],
+  ["Metaworld", "Downstream sim", 2500, 0.05, "var(--s3-soft)"],
+  ["Panda Arm", "Self-collected", 2000, 0.05, "var(--neutral)"],
+  ["Dexterous Hand", "Self-collected", 2476, 0.10, "var(--text-tertiary)"],
+];
+const fmt = (n) => n.toLocaleString("en-US");
+
+const D = {
+  data: () => `<b class="h">Video data mix (Stage 1 training set)</b>
+    Sample ratios, not raw sizes, set the mix: Something-Something-v2 is half of all trajectories but 30% of samples; the small downstream sets are up-weighted. Hover a segment.
+    <div class="mix" id="mix"></div>
+    <div class="mixleg">${MIX.map((r) => `<span><i style="background:${r[4]}"></i>${r[0]} ${Math.round(r[3] * 100)}%</span>`).join("")}</div>
+    <details><summary>Table view</summary><table><tr><th>Dataset</th><th>Type</th><th>Trajectories</th><th>Sample ratio</th></tr>${MIX.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${fmt(r[2])}</td><td>${r[3].toFixed(2)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td>375,192</td><td>1.00</td></tr></table></details>`,
+  svd: () => `<b class="h">Stable Video Diffusion (1.5B) → Manipulation TVP</b>
+    <ul><li>SVD natively conditions only on the first frame; VPP adds <b>CLIP language features via cross-attention</b> and shrinks output to <b>16×256×256</b>. The initial frame is concatenated channel-wise with every predicted frame.</li>
+    <li>Loss: standard diffusion reconstruction of the whole clip, with per-source weights λ<sub>H</sub>, λ<sub>R</sub>, λ<sub>C</sub> (human / internet robot / self-collected).</li>
+    <li>Prediction quality: FVD <span class="k">41.4</span> on Bridge vs 246.3 for Seer (Table 9). Removing SVD pretraining <i>and</i> internet data drops CALVIN Avg. Len from 3.97 to <b>1.63</b> (Table 4).</li></ul>`,
+  fwd: () => `<b class="h">Encoder, not denoiser: a single forward pass</b>
+    <ul><li>Input: current image s<sub>0</sub> concatenated with the final noised latent (typically white noise). The features of this <b>first step</b> are used directly: blurry, but they already show where the arm and objects will move (Fig. 4).</li>
+    <li>Latency: TVP pass &lt; 160 ms; full VPP ≈ <span class="k">140 ms</span> on an RTX 4090 (Table 4), giving <b>7–10 Hz</b> with 10-step action chunking. Each camera view (static + wrist) is encoded separately.</li>
+    <li>Two denoising steps instead of one: 4.19 vs 4.33 Avg. Len and roughly double the time (Table 12). Diffusion time-step ablation: 10 → 4.21, 20 → 4.33, 30 → 4.25 (Table 11).</li></ul>`,
+  agg: () => `<b class="h">Automatic aggregation of up-sampling features</b>
+    <ul><li>Each up-sampling layer m gives L<sub>m</sub> ∈ ℝ<sup>T×C<sub>m</sub>×W<sub>m</sub>×H<sub>m</sub></sup>; all are interpolated to one W<sub>p</sub>×H<sub>p</sub> and concatenated on channels → F<sub>p</sub> (input dim 1280 to the Video Former, Table 13).</li>
+    <li>Using only the final layer: <b>3.60</b> vs 4.33 (Table 4). Single layers: Layer-3 3.72, Layer-6 3.88, Layer-9 <b>4.29</b>, Layer-12 4.05 (Table 10). So aggregation beats the best single layer by only 0.04.</li></ul>`,
+  former: () => `<b class="h">Video Former: T×L learnable query tokens</b>
+    <ul><li>Per frame: spatial attention from the queries to that frame's static- and wrist-view features; then temporal attention across frames, then FFN. 6 layers, 8 heads, latent 512 (Table 13).</li>
+    <li>Without it (TVP features straight into the policy): <b>3.86</b> and latency ≈ <b>450 ms</b> vs ≈ 140 ms (Table 4). Without the temporal attention: 4.18 (Table 12, Ablation 1).</li></ul>`,
+  dit: () => `<b class="h">DiT diffusion policy head (MDT-style)</b>
+    <ul><li>Video Former tokens enter through cross-attention; 4 encoder + 4 decoder layers, latent 384, <b>10 sampling steps</b> (Table 13).</li>
+    <li>Action chunks: 10×7 (CALVIN, Franka), 10×18 (XHand, 12-DoF hand + arm), 4×4 (MetaWorld). A PD controller smooths the dexterous-hand outputs.</li>
+    <li>Interpretation offered by the authors: the head learns an <i>implicit inverse dynamics model</i>, tracking where the arm goes in the predicted future.</li></ul>`,
+};
+
+const det = document.getElementById("detail");
+const items = [...document.querySelectorAll(".item")];
+function pick(k) {
+  items.forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  det.innerHTML = D[k]();
+  const mix = document.getElementById("mix");
+  if (mix) {
+    MIX.forEach((r) => {
+      const d = document.createElement("div");
+      d.style.width = r[3] * 100 + "%";
+      d.style.background = r[4];
+      d.addEventListener("mouseenter", (e) => showTip(e, `<b>${r[0]}</b><br>${r[1]}<br>${fmt(r[2])} trajectories · sample ratio ${r[3].toFixed(2)}`));
+      d.addEventListener("mousemove", moveTip);
+      d.addEventListener("mouseleave", hideTip);
+      mix.appendChild(d);
+    });
+  }
+}
+items.forEach((b) => b.addEventListener("click", () => pick(b.dataset.k)));
+pick("fwd");
+</script>
+</body></html>

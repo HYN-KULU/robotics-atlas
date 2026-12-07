@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fast-RUA · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; white-space: nowrap; }
+.h2h td.pe { color: var(--s2); font-weight: 600; white-space: nowrap; }
+.h2h td.n { color: var(--text-secondary); font-size: 11.5px; }
+.h2h tr { cursor: default; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function fmt(v, unit) { return (unit === "%" ? v.toFixed(1) + "%" : v.toLocaleString("en-US") + (unit ? " " + unit : "")); }
+
+// Vertical bar chart: items = [{label, sub, v, col, tip}], max, unit
+function barChart(host, items, opt) {
+  var W = 720, H = opt.h || 250, L = 40, R = 8, T = 16, B = opt.bottom || 46;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, host);
+  var iw = W - L - R, ih = H - T - B, n = items.length, slot = iw / n, bw = Math.min(30, slot * 0.5);
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) {
+    var y = T + ih - t / opt.max * ih;
+    el("line", { x1: L, x2: W - R, y1: y, y2: y }, g);
+    txt(svg, L - 6, y + 4, opt.tickFmt ? opt.tickFmt(t) : t, { "text-anchor": "end" });
+  });
+  el("line", { x1: L, x2: W - R, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  items.forEach(function (it, i) {
+    var cx = L + slot * i + slot / 2, h = it.v / opt.max * ih, y = T + ih - h;
+    el("path", { d: barPath(cx - bw / 2, y, bw, h, 4), fill: it.col }, svg);
+    txt(svg, cx, y - 4, opt.valFmt ? opt.valFmt(it.v) : fmt(it.v, opt.unit), { "text-anchor": "middle", "class": "val" });
+    var lines = it.label.split("\n");
+    lines.forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    var hit = el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg);
+    hover(hit, it.tip);
+  });
+  return svg;
+}
+
+var tabs = [
+  { id: "h2h", name: "vs PEAR" },
+  { id: "eff", name: "RL cost & latency" },
+  { id: "robolab", name: "RoboLab-120" },
+  { id: "real", name: "Real robot" },
+  { id: "gen", name: "General benchmarks" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true;
+  R[id]();
+}
+var R = {};
+
+// ---------- Head to head ----------
+R.h2h = function () {
+  var C = { same: ["var(--ok)", "same protocol"], diff: ["var(--warn)", "different protocol"], none: ["var(--bad)", "not comparable"] };
+  var rows = [
+    ["LIBERO (4 suites)", "88.76%", "74.4%", "diff", "Fast-RUA: training-curve success at RL update 30, after SFT that includes 1,240 LIBERO-PRO expert trajectories (curve starts near 70%). PEAR: evaluation over 2,000 episodes at step 225, no demonstrations."],
+    ["RoboLab-120, zero-shot", "50.8%", "37.3% (final) · 22.1% (LIBERO-only)", "same", "Both held out, 120 tasks. Fast-RUA 2 seeds/task, default layouts; PEAR numbers copied from PEAR. Fast-RUA's SFT mix (RoboCasa, RoboTwin, RoboDojo, LIBERO-PRO) is broader than PEAR's training set."],
+    ["RoboDojo General Pickup", "90.0% (45/50)", "71.2%", "diff", "Fast-RUA after SFT only, on 50 layouts, with RoboDojo demos in SFT (36/40 on layouts unseen in SFT). PEAR after RL on that task; PEAR value copied, not re-run."],
+    ["Real robot", "35/50 (Franka FR3, 5 tasks)", "18/30 (dual-arm YAM, 2 tasks)", "none", "Different robots, tasks, cameras and interfaces. Neither paper runs the other's model on hardware."],
+    ["Per-decision latency", "<1 s (≈1 s)", "≈14.6 s per Fast-RUA · ~4.3 s per PEAR", "diff", "PEAR's own 4.3 s is xhigh at 747 tok/s on one GB300 (NVFP4 + DFlash2 drafter). Fast-RUA does not state its hardware; its repo says <1 s needs the optional DFlash2 speculative decoder."],
+    ["Tokens per response", "106", "4,670", "same", "Both from Fast-RUA Fig. 5b. Consistent with PEAR's own ~92k response tokens over 19.7 rounds per episode (my division)."],
+    ["RL compute", "≈650 GPU-h (30 updates)", "≈20,000 (Fast-RUA figs) · 30,000 (Fast-RUA text) · ~50,000 H100-eq. (PEAR)", "diff", "Fast-RUA counts RL only; SFT training and GPT-6 Astra data collection are not counted. GPU type not stated."],
+    ["MMMU / RealWorldQA / ERQA", "80.78 / 81.83 / 64.25", "81.00 / 83.70 / 66.50", "same", "Table 1; PEAR values match PEAR's own table. The Fast-RUA row is an SFT checkpoint per the text, though Table 1 and Fig. 1 label it Fast-RUA."],
+    ["LIBERO-Pro / LIBERO-Plus / full RoboDojo", "—", "62.1 (mean of 4) / 37.9 (worst perturbation) / 5.50", "none", "Only PEAR reports these. Fast-RUA uses LIBERO-PRO as SFT training data instead."]
+  ];
+  var h = "<h2>Fast-RUA vs PEAR: what can actually be compared</h2><p class='sub'>Same base model (Qwen3.8-27B). Only RoboLab-120, response length and the three general benchmarks are measured the same way; the headline LIBERO comparison is not. Hover a row for the protocol.</p>";
+  h += "<table class='h2h'><tr><th>Benchmark</th><th style='color:var(--s1)'>Fast-RUA</th><th style='color:var(--s2)'>PEAR</th><th>Comparable?</th></tr>";
+  rows.forEach(function (r, i) {
+    h += "<tr data-i='" + i + "'><td>" + r[0] + "</td><td class='us'>" + r[1] + "</td><td class='pe' style='white-space:normal'>" + r[2] + "</td><td><span class='pill' style='--c:" + C[r[3]][0] + "'>" + C[r[3]][1] + "</span></td></tr>";
+  });
+  h += "</table><p class='src'>Sources: Fast-RUA paper (Figs. 1, 4, 5; Tables 1–2; Section 4) and project page; PEAR paper (Tables 2, 3, 5, 6; Fig. 9; Appendix A); Fast-RUA repo docs for latency/checkpoint notes. Pills are Claude's judgement.</p>";
+  panel.innerHTML = h;
+  Array.prototype.forEach.call(panel.querySelectorAll(".h2h tr[data-i]"), function (tr) {
+    var r = rows[+tr.getAttribute("data-i")];
+    hover(tr, "<b>" + r[0] + "</b>" + r[4]);
+  });
+};
+
+// ---------- Efficiency ----------
+var CFG = [
+  { k: "PEAR (xhigh)", col: "var(--s2)", gpu: 20000, tok: 4670, lat: 14.6, note: "PEAR's published LIBERO curve; tokens and latency as reported in Fast-RUA Fig. 5." },
+  { k: "PEAR + Harness", col: "var(--b1)", gpu: 3200, tok: 4574, lat: 14.0, note: "PEAR-style direct RL (xhigh) with the Fast-RUA harness; converged at update 50. ~65% success at update 30 (text)." },
+  { k: "+ CoT length penalty", col: "var(--b2)", gpu: 1700, tok: 164, lat: 1, note: "Direct RL with harness plus a penalty on responses above 400 tokens (linear up to 1,200 excess tokens); converged at update 80." },
+  { k: "Fast-RUA (SFT → RL)", col: "var(--b3)", gpu: 650, tok: 106, lat: 1, note: "SFT on concise GPT-6 Astra traces, then RL; converged at update 30 with 88.76% training success." }
+];
+var effMetric = "gpu";
+R.eff = function () {
+  var M = {
+    gpu: { t: "Estimated RL GPU-hours on LIBERO", unit: "GPU-h", max: 22000, ticks: [0, 5000, 10000, 15000, 20000], tf: function (v) { return v ? (v / 1000) + "k" : "0"; }, vf: function (v) { return "≈" + v.toLocaleString("en-US"); }, take: "Most of the saving comes from the harness (20k → 3.2k); SFT then cuts it from 1.7k to 650, not counting SFT itself." },
+    tok: { t: "Mean tokens per response at convergence", unit: "tokens", max: 5000, ticks: [0, 1000, 2000, 3000, 4000, 5000], tf: function (v) { return v.toLocaleString("en-US"); }, vf: function (v) { return v.toLocaleString("en-US"); }, take: "The harness alone does not shorten reasoning (4,574 vs 4,670); a length penalty or concise SFT does (164 / 106)." },
+    lat: { t: "Approximate per-turn inference delay (s)", unit: "s", max: 16, ticks: [0, 4, 8, 12, 16], tf: function (v) { return v; }, vf: function (v) { return "≈" + v + " s"; }, take: "The length-penalty variant is just as fast as Fast-RUA (≈1 s); SFT is not needed for speed." }
+  }[effMetric];
+  panel.innerHTML = "<h2>" + M.t + "</h2><p class='sub'>" + M.take + "</p>";
+  var row = document.createElement("div"); row.className = "row";
+  var seg = document.createElement("div"); seg.className = "seg";
+  [["gpu", "GPU-hours"], ["tok", "Tokens / response"], ["lat", "Latency"]].forEach(function (p) {
+    var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === effMetric) b.className = "on";
+    b.addEventListener("click", function () { effMetric = p[0]; R.eff(); }); seg.appendChild(b);
+  });
+  row.appendChild(seg); panel.appendChild(row);
+  var host = document.createElement("div"); panel.appendChild(host);
+  barChart(host, CFG.map(function (c) {
+    return { label: c.k, v: c[effMetric], col: c.col, tip: "<b>" + c.k + "</b>" + M.vf(c[effMetric]) + " " + (effMetric === "gpu" ? "GPU-hours" : effMetric === "tok" ? "tokens/response" : "") + "<br>" + c.note };
+  }), { max: M.max, ticks: M.ticks, tickFmt: M.tf, valFmt: M.vf, h: 240, bottom: 30 });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Fig. 5(b–d) and Fig. 1; values are the paper's rounded estimates. The PEAR GPU-hour bar (≈20,000) is Fast-RUA's figure; Fast-RUA's text says 30,000 and PEAR itself reports ~50,000 H100-equivalent for its full run.</p>" +
+    table(CFG.map(function (c) { return [c.k, "≈" + c.gpu.toLocaleString("en-US"), c.tok.toLocaleString("en-US"), "≈" + c.lat]; }), ["Config", "RL GPU-h", "Tokens/response", "Delay (s)"]);
+  panel.appendChild(d);
+};
+
+// ---------- RoboLab ----------
+R.robolab = function () {
+  var N = "var(--neutral)", O = "var(--s2)";
+  var items = [
+    ["π0.5\n(DROID)", 28.0, N, "Leaderboard baseline, as reported by PEAR / RoboLab leaderboard."],
+    ["Cosmos3-\nNano-Policy", 36.8, N, "Leaderboard baseline."],
+    ["Qwen3.8-27B\nno harness", 5.4, N, "Base model with PEAR's interface (from PEAR)."],
+    ["PEAR\nLIBERO-only", 22.1, O, "PEAR checkpoint after LIBERO RL (from PEAR)."],
+    ["PEAR\nfinal", 37.3, O, "PEAR after LIBERO + 2 RoboDojo tasks (from PEAR)."],
+    ["Qwen3.8-27B\n+ harness", 20.0, "var(--b1)", "Base model with Fast-RUA's 3D harness, no training."],
+    ["Qwen3.5-4B\nSFT", 18.3, "var(--b1)", "Same SFT data, thinking disabled."],
+    ["Qwen3.5-9B\nSFT", 30.8, "var(--b2)", "Same SFT data. Beats π0.5 and LIBERO-only PEAR without RL."],
+    ["Qwen3.8-27B\nSFT", 42.1, "var(--b2)", "Fast-RUA-SFT."],
+    ["27B direct RL\n(no SFT)", 45.0, "var(--b2)", "RL on LIBERO with the harness but without SFT (the text does not say whether the length penalty was used)."],
+    ["Fast-RUA\nSFT + RL", 50.8, "var(--b3)", "Final model: SFT then 30 LIBERO RL updates."]
+  ];
+  panel.innerHTML = "<h2>Zero-shot success on held-out RoboLab-120 (%)</h2><p class='sub'>The harness (5.4 → 20.0) and SFT (20.0 → 42.1) do most of the work; LIBERO RL adds 8.7 points, and RL without SFT already reaches 45.0.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:var(--b3)'></i>Fast-RUA (shade = training stage)</span><span><i style='background:var(--s2)'></i>PEAR</span><span><i style='background:var(--neutral)'></i>Other baselines</span>";
+  panel.appendChild(lg);
+  var host = document.createElement("div"); panel.appendChild(host);
+  barChart(host, items.map(function (it) { return { label: it[0], v: it[1], col: it[2], tip: "<b>" + it[0].replace("\n", " ") + "</b>" + it[1].toFixed(1) + "%<br>" + it[3] }; }),
+    { max: 60, ticks: [0, 20, 40, 60], unit: "%", h: 250, bottom: 42 });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Fig. 4(b, c) and Section 4.3. 120 tasks × 2 seeds, default layouts. Baselines are copied from PEAR and the RoboLab leaderboard, not re-run.</p>" +
+    table(items.map(function (it) { return [it[0].replace("\n", " "), it[1].toFixed(1)]; }), ["Model", "Success (%)"]);
+  panel.appendChild(d);
+};
+
+// ---------- Real robot ----------
+R.real = function () {
+  var T = [["Color-matched\ndrawers", 0, 50], ["Sorting\ntubes", 30, 80], ["Marker\nin cup", 20, 70], ["Tree\nhandover", 30, 70], ["Tile\nequation", 10, 80], ["Overall\n(50 trials)", 18, 70]];
+  panel.innerHTML = "<h2>Zero-shot real Franka Research 3: success over 10 trials per task (%)</h2><p class='sub'>Fast-RUA beats the same base model with the same harness on every task (35/50 vs 9/50). There is no PEAR or frontier-model baseline on this hardware.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:var(--neutral)'></i>Qwen3.8-27B + harness</span><span><i style='background:var(--s1)'></i>Fast-RUA</span>";
+  panel.appendChild(lg);
+  var W = 720, H = 240, L = 40, Rr = 8, Tp = 16, B = 40, ih = H - Tp - B, iw = W - L - Rr, slot = iw / T.length, bw = 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = Tp + ih - t / 100 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: Tp + ih, y2: Tp + ih, "class": "base" }, svg);
+  T.forEach(function (t, i) {
+    var cx = L + slot * i + slot / 2;
+    [[t[1], "var(--neutral)", -1, "Qwen3.8-27B + harness"], [t[2], "var(--s1)", 1, "Fast-RUA"]].forEach(function (b) {
+      var x = cx + (b[2] < 0 ? -bw - 2 : 2), h = b[0] / 100 * ih, y = Tp + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: b[1] }, svg);
+      txt(svg, x + bw / 2, y - 4, b[0], { "text-anchor": "middle", "class": "val" });
+    });
+    t[0].split("\n").forEach(function (ln, j) { txt(svg, cx, Tp + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    var n = i === 5 ? 50 : 10;
+    hover(el("rect", { x: L + slot * i, y: Tp, width: slot, height: ih + B, "class": "hit" }, svg),
+      "<b>" + t[0].replace("\n", " ") + "</b>Base + harness: " + t[1] + "% (" + Math.round(t[1] * n / 100) + "/" + n + ")<br>Fast-RUA: " + t[2] + "% (" + Math.round(t[2] * n / 100) + "/" + n + ")");
+  });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Table 2 (Figure 6C–G). The paper calls these tasks unseen; the released real-robot checkpoint's SFT data includes simulated versions of several of them (see note).</p>" +
+    table(T.map(function (t) { return [t[0].replace("\n", " "), t[1], t[2]]; }), ["Task", "Qwen3.8-27B + harness (%)", "Fast-RUA (%)"]);
+  panel.appendChild(d);
+};
+
+// ---------- General benchmarks (dot plot, axis 60–90) ----------
+R.gen = function () {
+  var B = [["MMMU (val)", 80.70, 81.00, 80.78], ["RealWorldQA", 84.10, 83.70, 81.83], ["ERQA", 68.50, 66.50, 64.25]];
+  var S = [["Qwen3.8-27B (base)", "var(--neutral)"], ["PEAR", "var(--s2)"], ["Fast-RUA (SFT ckpt)", "var(--s1)"]];
+  panel.innerHTML = "<h2>General multimodal benchmarks: accuracy (%)</h2><p class='sub'>MMMU is unchanged; RealWorldQA drops 2.27 and ERQA 4.25 points, about twice PEAR's drops. The paper's \"declines by less than 3%\" does not hold for ERQA.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = S.map(function (s) { return "<span><i style='background:" + s[1] + ";border-radius:50%'></i>" + s[0] + "</span>"; }).join("");
+  panel.appendChild(lg);
+  var W = 720, H = 170, L = 110, Rr = 20, Tp = 10, rowH = 44, lo = 60, hi = 90;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  function X(v) { return L + (v - lo) / (hi - lo) * (W - L - Rr); }
+  var g = el("g", { "class": "grid" }, svg);
+  [60, 65, 70, 75, 80, 85, 90].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: Tp, y2: Tp + rowH * 3 }, g); txt(svg, X(t), Tp + rowH * 3 + 14, t, { "text-anchor": "middle" }); });
+  B.forEach(function (b, i) {
+    var y = Tp + rowH * i + rowH / 2;
+    txt(svg, L - 10, y + 4, b[0], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    var vs = [b[1], b[2], b[3]];
+    el("line", { x1: X(Math.min.apply(null, vs)), x2: X(Math.max.apply(null, vs)), y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 6, "stroke-linecap": "round" }, svg);
+    vs.forEach(function (v, j) {
+      var dy = (j - 1) * 9;
+      el("circle", { cx: X(v), cy: y + dy, r: 5.5, fill: S[j][1], stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+      txt(svg, X(v) + 9, y + dy + 4, v.toFixed(2), { "class": "val", style: "font-size:10.5px" });
+    });
+    hover(el("rect", { x: L, y: Tp + rowH * i, width: W - L - Rr, height: rowH, "class": "hit" }, svg),
+      "<b>" + b[0] + "</b>Base " + b[1].toFixed(2) + "<br>PEAR " + b[2].toFixed(2) + " (" + (b[2] - b[1] >= 0 ? "+" : "") + (b[2] - b[1]).toFixed(2) + ")<br>Fast-RUA " + b[3].toFixed(2) + " (" + (b[3] - b[1] >= 0 ? "+" : "") + (b[3] - b[1]).toFixed(2) + ")");
+  });
+  txt(svg, W - Rr, Tp + rowH * 3 + 28, "axis starts at 60", { "text-anchor": "end", style: "font-size:10.5px;fill:var(--text-tertiary)" });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Table 1 (PEAR values match PEAR's own Table 6). Per the text this is \"a separate Fast-RUA SFT checkpoint\"; no numbers are given for the RL checkpoint. PEAR also reports paired 95% CIs (ERQA: −2.0 [−6.2, +2.2], n = 400); Fast-RUA reports none.</p>" +
+    table(B.map(function (b) { return [b[0], b[1].toFixed(2), b[2].toFixed(2), b[3].toFixed(2)]; }), ["Benchmark", "Qwen3.8-27B", "PEAR", "Fast-RUA"]);
+  panel.appendChild(d);
+};
+
+show("h2h");
+</script>
+</body></html>

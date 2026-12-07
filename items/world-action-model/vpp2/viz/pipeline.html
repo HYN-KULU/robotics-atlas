@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VPP2 · Training and inference pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --s7: #6a4ce2; --s7-soft: #ece8fc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #2a2545; --s4: #d28e05; --s4-soft: #3a2e12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 4px 0 4px; }
+.flow { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 8px 9px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 7px 8px; }
+.card h3 { margin: 0 0 3px; font-size: 12.5px; color: var(--c); }
+.card p { margin: 0; font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 5px; font-size: 10.5px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 4px; }
+.deploy { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr; align-items: stretch; margin-top: 4px; }
+.lat { margin-top: 10px; }
+.lat .bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; max-width: 520px; font-size: 11px; color: #fff; font-weight: 600; }
+.lat .bar div { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.lat .lbl { font-size: 11.5px; color: var(--text-secondary); margin-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 168px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) {
+  .flow, .deploy { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 18px; }
+  .detail { height: auto; max-height: 280px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>VPP2: three training stages, then a two-level runtime</h2>
+<p class="sub">The video model is trained first and alone; actions are added last, on top of a one-step video predictor. Click any box for details.</p>
+
+<div class="tag">Training</div>
+<div class="flow">
+  <div class="card" tabindex="0" data-k="data" style="--c:var(--s4);--soft:var(--s4-soft)">
+    <h3>0 · Data curation</h3>
+    <p>Robot, human-egocentric and filtered general video; 1–12 s event clips with template captions</p>
+    <div class="io">→ (first frame, detailed caption, clip)</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="s1" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>1 · Event-level pretraining</h3>
+    <p>Wan2.1-I2V-14B continues pretraining to predict the <b>whole event</b>, start to finish</p>
+    <div class="io">49 frames · 416×240 · 30k steps</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="s2" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>2 · Chunk post-training + distillation</h3>
+    <p>Fixed-horizon future chunks, then consistency distillation to <b>one denoising step</b></p>
+    <div class="io">8 s (robot) / 2 s (human) · 17 frames</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="s3" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>3 · Action expert (MoT)</h3>
+    <p>0.9B action DiT reads the video model's KV cache; video backbone adapted with LoRA</p>
+    <div class="io">→ 2 s action chunks · implicit inverse dynamics</div>
+  </div>
+</div>
+
+<div class="tag" style="margin-top:12px">Runtime (per action chunk)</div>
+<div class="deploy">
+  <div class="card" tabindex="0" data-k="vlm" style="--c:var(--s7);--soft:var(--s7-soft)">
+    <h3>VLM planner</h3>
+    <p>Splits open-ended instructions into subtasks and rewrites them in the caption template</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="vid" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>Video DiT, 1 step</h3>
+    <p>Current frame(s) + subtask → latent future chunk, ≈0.12 s</p>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="act" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>Action DiT, 5 steps</h3>
+    <p>Conditioned on the video latents → bimanual action chunk, ≈0.1 s</p>
+  </div>
+</div>
+
+<div class="lat">
+  <div class="bar" title="Latency per action chunk (Paper Sec. 3.2)">
+    <div style="flex:12;background:var(--s1)">video 0.12 s</div>
+    <div style="flex:10;background:var(--s2)">action 0.1 s</div>
+  </div>
+  <div class="lbl">≈0.22 s per action chunk (bfloat16 + torch.compile; GPU not stated). The VLM planner's latency is not reported.</div>
+</div>
+
+<div class="detail" id="detail"></div>
+<p class="src">Source: Paper Sections 2–3, Figs. 2–4, Appendix A. Drawn by Claude.</p>
+</div>
+<script>
+var D = {
+  data: "<b class='h'>Data curation (Sec. 2, App. A)</b>Sources: nearly all public high-quality robot datasets, the authors' own robot and human egocentric data, and general video filtered LVP-style to manipulation. Data span more than 20 robot embodiments. Total hours / clip counts are <b>not reported</b>." +
+    "<ul><li><b>Segmentation:</b> candidate cuts at hand/end-effector velocity minima and gripper open/close, refined by a VLM into 1–12 s clips.</li>" +
+    "<li><b>Captions</b> (VLM, fixed template) remove four ambiguities: how the task is done, which end effector acts (must be visible in frame 1), which object (\"leftmost yellow box\"), and camera motion (large ego-motion filtered by optical flow).</li>" +
+    "<li><b>T-shaped multi-view image:</b> main view left, two auxiliary views stacked right, black if missing.</li>" +
+    "<li><b>Unified action space</b> for bimanual data (>80% of the total): workspace alignment A<sub>d</sub> and end-effector alignment B<sub>d</sub>, aligned pose = A<sub>d</sub> T<sub>d</sub> B<sub>d</sub>.</li></ul>",
+  s1: "<b class='h'>Stage 1: event-level continued pretraining</b>Each sample is one complete subtask. N future frames are sampled <i>uniformly over the whole event</i> (o<sub>0</sub>, o<sub>T/N</sub>, …, o<sub>T</sub>), so the last predicted frame is always the subtask's end state. Standard flow matching, conditioned on o<sub>0</sub> and the detailed caption." +
+    "<ul><li>49 frames at 416×240, 30,000 steps, batch 1,024, lr 1e-5, from Wan2.1-I2V-14B.</li>" +
+    "<li>Why: a short caption + short chunk is a multimodal mapping; detailed caption + complete trajectory is closer to one-to-one (Fig. 1).</li>" +
+    "<li>Ablation <i>VPP2-Fixed-Step</i> (predict a fixed-duration chunk instead) drops instruction following from 0.80/0.90 to 0.48/0.42 (human/robot, Table 1).</li></ul>",
+  s2: "<b class='h'>Stage 2: fixed-horizon post-training, then consistency distillation</b>Event-level sampling gives variable time spacing, which does not line up with actions. Stage 2 re-trains on fixed-duration chunks: frame spacing δ = fH/N, horizon H = 8 s for robots, 2 s for human hands." +
+    "<ul><li>Input shrunk to 17×416×240 frames for speed.</li>" +
+    "<li>Consistency distillation (Song et al. 2023): the student must give the same terminal prediction from adjacent flow times; s′ = 1 is sampled with probability 0.5 to emphasize one-step generation. At inference the latent is F<sub>θ</sub>(ε, 0, c), a single forward pass.</li></ul>" +
+    "<div class='note'>RoboDojo post-training starts from the Stage-2 checkpoint <i>before</i> distillation, adds the episode's first frame plus 8 past frames at 1 s intervals, and keeps video noise at its maximum (one forward pass).</div>",
+  s3: "<b class='h'>Stage 3: action expert via mixture-of-transformers</b>A newly initialized 0.9B diffusion transformer shares attention with the video DiT (MoT). As drawn in the Fig. 4 attention mask, video tokens never attend to action tokens, and action tokens attend to each other and to video tokens only up to the action horizon h (o<sub>0</sub>…o<sub>h</sub>, not the later o<sub>h′</sub>…o<sub>H</sub>); the text does not discuss this mask. It is trained on the unified-coordinate bimanual datasets." +
+    "<ul><li>Early in action training the video DiT's base weights are frozen and only LoRA adapters are trained, to avoid action gradients eroding the video prior.</li>" +
+    "<li>Outputs 2 s action chunks; the paper calls this an <i>implicit inverse dynamics model</i> conditioned on predicted future latents (no pixels are decoded).</li></ul>",
+  vlm: "<b class='h'>VLM high-level planner (Sec. 3.3)</b>A VLM (local or a frontier API; Qwen3-VL and Seed2.0 are cited) handles reasoning, semantics and memory, and emits explicit subtasks phrased like the training captions (\"prompt enhancement\")." +
+    "<ul><li>Main RoboDojo numbers (Table 3) use <b>full-task instructions, no planner</b>.</li>" +
+    "<li>With a planner on 5 RoboDojo task groups: 27.6% → 57.6% average success (Fig. 9). Which VLM was used there is not specified.</li></ul>",
+  vid: "<b class='h'>One-step video prediction</b>The distilled video DiT produces the latent future chunk from noise in a single forward pass (≈0.12 s, bfloat16, torch.compile). The paper does not say whether frames are decoded at deployment; the action expert reads the latents / KV cache.",
+  act: "<b class='h'>Action generation</b>Five denoising steps of the 0.9B action DiT (≈0.1 s) produce an action chunk. Total ≈0.22 s per chunk. Execution/replanning frequency (how much of each 2 s chunk is executed) is not stated."
+};
+var cards = document.querySelectorAll(".card");
+var det = document.getElementById("detail");
+function pick(k) {
+  for (var i = 0; i < cards.length; i++) cards[i].classList.toggle("on", cards[i].getAttribute("data-k") === k);
+  det.innerHTML = D[k];
+}
+for (var i = 0; i < cards.length; i++) {
+  (function (c) {
+    c.addEventListener("click", function () { pick(c.getAttribute("data-k")); });
+    c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(c.getAttribute("data-k")); } });
+  })(cards[i]);
+}
+pick("s1");
+</script>
+</body></html>

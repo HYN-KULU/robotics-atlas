@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cléo · Robot-dev pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-7: #6a4ce2;
+  --blue-soft: #e6f0fc; --orange-soft: #fdeee6; --yellow-soft: #fdf3d9; --teal-soft: #e0f6f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-7: #9887ef;
+    --blue-soft: #1a2c42; --orange-soft: #3a2519; --yellow-soft: #352b14; --teal-soft: #15302a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .t { fill: var(--text-primary); font-weight: 600; font-size: 12px; }
+svg .node { cursor: pointer; }
+svg .node rect { stroke-width: 1.4; transition: stroke-width .1s; }
+svg .node:hover rect, svg .node.sel rect { stroke-width: 2.6; }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; max-width: 680px; box-sizing: border-box; min-height: 96px; margin-top: 6px; background: var(--surface-2); }
+.detail b.h { display: block; font-size: 13px; margin-bottom: 2px; color: var(--text-primary); }
+.detail ul { margin: 2px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+</style></head>
+<body><div class="viz-root">
+<h2>Robot-use vs robot-dev, and the Cléo stack</h2>
+<p class="sub">A robot-use agent sits in the control loop; Cléo's agent only builds the stack (sim → data → policy) and leaves before deployment. Click any box for details.</p>
+<div class="seg" id="mode"></div>
+<svg id="svg" viewBox="0 0 680 330"></svg>
+<div class="detail" id="detail"></div>
+<p class="src">Drawn by Claude from paper Sec. 2–3 and Figs. 2–4. Latencies are the paper's (RTX 5090); per-pickup inference times from Fig. 6b.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg"), detail = document.getElementById("detail");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function arrow(parent, d, color, dash) {
+  el("path", { d: d, fill: "none", stroke: color, "stroke-width": 1.6, "stroke-dasharray": dash ? "4 3" : "none", "marker-end": "url(#ah)" }, parent);
+}
+const defs = el("defs", {}, svg);
+const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" }, defs);
+el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+
+const INFO = {
+  use: ["Robot-use agent (the alternative)", "A frontier model decides what the robot does next at run time: direct end-effector targets (e.g. GPT-6 Astra on robot arms via RoboCurve) or code-as-policy programs (CaP-X, RATs).", ["Execution pauses whenever the agent needs to reason or revise mid-task.", "In Cléo's own sim comparison, Astra spends 74.2 s of model inference per successful pickup (95% CI 47.9–109.0 s) and succeeds 65.7% of the time."]],
+  agent: ["Frontier coding agent", "GPT-6 Astra or Claude Opus 5.5 carries out the whole development process. During development it can act as a robot-use agent, but in simulation, where it can read privileged state, pause and run many trials.", ["The paper does not say which agent produced which result, nor how much agent time or tokens each task took."]],
+  real: ["Real environment", "The real scene and task. Cléo starts from a single observation of it.", []],
+  sim: ["Build the simulation (agentic real2sim)", "The agent rebuilds the scene in simulation from a single observation.", ["Real loop: real rollouts show what the sim missed. Example given: real cups landed outside the simulated range, so Cléo widened the range.", "Simulator, assets and real2sim procedure are not specified in the report."]],
+  teacher: ["Generate data (teacher)", "With privileged state, the agent writes scripted controllers or runs RL, depending on the task, and generates demonstrations. Failed trials are inspected in the simulator and the fix is retried until it holds across many cases.", ["Privileged state alone lifts Astra's sim pickup from 65.7% to 100% (70/70).", "Zero task-specific human demos (but see Limitations: hard tasks needed reference videos or human guidance)."]],
+  student: ["Train the policy (student)", "The student sees only robot observations (camera images + robot state) and outputs joint actions.", ["Main student: post-trained π0.5, ~45 ms per inference (25 ms per call in the Fig. 6b timing).", "Alternative: Qwen3.6-35B-A3B with NAT-style action tokens, ~83 ms per action chunk.", "Sim loop: where the student fails in sim, the teacher takes over from those states; corrections become DAgger data."]],
+  deploy: ["Real deployment", "The student runs on the real robot in real time; the agent is out of the control loop.", ["All demo videos are 1× speed, autonomous.", "Pickup: real success 18.3% (V1) → 88.3% (V6) over the self-improvement rounds."]],
+  dec: ["Decision policy (System 2)", "A fine-tuned Qwen3.8-27B looks at camera images and asynchronously decides: continue the current skill, request a fresh action prediction, return home, or issue a new skill instruction in language.", ["~140 ms per decision on a separate RTX 5090.", "How it is fine-tuned (data, labels) is not described."]],
+  s1: ["System 1 policy", "π0.5 (~45 ms) or Qwen3.6-35B-A3B + NAT (~83 ms) keeps producing joint actions while the decision policy thinks.", []],
+  robot: ["Robot", "Demos include two-arm setups (air hockey, tool-bit handover) and a six-arm cup-sorting table (too many arms for humans to teleoperate together).", []]
+};
+function show(k) {
+  const d = INFO[k];
+  detail.innerHTML = '<b class="h">' + d[0] + "</b>" + d[1] + (d[2].length ? "<ul>" + d[2].map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" : "");
+  [].forEach.call(svg.querySelectorAll(".node"), function (n) { n.classList.toggle("sel", n.dataset.k === k); });
+}
+function node(k, x, y, w, h, title, lines, stroke, fill) {
+  const g = el("g", { class: "node" }, svg); g.dataset.k = k;
+  el("rect", { x: x, y: y, width: w, height: h, rx: 8, fill: fill, stroke: stroke }, g);
+  txt(g, x + w / 2, y + 17, title, { class: "t", "text-anchor": "middle" });
+  lines.forEach(function (l, i) { txt(g, x + w / 2, y + 33 + i * 14, l, { "text-anchor": "middle" }); });
+  g.addEventListener("click", function () { show(k); });
+  return g;
+}
+
+function drawUse() {
+  svg.innerHTML = ""; svg.appendChild(defs);
+  txt(svg, 10, 18, "Robot-use agent: the frontier model is the controller", { class: "t" });
+  node("use", 40, 50, 170, 62, "Frontier agent", ["reasons each step", "(e.g. Astra, CaP-X)"], "var(--series-2)", "var(--orange-soft)");
+  node("use", 260, 50, 150, 62, "Actions or code", ["EEF poses / program"], "var(--series-2)", "var(--orange-soft)");
+  node("robot", 460, 50, 150, 62, "Robot", ["waits while agent thinks"], "var(--text-tertiary)", "var(--surface-2)");
+  arrow(svg, "M210,81H256", "var(--text-tertiary)");
+  arrow(svg, "M410,81H456", "var(--text-tertiary)");
+  arrow(svg, "M535,112V140H125V116", "var(--text-tertiary)", true);
+  txt(svg, 330, 156, "observation → next agent call (loop runs at agent speed)", { "text-anchor": "middle" });
+  txt(svg, 10, 200, "Cost per successful sim pickup (Fig. 6b, model inference only):", { class: "t" });
+  // log bar comparison
+  const X = function (v) { return 150 + 480 * (Math.log10(v) + 1) / (Math.log10(200) + 1); };
+  [0.1, 1, 10, 100].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: 214, y2: 290, stroke: "var(--border)" }, svg); txt(svg, X(t), 304, t + " s", { "text-anchor": "middle" }); });
+  el("rect", { x: X(0.1), y: 222, width: X(74.2) - X(0.1), height: 22, rx: 4, fill: "var(--series-2)" }, svg);
+  txt(svg, 140, 237, "Astra (robot-use)", { "text-anchor": "end" });
+  txt(svg, X(74.2) - 6, 237, "74.2 s", { "text-anchor": "end", style: "fill:#fff;font-weight:600" });
+  el("rect", { x: X(0.1), y: 256, width: X(0.34) - X(0.1), height: 22, rx: 4, fill: "var(--series-1)" }, svg);
+  txt(svg, 140, 271, "Cléo VLA, V6", { "text-anchor": "end" });
+  txt(svg, X(0.34) + 6, 271, "0.34 s", { class: "t" });
+  txt(svg, 10, 324, "Log axis. Inference compute only; does not include motion time.", {});
+  show("use");
+}
+
+function drawDev() {
+  svg.innerHTML = ""; svg.appendChild(defs);
+  // agent band
+  const ag = el("g", { class: "node" }, svg); ag.dataset.k = "agent";
+  el("rect", { x: 133, y: 4, width: 404, height: 26, rx: 8, fill: "var(--yellow-soft)", stroke: "var(--series-4)" }, ag);
+  txt(ag, 335, 21, "Frontier coding agent builds & iterates (dev time only)", { class: "t", "text-anchor": "middle" });
+  ag.addEventListener("click", function () { show("agent"); });
+  const W = 104, Y = 62, H = 66, xs = [6, 140, 274, 408, 548];
+  const st = [["real", "Real env", ["scene + task"]], ["sim", "Build sim", ["agentic real2sim"]], ["teacher", "Teacher", ["privileged state,", "scripts / RL"]], ["student", "Student", ["π0.5 / Qwen3.6,", "obs → joints"]], ["deploy", "Deploy", ["real time,", "agent out of loop"]]];
+  st.forEach(function (s, i) {
+    const dev = i >= 1 && i <= 3;
+    node(s[0], xs[i], Y, i === 4 ? 126 : W, H, s[1], s[2], i === 4 ? "var(--series-1)" : dev ? "var(--series-4)" : "var(--text-tertiary)", i === 4 ? "var(--blue-soft)" : "var(--surface-2)");
+    if (i < 4) arrow(svg, "M" + (xs[i] + W) + "," + (Y + H / 2) + "H" + (xs[i + 1] - 4), "var(--text-tertiary)");
+  });
+  txt(svg, 391, Y + H / 2 - 6, "BC", { "text-anchor": "middle", style: "font-size:10px" });
+  // sim loop (student -> teacher) above
+  arrow(svg, "M460," + Y + "V44H326V" + (Y - 3), "var(--series-7)");
+  txt(svg, 393, 56, "sim loop · DAgger", { "text-anchor": "middle", style: "fill:var(--series-7);font-size:10.5px" });
+  // real loop below
+  arrow(svg, "M611," + (Y + H) + "V150H192V" + (Y + H + 3), "var(--series-7)", true);
+  arrow(svg, "M326,150V" + (Y + H + 3), "var(--series-7)", true);
+  txt(svg, 470, 164, "real loop · refine sim + DAgger data, retrain", { "text-anchor": "middle", style: "fill:var(--series-7);font-size:10.5px" });
+  // deployment hierarchy
+  txt(svg, 10, 196, "At deployment (Fig. 4): two learned models, no frontier agent", { class: "t" });
+  node("dec", 20, 210, 190, 62, "Decision policy", ["Qwen3.8-27B · ~140 ms", "async, separate GPU"], "var(--series-1)", "var(--blue-soft)");
+  node("s1", 270, 210, 200, 62, "System 1 policy", ["π0.5 ~45 ms", "or Qwen3.6-35B-A3B ~83 ms"], "var(--series-1)", "var(--blue-soft)");
+  node("robot", 530, 210, 120, 62, "Robot", ["joint actions"], "var(--text-tertiary)", "var(--surface-2)");
+  arrow(svg, "M210,241H266", "var(--text-tertiary)");
+  txt(svg, 238, 233, "skill text", { "text-anchor": "middle", style: "font-size:10px" });
+  arrow(svg, "M470,241H526", "var(--text-tertiary)");
+  arrow(svg, "M590,272V296H115V276", "var(--text-tertiary)", true);
+  txt(svg, 352, 312, "camera images → both models; System 1 keeps acting while the decision model thinks", { "text-anchor": "middle" });
+  show("student");
+}
+
+const modes = { "Robot-dev (Cléo)": drawDev, "Robot-use (baseline)": drawUse };
+const seg = document.getElementById("mode");
+Object.keys(modes).forEach(function (k, i) {
+  const b = document.createElement("button"); b.textContent = k;
+  b.onclick = function () { [].forEach.call(seg.children, function (x) { x.classList.toggle("on", x === b); }); modes[k](); };
+  seg.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>

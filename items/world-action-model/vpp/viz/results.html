@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Prediction Policy · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --neutral: #c4c0b8; --blue-soft: #9cc5f2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --neutral: #5c5a55; --blue-soft: #22548f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 3px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 5px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => showTip(e, html)); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", hideTip); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); hideTip(); onPick(o); }; container.appendChild(b); });
+}
+const f2 = (v) => v.toFixed(2), f3 = (v) => v.toFixed(3);
+
+// ---------- Data ----------
+// Paper Table 1 (CALVIN ABC→D): method | data | task1..5 | Avg.Len | group
+const CAL = [
+  ["RT-1", "100%", [0.533, 0.222, 0.094, 0.038, 0.013], 0.90, "Direct action"],
+  ["Diffusion Policy", "100%", [0.402, 0.123, 0.026, 0.008, 0.00], 0.56, "Direct action"],
+  ["Robo-Flamingo", "100%", [0.824, 0.619, 0.466, 0.331, 0.235], 2.47, "Direct action"],
+  ["Uni-Pi", "100%", [0.560, 0.160, 0.080, 0.080, 0.040], 0.92, "Future prediction"],
+  ["MDT", "100%", [0.631, 0.429, 0.247, 0.151, 0.091], 1.55, "Future prediction"],
+  ["Susie", "100%", [0.870, 0.690, 0.490, 0.380, 0.260], 2.69, "Future prediction"],
+  ["GR-1", "100%", [0.854, 0.712, 0.596, 0.497, 0.401], 3.06, "Future prediction"],
+  ["Vidman", "100%", [0.915, 0.764, 0.682, 0.592, 0.467], 3.42, "Future prediction"],
+  ["RoboUniview", "100%", [0.942, 0.842, 0.734, 0.622, 0.507], 3.65, "3D"],
+  ["VPP", "100%", [0.965, 0.909, 0.866, 0.820, 0.769], 4.33, "Ours"],
+  ["GR-1 (10% data)", "10%", [0.672, 0.371, 0.198, 0.108, 0.069], 1.41, "Data efficiency"],
+  ["VPP (10% data)", "10%", [0.878, 0.746, 0.632, 0.540, 0.453], 3.25, "Data efficiency"],
+];
+function calColor(n) {
+  if (n === "VPP") return "var(--series-1)";
+  if (n === "VPP (10% data)") return "var(--blue-soft)";
+  if (n === "RoboUniview") return "var(--series-3)";
+  if (n.startsWith("GR-1")) return "var(--series-2)";
+  return "var(--neutral)";
+}
+// Paper Table 2 (MetaWorld 50 tasks)
+const MW_COLS = ["Easy (28)", "Middle (11)", "Hard (11)", "Average (50)"];
+const MW = [
+  ["RT-1", [0.605, 0.042, 0.015, 0.346]],
+  ["Diffusion Policy", [0.442, 0.062, 0.095, 0.279]],
+  ["Susie", [0.560, 0.196, 0.255, 0.410]],
+  ["GR-1", [0.725, 0.327, 0.451, 0.574]],
+  ["VPP", [0.818, 0.493, 0.526, 0.682]],
+];
+const MCOL = { "RT-1": "var(--neutral)", "Diffusion Policy": "var(--series-4)", "Susie": "var(--series-3)", "GR-1": "var(--series-2)", "VPP": "var(--series-1)" };
+// Ablations, CALVIN ABC→D Avg. Len
+const AB = {
+  "Encoder (T3)": { src: "Paper Table 3", note: "Same policy head, vision encoder swapped. VC-1 and Voltron were fine-tuned on the same video data; Stable-VAE was not fine-tuned.", rows: [
+    ["VDM (VPP)", 4.33, "Video generation"], ["Stable-VAE", 2.58, "VAE reconstruction"], ["Voltron", 1.54, "MAE reconstruction + language generation"], ["VC-1", 1.23, "MAE reconstruction"]] },
+  "Data & arch (T4)": { src: "Paper Table 4", note: "Latency measured for the full model on one RTX 4090. 'w/o Calvin video' removes CALVIN-ABC clips from TVP training only (policy still trains on CALVIN actions).", rows: [
+    ["VPP", 4.33, "~140 ms"], ["w/o Internet data", 3.97, "~140 ms"], ["w/o Video Former", 3.86, "~450 ms"], ["w/o Feature Agg. (final layer only)", 3.60, "~140 ms"], ["w/o Calvin video", 3.31, "~140 ms"], ["w/o Internet data, w/o SVD pretrain", 1.63, "~140 ms"]] },
+  "Layer (T10)": { src: "Paper Table 10", note: "Single up-sampling layer vs VPP's aggregation of all of them.", rows: [
+    ["VPP (aggregated)", 4.33, ""], ["Layer-9", 4.29, ""], ["Layer-12", 4.05, ""], ["Layer-6", 3.88, ""], ["Layer-3", 3.72, ""]] },
+  "Time-step (T11)": { src: "Paper Table 11", note: "The paper does not define this time-step precisely; presumably the diffusion time-step at which features are read. Time-step 20 is the VPP setting (4.33).", rows: [
+    ["Time-step 20", 4.33, ""], ["Time-step 30", 4.25, ""], ["Time-step 10", 4.21, ""]] },
+  "Misc (T12)": { src: "Paper Table 12", note: "Single-view uses only the static camera (no wrist view).", rows: [
+    ["VPP", 4.33, ""], ["2-step denoising (Ablation 2)", 4.19, "~2× inference time"], ["No temporal attn in Video Former (Ablation 1)", 4.18, ""], ["Single view (static camera)", 3.58, ""]] },
+};
+// Paper Tables 6 & 7 (category-level real-world success rates): DP, Susie, GR-1, VPP
+const RW = {
+  "Franka · seen": { n: "pick/place 50 trials, others 20", rows: [["Pick", .36, .56, .52, .90], ["Place", .40, .42, .38, .86], ["Press", .65, .90, .80, .85], ["Route", .40, .55, .50, .75], ["Drawer", .45, .60, .60, .85], ["Average", .425, .563, .519, .856]] },
+  "Franka · unseen": { n: "pick/place 25 trials, others 10", rows: [["Pick", .24, .40, .32, .80], ["Place", .12, .44, .32, .72], ["Press", .50, .60, .60, .80], ["Route", .20, .50, .50, .70], ["Drawer", .40, .50, .40, .60], ["Average", .250, .463, .388, .737]] },
+  "Hand · seen": { n: "pick/place 100 trials, others 25", rows: [["Pick", .38, .61, .48, .83], ["Pick&Place", .35, .55, .40, .79], ["Cup-upright", 0, 0, 0, .64], ["Relocate", .28, .44, .16, .80], ["Stack", 0, .08, 0, .64], ["Pass", .04, 0, 0, .48], ["Press", .68, .96, .64, .96], ["Unplug", 0, 0, 0, .52], ["Drawer", .40, .64, .48, .72], ["Average", .287, .450, .319, .749]] },
+  "Hand · unseen": { n: "pick/place 50 trials, others 20", rows: [["Pick", .12, .42, .26, .75], ["Pick&Place", .08, .32, .20, .68], ["Cup-upright", 0, 0, 0, .40], ["Relocate", .12, .32, .12, .76], ["Stack", 0, 0, 0, .56], ["Pass", 0, 0, 0, .32], ["Press", .44, .76, .40, .88], ["Unplug", 0, 0, 0, .20], ["Drawer", .28, .44, .24, .56], ["Average", .110, .328, .159, .605]] },
+  "Hand · tool-use": { n: "10 trials per tool", rows: [["Spoon", 0, .4, .3, .9], ["Hammer", .2, .2, .1, .6], ["Drill", 0, .1, .2, .8], ["Pipette", 0, 0, 0, .4], ["Average", .05, .23, .15, .68]] },
+};
+const RWM = ["Diffusion Policy", "Susie", "GR-1", "VPP"];
+
+let calMode = "Avg. Len", abKey = "Encoder (T3)", rwKey = "Hand · unseen";
+
+const charts = {
+  cal: { tab: "CALVIN ABC→D", render(p) {
+    p.innerHTML = `<h2>CALVIN ABC→D: chained tasks completed in unseen environment D</h2>
+      <p class="sub">VPP completes 4.33 of 5 chained instructions on average vs 3.65 for the best baseline (RoboUniview); with 10% of the annotated data it still reaches 3.25.</p>
+      <div class="row"><span class="lbl">View</span><span class="seg" id="calSeg"></span>
+      <span class="legend"><span><i style="background:var(--series-1)"></i>VPP</span><span><i style="background:var(--blue-soft)"></i>VPP 10% data</span><span><i style="background:var(--series-3)"></i>RoboUniview</span><span><i style="background:var(--series-2)"></i>GR-1</span><span><i style="background:var(--neutral)"></i>other baselines</span></span></div>
+      <div id="calChart"></div>
+      <p class="note">Baseline numbers are mostly copied from their papers (Robo-Flamingo, Susie, GR-1), RT-1 from Robo-Flamingo, Uni-Pi from Susie; MDT and Diffusion Policy were re-run by the authors. All methods use only the language-annotated ABC split.</p>
+      <p class="src">Source: Paper Table 1</p>` + table(CAL.map((r) => [r[0], r[1], ...r[2].map(f3), "<b>" + f2(r[3]) + "</b>"]), ["Method", "Data", "1", "2", "3", "4", "5", "Avg. Len"]);
+    seg(p.querySelector("#calSeg"), ["Avg. Len", "Success vs chain length"], calMode, (k) => { calMode = k; draw(); });
+    const draw = () => {
+      const box = p.querySelector("#calChart"); box.innerHTML = "";
+      if (calMode === "Avg. Len") {
+        const rows = CAL.slice().sort((a, b) => b[3] - a[3]);
+        const W = 680, rh = 20, m = { l: 150, r: 46, t: 18, b: 4 }, H = m.t + rows.length * rh + m.b;
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Horizontal bars of CALVIN average length" }, box);
+        const x = (v) => m.l + (v / 5) * (W - m.l - m.r);
+        const g = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= 5; v++) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, g); txt(svg, x(v), 10, v, { "text-anchor": "middle" }); }
+        rows.forEach((r, i) => {
+          const y0 = m.t + i * rh, cy = y0 + rh / 2, vpp = r[0].startsWith("VPP");
+          txt(svg, m.l - 6, cy + 4, r[0], { "text-anchor": "end", style: `fill:var(--text-primary);${vpp ? "font-weight:600" : ""}` });
+          el("path", { d: hbarPath(m.l, cy - 6, Math.max(1, x(r[3]) - m.l), 12), fill: calColor(r[0]) }, svg);
+          txt(svg, x(r[3]) + 5, cy + 4, f2(r[3]), { class: "val" });
+          hover(el("rect", { x: 0, y: y0, width: W, height: rh, class: "hit" }, svg), `<b>${r[0]}</b>${r[4]} · ${r[1]} ABC data<br>Avg. Len ${f2(r[3])}<br>Success at 1/2/3/4/5: ${r[2].map((v) => Math.round(v * 100) + "%").join(" / ")}`);
+        });
+        el("line", { x1: m.l, x2: m.l, y1: m.t - 4, y2: H - m.b, class: "base" }, svg);
+      } else {
+        const W = 680, H = 258, m = { l: 40, r: 130, t: 10, b: 30 };
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Success rate vs number of chained tasks" }, box);
+        const x = (i) => m.l + (i / 4) * (W - m.l - m.r), y = (v) => m.t + (1 - v) * (H - m.t - m.b);
+        const g = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= 1.001; v += 0.2) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, Math.round(v * 100) + "%", { "text-anchor": "end" }); }
+        for (let i = 0; i < 5; i++) txt(svg, x(i), H - m.b + 16, `${i + 1} task${i ? "s" : ""}`, { "text-anchor": "middle" });
+        const order = CAL.slice().sort((a, b) => (calColor(a[0]) === "var(--neutral)" ? -1 : 0) - (calColor(b[0]) === "var(--neutral)" ? -1 : 0));
+        const labelled = [];
+        order.forEach((r) => {
+          const c = calColor(r[0]), hi = c !== "var(--neutral)";
+          const d = r[2].map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("");
+          el("path", { d, fill: "none", stroke: c, "stroke-width": hi ? 2.2 : 1.2, "stroke-dasharray": r[1] === "10%" ? "5 3" : "" }, svg);
+          r[2].forEach((v, i) => {
+            el("circle", { cx: x(i), cy: y(v), r: hi ? 3.2 : 2.2, fill: c }, svg);
+            hover(el("circle", { cx: x(i), cy: y(v), r: 7, class: "hit" }, svg), `<b>${r[0]}</b>${i + 1} task${i ? "s" : ""} in a row: ${(v * 100).toFixed(1)}%<br>Avg. Len ${f2(r[3])}`);
+          });
+          if (hi) labelled.push([r, y(r[2][4])]);
+        });
+        labelled.sort((a, b) => a[1] - b[1]);
+        let last = -99;
+        labelled.forEach(([r, yy]) => { const ly = Math.max(yy + 4, last + 13); last = ly; txt(svg, x(4) + 8, ly, `${r[0]} ${Math.round(r[2][4] * 100)}%`, { style: `fill:${calColor(r[0])};font-weight:600` }); });
+        el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      }
+    };
+    draw();
+  } },
+  mw: { tab: "MetaWorld", render(p) {
+    p.innerHTML = `<h2>MetaWorld: one language-conditioned policy for all 50 tasks</h2>
+      <p class="sub">VPP leads every difficulty bucket; the average gap to GR-1 is 10.8 points (68.2% vs 57.4%), and the gap is largest on Middle tasks.</p>
+      <div class="legend" style="margin-bottom:6px">${MW.map((r) => `<span><i style="background:${MCOL[r[0]]}"></i>${r[0]}</span>`).join("")}</div>
+      <div id="mwChart"></div>
+      <p class="note">Training data: 50 Oracle-policy trajectories per task. Difficulty split follows Radosavovic et al. (2023).</p>
+      <p class="src">Source: Paper Table 2</p>` + table(MW.map((r) => [r[0], ...r[1].map(f3)]), ["Method", ...MW_COLS]);
+    const box = p.querySelector("#mwChart");
+    const W = 680, H = 250, m = { l: 40, r: 10, t: 14, b: 26 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bars of MetaWorld success" }, box);
+    const ih = H - m.t - m.b, y = (v) => m.t + ih - v * ih;
+    const g = el("g", { class: "grid" }, svg);
+    for (let v = 0; v <= 1.001; v += 0.2) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, Math.round(v * 100) + "%", { "text-anchor": "end" }); }
+    const gw = (W - m.l - m.r) / 4, bw = 20, gap = 6;
+    MW_COLS.forEach((c, ci) => {
+      const cx = m.l + gw * ci + gw / 2, x0 = cx - (5 * bw + 4 * gap) / 2;
+      MW.forEach((r, j) => { const v = r[1][ci], xx = x0 + j * (bw + gap);
+        el("path", { d: barPath(xx, y(v), bw, Math.max(1, y(0) - y(v))), fill: MCOL[r[0]] }, svg);
+        if (r[0] === "VPP" || r[0] === "GR-1") txt(svg, xx + bw / 2, y(v) - 4, Math.round(v * 1000) / 10, { class: "val", "text-anchor": "middle" });
+        hover(el("rect", { x: xx - gap / 2, y: m.t, width: bw + gap, height: ih, class: "hit" }, svg), `<b>${r[0]}</b>${c}: ${(v * 100).toFixed(1)}%`); });
+      txt(svg, cx, H - m.b + 16, c, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+    });
+    el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  } },
+  ab: { tab: "Ablations", render(p) {
+    p.innerHTML = `<h2>What matters: CALVIN ABC→D ablations (Avg. Len, max 5)</h2>
+      <p class="sub">The two biggest drops come from the encoder (any non-video encoder ≤ 2.58) and from the video model's pretraining/data (1.63 without SVD and internet data); removing CALVIN clips from video training costs 1.02, architecture changes 0.15–0.73.</p>
+      <div class="row"><span class="lbl">Ablation</span><span class="seg" id="abSeg"></span></div>
+      <div id="abChart"></div><p class="note" id="abNote"></p><p class="src" id="abSrc"></p><div id="abTab"></div>`;
+    seg(p.querySelector("#abSeg"), Object.keys(AB), abKey, (k) => { abKey = k; draw(); });
+    const draw = () => {
+      const A = AB[abKey], box = p.querySelector("#abChart"); box.innerHTML = "";
+      p.querySelector("#abNote").textContent = A.note;
+      p.querySelector("#abSrc").textContent = "Source: " + A.src;
+      p.querySelector("#abTab").innerHTML = table(A.rows.map((r) => [r[0], f2(r[1]), r[2] || "–", (r[1] - 4.33 >= 0 ? "+" : "−") + Math.abs(r[1] - 4.33).toFixed(2)]), ["Variant", "Avg. Len", "Extra", "Δ vs VPP"]);
+      const W = 680, rh = 24, m = { l: 250, r: 120, t: 18, b: 4 }, H = m.t + 6 * rh + m.b;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablation bars" }, box);
+      const x = (v) => m.l + (v / 5) * (W - m.l - m.r);
+      const g = el("g", { class: "grid" }, svg);
+      for (let v = 0; v <= 5; v++) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: m.t + A.rows.length * rh }, g); txt(svg, x(v), 10, v, { "text-anchor": "middle" }); }
+      A.rows.forEach((r, i) => {
+        const y0 = m.t + i * rh, cy = y0 + rh / 2, full = i === 0;
+        txt(svg, m.l - 6, cy + 4, r[0], { "text-anchor": "end", style: `fill:var(--text-primary);${full ? "font-weight:600" : ""}` });
+        el("path", { d: hbarPath(m.l, cy - 6, x(r[1]) - m.l, 12), fill: full ? "var(--series-1)" : "var(--neutral)" }, svg);
+        txt(svg, x(r[1]) + 5, cy + 4, f2(r[1]) + (full ? "" : `  (${(r[1] - 4.33).toFixed(2)})`) + (r[2] && r[2].includes("ms") ? `  · ${r[2]}` : ""), { class: "val" });
+        hover(el("rect", { x: 0, y: y0, width: W, height: rh, class: "hit" }, svg), `<b>${r[0]}</b>Avg. Len ${f2(r[1])}${full ? "" : ` (${(r[1] - 4.33).toFixed(2)} vs VPP)`}${r[2] ? "<br>" + r[2] : ""}`);
+      });
+      el("line", { x1: x(4.33), x2: x(4.33), y1: m.t - 4, y2: m.t + A.rows.length * rh, stroke: "var(--series-1)", "stroke-dasharray": "4 3" }, svg);
+      el("line", { x1: m.l, x2: m.l, y1: m.t - 4, y2: m.t + A.rows.length * rh, class: "base" }, svg);
+    };
+    draw();
+  } },
+  rw: { tab: "Real world", render(p) {
+    p.innerHTML = `<h2>Real-world success rate by task category</h2>
+      <p class="sub">On the 12-DoF XHand, all three baselines score 0 on cup-upright and unplug (seen and unseen) and on unseen pass, where VPP reaches 20–64%. <span id="rwDyn"></span></p>
+      <div class="row"><span class="lbl">Setting</span><span class="seg" id="rwSeg"></span>
+      <span class="legend">${RWM.map((n) => `<span><i style="background:${MCOL[n]}"></i>${n}</span>`).join("")}</span></div>
+      <div id="rwChart"></div><p class="note" id="rwNote"></p>
+      <p class="src">Source: Paper Table 6 (Franka), Table 7 (dexterous hand); averages also in Table 5</p><div id="rwTab"></div>`;
+    seg(p.querySelector("#rwSeg"), Object.keys(RW), rwKey, (k) => { rwKey = k; draw(); });
+    const draw = () => {
+      const R = RW[rwKey], box = p.querySelector("#rwChart"); box.innerHTML = "";
+      const av = R.rows[R.rows.length - 1];
+      p.querySelector("#rwDyn").textContent = `${rwKey}: VPP ${(av[4] * 100).toFixed(1)}% vs best baseline ${(Math.max(av[1], av[2], av[3]) * 100).toFixed(1)}% on average.`;
+      p.querySelector("#rwNote").textContent = `Trials per category: ${R.n}. Unseen = new object or new background. Single generalist policy per platform.`;
+      p.querySelector("#rwTab").innerHTML = table(R.rows.map((r) => [r[0], ...r.slice(1).map(f2)]), ["Category", ...RWM]);
+      const W = 680, H = 236, m = { l: 40, r: 6, t: 14, b: 26 };
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bars of real-world success" }, box);
+      const ih = H - m.t - m.b, y = (v) => m.t + ih - v * ih;
+      const g = el("g", { class: "grid" }, svg);
+      for (let v = 0; v <= 1.001; v += 0.2) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, Math.round(v * 100) + "%", { "text-anchor": "end" }); }
+      const n = R.rows.length, gw = (W - m.l - m.r) / n, bw = Math.min(14, (gw - 10) / 4), gap = 1.5;
+      R.rows.forEach((r, ci) => {
+        const cx = m.l + gw * ci + gw / 2, x0 = cx - (4 * bw + 3 * gap) / 2;
+        if (r[0] === "Average") el("rect", { x: m.l + gw * ci + 2, y: m.t, width: gw - 4, height: ih, fill: "var(--surface-2)" }, svg);
+        RWM.forEach((mn, j) => { const v = r[j + 1], xx = x0 + j * (bw + gap);
+          if (v > 0) el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: MCOL[mn] }, svg);
+          else el("line", { x1: xx, x2: xx + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: MCOL[mn], "stroke-width": 2 }, svg);
+          hover(el("rect", { x: xx - gap / 2, y: m.t, width: bw + gap, height: ih, class: "hit" }, svg), `<b>${mn}</b>${rwKey} · ${r[0]}: ${(v * 100).toFixed(1)}%`); });
+        txt(svg, x0 + 3 * (bw + gap) + bw / 2, y(r[4]) - 4, Math.round(r[4] * 100), { class: "val", "text-anchor": "middle" });
+        txt(svg, cx, H - m.b + 15, r[0], { "text-anchor": "middle", style: `fill:var(--text-primary);font-size:${n > 6 ? 10.5 : 11.5}px;${r[0] === "Average" ? "font-weight:600" : ""}` });
+      });
+      el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+    };
+    draw();
+  } },
+};
+
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "cal";
+Object.entries(charts).forEach(([k, c]) => {
+  const b = document.createElement("button"); b.textContent = c.tab; if (k === cur) b.className = "on";
+  b.onclick = () => { cur = k; [...tabs.children].forEach((x) => x.classList.toggle("on", x === b)); hideTip(); c.render(panel); };
+  tabs.appendChild(b);
+});
+charts[cur].render(panel);
+</script>
+</body></html>

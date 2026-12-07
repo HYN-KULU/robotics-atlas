@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VPP2 · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-7: #6a4ce2;
+  --neutral: #aca89f; --blue-a: #9cc4f2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-7: #9887ef;
+    --neutral: #6b6862; --blue-a: #1f5596;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+svg .na { fill: var(--text-tertiary); font-style: italic; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 700px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbarPath(x, y, w, h, r) {
+  r = Math.min(r === undefined ? 4 : r, w, h / 2);
+  if (w <= 0) return "";
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r === undefined ? 4 : r, h, w / 2);
+  if (h <= 0) return "";
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function tableHTML(head, rows) {
+  var h = "<details><summary>Table view</summary><table><tr>";
+  head.forEach(function (c) { h += "<th>" + c + "</th>"; });
+  h += "</tr>";
+  rows.forEach(function (r) { h += "<tr>"; r.forEach(function (c) { h += "<td>" + (c === null ? "–" : c) + "</td>"; }); h += "</tr>"; });
+  return h + "</table></details>";
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach(function (o) {
+    var b = document.createElement("button");
+    b.textContent = o;
+    if (o === cur) b.className = "on";
+    b.onclick = function () { for (var i = 0; i < container.children.length; i++) container.children[i].classList.toggle("on", container.children[i] === b); tip.hidden = true; onPick(o); };
+    container.appendChild(b);
+  });
+}
+function fmt(v, d) { return v === null ? "–" : v.toFixed(d); }
+
+// Horizontal bar chart. rows: [{name, v (number|null), col, ours, tip}]
+function hchart(host, rows, max, d, unit, ticks) {
+  host.innerHTML = "";
+  var W = 680, L = 170, R = 60, bh = 14, gap = 9, top = 6;
+  var H = top + rows.length * (bh + gap) + 20;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var sx = function (v) { return L + (W - L - R) * v / max; };
+  var g = el("g", { "class": "grid" }, svg);
+  ticks.forEach(function (t) {
+    el("line", { x1: sx(t), x2: sx(t), y1: top - 2, y2: H - 18 }, g);
+    txt(svg, sx(t), H - 5, t + unit, { "text-anchor": "middle" });
+  });
+  rows.forEach(function (r, i) {
+    var y = top + i * (bh + gap);
+    txt(svg, L - 8, y + bh - 3, r.name, { "text-anchor": "end", "class": r.ours ? "ours" : "" });
+    if (r.v === null) {
+      txt(svg, L + 4, y + bh - 3, "not reported", { "class": "na" });
+    } else {
+      el("path", { d: hbarPath(L, y, Math.max(sx(r.v) - L, 1.5), bh), fill: r.col }, svg);
+      txt(svg, sx(r.v) + 5, y + bh - 3, r.v.toFixed(d) + unit, { "class": "val" });
+    }
+    var hit = el("rect", { x: 0, y: y - gap / 2, width: W, height: bh + gap, "class": "hit" }, svg);
+    hover(hit, "<b>" + r.name + "</b>" + (r.tip || (r.v === null ? "not reported" : r.v.toFixed(d) + unit)));
+  });
+}
+// Grouped vertical bars. cats: [name], series: [{name, col, vals:[]}]
+function vchart(host, cats, series, max, unit) {
+  host.innerHTML = "";
+  var W = 680, L = 34, B = 34, T = 14, H = 250;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var cw = (W - L) / cats.length, bw = Math.min(14, (cw - 12) / series.length);
+  var sy = function (v) { return T + (H - T - B) * (1 - v / max); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { if (t > max) return; el("line", { x1: L, x2: W, y1: sy(t), y2: sy(t) }, g); txt(svg, L - 5, sy(t) + 4, t + unit, { "text-anchor": "end" }); });
+  cats.forEach(function (c, ci) {
+    var x0 = L + ci * cw + (cw - bw * series.length - 2 * (series.length - 1)) / 2;
+    txt(svg, L + ci * cw + cw / 2, H - B + 15, c, { "text-anchor": "middle", "class": c === "Average" ? "ours" : "" });
+    var tipH = "<b>" + c + "</b>";
+    series.forEach(function (s, si) {
+      var v = s.vals[ci], x = x0 + si * (bw + 2);
+      el("path", { d: barPath(x, sy(v), bw, Math.max(sy(0) - sy(v), 1.5)), fill: s.col }, svg);
+      tipH += s.name + ": " + v + unit + "<br>";
+    });
+    var top = Math.max.apply(null, series.map(function (s) { return s.vals[ci]; }));
+    var best = series.filter(function (s) { return s.vals[ci] === top; })[0];
+    txt(svg, x0 + series.indexOf(best) * (bw + 2) + bw / 2, sy(top) - 4, top + "", { "text-anchor": "middle", "class": "val" });
+    var hit = el("rect", { x: L + ci * cw, y: T, width: cw, height: H - T - B + 20, "class": "hit" }, svg);
+    hover(hit, tipH);
+  });
+}
+function legend(items) {
+  return "<div class='legend'>" + items.map(function (i) { return "<span><i style='background:" + i[1] + "'></i>" + i[0] + "</span>"; }).join("") + "</div>";
+}
+
+// ---------- Data (all from the paper) ----------
+// Table 1: instruction-following success (GPT-based evaluator), 50 pairs each
+var T1 = [["Wan2.1-14B", 0.32, 0.04], ["LVP", 0.62, 0.46], ["Cosmos3-16B", 0.44, 0.32], ["Cosmos3-64B", 0.70, 0.78], ["VPP2-Fixed-Step (ablation)", 0.48, 0.42], ["VPP2", 0.80, 0.90]];
+// Fig. 6: human pairwise judgments [baseline wins, ties, VPP2 wins] %
+var F6 = { "Human hand": [["Wan-2.1-14B", 4, 44, 52], ["LVP", 12, 58, 30], ["Cosmos3-16B", 10, 44, 46], ["Cosmos3-64B", 18, 54, 28]],
+           "Robot": [["Wan-2.1-14B", 0, 4, 96], ["LVP", 6, 44, 50], ["Cosmos3-16B", 10, 22, 68], ["Cosmos3-64B", 12, 64, 24]] };
+// Fig. 8: zero-shot real ALOHA, success %
+var F8cats = ["Stack", "Pick", "Place", "Fold", "Pour", "Pull", "Insert", "Open", "Close", "Wipe", "Average"];
+var F8 = [{ name: "π0.5", col: "var(--series-2)", vals: [40, 45, 55, 80, 0, 35, 50, 20, 30, 45, 40] },
+          { name: "Fast-WAM-14B", col: "var(--series-3)", vals: [25, 20, 40, 35, 0, 20, 15, 20, 0, 30, 20.5] },
+          { name: "VPP2", col: "var(--series-1)", vals: [65, 70, 75, 70, 40, 50, 55, 35, 60, 65, 58.5] }];
+// Table 2 (+ App. Tables 4–6): LIBERO-ID / LIBERO-Pro / LIBERO-OOD
+var LB_HEAD = ["Method", "LIBERO-ID", "Pro Position", "Pro Task", "Pro Overall", "OOD Spatial", "OOD Object", "OOD Goal", "OOD Overall"];
+var LB = [
+  ["π0", 94.2, 0.5, 0.0, 0.3, 0.7, 0.3, 4.3, 1.7],
+  ["π0.5", 96.9, 20.8, 1.3, 11.0, 36.7, 2.3, 41.7, 26.8],
+  ["MolmoAct", 86.6, 1.5, 1.5, 1.5, null, null, null, null],
+  ["X-VLA", 98.1, 0.8, 6.8, 3.8, null, null, null, null],
+  ["AtomVLA", 97.0, 7.3, 5.3, 6.3, null, null, null, null],
+  ["Cosmos-Policy", 98.5, null, null, null, 30.7, 0.3, 0.7, 10.5],
+  ["Fast-WAM", 97.6, null, null, null, 12.7, 0.0, 15.7, 9.4],
+  ["DiT4DiT", 98.6, null, null, null, 9.0, 0.0, 10.3, 6.4],
+  ["Temporal Ratio", 94.0, null, null, null, 58.6, 40.0, 80.3, 59.4],
+  ["VPP2", 98.8, 42.3, 47.8, 45.0, 59.3, 44.5, 87.7, 63.9]];
+// Tables 7 (success %) and 8 (avg score): RoboDojo sim, per dimension
+var RD_DIMS = ["Avg", "Gen. Std", "Gen. Rand", "Precision", "Long-Horizon", "Memory", "Open"];
+var RD_SR = [
+  ["π0", 4.89, 0.22, 0.75, 2.00, 2.11, 0.25, 1.53],
+  ["π0.5", 14.89, 1.44, 5.50, 14.67, 4.67, 1.67, 6.93],
+  ["X-VLA", 12.22, 1.33, 12.00, 9.75, 3.56, 0.50, 6.52],
+  ["Fast-WAM", 2.11, 0.11, 0.00, 5.17, 3.44, 0.42, 2.03],
+  ["OpenWAM-α", 25.56, 4.11, 9.25, 25.33, 9.11, 1.08, 11.92],
+  ["Xiaomi-Robotics-1", 28.00, 6.00, 18.83, 23.67, 6.56, 3.58, 13.93],
+  ["GPT-6-Astra", 32.67, 28.33, 4.00, 8.25, 38.67, 31.00, 22.48],
+  ["VPP2", 46.44, 12.56, 35.17, 37.00, 55.56, 4.08, 32.26]];
+var RD_SC = [
+  ["π0", 7.18, 0.71, 3.56, 6.19, 3.47, 0.25, 3.48],
+  ["π0.5", 20.93, 5.82, 12.40, 23.54, 5.89, 1.98, 11.44],
+  ["X-VLA", 17.90, 3.04, 18.32, 16.53, 4.76, 0.55, 10.13],
+  ["Fast-WAM", 4.33, 0.34, 1.96, 9.14, 3.55, 0.42, 3.48],
+  ["OpenWAM-α", 33.16, 8.26, 18.45, 34.93, 10.41, 1.41, 17.18],
+  ["Xiaomi-Robotics-1", 35.65, 11.44, 26.69, 38.39, 7.81, 3.94, 20.07],
+  ["GPT-6-Astra", 35.32, 31.40, 12.65, 21.45, 43.04, 34.36, 28.97],
+  ["VPP2", 52.14, 20.63, 43.03, 56.28, 56.01, 4.61, 39.26]];
+// Fig. 9: subtask planning, 50 trials per task
+var F9cats = ["Classify objects", "Stack by lang.", "Swap blocks", "Make kong", "Tic-tac-toe", "Average"];
+var F9 = [{ name: "VPP2 (full-task instruction)", col: "var(--blue-a)", vals: [46, 10, 44, 38, 0, 27.6] },
+          { name: "VPP2 + VLM subtask planning", col: "var(--series-1)", vals: [70, 52, 76, 52, 38, 57.6] }];
+
+var colFor = function (name) { return name.indexOf("VPP2") === 0 && name.indexOf("Fixed") < 0 ? "var(--series-1)" : (name.indexOf("GPT-6") === 0 ? "var(--series-2)" : "var(--neutral)"); };
+
+// ---------- Tabs ----------
+var panel = document.getElementById("panel");
+var TABS = {
+  "Video prediction": function () {
+    panel.innerHTML = "<h2>Instruction following of video predictions</h2><p class='sub'>VPP2-14B beats the 64B Cosmos3 model on the GPT-judged success rate; human pairwise judgments are closer (vs Cosmos3-64B mostly ties).</p>" +
+      "<div class='row'><span class='lbl'>View</span><span class='seg' id='s1'></span><span class='lbl'>Split</span><span class='seg' id='s2'></span></div><div id='c'></div><div id='lg'></div><div id='tb'></div>" +
+      "<p class='src'>Paper Table 1 (GPT-based evaluator) and Fig. 6 (human pairwise). 50 image–instruction pairs per split.</p>";
+    var view = "Success rate (GPT judge)", split = "Average";
+    function draw() {
+      var c = document.getElementById("c"), lg = document.getElementById("lg");
+      var s2 = document.getElementById("s2");
+      if (view === "Success rate (GPT judge)") {
+        seg(s2, ["Human hand", "Robot", "Average"], split, function (o) { split = o; draw(); });
+        var rows = T1.map(function (r) {
+          var v = split === "Human hand" ? r[1] : split === "Robot" ? r[2] : (r[1] + r[2]) / 2;
+          return { name: r[0], v: v * 100, col: colFor(r[0]), ours: r[0] === "VPP2", tip: "Human " + r[1].toFixed(2) + " · Robot " + r[2].toFixed(2) + (split === "Average" ? "<br>Average " + v.toFixed(2) + " (Claude's mean of the two; matches Fig. 1)" : "") };
+        });
+        hchart(c, rows, 100, 0, "%", [0, 25, 50, 75, 100]);
+        lg.innerHTML = legend([["VPP2", "var(--series-1)"], ["Baselines and ablation", "var(--neutral)"]]);
+        document.getElementById("tb").innerHTML = tableHTML(["Method", "Human", "Robot"], T1.map(function (r) { return [r[0], r[1].toFixed(2), r[2].toFixed(2)]; }));
+      } else {
+        if (split === "Average") split = "Human hand";
+        seg(s2, ["Human hand", "Robot"], split, function (o) { split = o; draw(); });
+        c.innerHTML = "";
+        var data = F6[split], W = 680, L = 110, bh = 18, gap = 12, top = 6, H = top + data.length * (bh + gap) + 20;
+        var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, c);
+        var sx = function (v) { return L + (W - L - 10) * v / 100; };
+        var g = el("g", { "class": "grid" }, svg);
+        [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: H - 18 }, g); txt(svg, sx(t), H - 5, t + "%", { "text-anchor": "middle" }); });
+        var cols = ["var(--series-2)", "var(--neutral)", "var(--series-1)"];
+        data.forEach(function (r, i) {
+          var y = top + i * (bh + gap), x = L;
+          txt(svg, L - 8, y + bh - 5, "vs " + r[0], { "text-anchor": "end" });
+          for (var k = 0; k < 3; k++) {
+            var w = sx(r[k + 1]) - L;
+            if (w > 0) el("rect", { x: x, y: y, width: w, height: bh, fill: cols[k] }, svg);
+            if (r[k + 1] >= 8) txt(svg, x + w / 2, y + bh - 5, r[k + 1] + "%", { "text-anchor": "middle", "class": "val" });
+            x += w;
+          }
+          var hit = el("rect", { x: 0, y: y - gap / 2, width: W, height: bh + gap, "class": "hit" }, svg);
+          hover(hit, "<b>VPP2 vs " + r[0] + " (" + split + ")</b>Baseline wins " + r[1] + "% · Ties " + r[2] + "% · VPP2 wins " + r[3] + "%");
+        });
+        lg.innerHTML = legend([["Baseline wins", "var(--series-2)"], ["Tie", "var(--neutral)"], ["VPP2 wins", "var(--series-1)"]]);
+        var rows2 = [];
+        ["Human hand", "Robot"].forEach(function (s) { F6[s].forEach(function (r) { rows2.push([s, r[0], r[1] + "%", r[2] + "%", r[3] + "%"]); }); });
+        document.getElementById("tb").innerHTML = tableHTML(["Split", "Baseline", "Baseline wins", "Ties", "VPP2 wins"], rows2);
+      }
+    }
+    seg(document.getElementById("s1"), ["Success rate (GPT judge)", "Pairwise (human judges)"], view, function (o) { view = o; draw(); });
+    draw();
+  },
+  "Zero-shot ALOHA": function () {
+    panel.innerHTML = "<h2>Zero-shot real-world ALOHA, 10 task categories</h2><p class='sub'>VPP2 averages 58.5% vs 40.0% for π0.5 and 20.5% for Fast-WAM-14B, all trained on the same data; π0.5 wins Fold.</p>" +
+      legend(F8.map(function (s) { return [s.name, s.col]; })) + "<div id='c'></div>" +
+      tableHTML(["Category"].concat(F8.map(function (s) { return s.name; })), F8cats.map(function (c, i) { return [c].concat(F8.map(function (s) { return s.vals[i] + "%"; })); })) +
+      "<p class='src'>Paper Fig. 8. Trials per category are not stated; the 5%-step values suggest 20 per category (Claude's inference, unconfirmed). Value labels show the best method per category.</p>";
+    vchart(document.getElementById("c"), F8cats, F8, 100, "%");
+  },
+  "LIBERO family": function () {
+    panel.innerHTML = "<h2>LIBERO-ID vs LIBERO-Pro vs LIBERO-OOD</h2><p class='sub'>Everyone is near the ceiling in distribution; under perturbation VPP2 holds up far better than the listed VLAs and video policies. Many cells were never reported for a given baseline.</p>" +
+      "<div class='row'><span class='lbl'>Metric</span><span class='seg' id='s1'></span></div><div id='c'></div>" +
+      legend([["VPP2", "var(--series-1)"], ["Baselines", "var(--neutral)"]]) +
+      tableHTML(LB_HEAD, LB.map(function (r) { return r.map(function (v, i) { return i === 0 ? v : fmt(v, 1); }); })) +
+      "<p class='src'>Paper Table 2 and Appendix Tables 4–6. All models trained only on the four LIBERO suites. LIBERO-Pro: Position = position-swap, Task = instruction redirection, 100 episodes per suite×perturbation column for VPP2. Baseline numbers are copied from Harness VLA, Mishra et al. and the original papers.</p>";
+    var metric = "Pro Overall";
+    function draw() {
+      var idx = LB_HEAD.indexOf(metric);
+      var rows = LB.map(function (r) { return { name: r[0], v: r[idx], col: colFor(r[0]), ours: r[0] === "VPP2" }; });
+      hchart(document.getElementById("c"), rows, 100, 1, "%", [0, 25, 50, 75, 100]);
+    }
+    seg(document.getElementById("s1"), LB_HEAD.slice(1), metric, function (o) { metric = o; draw(); });
+    draw();
+  },
+  "RoboDojo": function () {
+    panel.innerHTML = "<h2>RoboDojo simulation leaderboard, by capability</h2><p class='sub'>VPP2 leads the average, but GPT-6-Astra is far ahead on Open (unseen task specs) and randomized generalization. Pick a dimension.</p>" +
+      "<div class='row'><span class='lbl'>Metric</span><span class='seg' id='s1'></span></div><div class='row'><span class='lbl'>Dimension</span><span class='seg' id='s2'></span></div><div id='c'></div>" +
+      legend([["VPP2", "var(--series-1)"], ["GPT-6-Astra (frontier model)", "var(--series-2)"], ["Other baselines", "var(--neutral)"]]) + "<div id='tb'></div>" +
+      "<p class='src'>Paper Table 3 and Appendix Tables 7–8 (official leaderboard, accessed Oct 12, 2026). Avg weights five dimensions equally; Generalization = mean of Std and Rand. VPP2 uses full-task instructions, no planner.</p>";
+    var metric = "Success rate", dim = "Avg";
+    function draw() {
+      var D = metric === "Success rate" ? RD_SR : RD_SC, unit = metric === "Success rate" ? "%" : "";
+      var j = dim === "Avg" ? 7 : RD_DIMS.indexOf(dim) - 1 + 1;
+      var rows = D.map(function (r) { return { name: r[0], v: r[j], col: colFor(r[0]), ours: r[0] === "VPP2" }; });
+      hchart(document.getElementById("c"), rows, 60, 2, unit, [0, 20, 40, 60]);
+      document.getElementById("tb").innerHTML = tableHTML(["Method", "Gen. Std", "Gen. Rand", "Precision", "Long-Horizon", "Memory", "Open", "Avg"], D.map(function (r) { return [r[0]].concat(r.slice(1).map(function (v) { return v.toFixed(2); })); }));
+    }
+    seg(document.getElementById("s1"), ["Success rate", "Average score"], metric, function (o) { metric = o; draw(); });
+    seg(document.getElementById("s2"), RD_DIMS, dim, function (o) { dim = o; draw(); });
+    draw();
+  },
+  "Subtask planning": function () {
+    panel.innerHTML = "<h2>Adding a VLM subtask planner on five RoboDojo task groups</h2><p class='sub'>A planner that feeds explicit subtasks roughly doubles average success on these hand-picked groups (27.6% → 57.6%).</p>" +
+      legend(F9.map(function (s) { return [s.name, s.col]; })) + "<div id='c'></div>" +
+      tableHTML(["Task group"].concat(F9.map(function (s) { return s.name; })), F9cats.map(function (c, i) { return [c].concat(F9.map(function (s) { return s.vals[i] + "%"; })); })) +
+      "<p class='src'>Paper Fig. 9, 50 trials per task. The subtask-conditioned policy was retrained on segmented demonstrations; the VLM used is not named.</p>";
+    vchart(document.getElementById("c"), F9cats, F9, 100, "%");
+  }
+};
+var tabs = document.getElementById("tabs");
+Object.keys(TABS).forEach(function (k, i) {
+  var b = document.createElement("button");
+  b.textContent = k;
+  if (i === 0) b.className = "on";
+  b.onclick = function () { for (var j = 0; j < tabs.children.length; j++) tabs.children[j].classList.toggle("on", tabs.children[j] === b); tip.hidden = true; TABS[k](); };
+  tabs.appendChild(b);
+});
+TABS["Video prediction"]();
+</script>
+</body></html>

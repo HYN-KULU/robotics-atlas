@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cléo · Pickup results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-7: #6a4ce2;
+  --neutral: #8b877f; --band: rgba(139,135,127,.13);
+  --blue-light: #84b9f3;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-7: #9887ef;
+    --neutral: #8f8b83; --band: rgba(170,167,159,.12);
+    --blue-light: #2160ad;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid; margin-right: 5px; vertical-align: 3px; }
+.legend i.dash { border-top-style: dashed; border-top-width: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function table(head, rows) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+
+// ---------- Data (cleo.blog chart tooltips = paper Figs. 6–7) ----------
+// [version, k, n, ciLo, ciHi]
+const SIM = [["Base", 0, 70, null, null], ["V1", 10, 70, 7.9, 24.3], ["V2", 54, 70, 66.1, 85.4], ["V3", 62, 70, 79.0, 94.1], ["V4", 62, 70, 79.0, 94.1], ["V5", 58, 70, 72.4, 89.9], ["V6", 66, 70, 86.2, 97.8]];
+const REAL = [["Base", 0, 60, null, null], ["V1", 11, 60, 10.6, 29.9], ["V2", 30, 60, 37.7, 62.3], ["V3", 37, 60, 49.0, 72.9], ["V4", 38, 60, 50.7, 74.4], ["V5", 46, 60, 64.6, 85.6], ["V6", 53, 60, 77.8, 94.2]];
+const EASY = [["V1", 5, 30, 7.3, 33.6], ["V2", 18, 30, 42.3, 75.4], ["V3", 27, 30, 74.4, 96.5], ["V4", 25, 30, 66.4, 92.7], ["V5", 28, 30, 78.7, 98.2], ["V6", 29, 30, 83.3, 99.4]];
+const HARD = [["V1", 6, 30, 9.5, 37.3], ["V2", 12, 30, 24.6, 57.7], ["V3", 10, 30, 19.2, 51.2], ["V4", 13, 30, 27.4, 60.8], ["V5", 18, 30, 42.3, 75.4], ["V6", 24, 30, 62.7, 90.5]];
+const QWEN = [["Base", 0, 70, 0.0, 5.2], ["V1", 18, 70, 16.9, 37.0], ["V2", 22, 70, 21.8, 43.0], ["V3", 45, 70, 52.6, 74.5], ["V4", 59, 70, 74.0, 91.0]];
+// seconds of model inference per successful sim pickup [version, mean, lo, hi]
+const TIME = [["V1", 0.61, 0.53, 0.68], ["V2", 0.40, 0.35, 0.44], ["V3", 0.33, 0.29, 0.36], ["V4", 0.34, 0.31, 0.38], ["V5", 0.32, 0.30, 0.35], ["V6", 0.34, 0.31, 0.37]];
+const ASTRA_SIM = 65.7, ASTRA_PRIV = 100, ASTRA_T = [74.2, 47.9, 109.0];
+const pct = function (d) { return d[1] / d[2] * 100; };
+const f1 = function (v) { return v.toFixed(1); };
+
+// ---------- Generic line chart ----------
+function lineChart(host, cfg) {
+  const W = 680, H = 290, m = { l: 46, r: 120, t: 12, b: 34 };
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const xs = cfg.xs, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const X = function (i) { return m.l + (xs.length === 1 ? iw / 2 : i * iw / (xs.length - 1)); };
+  const Y = cfg.log
+    ? function (v) { return m.t + ih * (1 - (Math.log10(v) - Math.log10(cfg.ymin)) / (Math.log10(cfg.ymax) - Math.log10(cfg.ymin))); }
+    : function (v) { return m.t + ih * (1 - v / 100); };
+  const g = el("g", { class: "grid" }, svg);
+  cfg.ticks.forEach(function (t) {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g);
+    txt(svg, m.l - 6, Y(t) + 4, cfg.log ? (t < 1 ? t + " s" : t + " s") : t + "%", { "text-anchor": "end" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: m.t + ih, y2: m.t + ih, class: "base" }, svg);
+  xs.forEach(function (x, i) { txt(svg, X(i), H - m.b + 18, x, { "text-anchor": "middle" }); });
+  (cfg.refs || []).forEach(function (r) {
+    if (r.band) el("rect", { x: m.l, width: iw, y: Y(r.band[1]), height: Y(r.band[0]) - Y(r.band[1]), fill: "var(--band)" }, svg);
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(r.v), y2: Y(r.v), stroke: r.color, "stroke-width": 1.6, "stroke-dasharray": "5 4" }, svg);
+    txt(svg, W - m.r + 6, Y(r.v) + 4 + (r.dy || 0), r.label, { fill: r.color, style: "fill:" + r.color });
+    const hit = el("rect", { x: m.l, width: iw, y: Y(r.v) - 5, height: 10, fill: "transparent" }, svg);
+    hover(hit, r.tip);
+  });
+  cfg.series.forEach(function (s, si) {
+    const pts = s.data.map(function (d) { return [X(xs.indexOf(d.x)), Y(d.v), d]; });
+    el("path", { d: pts.map(function (p, i) { return (i ? "L" : "M") + p[0] + "," + p[1]; }).join(""), fill: "none", stroke: s.color, "stroke-width": 2.2 }, svg);
+    pts.forEach(function (p) {
+      const d = p[2], off = (si - (cfg.series.length - 1) / 2) * 5;
+      if (d.lo != null) {
+        el("line", { x1: p[0] + off, x2: p[0] + off, y1: Y(d.lo), y2: Y(d.hi), stroke: s.color, "stroke-width": 1.2, opacity: 0.55 }, svg);
+      }
+      el("circle", { cx: p[0], cy: p[1], r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+      let dy = s.labelDy || -9;
+      if (cfg.series.length === 2) {
+        const other = cfg.series[1 - si].data.filter(function (o) { return o.x === d.x; })[0];
+        if (other) { if (other.v === d.v && si === 1) dy = null; else dy = (d.v > other.v || (d.v === other.v && si === 0)) ? -9 : 17; }
+      }
+      if (d.label && dy !== null) txt(svg, p[0], p[1] + dy, d.label, { class: "val", "text-anchor": "middle" });
+      const hit = el("circle", { cx: p[0], cy: p[1], r: 11, fill: "transparent" }, svg);
+      hover(hit, "<b>" + d.x + " · " + s.name + "</b>" + d.tip);
+    });
+    const last = pts[pts.length - 1];
+    txt(svg, W - m.r + 6, last[1] + 4 + (s.endDy || 0), s.name, { style: "fill:" + s.color + ";font-weight:600" });
+  });
+  return svg;
+}
+function rateSeries(arr) {
+  return arr.map(function (d) {
+    return { x: d[0], v: pct(d), lo: d[3], hi: d[4], label: f1(pct(d)),
+      tip: f1(pct(d)) + "% (" + d[1] + "/" + d[2] + ")" + (d[3] != null ? "<br>95% CI " + f1(d[3]) + "–" + f1(d[4]) + "%" : "") };
+  });
+}
+function legend(items) {
+  return '<div class="legend">' + items.map(function (it) { return '<span><i class="' + (it.dash ? "dash" : "") + '" style="border-color:' + it.c + '"></i>' + it.n + "</span>"; }).join("") + "</div>";
+}
+
+// ---------- Tabs ----------
+const TABS = {
+  "Sim vs real": function (p) {
+    p.innerHTML = "<h2>Pickup success by self-improvement round</h2>" +
+      '<p class="sub">Each round (V1→V6) Cléo refines data/simulation and retrains π0.5. Real success climbs from 18.3% to 88.3%, but sim-vs-real gap is largest at V2 (77.1 vs 50.0) and closes only by V5–V6.</p>' +
+      legend([{ n: "Cléo π0.5 · simulation (70 trials)", c: "var(--series-1)" }, { n: "Cléo π0.5 · real robot (60 trials)", c: "var(--series-2)" }, { n: "Astra robot-use (sim)", c: "var(--neutral)", dash: 1 }, { n: "Astra + privileged state (sim)", c: "var(--series-7)", dash: 1 }]);
+    const host = document.createElement("div"); p.appendChild(host);
+    lineChart(host, {
+      xs: ["Base", "V1", "V2", "V3", "V4", "V5", "V6"], ticks: [0, 25, 50, 75, 100],
+      refs: [
+        { v: ASTRA_SIM, color: "var(--neutral)", label: "Astra 65.7%", tip: "<b>GPT-6 Astra controlling the robot directly (sim)</b>RoboCurve harness · 65.7%<br>Simulation only; no real-robot Astra number." },
+        { v: ASTRA_PRIV, color: "var(--series-7)", label: "+ priv. 100%", dy: -4, tip: "<b>Astra + privileged simulator state</b>70/70 = 100%<br>95% CI 94.8–100%" }
+      ],
+      series: [
+        { name: "Sim", color: "var(--series-1)", data: rateSeries(SIM), endDy: 2 },
+        { name: "Real", color: "var(--series-2)", data: rateSeries(REAL), labelDy: 17, endDy: 8 }
+      ]
+    });
+    p.insertAdjacentHTML("beforeend", table(["Version", "Sim (70 trials)", "Real (60 trials)"],
+      SIM.map(function (d, i) { const r = REAL[i]; return [d[0], f1(pct(d)) + "% (" + d[1] + "/70)", f1(pct(r)) + "% (" + r[1] + "/60)"]; })
+        .concat([["Astra (sim)", "65.7%", "–"], ["Astra + privileged state (sim)", "100% (70/70)", "–"]])) +
+      '<p class="src">Source: paper Fig. 6a; exact counts and 95% Wilson CIs from the cleo.blog chart tooltips. Vertical whiskers = 95% CI (hover points).</p>');
+  },
+  "Easy vs hard objects": function (p) {
+    p.innerHTML = "<h2>Real-robot pickup by object difficulty</h2>" +
+      '<p class="sub">The real-robot curve is the average of two very different groups: easy objects hit 90% by V3, while hard objects (keys, bracelet, pliers) stay at 33–43% until V5 and reach 80% only at V6.</p>' +
+      legend([{ n: "Easy: squishy toy, dongle, ping-pong paddle", c: "var(--series-1)" }, { n: "Hard: keys, bracelet, pliers", c: "var(--series-2)" }]);
+    const host = document.createElement("div"); p.appendChild(host);
+    lineChart(host, {
+      xs: ["V1", "V2", "V3", "V4", "V5", "V6"], ticks: [0, 25, 50, 75, 100],
+      series: [
+        { name: "Easy", color: "var(--series-1)", data: rateSeries(EASY), endDy: -6 },
+        { name: "Hard", color: "var(--series-2)", data: rateSeries(HARD), labelDy: 17, endDy: 8 }
+      ]
+    });
+    p.insertAdjacentHTML("beforeend", table(["Version", "Easy (30 trials)", "Hard (30 trials)"],
+      EASY.map(function (d, i) { const h = HARD[i]; return [d[0], f1(pct(d)) + "% (" + d[1] + "/30)", f1(pct(h)) + "% (" + h[1] + "/30)"]; })) +
+      '<p class="src">Source: paper Fig. 7a; counts and 95% Wilson CIs from cleo.blog. 3 objects × 10 trials per group and checkpoint.</p>');
+  },
+  "Qwen3.6 + NAT (sim)": function (p) {
+    p.innerHTML = "<h2>Second student: Qwen3.6-35B-A3B with NAT action tokens</h2>" +
+      '<p class="sub">A different student architecture trained on the same kind of Cléo data passes the Astra robot-use baseline (65.7%) at V4 with 84.3% in simulation. No real-robot number is reported for this student.</p>' +
+      legend([{ n: "Qwen3.6-35B-A3B + NAT (sim, 70 trials)", c: "var(--series-1)" }, { n: "Astra robot-use (sim)", c: "var(--neutral)", dash: 1 }]);
+    const host = document.createElement("div"); p.appendChild(host);
+    lineChart(host, {
+      xs: ["Base", "V1", "V2", "V3", "V4"], ticks: [0, 25, 50, 75, 100],
+      refs: [{ v: ASTRA_SIM, color: "var(--neutral)", label: "Astra 65.7%", dy: 12, tip: "<b>GPT-6 Astra controlling the robot directly (sim)</b>RoboCurve harness · 65.7%" }],
+      series: [{ name: "Qwen+NAT", color: "var(--series-1)", data: rateSeries(QWEN), endDy: -10 }]
+    });
+    p.insertAdjacentHTML("beforeend", table(["Version", "Sim success", "95% CI"],
+      QWEN.map(function (d) { return [d[0], f1(pct(d)) + "% (" + d[1] + "/70)", f1(d[3]) + "–" + f1(d[4]) + "%"]; })) +
+      '<p class="src">Source: paper Fig. 7b; counts and CIs from cleo.blog. Its V1–V4 are not stated to be the same rounds as the π0.5 V1–V6.</p>');
+  },
+  "Inference time": function (p) {
+    p.innerHTML = "<h2>Model inference time per successful simulated pickup</h2>" +
+      '<p class="sub">The distilled VLA spends 0.32–0.61 s of model compute per successful pickup; Astra as a robot-use agent spends 74.2 s on average (≈200× on the paper\'s log plot). Log scale.</p>' +
+      legend([{ n: "Cléo VLA (π0.5, RTX 5090)", c: "var(--series-1)" }, { n: "Astra (ultrafast, RoboCurve harness)", c: "var(--neutral)", dash: 1 }]);
+    const host = document.createElement("div"); p.appendChild(host);
+    lineChart(host, {
+      xs: ["V1", "V2", "V3", "V4", "V5", "V6"], ticks: [0.1, 1, 10, 100], log: true, ymin: 0.1, ymax: 200,
+      refs: [{ v: ASTRA_T[0], band: [ASTRA_T[1], ASTRA_T[2]], color: "var(--neutral)", label: "Astra 74.2 s", tip: "<b>Astra (ultrafast, RoboCurve harness)</b>74.2 s on average<br>95% CI 47.9–109.0 s" }],
+      series: [{ name: "VLA", color: "var(--series-1)", endDy: 14, data: TIME.map(function (d) {
+        return { x: d[0], v: d[1], lo: d[2], hi: d[3], label: d[1].toFixed(2), tip: d[1].toFixed(2) + " s per successful pickup<br>95% CI " + d[2].toFixed(2) + "–" + d[3].toFixed(2) + " s" };
+      }) }]
+    });
+    p.insertAdjacentHTML("beforeend", table(["Version", "VLA (s)", "95% CI (s)"],
+      TIME.map(function (d) { return [d[0], d[1].toFixed(2), d[2].toFixed(2) + "–" + d[3].toFixed(2)]; }).concat([["Astra", "74.2", "47.9–109.0"]])) +
+      '<p class="src">Source: paper Fig. 6b; per-version values and CIs from cleo.blog. Counts model inference only (not motion time), on successful episodes only.</p>');
+  }
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach(function (k, i) {
+  const b = document.createElement("button"); b.textContent = k;
+  b.onclick = function () { [].forEach.call(tabs.children, function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; panel.innerHTML = ""; TABS[k](panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>

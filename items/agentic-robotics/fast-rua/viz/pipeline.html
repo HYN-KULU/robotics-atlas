@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fast-RUA · Harness, post-training and deployment</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.loopnote b { color: var(--s1); }
+.cmp { display: grid; grid-template-columns: 120px 1fr 1fr; gap: 0; font-size: 11.5px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.cmp div { padding: 3px 8px; border-bottom: 1px solid var(--border); line-height: 1.35; }
+.cmp div:nth-last-child(-n+3) { border-bottom: none; }
+.cmp .h { font-weight: 600; background: var(--surface-2); }
+.cmp .k { color: var(--text-tertiary); }
+.cmp .us { color: var(--text-primary); }
+.cmp .pe { color: var(--text-secondary); }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; overflow-x: auto; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.detail table { border-collapse: collapse; font-size: 11.5px; margin: 3px 0; }
+.detail td, .detail th { border-bottom: 1px solid var(--border); padding: 1px 10px 1px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .cmp { grid-template-columns: 90px 1fr 1fr; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>Fast-RUA: a Python harness + concise SFT + short simulation RL</h2>
+<p class="sub">Same base model as PEAR (Qwen3.8-27B), opposite bet: give the model 3D tools and teach it to answer in ~100 tokens instead of reasoning ~4.7k tokens per move. Hover or click any box for details.</p>
+
+<div class="tag">1 · One turn of robot use (Eq. 1; repeats until the episode ends or the budget runs out)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="ctx" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Context H<sub>k</sub></b><span>Instruction, initial views, all earlier replies + feedback</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="reply" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Reply a<sub>k</sub></b><span>Thinking off: a short plan + Python calls (~100 tokens)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="harness" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Harness: Python session</b><span>find · measure · goto · gripper · look · home</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="fb" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Feedback o<sub>k+1</sub></b><span>Printed output, errors, requested camera views</span></div>
+</div>
+<div class="loopnote">↺ appended to context (KV cache reused). Per-turn latency: <b>&lt;1 s</b> (Fig. 5d, ≈1 s; PEAR ≈14.6 s as measured by this paper).</div>
+
+<div class="tag">2 · Post-training and deployment</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="expert" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Expert traces</b><span>GPT-6 Astra in the same harness, 4 simulators, successes only</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="sft" style="--c:var(--s3);--soft:var(--s3-soft)"><b>SFT (non-thinking)</b><span>2,793 trajectories / 33,932 steps + 50:50 VQA co-training</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="rl" style="--c:var(--s3);--soft:var(--s3-soft)"><b>RL on LIBERO</b><span>GRPO, binary reward, 8 rollouts/group, 30 updates ≈ 650 GPU-h</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="deploy" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Real Franka FR3</b><span>Same Python API, external + wrist RGB-D, local inference</span></div>
+</div>
+
+<div class="tag">3 · Interface vs PEAR (both on Qwen3.8-27B)</div>
+<div class="cmp">
+  <div class="h"></div><div class="h" style="color:var(--s1)">Fast-RUA</div><div class="h">PEAR</div>
+  <div class="k">Action</div><div class="us">Python code calling 3D perception + motion tools</div><div class="pe">JSON end-effector pose delta → IK</div>
+  <div class="k">Reasoning</div><div class="us">Thinking disabled; ~106 tokens/response</div><div class="pe">xhigh thinking; 4,670 tokens/response (per Fast-RUA Fig. 5b)</div>
+  <div class="k">Training</div><div class="us">SFT on GPT-6 Astra traces, then 30 RL updates</div><div class="pe">RL only (no demos), 225 LIBERO + 115 RoboDojo steps</div>
+  <div class="k">Perception</div><div class="us">Tools (masks, depth, triangulation)</div><div class="pe">Model localises from pixels itself</div>
+</div>
+
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Numbers are from the paper (Sections 3–4, Figs. 2–5, Tables 1–2) and the project page (SFT data table).</span></div>
+<p class="src">Drawn by Claude from Paper Sections 3.1–3.3, 4.1–4.4 and the project page. PEAR column from the PEAR paper except where noted.</p>
+</div>
+<script>
+var D = {
+  ctx: "<b class='h'>Context H<sub>k</sub></b>The harness opens a fresh Python session per episode and gives the task instruction and initial camera views as H<sub>0</sub>. Each turn's reply and its feedback are appended in order. During demonstration collection, the initial views are kept and the oldest later images are replaced by text placeholders once an image budget is exceeded; earlier code and text results stay.<div class='note'>The Python session keeps variables across turns, so a later motion can refer to an object pose measured several turns earlier by name.</div>",
+  reply: "<b class='h'>Reply a<sub>k</sub></b>Generated after an empty thinking block (non-thinking format): a concise sentence of plan plus one or more Python calls. Each response is roughly 100–300 tokens (Introduction); the mean during RL is 106 tokens (Fig. 5b). Example from the RoboDojo trace in Fig. 3:<pre>seven = robot.measure(('head', (380,272)))\npad   = robot.measure(('head', (392,204)))\n...\nif m.ok:\n    g = robot.gripper('right','close'); print(g)</pre>",
+  harness: "<b class='h'>Harness (CodeAct-style)</b>Similar to Hexashell. <code>robot.find</code> returns candidate masks for an object given a description or an image location; <code>robot.measure</code> estimates the object's centre and size from depth points, or from silhouettes and camera geometry when no depth is available (two-camera triangulation, ray–plane intersection). Motion tools include <code>goto</code>, <code>gripper</code>, <code>home</code>; <code>look</code> requests a fresh camera view.<div class='note'>Motivation: frontier models were observed writing their own camera-matrix and triangulation code. The harness alone lifts base Qwen3.8-27B on RoboLab-120 from 5.4% to 20.0%, and on LIBERO from 1.6% to roughly 20% at RL step 0.</div>",
+  fb: "<b class='h'>Feedback o<sub>k+1</sub></b>Whatever the executed calls return: printed output, the value of the last expression, an execution error, or requested camera views. In simulation the loop ends when the environment terminates or the rollout budget is exhausted. Physical motion is executed by the robot's controller; 'real-time' refers only to the agent's decision latency (Introduction).",
+  expert: "<b class='h'>Expert traces from GPT-6 Astra</b>The teacher uses the same harness and is told to give concise reasoning before each code block. Successful trajectories are kept using the simulator's terminal verdict (the verdict itself is removed from the history).<table><tr><th>Simulator</th><th>Task settings</th><th>Trajectories</th><th>Decisions</th></tr><tr><td>RoboDojo</td><td>50</td><td>594</td><td>11,803</td></tr><tr><td>LIBERO-PRO</td><td>155</td><td>1,240</td><td>8,929</td></tr><tr><td>RoboTwin 2.0</td><td>50</td><td>482</td><td>4,341</td></tr><tr><td>RoboCasa</td><td>51</td><td>477</td><td>8,859</td></tr><tr><td><b>Total</b></td><td>306</td><td>2,793</td><td>33,932</td></tr></table><div class='note'>Per-simulator breakdown from the project page. LIBERO-PRO is a perturbed version of LIBERO, the suite later used for RL.</div>",
+  sft: "<b class='h'>SFT in non-thinking mode</b>Loss only on tokens after the empty thinking block. Equal numbers of robot-use and VQA examples per update, with the loss normalised within each source so both count equally (Eq. 2). VQA examples come from FineVision and LLaVA-OneVision-1.5; the targets are the <i>base model's own</i> thinking-mode answers, to limit forgetting.<div class='note'>Result for this checkpoint: MMMU 80.70 → 80.78, RealWorldQA 84.10 → 81.83, ERQA 68.50 → 64.25 (Table 1). After SFT: RoboDojo General Pickup 45/50 and RoboLab-120 42.1%.</div>",
+  rl: "<b class='h'>Online RL on four LIBERO suites</b>Starts from the SFT checkpoint, thinking still off. Reward 1 for task completion, else 0. Groups of 8 rollouts per task + initial state; only mixed-outcome groups are kept (DAPO-style), and initial states where all 8 succeed are sampled less often. GRPO advantage (R − mean)/(std + 1e-6) is shared by every policy token of the episode; tool outputs and images are masked out.<div class='note'>Training success reaches 88.76% after 30 updates (~10 h, ≈650 GPU-hours). RoboLab-120 rises from 42.1% (SFT) to 50.8%. The released 27B-RL checkpoint is listed as 44 updates.</div>",
+  deploy: "<b class='h'>Real Franka Research 3</b>External and wrist-mounted RGB-D cameras; the harness exposes the same Python interface as in simulation, so the policy is run without fine-tuning on real data. 5 tasks × 10 trials: 35/50 (70%) vs 9/50 (18%) for base Qwen3.8-27B with the same harness (Table 2). Plus two qualitative demos: writing the answer to √x + 1 = 3, and a 7-move Tower of Hanoi (~3.5 min).<div class='note'>The repo's real-robot checkpoint (Fast-RUA-27B-Real) adds SFT data from 11 custom FR3-aligned simulation task families (incl. Tower of Hanoi, marker in mug, tile equation, drawers) and per-task skill prompts; the paper does not mention this. See Claude's Take.</div>"
+};
+var det = document.getElementById("detail");
+var all = [];
+function pick(node) {
+  all.forEach(function (n) { n.classList.toggle("on", n === node); });
+  det.innerHTML = D[node.getAttribute("data-k")];
+}
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  all.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>

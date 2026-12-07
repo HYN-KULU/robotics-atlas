@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ctrl-World · Policy-in-the-loop pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --blue: #257de0; --blue-soft: #e3effc; --orange: #f47230; --orange-soft: #fde9df;
+  --teal: #00b894; --teal-soft: #dcf5ee; --purple: #6a4ce2; --purple-soft: #ebe6fc;
+  --yellow: #f2a600; --yellow-soft: #fdf1d6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --blue: #338ced; --blue-soft: #1b2e45; --orange: #e76624; --orange-soft: #3d2619;
+    --teal: #00a888; --teal-soft: #13342c; --purple: #9887ef; --purple-soft: #2a2540;
+    --yellow: #d28e05; --yellow-soft: #3a2e12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 700px; }
+.toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 10px; }
+.toggle button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 4px 11px; cursor: pointer; }
+.toggle button:last-child { border-right: none; }
+.toggle button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.stage { max-width: 700px; }
+.lane { border: 1px dashed var(--border); border-radius: 10px; padding: 8px 10px 10px; position: relative; }
+.lane-title { font-size: 11.5px; color: var(--text-tertiary); margin: 0 0 6px; }
+.row { display: flex; align-items: stretch; gap: 6px; flex-wrap: nowrap; }
+.arrow { align-self: center; color: var(--text-tertiary); font-size: 16px; flex: 0 0 auto; }
+.node { flex: 1 1 0; min-width: 0; border: 1.5px solid var(--border); border-radius: 9px; padding: 6px 8px; background: var(--surface-1); cursor: pointer; font-size: 12px; line-height: 1.3; text-align: left; font-family: inherit; color: var(--text-primary); transition: box-shadow .12s, opacity .15s; }
+.node b { display: block; font-size: 12.5px; margin-bottom: 1px; }
+.node span { color: var(--text-secondary); font-size: 11.5px; }
+.node:hover, .node:focus-visible { box-shadow: 0 0 0 2px var(--text-tertiary); outline: none; }
+.node.sel { box-shadow: 0 0 0 2.5px var(--text-primary); }
+.node.policy { border-color: var(--purple); background: var(--purple-soft); }
+.node.adapter { border-color: var(--yellow); background: var(--yellow-soft); }
+.node.wm { border-color: var(--blue); background: var(--blue-soft); }
+.node.obs { border-color: var(--teal); background: var(--teal-soft); }
+.node.post { border-color: var(--orange); background: var(--orange-soft); }
+.wmbox { flex: 2.2 1 0; min-width: 0; border: 1.5px solid var(--blue); border-radius: 10px; padding: 5px 6px 6px; background: var(--blue-soft); display: flex; flex-direction: column; gap: 4px; }
+.wmbox > .node { flex: none; background: var(--surface-1); border-color: var(--blue); padding: 4px 7px; }
+.wmhead { cursor: pointer; font-size: 12.5px; font-weight: 700; padding: 1px 3px; border-radius: 6px; background: none; border: none; color: var(--text-primary); text-align: left; font-family: inherit; }
+.wmhead span { font-weight: 400; color: var(--text-secondary); font-size: 11.5px; }
+.wmhead.sel { box-shadow: 0 0 0 2.5px var(--text-primary); }
+.loopback { font-size: 11.5px; color: var(--text-tertiary); text-align: center; margin: 6px 0 0; border-top: 1.5px dashed var(--teal); padding-top: 3px; }
+.down { text-align: center; color: var(--text-tertiary); font-size: 16px; margin: 4px 0; }
+.dim { opacity: .35; }
+.panel { margin-top: 10px; border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; background: var(--surface-2); font-size: 12.5px; line-height: 1.45; min-height: 128px; box-sizing: border-box; max-width: 700px; }
+.panel h3 { margin: 0 0 4px; font-size: 13.5px; }
+.panel ul { margin: 3px 0 0; padding-left: 18px; }
+.panel .src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 5px; }
+.hint { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 560px) { .row { flex-wrap: wrap; } .arrow { display: none; } .node, .wmbox { flex: 1 1 45%; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Ctrl-World: policy-in-the-loop rollout</h2>
+<p class="sub">A real VLA policy and a video world model take turns: the policy outputs a 1-second action chunk, the world model "plays it out" in three camera views, and the predicted frames go back to the policy. Click any box for details.</p>
+<div class="toggle" id="mode"><button data-m="eval" class="on">Use 1 · Policy evaluation</button><button data-m="impr">Use 2 · Policy improvement</button></div>
+
+<div class="stage">
+  <div class="lane">
+    <p class="lane-title">Imagination loop · repeated N times (Fig. 6 rollouts use 20 interactions)</p>
+    <div class="row">
+      <button class="node policy" data-k="policy"><b>Generalist policy</b><span>π0 / π0-FAST / π0.5 (DROID)</span></button>
+      <div class="arrow">→</div>
+      <button class="node adapter" data-k="adapter"><b>Action adapter</b><span>joint vel. → 2-layer MLP → FK → EEF poses</span></button>
+      <div class="arrow">→</div>
+      <div class="wmbox">
+        <button class="wmhead" data-k="wm">Ctrl-World <span>(SVD 1.5B, fine-tuned)</span></button>
+        <button class="node" data-k="mv"><b>Multi-view joint prediction</b></button>
+        <button class="node" data-k="mem"><b>Pose-conditioned memory</b></button>
+        <button class="node" data-k="act"><b>Frame-level action conditioning</b></button>
+      </div>
+      <div class="arrow">→</div>
+      <button class="node obs" data-k="obs"><b>Predicted frames</b><span>2 third-person + 1 wrist view, next 1 s</span></button>
+    </div>
+    <p class="loopback">↺ last predicted frame (+ arm pose) becomes the policy's next observation</p>
+  </div>
+  <div class="down">↓ finished imagined trajectory τ</div>
+  <div class="row">
+    <button class="node post" data-k="judge"><b>Human judge</b><span>labels τ: follows instruction? succeeds?</span></button>
+    <div class="arrow">→</div>
+    <button class="node post" data-k="eval" id="n-eval"><b>Evaluation</b><span>compare WM rates with real-world rates</span></button>
+    <button class="node post dim" data-k="impr" id="n-impr"><b>Improvement</b><span>perturb → 400 rollouts/task → keep successes → SFT</span></button>
+  </div>
+</div>
+
+<div class="panel" id="panel"></div>
+<p class="hint">Drawn by Claude from the paper's Sec. 4, Algorithm 1 and Appendices A–C. Box sizes are not to scale.</p>
+</div>
+<script>
+(function () {
+  const D = {
+    policy: ["Generalist policy (unchanged)", [
+      "Official π0-DROID, π0-FAST-DROID and π0.5-DROID checkpoints from openpi, used as-is.",
+      "Input: joint angles + two camera views + instruction. Output: an action chunk of joint velocities.",
+      "Rollout diversity for improvement comes from outside the policy: rephrased instructions (LLM API) or a random reset of the arm, because the policy alone is nearly deterministic for a fixed scene."
+    ], "Sec. 4.2, App. B"],
+    adapter: ["Action adapter: joint velocities → Cartesian poses", [
+      "The world model is conditioned on end-effector poses, while the π policies output joint velocities.",
+      "A small 2-layer MLP, trained on DROID, maps (current joint angles, predicted joint velocities) → future joint configurations; Franka forward kinematics turns them into Cartesian poses.",
+      "The 15-step (1 s) chunk is converted to Cartesian space and temporally downsampled to 5 steps before entering the model."
+    ], "App. A–B"],
+    wm: ["Ctrl-World backbone", [
+      "Initialized from the 1.5B Stable Video Diffusion checkpoint; the only new parameters are a 3-layer MLP projecting 7-D Cartesian actions to a 1024-D embedding.",
+      "Input per step: 7 history frames + 5 future frames, each holding 3 views of 192×320 → latent 24×40, i.e. tokens B × (7+5) × (3×24×40).",
+      "Trained with an x0-prediction diffusion loss on all ~95k DROID trajectories (564 scenes, ~76k successes and ~19k failures): lr 1e-5, 100k steps, batch 64, 2×8 H100, 2–3 days."
+    ], "Sec. 4.1, 5.1, App. A"],
+    mv: ["Multi-view joint prediction", [
+      "All views' tokens are concatenated along the token axis (P = N×H×W per frame) and denoised together by the spatial transformer.",
+      "Predicting the wrist view matters most: it shows contact and object state changes that the third-person views miss, which the authors credit for fewer hallucinations (e.g. objects snapping into the gripper).",
+      "Ablation (wrist view): without joint prediction FVD rises 127.1 → 158.1, PSNR drops 19.18 → 15.94."
+    ], "Sec. 4.1, Table 2"],
+    mem: ["Pose-conditioned memory retrieval", [
+      "k = 7 sparse history frames sampled with stride m (1–2 s apart), each noised independently for robustness.",
+      "Each history frame gets its arm pose injected via frame-wise cross-attention, so the model can find past frames taken from a similar pose and copy appearance from them (Fig. 4 attention: predicting t=4 s attends most to the earlier frame with the same pose).",
+      "Ablation (third view): without memory FVD 97.4 → 105.5; wrist view 127.1 → 133.1."
+    ], "Sec. 4.1, Fig. 4–5, Table 2"],
+    act: ["Frame-level action conditioning", [
+      "History poses and the future action-chunk poses are concatenated and attended to frame-by-frame inside the spatial transformer: each frame's tokens see only their own pose embedding.",
+      "Gives centimeter-level control in Fig. 4 (e.g. 'X axis −6 cm' vs '−3 cm' give visibly different rollouts).",
+      "The largest ablation effect: without it, third-view FVD 97.4 → 122.7 and wrist FVD 127.1 → 179.1."
+    ], "Sec. 4.1, Table 2"],
+    obs: ["Predicted multi-view frames", [
+      "Three views at 192×320 for the next 1 s (15 control steps).",
+      "If a policy's chunk is shorter than 15 steps, it is padded with dummy actions and only the valid predictions are used.",
+      "Rollouts stay coherent for over 20 s per the authors; quantitative quality is measured on 10 s (10-chunk) rollouts."
+    ], "Sec. 5.1–5.2"],
+    judge: ["Human judgment (no learned reward)", [
+      "Every imagined trajectory is labeled by human annotators against written per-task criteria: 'instruction following' (e.g. attempts to grasp the correct object) and 'success' (e.g. the object ends in the target receptacle).",
+      "Automatic VLM judges are explicitly left to future work."
+    ], "Sec. 4.2, App. B"],
+    eval: ["Use 1 · Policy evaluation", [
+      "Same initial observation in the real world and in Ctrl-World, on a new DROID setup with new camera placements (zero-shot for the world model).",
+      "3 policies × 7 tasks; instruction-following and success rates compared. Paper fits y = 0.87x − 0.04 (instruction following) and y = 0.81x − 0.11 (success).",
+      "See the 'Evaluation' tab of the results chart below."
+    ], "Sec. 5.3, Fig. 7, Table 3"],
+    impr: ["Use 2 · Policy improvement", [
+      "Perturb rollouts (paraphrase the instruction with an LLM, or reset the arm to a random start), generate 400 imagined trajectories per task, keep the 25–50 that humans judge successful.",
+      "Fine-tune π0.5-DROID on these synthetic trajectories only, 2k steps on 4 H100s (standard action-regression loss, Algorithm 1).",
+      "Average success on 4 task families with new instructions/objects: 38.7% → 83.4%."
+    ], "Sec. 5.4, Fig. 9, App. C"]
+  };
+  const panel = document.getElementById("panel");
+  let sel = null;
+  function select(k) {
+    sel = k;
+    document.querySelectorAll("[data-k]").forEach((n) => n.classList.toggle("sel", n.dataset.k === k));
+    const d = D[k];
+    panel.innerHTML = "<h3>" + d[0] + "</h3><ul>" + d[1].map((s) => "<li>" + s + "</li>").join("") + "</ul><div class='src'>Source: paper " + d[2] + "</div>";
+  }
+  document.querySelectorAll("[data-k]").forEach((n) => n.addEventListener("click", () => select(n.dataset.k)));
+  function setMode(m) {
+    document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === m));
+    document.getElementById("n-eval").classList.toggle("dim", m !== "eval");
+    document.getElementById("n-impr").classList.toggle("dim", m !== "impr");
+    select(m);
+  }
+  document.querySelectorAll("#mode button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
+  select("wm");
+})();
+</script>
+</body></html>
