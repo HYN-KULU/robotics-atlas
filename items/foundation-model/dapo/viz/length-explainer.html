@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Long responses in DAPO (Illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5; --axis: #c9c4ba;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s3: #00b894; --shade: rgba(139,135,127,.12);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a; --axis: #4a4844;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s3: #00a888; --shade: rgba(170,167,159,.10);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; padding: 5px 12px; border: none; background: none; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--s1); border-bottom-color: var(--s1); font-weight: 600; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; margin-bottom: 6px; }
+.ctrl button { font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.resp { display: grid; grid-template-columns: 74px 76px 1fr 70px; gap: 4px 8px; align-items: center; font-size: 12px; max-width: 560px; }
+.resp button { font: inherit; font-size: 11px; padding: 2px 6px; border-radius: 6px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.resp button.ok { border-color: var(--s1); background: var(--s1-soft); color: var(--s1); font-weight: 600; }
+.resp input[type=range] { width: 100%; }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-secondary); margin: 6px 0 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.stats { font-size: 12px; color: var(--text-secondary); margin: 4px 0; min-height: 18px; }
+.stats b { color: var(--text-primary); }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.gridl { stroke: var(--grid); }
+.axisl { stroke: var(--axis); }
+.explain { background: var(--surface-2); border-radius: 8px; padding: 7px 11px; font-size: 12.3px; line-height: 1.5; margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 270px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+input[type=range] { vertical-align: middle; }
+</style></head>
+<body><div class="viz-root">
+<h2>How DAPO treats long responses · Illustrative · not paper data</h2>
+<p class="sub" id="takeaway"></p>
+<div class="tabs" id="tabs">
+  <button data-t="tok" class="on">1 · Token-level vs sample-level loss</button>
+  <button data-t="len">2 · Overlong reward shaping</button>
+</div>
+
+<section id="t-tok">
+  <div class="ctrl"><span>Presets:</span>
+    <button data-p="ramble" class="on">Long wrong ramble</button>
+    <button data-p="longgood">Long correct proof</button>
+    <button data-p="equal">Equal lengths</button>
+  </div>
+  <div class="resp" id="resp"></div>
+  <div class="stats" id="tstats"></div>
+  <svg id="toksvg" viewBox="0 0 640 220"></svg>
+  <div class="legend"><span><i style="background:var(--s2)"></i>Sample-level (original GRPO): mean within each response, then over responses</span><span><i style="background:var(--s1)"></i>Token-level (DAPO): one mean over all tokens in the group</span></div>
+  <div class="explain" id="tokx"></div>
+  <details><summary>Table view</summary><table id="toktbl"></table></details>
+</section>
+
+<section id="t-len" hidden>
+  <div class="ctrl">
+    <span>Expected max length L<sub>max</sub> − L<sub>cache</sub> <input id="lexp" type="range" min="4096" max="16384" step="1024" value="16384" style="width:120px"> <b id="lexpv"></b></span>
+    <span>Soft cache L<sub>cache</sub> <input id="lc" type="range" min="1024" max="8192" step="1024" value="4096" style="width:110px"> <b id="lcv"></b></span>
+  </div>
+  <div class="ctrl" id="mode"><span>Truncated responses get:</span>
+    <button data-m="pun">Default: punitive −1</button>
+    <button data-m="filt">Overlong Filtering: masked</button>
+    <button data-m="soft" class="on">Soft Overlong Punishment</button>
+  </div>
+  <svg id="lensvg" viewBox="0 0 640 250"></svg>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Correct final answer (solid)</span><span><i style="background:var(--s2)"></i>Wrong final answer (dashed)</span><span><i style="background:var(--text-tertiary)"></i>Truncated at the cap (no answer)</span></div>
+  <div class="explain" id="lenx"></div>
+  <details><summary>Table view</summary><table id="lentbl"></table></details>
+</section>
+
+<p class="src">All values are computed from the formulas, not taken from the paper. Tab 1: GRPO advantage (R − mean)/std with ±1 rewards (population std), aggregation per paper Eq. 5 (sample-level) vs Eq. 12 (token-level); weights shown before the importance ratio and clipping. Tab 2: paper Eq. 13; defaults 16,384 + 4,096 = 20,480 tokens from paper Section 4.1. Whether a truncated response is scored "wrong" and also penalised is my reading of Section 3.4.</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+function el(t, a, p, txt) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; p.appendChild(e); return e; }
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const tip = $("tip");
+function showTip(e, h) { tip.innerHTML = h; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 12, innerWidth - 280) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+function rbar(svg, x0, bw, ya, yb, fill) { // bar from baseline ya to value yb, 4px rounded at the value end
+  const r = Math.min(4, Math.abs(yb - ya)), up = yb < ya;
+  const d = up ? `M${x0},${ya} V${yb + r} Q${x0},${yb} ${x0 + r},${yb} H${x0 + bw - r} Q${x0 + bw},${yb} ${x0 + bw},${yb + r} V${ya} Z`
+               : `M${x0},${ya} V${yb - r} Q${x0},${yb} ${x0 + r},${yb} H${x0 + bw - r} Q${x0 + bw},${yb} ${x0 + bw},${yb - r} V${ya} Z`;
+  return el("path", { d, fill }, svg);
+}
+const TAKE = {
+  tok: "Takeaway: sample-level averaging dilutes each token of a long response; token-level averaging gives every token the same weight, so a long wrong ramble is penalised as hard per token as a short wrong answer.",
+  len: "Takeaway: instead of a hard −1 for hitting the length cap, Soft Overlong Punishment ramps a penalty in over the last L_cache tokens, so length is discouraged without branding sound reasoning as wrong.",
+};
+let tab = "tok";
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  tab = b.dataset.t; ["tok", "len"].forEach(t => $("t-" + t).hidden = t !== tab); render();
+}));
+
+// ---------- Tab 1: token-level vs sample-level
+const PRE = {
+  ramble: [[true, 1500], [true, 3000], [false, 2000], [false, 16000]],
+  longgood: [[true, 12000], [false, 1500], [false, 2000], [false, 2500]],
+  equal: [[true, 4000], [false, 4000], [true, 4000], [false, 4000]],
+};
+let R = PRE.ramble.map(r => r.slice());
+document.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-p]").forEach(x => x.classList.toggle("on", x === b));
+  R = PRE[b.dataset.p].map(r => r.slice()); buildResp(); render();
+}));
+function buildResp() {
+  const box = $("resp"); box.innerHTML = "";
+  R.forEach((r, i) => {
+    const lab = document.createElement("span"); lab.textContent = "Response " + (i + 1); box.appendChild(lab);
+    const b = document.createElement("button"); b.textContent = r[0] ? "correct +1" : "wrong −1"; b.className = r[0] ? "ok" : "";
+    b.addEventListener("click", () => { r[0] = !r[0]; document.querySelectorAll("[data-p]").forEach(x => x.classList.remove("on")); buildResp(); render(); }); box.appendChild(b);
+    const s = document.createElement("input"); s.type = "range"; s.min = 500; s.max = 20000; s.step = 500; s.value = r[1];
+    const v = document.createElement("b"); v.textContent = r[1].toLocaleString() + " tok";
+    s.addEventListener("input", () => { r[1] = +s.value; v.textContent = r[1].toLocaleString() + " tok"; document.querySelectorAll("[data-p]").forEach(x => x.classList.remove("on")); render(); });
+    box.appendChild(s); box.appendChild(v);
+  });
+}
+function compute() {
+  const G = R.length, rew = R.map(r => r[0] ? 1 : -1);
+  const m = rew.reduce((a, b) => a + b, 0) / G;
+  const sd = Math.sqrt(rew.reduce((a, b) => a + (b - m) ** 2, 0) / G);
+  const A = rew.map(x => sd > 0 ? (x - m) / sd : 0);
+  const sumL = R.reduce((a, r) => a + r[1], 0);
+  return R.map((r, i) => ({
+    i, ok: r[0], L: r[1], A: A[i],
+    sTok: A[i] / (G * r[1]), sTot: A[i] / G,
+    tTok: A[i] / sumL, tTot: A[i] * r[1] / sumL,
+  }));
+}
+function drawTok() {
+  const d = compute(), svg = $("toksvg"); svg.innerHTML = "";
+  const uniform = d.every(x => x.A === 0);
+  const W = 640, H = 220, L = 54, Rm = 10, T = 16, B = 26;
+  const S = 1e4; // display scale
+  const mx = Math.max(1e-9, ...d.map(x => Math.max(Math.abs(x.sTok), Math.abs(x.tTok)))) * S;
+  const lim = Math.ceil(mx * 10) / 10 || 1;
+  const y = v => T + (H - T - B) * (1 - (v + lim) / (2 * lim));
+  for (let k = -2; k <= 2; k++) {
+    const g = lim * k / 2;
+    el("line", { x1: L, x2: W - Rm, y1: y(g), y2: y(g), class: k === 0 ? "axisl" : "gridl" }, svg);
+    el("text", { x: L - 6, y: y(g) + 4, "text-anchor": "end" }, svg, g.toFixed(2));
+  }
+  el("text", { x: 2, y: 10, "font-size": 10.5 }, svg, "Weight on each token's ∇log π (×10⁻⁴)");
+  const slot = (W - L - Rm) / d.length, bw = 22;
+  d.forEach(x => {
+    const cx = L + slot * x.i + slot / 2;
+    [["sTok", "--s2", -bw - 2], ["tTok", "--s1", 2]].forEach(([k, c, off]) => {
+      const v = x[k] * S;
+      if (Math.abs(v) > 1e-12) rbar(svg, cx + off, bw, y(0), y(v), css(c));
+    });
+    el("text", { x: cx, y: H - 8, "text-anchor": "middle" }, svg, `R${x.i + 1} · ${x.ok ? "✓" : "✗"} · ${(x.L / 1000).toFixed(1)}k`);
+    const hit = el("rect", { x: cx - slot / 2 + 4, y: T, width: slot - 8, height: H - T - B, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => showTip(e, `<b>Response ${x.i + 1}</b> (${x.ok ? "correct" : "wrong"}, ${x.L.toLocaleString()} tokens)<br>Advantage A = ${x.A.toFixed(2)}<br>Per-token weight: sample-level ${(x.sTok * S).toFixed(3)}, token-level ${(x.tTok * S).toFixed(3)} (×10⁻⁴)<br>Share of total push: sample-level ${(x.sTot * 100).toFixed(1)}%, token-level ${(x.tTot * 100).toFixed(1)}%`));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+  if (uniform) el("text", { x: W / 2, y: T + 30, "text-anchor": "middle", style: "fill:" + css("--s2") + ";font-weight:600" }, svg, "All responses have the same reward → every advantage is 0 (Dynamic Sampling would drop this group)");
+  $("tstats").innerHTML = `Group of ${d.length}, rewards ±1 → advantages ${d.map(x => (x.A >= 0 ? "+" : "") + x.A.toFixed(2)).join(", ")}. Total tokens: <b>${d.reduce((a, x) => a + x.L, 0).toLocaleString()}</b>.`;
+  const wrong = d.filter(x => !x.ok);
+  let msg = "";
+  if (!uniform && wrong.length >= 2) {
+    const lo = wrong.reduce((a, b) => a.L < b.L ? a : b), hi = wrong.reduce((a, b) => a.L > b.L ? a : b);
+    if (hi.L > lo.L) msg = `Wrong responses: under sample-level loss each token of the ${hi.L.toLocaleString()}-token one is pushed down <b>${(lo.L / hi.L * 100).toFixed(0)}%</b> as hard as a token of the ${lo.L.toLocaleString()}-token one. Under token-level loss both get the same per-token push. `;
+  }
+  const good = d.filter(x => x.ok && x.A > 0);
+  if (!uniform && good.length) {
+    const g = good.reduce((a, b) => a.L > b.L ? a : b);
+    msg += `The longest correct response (${g.L.toLocaleString()} tokens) gets ${(g.sTot * 100).toFixed(0)}% of the total push under sample-level loss and ${(g.tTot * 100).toFixed(0)}% under token-level. `;
+  }
+  msg += "This is the paper's argument in Section 3.3: per-response averaging under-trains long good reasoning and under-punishes long gibberish (Fig. 4: entropy and length blow up without token-level loss).";
+  $("tokx").innerHTML = msg;
+  $("toktbl").innerHTML = "<tr><th>Response</th><th>Reward</th><th>Tokens</th><th>A</th><th>Per-token, sample-level (×10⁻⁴)</th><th>Per-token, token-level (×10⁻⁴)</th><th>Share, sample-level</th><th>Share, token-level</th></tr>" +
+    d.map(x => `<tr><td>${x.i + 1}</td><td>${x.ok ? "+1" : "−1"}</td><td>${x.L}</td><td>${x.A.toFixed(2)}</td><td>${(x.sTok * S).toFixed(3)}</td><td>${(x.tTok * S).toFixed(3)}</td><td>${(x.sTot * 100).toFixed(1)}%</td><td>${(x.tTot * 100).toFixed(1)}%</td></tr>`).join("");
+}
+
+// ---------- Tab 2: overlong reward shaping
+let mode = "soft";
+document.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => {
+  mode = b.dataset.m; document.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x === b)); render();
+}));
+["lexp", "lc"].forEach(id => $(id).addEventListener("input", render));
+function rlen(n, Lmax, Lc) { if (n <= Lmax - Lc) return 0; if (n <= Lmax) return ((Lmax - Lc) - n) / Lc; return -1; }
+function reward(n, ok, Lexp, Lc) {
+  const Lmax = Lexp + Lc;
+  if (n >= Lmax) { // hit the cap: truncated, no final answer
+    if (mode === "filt") return null;
+    if (mode === "pun") return -1;
+    return -1 + rlen(n, Lmax, Lc);
+  }
+  const base = ok ? 1 : -1;
+  return mode === "soft" ? base + rlen(n, Lmax, Lc) : base;
+}
+function drawLen() {
+  const Lexp = +$("lexp").value, Lc = +$("lc").value, Lmax = Lexp + Lc;
+  $("lexpv").textContent = Lexp.toLocaleString(); $("lcv").textContent = Lc.toLocaleString();
+  const svg = $("lensvg"); svg.innerHTML = "";
+  const W = 640, H = 250, L = 40, Rm = 16, T = 16, B = 30, XM = 26000;
+  const x = n => L + (W - L - Rm) * n / XM, y = v => T + (H - T - B) * (1 - (v + 2.2) / 3.4);
+  for (let g = -2; g <= 1; g += 0.5) {
+    el("line", { x1: L, x2: W - Rm, y1: y(g), y2: y(g), class: g === 0 ? "axisl" : "gridl" }, svg);
+    el("text", { x: L - 6, y: y(g) + 4, "text-anchor": "end" }, svg, g);
+  }
+  for (let n = 0; n <= XM; n += 4000) el("text", { x: x(n), y: H - B + 15, "text-anchor": "middle" }, svg, (n / 1000) + "k");
+  el("text", { x: (L + W) / 2, y: H - 2, "text-anchor": "middle", "font-size": 10.5 }, svg, "Response length (tokens)");
+  el("text", { x: 2, y: 10, "font-size": 10.5 }, svg, "Total reward");
+  // shaded zones
+  el("rect", { x: x(Lexp), y: T, width: x(Lmax) - x(Lexp), height: H - T - B, fill: css("--shade") }, svg);
+  el("rect", { x: x(Lmax), y: T, width: x(XM) - x(Lmax), height: H - T - B, fill: css("--shade"), opacity: 0.6 }, svg);
+  el("line", { x1: x(Lmax), x2: x(Lmax), y1: T, y2: H - B, stroke: css("--axis"), "stroke-dasharray": "3 3" }, svg);
+  el("text", { x: x(Lexp) + 3, y: T + 11, "font-size": 10 }, svg, "soft cache");
+  el("text", { x: x(Lmax) + 4, y: T + 11, "font-size": 10 }, svg, `cap ${Lmax.toLocaleString()}: cut off`);
+  [[true, "--s1", ""], [false, "--s2", "6 4"]].forEach(([ok, c, dash]) => {
+    let p = ""; for (let n = 0; n < Lmax; n += 128) p += (p ? "L" : "M") + x(n) + "," + y(reward(n, ok, Lexp, Lc));
+    p += "L" + x(Lmax - 1) + "," + y(reward(Lmax - 1, ok, Lexp, Lc));
+    el("path", { d: p, fill: "none", stroke: css(c), "stroke-width": 2, "stroke-dasharray": dash }, svg);
+    el("text", { x: x(2000), y: y(ok ? 1 : -1) - 6, style: "fill:" + css(c) }, svg, ok ? "correct answer" : "wrong answer");
+  });
+  const tr = reward(Lmax, false, Lexp, Lc);
+  if (tr === null) {
+    el("circle", { cx: x(Lmax), cy: y(0), r: 5, fill: css("--surface-1"), stroke: css("--text-tertiary"), "stroke-width": 2 }, svg);
+    el("text", { x: x(Lmax) + 8, y: y(0) + 4, "font-size": 10.5 }, svg, "truncated: loss masked");
+  } else {
+    el("circle", { cx: x(Lmax), cy: y(tr), r: 5, fill: css("--text-tertiary") }, svg);
+    el("text", { x: x(Lmax) + 8, y: y(tr) + 4, "font-size": 10.5 }, svg, `truncated: ${tr.toFixed(1)}`);
+  }
+  const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const bb = svg.getBoundingClientRect(), n = Math.max(0, Math.round(((e.clientX - bb.left) * 640 / bb.width - L) / (W - L - Rm) * XM));
+    if (n >= Lmax) { const t = reward(n, false, Lexp, Lc); showTip(e, `<b>${n.toLocaleString()} tokens</b>: generation stops at ${Lmax.toLocaleString()} (truncated, no answer)<br>Reward: ${t === null ? "masked out of the loss" : t.toFixed(2)}`); return; }
+    showTip(e, `<b>${n.toLocaleString()} tokens</b><br>R_length (Eq. 13): ${mode === "soft" ? rlen(n, Lmax, Lc).toFixed(2) : "not used"}<br>Correct: ${reward(n, true, Lexp, Lc).toFixed(2)} · Wrong: ${reward(n, false, Lexp, Lc).toFixed(2)}`);
+  });
+  hit.addEventListener("mouseleave", hideTip);
+  const X = {
+    pun: "Default: hitting the cap is scored like a wrong answer (−1). A sound but unfinished proof is punished exactly like nonsense, which the paper calls reward noise.",
+    filt: "Overlong Filtering (Table 1: 30 → 36): truncated responses are simply left out of the loss. No false signal, but also no pressure against running long.",
+    soft: `Soft Overlong Punishment (Table 1: 38 → 41): up to ${Lexp.toLocaleString()} tokens nothing changes. Over the next ${Lc.toLocaleString()} tokens a penalty ramps from 0 to −1 and is added to the ±1 correctness reward, so a correct answer at ${(Lexp + Lc / 2).toLocaleString()} tokens scores 0.5.`,
+  };
+  $("lenx").innerHTML = X[mode];
+  const pts = [0, Lexp, Lexp + Lc / 4, Lexp + Lc / 2, Lexp + 3 * Lc / 4, Lmax - 1, Lmax];
+  $("lentbl").innerHTML = "<tr><th>Length</th><th>Correct</th><th>Wrong</th><th>Note</th></tr>" + pts.map(n => {
+    const c = reward(n, true, Lexp, Lc), w = reward(n, false, Lexp, Lc), f = v => v === null ? "masked" : v.toFixed(2);
+    return `<tr><td>${Math.round(n).toLocaleString()}</td><td>${n >= Lmax ? "–" : f(c)}</td><td>${f(w)}</td><td>${n >= Lmax ? "truncated" : ""}</td></tr>`;
+  }).join("");
+}
+function render() { $("takeaway").textContent = TAKE[tab]; if (tab === "tok") drawTok(); else drawLen(); }
+buildResp(); render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body></html>
