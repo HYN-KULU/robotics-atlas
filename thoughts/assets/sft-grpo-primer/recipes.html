@@ -62,7 +62,7 @@ details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12
 <div class="detail" id="detail"></div>
 
 <details><summary>Table view (chart)</summary><table id="tbl"></table></details>
-<p class="src">Sources: Fast-RUA Figs. 1, 4, 5 and Sections 3.2–3.3, 4.1–4.3; PEAR Section 3.2–3.3, Table 1 (training setup) and Appendix A. Values marked ≈ are read from figure labels. "Not stated" = the Fast-RUA paper does not say.</p>
+<p class="src">Sources: Fast-RUA Figs. 1, 4, 5 and Sections 3.2–3.3, 4.1–4.3; PEAR Section 3.2–3.3, Table 1 (training setup) and Appendix A. Values marked ≈ are read from figure labels. "Repo" = Fast-RUA's released configs (github.com/roboterax/Fast-RUA), as documented in the Zhihu walkthrough and checked against the repo.</p>
 <div class="tip" id="tip"></div>
 </div>
 <script>
@@ -122,7 +122,6 @@ document.querySelectorAll("#metric button").forEach(b => b.addEventListener("cli
   document.querySelectorAll("#metric button").forEach(x => x.classList.remove("on")); b.classList.add("on"); metric = b.dataset.m; drawBars();
 }));
 
-const NS_ = '<span class="ns">not stated</span>';
 const KNOBS = [
   ["Stage 1: SFT data", "2,793 successful GPT-6 Astra trajectories (306 task settings, 33,932 decision steps) from RoboDojo, LIBERO-PRO, RoboTwin 2.0, RoboCasa", "None. Lacked in-distribution data; worried SFT hurts general skills; believes robot data belongs in pre/mid-training",
     "<b>SFT data = what the model will imitate.</b> Fast-RUA uses <i>rejection-sampled distillation</i>: a stronger teacher runs the same harness, and only trajectories the simulator marks successful are kept. Each turn becomes one (history, reply) pair. PEAR skips SFT entirely, the \"R1-Zero\" style: pure RL from the base model."],
@@ -134,11 +133,11 @@ const KNOBS = [
   ["Thinking during RL", "Off (short plan + Python)", "xhigh reasoning effort throughout", "Rollout cost scales with tokens generated. This one knob is most of the 106-vs-4,670-token difference."],
   ["Reward", "1 if the simulator reports task completion, else 0 (terminal)", "1 if the simulator reports success, else 0", "<b>Verifiable, sparse, binary reward.</b> No reward model, so no reward hacking of a learned judge. But no partial credit either."],
   ["Group size G", "8 rollouts per task + initial state", "8 per task + initial state; 128 groups per step", "A group must share the task <i>and</i> the initial state so the group mean is a fair baseline for that exact situation."],
-  ["Group filter", "Keep only mixed groups; sample initial states solved 8/8 less often", "DAPO filter: discard all-success / all-fail groups and replace them", "Uniform groups have zero advantage, so they cost compute and give no gradient."],
+  ["Group filter", "Keep only mixed groups; skip initial states solved 8/8 with probability 0.8 (repo default)", "DAPO filter: discard all-success / all-fail groups and replace them", "Uniform groups have zero advantage, so they cost compute and give no gradient."],
   ["Advantage", "(R − mean) / (sample std + 10⁻⁶), times a mask that is 1 on policy tokens", "(R − mean) / (std + ε) on every generated token, reasoning and action alike", "Both broadcast one episode-level advantage to every token the model wrote, in every turn. Tool outputs and observations are masked out, just as in SFT."],
-  ["Policy loss", NS_ + " beyond \"GRPO\" (clipping, KL not described)", "Plain REINFORCE with group-mean baseline, no PPO clipping; token-mean over batch; no KL penalty, no entropy bonus", "\"GRPO\" in recent papers often means just the group-normalised advantage, with the rest of the loss varying. Check clipping, KL and loss aggregation every time."],
-  ["Off-policy handling", NS_, "Fully asynchronous (rollout policy lags 1–2 versions); score-centering correction, no importance sampling", "In async RL the rollouts were produced by a slightly older policy. PPO corrects this with the importance ratio ρ and clipping; PEAR instead uses score centering."],
-  ["Optimiser", NS_, "AdamW, lr 10⁻⁶, one update per step, sampling temperature 1.0", "RL learning rates for LLMs are tiny compared with SFT; temperature 1.0 keeps sampling faithful to the policy."],
+  ["Policy loss", "Paper: not described beyond \"GRPO\". Repo: bypass-mode REINFORCE, no PPO clipping; token-mean; no KL, entropy 0", "Plain REINFORCE with group-mean baseline, no PPO clipping; token-mean over batch; no KL penalty, no entropy bonus", "\"GRPO\" in recent papers often means just the group-normalised advantage, with the rest of the loss varying. Fast-RUA's released code turns out to use PEAR's exact loss, so the two papers differ in harness, SFT and thinking mode, not in the optimiser."],
+  ["Off-policy handling", "Paper: not stated. Repo: fully asynchronous, groups up to 4 versions stale; score centering on top-32 log-probs", "Fully asynchronous (rollout policy lags 1–2 versions); score-centering correction, no importance sampling", "In async RL the rollouts were produced by a slightly older policy. PPO corrects this with the importance ratio ρ and clipping; PEAR instead uses score centering."],
+  ["Optimiser", "Paper: not stated. Repo: lr 10⁻⁶, one update per step, temperature 1.0, top_p 1.0 (SFT: lr 10⁻⁵, cosine, 2 epochs)", "AdamW, lr 10⁻⁶, one update per step, sampling temperature 1.0", "RL learning rates for LLMs are tiny compared with SFT; temperature 1.0 keeps sampling faithful to the policy."],
   ["RL budget", "30 updates, ≈650 GPU-h", "~50,000 H100-eq GPU-h for the full run (~30,000 estimated with current infra)", "The two budgets are not like for like: Fast-RUA's excludes SFT and the cost of collecting teacher traces."],
 ];
 let sel = 0;

@@ -13,6 +13,8 @@ related:
     note: Robot-side analogue of RL-then-SFT, where residual-RL data is distilled back into a VLA
   - id: code-as-world
     note: Also trains a 27B Qwen reasoning model with GRPO on simulator-verified rewards
+  - id: fast-rua-zhihu
+    note: Documents Fast-RUA's actual SFT and RL configs from the released code
   - id: agentic-robotics-behind-schedule
     note: Frames RL environments (RLVR) as a missing ingredient for robot-use agents
 ---
@@ -198,8 +200,8 @@ Equation map:
 | PEAR Eq. 2: $\tfrac1N \sum_i \hat A_i \sum_{t,k}[\nabla \log\pi_\theta - \mathbb{E}_{v\sim\mu}\nabla\log\pi_\theta(v)]$ | REINFORCE (§3.2), token-mean, plus a score-centering correction for asynchronous (slightly off-policy) rollouts; no ratio, no clip |
 | "Retain groups containing both successes and failures (Yu et al., 2025)" | DAPO dynamic-sampling filter (§4.2) |
 
-> [!question] What exactly is Fast-RUA's RL loss?
-> Fast-RUA specifies the advantage (Eq. 3) and cites GRPO, but not whether it uses PPO-style ratio clipping, a KL term, how the loss is aggregated (per token or per sequence), the learning rate or whether rollouts are on-policy. PEAR's Table 1 gives all of these. The released code (github.com/roboterax/Fast-RUA) is the place to check.
+> [!note] Fast-RUA's RL loss, from the released code
+> The paper gives only the advantage (Eq. 3). The repo's configs (documented in [[fast-rua-zhihu]], checked against github.com/roboterax/Fast-RUA) show it is **PEAR's recipe**: bypass-mode REINFORCE with GRPO advantages and score centering on the sampler's top-32 log-probs, no PPO clipping, no KL or reference model, entropy coefficient 0, token-mean loss, lr 1e-6, temperature 1.0 and top_p 1.0, 128 groups × 8 per step, DAPO group filter, rollouts up to 4 policy versions stale. The Fast-RUA-specific addition is skipping initial states already solved 8/8 with probability 0.8. SFT: lr 1e-5 cosine, 2 epochs, frozen vision encoder, and every turn whose code raised an error is dropped from the data.
 
 > [!claude] What to keep in mind when comparing the two
 > The two papers make opposite bets on the same model. Fast-RUA buys a good RL starting point with teacher data and short outputs; PEAR pays ~50k GPU-hours to get there with no demonstrations. The cleanest evidence that SFT matters is Fast-RUA's own ablation: direct RL with the harness reaches 45.0% on RoboLab-120 vs 50.8% for SFT → RL. That is a real but modest gap; most of SFT's value shows up as **cost and latency**, not final success. See the [[fast-rua]] note for caveats on its headline LIBERO numbers.
@@ -232,5 +234,5 @@ Equation map:
 
 ## TODO
 
-- [ ] Check the Fast-RUA repo for its RL loss details (clipping, KL, aggregation, lr) and update the question above
+- [x] Check the Fast-RUA repo for its RL loss details (clipping, KL, aggregation, lr) and update the question above
 - [ ] Read the GRPO section of DeepSeekMath and the Dr. GRPO paper side by side
