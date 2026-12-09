@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboLab · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+const LB = [
+  ["AMP1", "Agentic LM", 25, 2579, 86.0, 93.5, 84.7, 87.2, [86.8, 87.7, 79.1], [84.1, 86.0, 87.0]],
+  ["TG-WGI-RSI", "VLA", 25, 1830, 61.0, 75.1, 59.2, 62.8, [66.2, 56.2, 52.5], [null, 61.0, null]],
+  ["SenseNova RoboRSI", "Agentic LM", 10, 685, 57.1, 69.9, 54.2, 59.9, [59.4, 56.2, 50.6], [null, 57.1, null]],
+  ["Lakeside", "LWM", 25, 1531, 51.0, 65.3, 49.2, 52.8, [57.6, 44.1, 42.4], [null, 51.0, null]],
+  ["BiMind v0.5", "VLA", 10, 590, 49.2, null, 46.3, 52.0, [51.6, 52.6, 32.4], [46.2, 49.2, 47.2]],
+  ["Praxis-1", "WAM", 10, 555, 46.2, null, 43.4, 49.1, [46.9, 47.9, 40.0], [null, 46.2, null]],
+  ["FLUX 3 Action", "WAM", 10, 515, 42.9, null, 40.1, 45.8, [49.1, 39.2, 28.2], [null, 42.9, null]],
+  ["Cosmic", "TAMP+FM", 10, 508, 42.3, 59.7, 39.5, 45.2, [46.6, 40.0, 31.8], [null, 42.3, null]],
+  ["HiDream-O1-Embodied", "VLA", 10, 479, 39.9, 50.5, 37.1, 42.8, [43.1, 37.7, 32.9], [null, 39.9, null]],
+  ["Atomic-WAM", "VLM+WAM", 10, 475, 39.6, 55.5, 36.8, 42.4, [44.4, 40.5, 19.4], [31.6, 39.6, null]],
+  ["OASIS WAM", "VLM+WAM", 10, 468, 39.0, 53.7, 36.2, 41.8, [41.4, 37.9, 32.4], [null, 39.0, null]],
+  ["Cosmos3-Nano-Policy", "WAM", 10, 441, 36.8, 51.9, 34.0, 39.5, [40.6, 35.4, 25.3], [20.6, 36.8, 39.7]],
+  ["Phoenix", "TAMP+FM", 10, 413, 34.4, 45.9, 31.7, 37.2, [42.8, 25.6, 22.9], [null, 34.4, null]],
+  ["BiMind v0.1", "VLA", 10, 400, 33.3, 47.2, 30.7, 36.1, [38.8, 32.8, 14.1], [30.2, 33.3, 30.6]],
+  ["VoLo", "Agentic VLA", 10, 339, 28.2, 44.1, 25.7, 30.9, [32.7, 25.6, 17.6], [29.5, 28.2, 31.4]],
+  ["π0.5", "VLA", 10, 336, 28.0, 43.4, 25.5, 30.6, [29.7, 31.5, 13.5], [15.2, 28.0, 28.1]],
+  ["DreamZero", "WAM", 10, 308, 25.7, 39.8, 23.2, 28.2, [26.1, 30.0, 14.1], [14.9, 25.7, 23.9]],
+  ["Cosmos3-Edge-Policy", "WAM", 10, 275, 22.9, null, 20.6, 25.4, [25.6, 23.3, 11.8], [15.4, 22.9, 28.8]],
+  ["π0-FAST", "VLA", 10, 186, 15.5, 26.9, 13.5, 17.7, [20.2, 13.3, 2.9], [9.2, 15.5, 14.9]],
+  ["GR00T N1.6", "VLA", 10, 87, 7.2, 17.1, 5.8, 8.9, [8.8, 7.9, 0.0], [5.4, 7.2, 5.3]],
+  ["π0", "VLA", 10, 60, 5.0, 12.2, 3.8, 6.4, [7.2, 3.6, 0.0], [2.8, 5.0, 3.5]],
+  ["paligemma-binning", "VLA", 10, 41, 3.4, 9.9, 2.5, 4.6, [3.4, 4.9, 0.0], [3.1, 3.4, 5.5]]
+];
+// Library items that report RoboLab-120 but are NOT on the leaderboard.
+// [name, item, SR, ciLo, ciHi, note, difficulty split|null]
+const LIB = [
+  ["Fast-RUA (SFT → RL)", "fast-rua", 50.8, 44.5, 57.1, "Fast-RUA Fig. 4; 120 tasks × 2 seeds (240 episodes), default layouts", null],
+  ["Fast-RUA direct RL (no SFT)", "fast-rua", 45.0, 38.8, 51.3, "Fast-RUA Sec. 4.3 (which RL variant is unclear; see Fast-RUA note)", null],
+  ["Fast-RUA SFT only", "fast-rua", 42.1, 36.0, 48.4, "Fast-RUA Fig. 4", null],
+  ["PEAR final", "pear", 37.3, 35.4, 39.3, "PEAR Table 5; mean of two runs, 2,400 episodes", [44.6, 35.8, 13.2]],
+  ["Qwen3.5-9B + Fast-RUA SFT", "fast-rua", 30.8, 25.3, 36.9, "Fast-RUA scale ablation", null],
+  ["PEAR, LIBERO-only checkpoint", "pear", 22.1, 20.5, 23.8, "PEAR Table 5", [28.6, 19.5, 3.5]],
+  ["Qwen3.8-27B base + Fast-RUA harness", "fast-rua", 20.0, 15.4, 25.5, "Fast-RUA Fig. 4", null],
+  ["Qwen3.5-4B + Fast-RUA SFT", "fast-rua", 18.3, 13.9, 23.7, "Fast-RUA scale ablation", null],
+  ["Qwen3.8-27B base (PEAR interface)", "pear", 5.4, null, null, "PEAR Table 5", [5.2, 7.7, 1.2]]
+];
+const TYPECOL = (t) => t.includes("LM") ? "var(--series-7)" : t.includes("TAMP") ? "var(--series-4)" : (t.includes("WAM") || t === "LWM") ? "var(--series-3)" : "var(--neutral)";
+const TYPES = [["VLA / Agentic VLA", "var(--neutral)"], ["WAM / LWM / VLM+WAM", "var(--series-3)"], ["Agentic LM", "var(--series-7)"], ["TAMP+FM", "var(--series-4)"], ["Library item (not on leaderboard)", "var(--series-1)"]];
+const legendHTML = () => `<div class="legend">${TYPES.map((t) => `<span><i style="background:${t[1]}"></i>${t[0]}</span>`).join("")}</div>`;
+
+function tabOverall(panel) {
+  panel.innerHTML = `<h2>RoboLab-120 success rate: leaderboard (2026-12-09) with the library's agents slotted in</h2>
+  <p class="sub">Fast-RUA's 50.8% would sit between Lakeside (51.0) and BiMind v0.5 (49.2); PEAR's 37.3% next to Cosmos3-Nano-Policy (36.8). Neither is on the leaderboard. Fast-RUA's interval is wide because it ran only 2 episodes per task.</p>
+  ${legendHTML()}
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Leaderboard “Default” instruction variant, all tracks, fetched 2026-12-09 (bars = SR, whiskers = the leaderboard's 95% interval). Library rows from the Fast-RUA and PEAR notes; their whiskers are Wilson 95% intervals (my calculation, assuming 240 episodes for every Fast-RUA run and 2,400 for PEAR). The paper's Table I covers only the 5 bottom DROID policies.</p>`;
+  const rows = LB.map((r) => ({ name: r[0], sr: r[4], lo: r[6], hi: r[7], col: TYPECOL(r[1]), lib: false, tip: `<b>${r[0]}</b>${r[1]} · ${r[2]} eps/task · ${r[3]} successes<br>SR ${r[4]}% (95% CI ${r[6]}–${r[7]}) · score ${r[5] == null ? "–" : r[5]}` }))
+    .concat(LIB.map((r) => ({ name: r[0], sr: r[2], lo: r[3], hi: r[4], col: "var(--series-1)", lib: true, tip: `<b>${r[0]}</b>Library: ${r[1]} · not on the leaderboard<br>SR ${r[2]}%${r[3] != null ? ` (Wilson 95% ${r[3]}–${r[4]}, my calc)` : ""}<br>${r[5]}` })))
+    .sort((a, b) => b.sr - a.sr);
+  const W = 680, rowH = 15, m = { l: 230, r: 40, t: 18, b: 4 }, H = m.t + m.b + rows.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "RoboLab-120 success rates" }, document.getElementById("plot"));
+  const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 7, v, { "text-anchor": "middle" }); }
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + rowH / 2, x0 = x(0), x1 = x(r.sr), h = 7, rr = Math.min(3.5, x1 - x0);
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    txt(svg, m.l - 6, cy + 3.5, r.name, { "text-anchor": "end", style: r.lib ? "fill:var(--series-1);font-weight:600;font-size:10.5px" : "font-size:10.5px" });
+    el("path", { d: `M${x0},${cy - h / 2}H${x1 - rr}Q${x1},${cy - h / 2} ${x1},${cy - h / 2 + rr}V${cy + h / 2 - rr}Q${x1},${cy + h / 2} ${x1 - rr},${cy + h / 2}H${x0}Z`, fill: r.col }, svg);
+    if (r.lo != null) el("line", { x1: x(r.lo), x2: x(r.hi), y1: cy, y2: cy, stroke: "var(--text-secondary)", "stroke-width": 1 }, svg);
+    txt(svg, W - m.r + 5, cy + 3.5, r.sr.toFixed(1), { class: "val", style: "font-size:10.5px" });
+    hover(hit, r.tip);
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Policy", "Type", "Eps/task", "Successes", "SR %", "Score", "95% CI"],
+    LB.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5], r[6] + "–" + r[7]]).concat(LIB.map((r) => [r[0] + " (library)", r[1], "–", "–", r[2], "–", r[3] == null ? "–" : r[3] + "–" + r[4] + " (Wilson, my calc)"])));
+}
+
+function tabDiff(panel) {
+  panel.innerHTML = `<h2>Success by difficulty: complex tasks separate the field</h2>
+  <p class="sub">Complex tasks (17, ≥5 difficulty points) are the lowest level for every policy. The agentic AMP1 keeps 79.1% there; the five DROID policies from the paper fall to 0–13.5%. PEAR ties Cosmos3-Nano-Policy overall but scores 13.2 vs 25.3 on complex tasks. Fast-RUA reports no split.</p>
+  <div class="legend"><span><i style="background:var(--blue-2)"></i>simple (64)</span><span><i style="background:var(--blue-3)"></i>moderate (39)</span><span><i style="background:var(--blue-5)"></i>complex (17)</span><span style="color:var(--text-tertiary)">bold name = library item (PEAR)</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Leaderboard “Results by Task Difficulty”, Default variant (fetched 2026-12-09); PEAR rows from PEAR Table 5. Task counts per level from the leaderboard and paper Table IV; the paper's text says 65 / 38 / 18.</p>`;
+  const rows = LB.map((r) => ({ name: r[0], d: r[8], lib: false })).concat(LIB.filter((r) => r[6]).map((r) => ({ name: r[0], d: r[6], lib: true }))).sort((a, b) => b.d[2] - a.d[2]);
+  const W = 680, rowH = 15, m = { l: 230, r: 10, t: 18, b: 4 }, H = m.t + m.b + rows.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Success by difficulty" }, document.getElementById("plot"));
+  const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 7, v, { "text-anchor": "middle" }); }
+  const C = ["var(--blue-2)", "var(--blue-3)", "var(--blue-5)"], L = ["simple", "moderate", "complex"];
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + rowH / 2;
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    txt(svg, m.l - 6, cy + 3.5, r.name, { "text-anchor": "end", style: r.lib ? "fill:var(--text-primary);font-weight:600;font-size:10.5px" : "font-size:10.5px" });
+    const vals = r.d.filter((v) => v != null);
+    el("line", { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: cy, y2: cy, stroke: "var(--neutral)", "stroke-width": 1.5 }, svg);
+    r.d.forEach((v, j) => { if (v != null) el(j === 2 ? "rect" : "circle", j === 2 ? { x: x(v) - 3.5, y: cy - 3.5, width: 7, height: 7, rx: 1, fill: C[j] } : { cx: x(v), cy: cy, r: 3.5, fill: C[j] }, svg); });
+    hover(hit, `<b>${r.name}</b>${L.map((l, j) => l + " " + (r.d[j] == null ? "–" : r.d[j] + "%")).join(" · ")}`);
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Policy", "Simple", "Moderate", "Complex"], rows.map((r) => [r.name].concat(r.d)));
+}
+
+function tabLang(panel) {
+  panel.innerHTML = `<h2>Same tasks, vaguer instructions: most DROID policies lose a third or more</h2>
+  <p class="sub">π0.5 drops from 28.0% (default) to 15.2% (vague) and Cosmos3-Nano-Policy from 36.8% to 20.6%. More specific wording helps little (largest gain: Cosmos3-Edge-Policy 22.9 → 28.8). The agentic AMP1 moves only 86.0 → 84.1.</p>
+  <div class="legend"><span><i style="background:var(--series-2)"></i>vague</span><span><i style="background:var(--series-1)"></i>default</span><span><i style="background:var(--series-3)"></i>specific</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Leaderboard instruction-specificity tabs (fetched 2026-12-09); only policies that submitted at least the vague variant. Paper Fig. 8a gives π0.5 15.3% on vague (leaderboard: 15.2). No library item reports vague/specific results.</p>`;
+  const rows = LB.filter((r) => r[9][0] != null).sort((a, b) => b[9][1] - a[9][1]);
+  const W = 680, rowH = 18, m = { l: 180, r: 10, t: 18, b: 4 }, H = m.t + m.b + rows.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Instruction specificity" }, document.getElementById("plot"));
+  const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 7, v, { "text-anchor": "middle" }); }
+  const C = ["var(--series-2)", "var(--series-1)", "var(--series-3)"], N = ["vague", "default", "specific"];
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + rowH / 2, v = r[9], vals = v.filter((a) => a != null);
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    txt(svg, m.l - 6, cy + 4, r[0], { "text-anchor": "end" });
+    el("line", { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: cy, y2: cy, stroke: "var(--neutral)", "stroke-width": 1.5 }, svg);
+    v.forEach((a, j) => { if (a != null) el("circle", { cx: x(a), cy: cy, r: 4, fill: C[j], "fill-opacity": .9 }, svg); });
+    hover(hit, `<b>${r[0]}</b>${N.map((n, j) => n + " " + (v[j] == null ? "–" : v[j] + "%")).join(" · ")}`);
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Policy", "Vague", "Default", "Specific"], rows.map((r) => [r[0]].concat(r[9])));
+}
+tabs({ overall: ["Leaderboard + library", tabOverall], diff: ["By difficulty", tabDiff], lang: ["Instruction specificity", tabLang] });
+</script>
+</body></html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboLab · Benchmark anatomy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 700px; }
+.box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+.box h3 { font-size: 13px; margin: 0 0 6px; }
+.ctl { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--text-secondary); }
+.ctl input { width: 130px; accent-color: var(--series-1); }
+.ctl select { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; }
+.out { margin: 6px 0; font-size: 13px; }
+.out b { color: var(--series-1); }
+.task { font-style: italic; color: var(--text-secondary); margin-bottom: 6px; }
+.st { margin-bottom: 6px; }
+.obj { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin: 3px 0; }
+.obj span { min-width: 120px; font-size: 12px; }
+.obj button { font: inherit; font-size: 11px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 5px; padding: 1px 5px; cursor: pointer; }
+.obj button.on { background: var(--series-1); color: #fff; border-color: var(--series-1); }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// ---------- Tab 1: difficulty + score (paper Sec. III-B/C) ----------
+const SKILL = [["Visual identification", 0], ["Spatial reasoning", 1], ["Procedural reasoning", 2], ["Reorientation / dynamic", 3]];
+let nSub = 2, skill = 1;
+const level = (d) => d <= 2 ? "simple" : d <= 4 ? "moderate" : "complex";
+// Example task from the paper: subtask 1 = PickPlace(orange) & PickPlace(apple) in parallel; subtask 2 = PickPlace(banana)
+const EV = ["Grasp", "Hover", "Drop", "Done"];
+let prog = { orange: 4, apple: 2, banana: 0 };
+function tabTax(panel) {
+  panel.innerHTML = `<h2>How a RoboLab-120 task is rated and scored</h2>
+  <p class="sub">Difficulty = number of subtasks + the weight of the hardest skill involved. The score gives partial credit per event, so a failed episode can still score well above 0.</p>
+  <div class="two">
+   <div class="box"><h3>Difficulty rating</h3>
+    <label class="ctl">Subtasks <input type="range" id="ns" min="1" max="11" value="${nSub}"> <b id="nsv"></b></label>
+    <div class="ctl">Hardest skill <select id="sk">${SKILL.map((s, i) => `<option value="${i}"${i === skill ? " selected" : ""}>${s[0]} (w=${s[1]})</option>`).join("")}</select></div>
+    <div class="out" id="dout"></div>
+    <table><tr><th>Level</th><th>Rule</th><th>Paper text</th><th>Table IV / leaderboard</th></tr>
+     <tr><td>simple</td><td>≤ 2</td><td>65</td><td>64</td></tr><tr><td>moderate</td><td>3–4</td><td>38</td><td>39</td></tr><tr><td>complex</td><td>≥ 5</td><td>18</td><td>17</td></tr>
+     <tr><td colspan="2">total</td><td>121 (!)</td><td>120</td></tr></table>
+   </div>
+   <div class="box"><h3>Partial-credit score · Illustrative · not paper data</h3>
+    <div class="task">“Put the apple and orange on the plate, then put the banana in the bowl”</div>
+    <div id="evs"></div>
+    <div class="out" id="sout"></div>
+   </div>
+  </div>
+  <p class="src">Paper Sec. III-B (difficulty formula, example decomposition), Sec. III-C (score), Sec. I / IV-A and Table IV (task counts). The score panel assumes equal event and subtask weights (the default) and treats a subtask's score as the fraction of its events completed; the exact normalisation is only given as Sc(τ) = ‖Σ w_e‖.</p>`;
+  const ns = document.getElementById("ns"), sk = document.getElementById("sk");
+  const upd = () => { nSub = +ns.value; skill = +sk.value; document.getElementById("nsv").textContent = nSub; const d = nSub + SKILL[skill][1]; document.getElementById("dout").innerHTML = `Score ${nSub} + ${SKILL[skill][1]} = <b>${d}</b> → <b>${level(d)}</b>`; };
+  ns.oninput = upd; sk.onchange = upd; upd();
+  const evs = document.getElementById("evs");
+  function drawEv() {
+    evs.innerHTML = [["Subtask 1", ["orange", "apple"]], ["Subtask 2", ["banana"]]].map((st) => `<div class="st"><span class="lbl">${st[0]}</span>${st[1].map((o) => `<div class="obj"><span>PickPlace(${o})</span>${EV.map((e, i) => `<button data-o="${o}" data-i="${i + 1}" class="${prog[o] > i ? "on" : ""}">${e}</button>`).join("")}</div>`).join("")}</div>`).join("");
+    evs.querySelectorAll("button").forEach((b) => b.onclick = () => { const o = b.dataset.o, i = +b.dataset.i; prog[o] = prog[o] === i ? i - 1 : i; drawEv(); });
+    const s1 = (prog.orange + prog.apple) / 8, s2 = prog.banana / 4, sc = (s1 + s2) / 2, ok = prog.orange === 4 && prog.apple === 4 && prog.banana === 4;
+    document.getElementById("sout").innerHTML = `Subtask scores ${s1.toFixed(2)} and ${s2.toFixed(2)} → task score <b>${sc.toFixed(2)}</b> · success <b>${ok ? "1" : "0"}</b>`;
+  }
+  drawEv();
+}
+
+// ---------- Tab 2: Table II sensitivity ----------
+const T2 = [["Lighting", "Color", [96.7, 93.3, 6.7]], ["Lighting", "Shadows", [100.0, 90.0, 0.0]], ["Lighting", "Dim", [90.0, 70.0, 70.0]], ["Lighting", "Overexposed", [100.0, 100.0, 0.0]],
+  ["Visual", "Background", [85.0, 70.0, 25.0]], ["Visual", "Table texture", [87.5, 60.0, 22.5]],
+  ["Object pose", "10 cm", [95.0, 55.0, 22.5]], ["Object pose", "20 cm", [95.0, 40.0, 20.0]], ["Object pose", "30 cm", [62.5, 35.0, 17.5]],
+  ["Camera pose", "external", [85.0, 45.0, 50.0]], ["Camera pose", "wrist", [60.0, 25.0, 10.0]]];
+const POL = [["π0.5", "var(--series-1)"], ["π0-FAST", "var(--series-2)"], ["π0", "var(--series-3)"]];
+function tabSens(panel) {
+  panel.innerHTML = `<h2>Robustness on two simple banana tasks (Table II)</h2>
+  <p class="sub">π0.5 holds 85–100% under lighting and texture changes but drops to 62.5% with 30 cm object jitter and 60% with wrist-camera displacement. π0 collapses under three of four lighting changes, which the text's “90–100% success” summary skips.</p>
+  <div class="legend">${POL.map((p) => `<span><i class="sq" style="background:${p[1]}"></i>${p[0]}</span>`).join("")}</div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Paper Table II (tasks BananaInBowl and BananaAndCubeInBowl; PaliGemma excluded). Episode counts per cell are not stated; the camera experiments used 10 episodes each. The paper gives no unperturbed success rate for these two tasks, so drops cannot be computed.</p>`;
+  const W = 680, H = 230, L = 34, R = 6, T = 18, B = 40;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Sensitivity bars" }, document.getElementById("plot"));
+  const y = (v) => T + (1 - v / 100) * (H - T - B);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 4, y(v) + 4, v, { "text-anchor": "end" }); });
+  const gw = (W - L - R) / T2.length, bw = 11, gp = 3;
+  let lastGrp = "";
+  T2.forEach((r, i) => {
+    const cx = L + gw * i + gw / 2, x0 = cx - (3 * bw + 2 * gp) / 2;
+    txt(svg, cx, H - B + 13, r[1], { "text-anchor": "middle", style: "font-size:10px" });
+    if (r[0] !== lastGrp) { txt(svg, L + gw * i + 2, H - 6, r[0], { style: "font-weight:600;fill:var(--text-primary);font-size:10.5px" }); if (i) el("line", { x1: L + gw * i, x2: L + gw * i, y1: T, y2: H - 4, stroke: "var(--border)" }, svg); lastGrp = r[0]; }
+    r[2].forEach((v, j) => {
+      const x = x0 + j * (bw + gp), top = y(v), h = y(0) - top, rr = Math.min(4, h);
+      if (h > 0.5) el("path", { d: `M${x},${y(0)}V${top + rr}Q${x},${top} ${x + rr},${top}H${x + bw - rr}Q${x + bw},${top} ${x + bw},${top + rr}V${y(0)}Z`, fill: POL[j][1] }, svg);
+      else el("line", { x1: x, x2: x + bw, y1: y(0), y2: y(0), stroke: POL[j][1], "stroke-width": 2 }, svg);
+    });
+    const hh = el("rect", { x: L + gw * i, y: T, width: gw, height: y(0) - T, class: "hit" }, svg);
+    hover(hh, `<b>${r[0]} · ${r[1]}</b>${POL.map((p, j) => p[0] + " " + r[2][j] + "%").join(" · ")}`);
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Group", "Variation", "π0.5", "π0-FAST", "π0"], T2.map((r) => [r[0], r[1]].concat(r[2])));
+}
+tabs({ tax: ["Difficulty & score", tabTax], sens: ["Sensitivity (Table II)", tabSens] });
+</script>
+</body></html>
