@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HexaShell · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lbl { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+// horizontal bar with 4px rounded right end
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+// horizontal bar growing to the left, rounded left end
+function hbarL(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x - w + r) + "Q" + (x - w) + "," + y + " " + (x - w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x - w) + "," + (y + h) + " " + (x - w + r) + "," + (y + h) + "H" + x + "Z";
+}
+function vbar(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var tabs = [
+  { id: "lb", name: "RoboDojo leaderboard" },
+  { id: "skills", name: "Skills on / off" },
+  { id: "paired", name: "What changes outcomes" },
+  { id: "percep", name: "Perception ablation" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+// ---------- RoboDojo leaderboard (Table 3) ----------
+R.lb = function () {
+  var N = "var(--neutral)";
+  // [name, score, SR, colour, kind note]
+  var rows = [
+    ["HexaShell, with skills*", 88.81, 85.00, "var(--b3)", "Own evaluation: 30 test episodes per task on public layouts 10–19, seeds 0–2. 34 of 42 tasks have a skill; the 8 Open tasks do not."],
+    ["HexaShell, no skills*", 75.73, 69.92, "var(--b2)", "Own evaluation, same episodes. Nothing written for any task: 14 general tools + one RoboDojo prompt."],
+    ["Q0-Preview", 74.20, 68.87, N, "Leaderboard, agent alone."],
+    ["GO-3 Nano Preview", 61.90, 56.42, N, "Leaderboard, agent directing a world action model."],
+    ["PyRUA-Lean", 55.26, 50.35, N, "Leaderboard, agent alone."],
+    ["HexaShell-Preview (TaskTools)", 53.18, 46.85, "var(--s2)", "The authors' earlier version: Codex + GPT-6-Astra wrote ~78,000 lines of per-task tools over 769 optimizer rounds. Official evaluation."],
+    ["WorldScape-R2SI", 46.58, 39.35, N, "Leaderboard, agent directing a world action model."],
+    ["EmbodiedEvo", 45.08, 38.95, N, "Leaderboard, agent alone."],
+    ["WALL-OSS-1.0-lite", 42.59, 34.97, N, "Leaderboard."],
+    ["VPP2", 39.26, 32.26, N, "Leaderboard. VPP2 is in this library (world action model)."],
+    ["PhysicalRSI", 36.27, 31.38, N, "Leaderboard, agent directing a VLA."],
+    ["GPT-6-Astra (RoboDojo team's agent)", 28.97, 22.48, "var(--s3)", "Same model as HexaShell, with the RoboDojo team's fixed end-effector harness. Agent alone."],
+    ["π0.5", 11.44, 6.93, N, "Leaderboard VLA (no per-dimension numbers in the table)."]
+  ];
+  var metric = R.lb.metric || "sr";
+  var idx = metric === "sr" ? 2 : 1;
+  panel.innerHTML = "<h2>RoboDojo, 42 tasks: " + (metric === "sr" ? "success rate (%)" : "score") + "</h2><p class='sub'>Same model (GPT-6-Astra), different harness: 22.5% → 69.9% with nothing task-specific. But HexaShell's rows are its own runs on public layouts, not RoboDojo's official hidden-layout evaluation.</p>";
+  var seg = add("<div class='legend'><span><i style='background:var(--b3)'></i>HexaShell (own eval*, shade = with/without skills)</span><span><i style='background:var(--s2)'></i>Authors' earlier TaskTools version</span><span><i style='background:var(--s3)'></i>Same model, RoboDojo team's harness</span><span><i style='background:var(--neutral)'></i>Other leaderboard entries</span></div>" +
+    "<div style='font-size:12px;margin:2px 0 4px'>Metric: <a href='#' data-m='sr'>success rate</a> · <a href='#' data-m='score'>score</a></div>");
+  Array.prototype.forEach.call(seg.querySelectorAll("a"), function (a) {
+    if (a.getAttribute("data-m") === metric) a.style.fontWeight = "700";
+    a.style.color = "var(--s1)";
+    a.addEventListener("click", function (e) { e.preventDefault(); R.lb.metric = a.getAttribute("data-m"); show("lb"); });
+  });
+  var W = 720, L = 220, Rr = 40, T = 6, rh = 21, H = T + rh * rows.length + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "RoboDojo leaderboard bar chart" }, panel);
+  var X = function (v) { return L + v / 100 * (W - L - Rr); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rh * rows.length }, g); txt(svg, X(t), T + rh * rows.length + 14, t, { "text-anchor": "middle" }); });
+  rows.forEach(function (r, i) {
+    var y = T + rh * i, v = r[idx];
+    txt(svg, L - 8, y + rh / 2 + 4, r[0], { "text-anchor": "end", "class": "lbl", style: "font-size:11px" });
+    el("path", { d: hbar(X(0), y + 4, X(v) - X(0), rh - 8, 4), fill: r[3] }, svg);
+    txt(svg, X(v) + 5, y + rh / 2 + 4, v.toFixed(2), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg), "<b>" + r[0] + "</b>Score " + r[1].toFixed(2) + " · SR " + r[2].toFixed(2) + "%<br>" + r[4]);
+  });
+  add("<p class='src'>Paper Table 3. Leaderboard = RoboDojo's official evaluation of 30 Oct 2026 (50 episodes per task and seed, hidden layouts). *HexaShell = the authors' own evaluation (30 episodes per task, public layouts, mean of 3 seeds, std &lt; 1 point). SR and score are macro-averaged over 5 dimensions; the episode-level success is 68.0% (no skills) and 83.7% (skills).</p>" +
+    table(rows.map(function (r) { return [r[0], r[1].toFixed(2), r[2].toFixed(2)]; }), ["Method", "Score", "SR (%)"]));
+};
+
+// ---------- Skills on/off ----------
+R.skills = function () {
+  var B = [
+    ["RoboDojo", 69.92, 85.00, 68.87, "Q0-Preview (leaderboard)", "Paired: same 1,260 test episodes. Macro SR over 5 dimensions; Open tasks share one run."],
+    ["RoboCasa365", 59.3, 85.6, 64.4, "Awomo-0.5I (leaderboard)", "Paired: same 1,500 episodes, but the no-skill run kept up to 50 pictures instead of 20."],
+    ["LIBERO-PRO", 78.3, 96.7, 96.5, "HarnessPAI, 96.5% on a subset of cells (paper)", "NOT paired: no-skill run on initial states 10–19, skill run on 20–29. Only 71 of 156 tasks have a skill."],
+    ["RoboTwin 2.0", 82.2, 96.8, 81.5, "GO-3 Nano Preview (leaderboard, hard)", "NOT paired: no-skill number is the learning round (seen instructions, other seeds); skills were revised once for 15 tasks. Best result in a paper: 90.4%."]
+  ];
+  panel.innerHTML = "<h2>Success rate (%) without and with task skills, vs best other result</h2><p class='sub'>About a page of guidance per task adds 15–26 points everywhere. Without skills, HexaShell is near (RoboDojo, RoboTwin) or below (RoboCasa365, LIBERO-PRO) the strongest other entry.</p>";
+  add("<div class='legend'><span><i style='background:var(--b2)'></i>HexaShell, no skills</span><span><i style='background:var(--b3)'></i>HexaShell, with skills</span><span><i style='background:var(--neutral)'></i>Best other (different protocol)</span></div>");
+  var W = 720, H = 250, L = 40, Rr = 8, T = 16, Bm = 34, ih = H - T - Bm, iw = W - L - Rr, slot = iw / B.length, bw = 30;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Skills on/off grouped bars" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  B.forEach(function (b, i) {
+    var cx = L + slot * i + slot / 2;
+    [[b[1], "var(--b2)"], [b[2], "var(--b3)"], [b[3], "var(--neutral)"]].forEach(function (s, j) {
+      var x = cx + (j - 1.5) * (bw + 4) + 2, h = s[0] / 100 * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: s[1] }, svg);
+      txt(svg, x + bw / 2, y - 4, s[0].toFixed(1), { "text-anchor": "middle", "class": "val", style: "font-size:10.5px" });
+    });
+    txt(svg, cx, T + ih + 16, b[0], { "text-anchor": "middle", "class": "lbl" });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + Bm, "class": "hit" }, svg),
+      "<b>" + b[0] + "</b>No skills " + b[1] + "% · with skills " + b[2] + "%<br>Best other: " + b[3] + "% — " + b[4] + "<br>" + b[5]);
+  });
+  add("<p class='src'>Paper Fig. 1, Tables 3, 4, 8, 9 and App. A.2, B.3. All HexaShell numbers are the authors' own evaluations on public test episodes with fewer episodes than the official protocols; leaderboard entries use the official protocols; paper results use their own episodes and often a subset of tasks.</p>" +
+    table(B.map(function (b) { return [b[0], b[1], b[2], b[3] + " (" + b[4] + ")", b[5]]; }), ["Benchmark", "No skills", "Skills", "Best other", "Note"]));
+};
+
+// ---------- Paired comparisons (Table 14) ----------
+R.paired = function () {
+  var P = [
+    ["Skills", "RoboDojo, 34 tasks", 1020, 667, 864, 37, 234, "<0.001"],
+    ["Skills", "RoboCasa365, 50 tasks (+ larger picture window)", 1500, 890, 1284, 72, 466, "<0.001"],
+    ["Skills", "LIBERO-PRO, 54 tasks", 540, 252, 531, 7, 286, "<0.001"],
+    ["Skills v1→v2 (in-sample)", "RoboTwin 2.0, 15 tasks", 150, 126, 142, 7, 23, "0.005"],
+    ["Effort high→xhigh", "RoboDojo, no skills", 1020, 615, 667, 68, 120, "<0.001"],
+    ["Effort high→xhigh", "RoboDojo, skills, 33 tasks", 990, 782, 844, 54, 116, "<0.001"],
+    ["Effort high→xhigh", "RoboCasa365, skills", 1500, 1229, 1284, 81, 136, "<0.001"],
+    ["Picture window 20→90", "RoboDojo, no skills, 38 tasks", 1140, 805, 818, 96, 109, "0.40"],
+    ["Remembered findings (Env_ICL)", "RoboDojo, skills, 42 tasks", 1260, 973, 981, 91, 99, "0.61"],
+    ["Re-measure after carrying", "RoboDojo, no skills, 38 tasks", 1140, 807, 805, 108, 106, "0.95"]
+  ];
+  panel.innerHTML = "<h2>Paired re-runs: episodes lost vs gained by one change</h2><p class='sub'>Skills and higher reasoning effort move outcomes one way; the three harness tweaks flip 15–19% of episodes in both directions equally, i.e. run-to-run noise is large.</p>";
+  add("<div class='legend'><span><i style='background:var(--s8)'></i>Lost (succeeded only before)</span><span><i style='background:var(--s1)'></i>Gained (succeeded only after)</span></div>");
+  var W = 720, C = 430, Rr = 80, T = 6, rh = 24, H = T + rh * P.length + 24;
+  var scale = (W - C - Rr) / 470;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Paired comparisons diverging bars" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [-100, 0, 100, 200, 300, 400].forEach(function (t) { var x = C + t * scale; el("line", { x1: x, x2: x, y1: T, y2: T + rh * P.length }, g); txt(svg, x, T + rh * P.length + 14, Math.abs(t), { "text-anchor": "middle" }); });
+  el("line", { x1: C, x2: C, y1: T, y2: T + rh * P.length, "class": "base" }, svg);
+  P.forEach(function (p, i) {
+    var y = T + rh * i;
+    if (i === 4 || i === 7) el("line", { x1: 0, x2: W, y1: y, y2: y, stroke: "var(--border)" }, svg);
+    txt(svg, 4, y + 11, p[0], { "class": "lbl", style: "font-size:11px;font-weight:600" });
+    txt(svg, 4, y + 21, p[1], { style: "font-size:10px" });
+    el("path", { d: hbarL(C, y + 5, p[5] * scale, rh - 10, 4), fill: "var(--s8)" }, svg);
+    el("path", { d: hbar(C, y + 5, p[6] * scale, rh - 10, 4), fill: "var(--s1)" }, svg);
+    txt(svg, C - p[5] * scale - 4, y + rh / 2 + 4, p[5], { "text-anchor": "end", "class": "val" });
+    txt(svg, C + p[6] * scale + 4, y + rh / 2 + 4, p[6] + "  p " + p[7], { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg),
+      "<b>" + p[0] + "</b>" + p[1] + "<br>" + p[2].toLocaleString("en-US") + " episodes: " + p[3] + " → " + p[4] + " successes<br>Lost " + p[5] + " · gained " + p[6] + " · sign test p = " + p[7]);
+  });
+  add("<p class='src'>Paper Table 14 (App. D). Exact two-sided sign test on discordant episodes. RoboTwin v1→v2 is in-sample (skills revised on the same validation seeds). Harness tweaks were compared at effort high.</p>" +
+    table(P.map(function (p) { return [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]; }), ["Change", "Setting", "Episodes", "Before", "After", "Lost", "Gained", "p"]));
+};
+
+// ---------- Perception ablation (README) ----------
+R.percep = function () {
+  var A = [
+    ["Full system", 67.8, 278, "var(--b3)", "SAM 3 outlines + geometry calls (measure, to_world …) + camera models."],
+    ["No SAM 3, no geometry calls\n(camera models kept)", 63.2, 256, "var(--b2)", "The model still gets camera intrinsics/poses and can write its own geometry in the sandbox."],
+    ["SAM 3 outlines,\nno geometry", 41.8, 169, "var(--b1)", "Outlines but no way to turn pixels into 3D positions."],
+    ["Pictures only", 40.2, 165, "var(--neutral)", "No outlines, no geometry, no camera models."]
+  ];
+  panel.innerHTML = "<h2>RoboDojo, 420 episodes: success rate (%) with perception parts removed</h2><p class='sub'>What matters is a way to turn pixels into 3D (camera models or geometry calls): removing it costs ~26 points. SAM 3 on its own adds almost nothing (40.2 → 41.8).</p>";
+  var W = 720, H = 240, L = 40, Rr = 8, T = 16, Bm = 40, ih = H - T - Bm, iw = W - L - Rr, slot = iw / A.length, bw = 34;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Perception ablation" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 20, 40, 60, 80].forEach(function (t) { var y = T + ih - t / 80 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  A.forEach(function (a, i) {
+    var cx = L + slot * i + slot / 2, h = a[1] / 80 * ih, y = T + ih - h;
+    el("path", { d: vbar(cx - bw / 2, y, bw, h, 4), fill: a[3] }, svg);
+    txt(svg, cx, y - 4, a[1].toFixed(1) + "%", { "text-anchor": "middle", "class": "val" });
+    a[0].split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + Bm, "class": "hit" }, svg), "<b>" + a[0].replace("\n", " ") + "</b>" + a[1] + "% (" + a[2] + "/420)<br>" + a[4]);
+  });
+  add("<p class='src'>Not in the paper: GitHub README of HexaFuture/HexaShell, \"What perception contributes\" (seed 2, GPT-6-Astra at effort high, no skills, calls removed from the API and prompt; SR over five dimensions incl. Open). The paper's Limitations say this ablation had not yet been run.</p>" +
+    table(A.map(function (a) { return [a[0].replace("\n", " "), a[1], a[2] + "/420"]; }), ["Perception", "SR (%)", "Successes"]));
+};
+
+show("lb");
+</script>
+</body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HexaShell · What is shared, what is written per setting and per task</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 9px 0 4px; }
+.row { display: grid; gap: 8px; }
+.r4 { grid-template-columns: repeat(4, 1fr); }
+.r5 { grid-template-columns: repeat(5, 1fr); }
+.r3 { grid-template-columns: repeat(3, 1fr); }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.box code { font-size: 10.5px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 160px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.detail table { border-collapse: collapse; font-size: 11.5px; margin: 3px 0; }
+.detail td, .detail th { border-bottom: 1px solid var(--border); padding: 1px 10px 1px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .r4, .r5, .r3 { grid-template-columns: 1fr 1fr; } .detail { height: auto; max-height: 260px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>HexaShell: general code once, a thin adapter per setting, a page of text per task</h2>
+<p class="sub">Colour = how often it is written: <b style="color:var(--s1)">once for everything</b>, <b style="color:var(--s7)">once per setting</b>, <b style="color:var(--s3)">once per task (optional)</b>. Hover or click a box.</p>
+
+<div class="tag">Agent loop · one Python cell per turn (shared)</div>
+<div class="row r4">
+  <div class="box" tabindex="0" data-k="read" style="--c:var(--s1);--soft:var(--s1-soft)"><b>What the model reads</b><span>System prompt · task card · skill (if any)</span></div>
+  <div class="box" tabindex="0" data-k="vlm" style="--c:var(--s1);--soft:var(--s1-soft)"><b>VLM writes a cell</b><span>GPT-6-Astra; tools <code>python(code)</code>, <code>finish(status)</code></span></div>
+  <div class="box" tabindex="0" data-k="sandbox" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Sandboxed worker</b><span>Persistent namespace; no network, simulator or skills reachable</span></div>
+  <div class="box" tabindex="0" data-k="result" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Printed results</b><span>Warnings first; typed errors that say what to change</span></div>
+</div>
+
+<div class="tag">Robot API · 14 calls (shared); only motion consumes simulator steps</div>
+<div class="row r3">
+  <div class="box" tabindex="0" data-k="motion" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Motion (4)</b><span><code>goto</code> (with <code>dry_run</code>) · <code>gripper</code> · <code>home</code> · <code>wait</code></span></div>
+  <div class="box" tabindex="0" data-k="percep" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Perception (5)</b><span><code>look</code> · <code>find</code> (SAM 3) · <code>measure</code> · <code>to_world</code> · <code>to_pixel</code></span></div>
+  <div class="box" tabindex="0" data-k="state" style="--c:var(--s1);--soft:var(--s1-soft)"><b>State (5)</b><span><code>task</code> · <code>state</code> · <code>things</code> · <code>image</code> · <code>camera</code></span></div>
+</div>
+
+<div class="tag">Adapter + prompt · written once per setting</div>
+<div class="row r5">
+  <div class="box" tabindex="0" data-k="dojo" style="--c:var(--s7);--soft:var(--s7-soft)"><b>RoboDojo</b><span>Isaac Sim · 2× ARX X5 · RGB · 352 lines</span></div>
+  <div class="box" tabindex="0" data-k="twin" style="--c:var(--s7);--soft:var(--s7-soft)"><b>RoboTwin 2.0</b><span>SAPIEN · 2× ARX X5 · RGB · 1,449 lines</span></div>
+  <div class="box" tabindex="0" data-k="libero" style="--c:var(--s7);--soft:var(--s7-soft)"><b>LIBERO-PRO</b><span>MuJoCo · Panda · RGB-D · 694 lines</span></div>
+  <div class="box" tabindex="0" data-k="casa" style="--c:var(--s7);--soft:var(--s7-soft)"><b>RoboCasa365</b><span>MuJoCo · mobile Panda · RGB-D · 1,373 lines</span></div>
+  <div class="box" tabindex="0" data-k="real" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Real PiPER-X</b><span>2 arms · RGB-D · URAI planner · 907 lines</span></div>
+</div>
+
+<div class="tag">Task skill · optional, ~1 page of Markdown per task</div>
+<div class="row r3">
+  <div class="box" tabindex="0" data-k="skill" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Five sections</b><span>Judging · Flow · Verified parameters · Failures & fixes · Step costs</span></div>
+  <div class="box" tabindex="0" data-k="skillmake" style="--c:var(--s3);--soft:var(--s3-soft)"><b>How skills are made</b><span>Analysis agent reads earlier runs; a person reviews; a script checks the rules</span></div>
+  <div class="box" tabindex="0" data-k="tasktools" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Contrast: TaskTools</b><span>Earlier version: ~78,000 lines of per-task Python</span></div>
+</div>
+
+<div class="detail" id="detail"><span class="hint">Hover or click a box. All numbers are from the paper (Sections 2–3, Tables 1, 2, 15, 21; Apps. E, K).</span></div>
+<p class="src">Drawn by Claude from Paper Fig. 2, Tables 1–2 and Apps. E–K. Line counts are the authors' (Section 2.3).</p>
+</div>
+<script>
+var D = {
+  read: "<b class='h'>What the model reads</b><b>System prompt</b>: six parts in fixed order (job and rules; world and robot; API; seeing and measuring; moving and handling; checking and recovering), 27–35k characters per simulated benchmark, 11k on the real robot. <b>Task card</b>: instruction, step budget, start arm pose, start images and (RoboDojo) the task's score table. <b>Skill</b>: optional, see below.<div class='note'>Picture window: start pictures are always kept; once others exceed 20 pictures or 8 MB the oldest are replaced by placeholders until 14 remain.</div>",
+  vlm: "<b class='h'>The model</b>All simulated runs use GPT-6-Astra (effort xhigh for the RoboDojo and RoboCasa365 headline runs, high elsewhere). Limits per episode: 100 replies / 90 min on RoboDojo; 40 replies (100 for RoboCasa composite) / 2 h elsewhere. <code>finish</code> takes a reason: <code>no_budget</code>, <code>stuck</code> or <code>keep_partial</code>; success is judged only by the benchmark's checker.<div class='note'>The simulation is paused while the model thinks, so reasoning and perception are free; only motion spends the step budget. Mean RoboDojo episode: 27–33 turns, 7.8–11.4k output tokens, 591–1,263 s wall time (Table 21).</div>",
+  sandbox: "<b class='h'>Sandboxed Python worker</b>One persistent namespace per episode; robot calls are forwarded to the host process, which owns arms, cameras and perception. Landlock limits file access and blocks TCP; seccomp forbids sockets, new processes and tracing; imports are whitelisted (numpy, math, cv2, json …). The simulator, task code, layouts and skill sources are out of reach.<div class='note'>Shared core size: 5,577 lines of vision, 1,255 robot API, 1,622 agent loop, 806 sandbox, + 2,072 lines of motion for the two ARX X5 settings.</div>",
+  result: "<b class='h'>Results written for an LLM reader</b>Each result prints a short summary with warnings first and stays available as a structured object. Example (Fig. 3):<pre>Move left: at (0.112, -0.083, 0.861) pitch 90 yaw 12 roll 0 +-1 mm 0deg 14 steps (line) [986 steps left]\nThing#3 'red cup' center (0.112, -0.083, 0.801) ... 2 views (head, left_wrist) +-3mm</pre>An unreachable pose leaves the robot untouched and suggests a reachable alternative; a stall or lost grasp aborts the rest of the cell so the model looks again.",
+  motion: "<b class='h'>Motion (consumes steps)</b><code>goto(arm, xyz, pitch, yaw, roll, …)</code> moves the grasp point; <code>dry_run</code> reports reachability, path, step cost and proximity to the other arm or objects without moving. Contact motions (presses, insertions) are flagged and not stopped early. <code>gripper</code> sets an opening 0–1; <code>home</code>, <code>wait(n)</code>.<div class='note'>On RoboDojo, <code>goto</code> is 41–43% of all robot calls. Under the API: own Levenberg–Marquardt IK on the ARX X5; robosuite OSC with a feed-forward planner on the Panda; URAI on the real robots.</div>",
+  percep: "<b class='h'>Perception (no steps)</b><code>find</code> asks a SAM 3 service for outlines from words, clicks or a box. <code>measure</code> turns outlines into a 3D box (centre, size, grip_yaw, error estimate): without depth via the visual hull of mask cones across calibrated cameras; with depth by back-projection. With one view it says the height is guessed and proposes a wrist pose that adds a view. <code>to_world</code> maps a pixel to a point on a plane, via a second view, or on the surface beneath.<div class='note'>Low box-like objects: within a few mm from start images; round/tall objects 1–3 cm off until a wrist camera ~25 cm above brings it to 1–2 mm. Only ~1 episode in 10 writes its own image code.</div>",
+  state: "<b class='h'>State (no steps)</b><code>task</code> (instruction, steps left), <code>state()</code> (arms and grippers), <code>things</code> (objects measured so far, ids kept for the whole episode), <code>image(cam)</code> (raw picture), <code>camera(cam)</code> (intrinsics and pose). RoboCasa365 and LIBERO-PRO add <code>drive</code>, <code>arc</code>, <code>push_arc</code>, <code>rim_pick</code> and raw <code>depth</code> where the robot can do more.",
+  dojo: "<b class='h'>RoboDojo</b>42 tabletop tasks in 5 dimensions (Generalization, Precision, Long-Horizon, Memory, Open). Adapter 352 lines; prompt 34,992 chars. Joint targets via HexaShell's own IK; runs as a policy inside RoboDojo's evaluation client, answering \"wait\" while the model thinks.<div class='note'>SR 69.9% without skills, 85.0% with (own eval, public layouts). Same model in the RoboDojo team's agent: 22.5%.</div>",
+  twin: "<b class='h'>RoboTwin 2.0</b>50 dual-arm tasks, randomized (\"hard\") scenes with unseen instruction templates. Adapter 1,449 lines; prompt 27,208 chars. Renders depth, but all runs used colour + camera models only, as on RoboDojo.<div class='note'>82.2% without skills (learning round, not paired) · 96.8% with skills (726/750).</div>",
+  libero: "<b class='h'>LIBERO-PRO</b>Four LIBERO suites × four perturbations (position, object, language, task); the fifth (environment) was not run. Adapter 694 lines; prompt 27,062 chars. Panda under robosuite OSC with a feed-forward planner (the controller lags a moving goal by ~0.16 s).<div class='note'>78.3% without skills (other initial states) · 96.7% with skills (1,509/1,560). Only 71 of 156 tasks have a skill.</div>",
+  casa: "<b class='h'>RoboCasa365</b>The 50 leaderboard target tasks: 18 atomic, 16 composite seen, 16 composite unseen, mobile Panda. Adapter 1,373 lines; prompt 30,959 chars.<div class='note'>59.3% without skills · 85.6% with (1,500 episodes, paired). Every task has a skill, so \"composite unseen\" is not unseen to the agent with skills, only its kitchens and seeds.</div>",
+  real: "<b class='h'>Real dual-arm PiPER-X</b>RGB-D head + wrist cameras. Adapter 907 lines; prompt 11,110 chars. URAI plans, collision-checks and executes every <code>goto</code>. No SAM 3 service yet, so <code>find</code>/<code>measure</code> are absent: the model reads pixels off the images and calls <code>to_world</code> on measured depth.<div class='note'>76/90 over nine tasks. GPT-6.1-Terra writes the code; GPT-6-Astra judges success (no checker). Counts come from these supervisor records, not hand review.</div>",
+  skill: "<b class='h'>A skill: about a page of Markdown</b><b>Judging</b> (what counts as done, as runs showed it) · <b>Flow</b> (steps that worked, with calls) · <b>Verified parameters</b> (grasp heights, offsets, openings) · <b>Common failures and fixes</b> · <b>Typical step costs</b>. Median 39–61 lines; 205 skills in total, only 3 contain code.<div class='note'>Example (plug in charger, 61 lines, no code): insert with a level hand; seat 1.8–2 cm above the strip top; a charger tilted ≥3° never went in (0/13), so dry-run both arms and let the other arm move the strip. 9/30 → 28/30.</div>",
+  skillmake: "<b class='h'>How a skill is written</b>An analysis agent reads every cell, output and image of earlier runs on development episodes and marks the evidence behind each claim (e.g. \"(7 eps)\", probes, \"untested\"). A person reviews every draft. A checking script forbids simulator positions, internal names and checker thresholds, and limits length (≤45 lines of 100 chars on the three newer benchmarks).<div class='note'>Skills also cut cost on RoboDojo: −17% turns, −19% steps, −44% reasoning tokens per episode.</div>",
+  tasktools: "<b class='h'>HexaShell-TaskTools (HexaShell-Preview)</b>Codex CLI + GPT-6-Astra acted; after each failure an optimizer agent wrote or repaired that task's tools and tests. 769 rounds, up to 12 h per task, left 327 task commands in ~78,000 lines of Python.<div class='note'>Frozen and re-run, they passed only 152/420 (36%) of the very development episodes they were built on; an audit found object sizes copied from scenes into 7 tasks. Official RoboDojo: SR 46.9 vs 69.9 (no skills) / 85.0 (skills) for HexaShell's own runs.</div>"
+};
+var det = document.getElementById("detail"), all = [];
+function pick(node) { all.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  all.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>
