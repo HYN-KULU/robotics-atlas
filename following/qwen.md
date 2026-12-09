@@ -25,6 +25,10 @@ models_in:
   note: PEAR (Qwen3.8-27B) as a transfer controller
 - id: worldlabs-atlas
   note: Qwen3-4B-FP8 as the text encoder
+- id: rci
+  note: Qwen3.5/3.6/3.8 models as the agent team
+- id: spatialtom
+  note: Qwen3.8-27B evaluated
 added: '2026-12-09'
 ---
 

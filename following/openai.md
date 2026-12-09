@@ -28,6 +28,10 @@ models_in:
   note: GPT-6.2 Astra run directly as a robot policy for motivation
 - id: string
   note: Codex as the agent; GPT-6 Astra as a baseline
+- id: rci
+  note: gpt-oss-120b evaluated
+- id: spatialtom
+  note: GPT6-Astra evaluated; also proposed dataset routes
 added: '2026-12-09'
 ---
 

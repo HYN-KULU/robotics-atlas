@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpatialToM · 14 tasks in three tiers</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --t0: #9cc3f0; --t1: #5a9de6; --t2: #1f5fae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --t0: #1f4d80; --t1: #2f72bf; --t2: #7fb3f0;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 740px; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 760px; }
+.tier { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--surface-1); }
+.tier h3 { font-size: 12.5px; margin: 0 0 2px; display: flex; align-items: center; gap: 6px; }
+.tier h3 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tier .tsub { font-size: 11.5px; color: var(--text-tertiary); margin: 0 0 6px; }
+.task { display: block; width: 100%; text-align: left; font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 7px; padding: 4px 7px; margin-bottom: 5px; cursor: pointer; }
+.task:hover { background: var(--surface-2); }
+.task.on { border-color: var(--series-1); box-shadow: 0 0 0 1px var(--series-1) inset; }
+.task .code { font-weight: 700; margin-right: 4px; }
+.task .bar { height: 4px; border-radius: 2px; margin-top: 3px; }
+.task .n { float: right; color: var(--text-tertiary); font-size: 11px; }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; max-width: 736px; background: var(--surface-2); }
+.detail h4 { margin: 0 0 4px; font-size: 14px; }
+.detail .meta { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.detail .what { font-size: 12.5px; margin: 0 0 4px; }
+.detail .ex { font-size: 12.5px; color: var(--text-secondary); font-style: italic; margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 712px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; display: none; color: var(--text-primary); }
+table { border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>SpatialToM's 14 tasks: Cognition is where models break, Belief Revision worst of all</h2>
+<p class="sub">Click a task to see what it asks, its inputs and how the four VLMs do under Direct inference. Bar length on each card = number of questions (1,172 in total).</p>
+<div class="tiers" id="tiers"></div>
+<div class="detail" id="detail"></div>
+<p class="src">Source: paper Table 5 (counts, formats), Sec. 3.2 and Figs. 1, 5–7 (task definitions and example questions, shortened), Table 2 (Direct accuracy, %).</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const models=['Qwen3.8-27B','Gemini4-Argon','GPT6-Astra','Claude Opus 5.5'], mc=['var(--series-1)','var(--series-2)','var(--series-3)','var(--series-4)'];
+const tiers=[
+ {k:'L0',name:'L0 Perception',sub:'perspective & visibility · 502 Qs',c:'var(--t0)'},
+ {k:'L1',name:'L1 Cognition',sub:'belief attribution & integration · 530 Qs',c:'var(--t1)'},
+ {k:'L2',name:'L2 Action',sub:'guidance & coordination · 140 Qs',c:'var(--t2)'}];
+const T=[
+ ['VI','Viewpoint Inference','L0',100,'Images (scene + 4 candidate views)','A–D','Pick the candidate view that matches what j sees now; distractors shift the camera position or orientation around the same focal object.','Which of 4 views is what j sees right now?',[36.00,65.00,53.00,42.00]],
+ ['RFT','Reference Frame Transformation','L0',100,'Images (scene + 4 views)','A–D','Pick the view whose left–right relations and facing agree with j’s pose; distractors are mirrored or re-posed.','Which view matches j’s position, left/right and facing?',[34.00,84.00,77.00,56.00]],
+ ['VJ','Visibility Judgment','L0',73,'One observer image','A–D','Which of four objects identifiable to i is visible to j, given j’s pose, field of view and occluders?','Which can j clearly see: TV, coffee table, TV stand or chair?',[58.90,82.19,75.34,53.42]],
+ ['OR','Occlusion Reasoning','L0',66,'One observer image','A–D','Find an object occluded from j among visible ones, or a visible one among occluded / out-of-view ones.','Which can j NOT see: coffee pot, glass, book or table lamp?',[45.45,71.21,65.15,48.48]],
+ ['VT','Visibility Tracking','L0',63,'Image sequence (3, 4 or 6 observer frames)','A–D','As j moves, find the object never visible to j at any shown moment; distractors are visible at least once.','Which is never visible to j: desk, pillow, PC or monitor?',[41.27,63.49,57.14,42.86]],
+ ['VA','Viewpoint Attribution','L0',100,'j’s first-person view + 4 observer frames','A–D','Match j’s first-person view to the moment (pose) at which it was seen.','At which of 4 moments did j see this view?',[42.00,81.00,77.00,60.00]],
+ ['KA','Knowledge Attribution','L1',197,'One recording','1–8','What has j seen, what does it remember but no longer see, what did it never see, and in what order did it first see things?','Which objects does j remember but no longer clearly see?',[26.40,41.62,60.91,35.53]],
+ ['ABI','Action-Based Inference','L1',82,'One recording','Set of A–D','j searches under a stated collect-all policy; infer what j believes was initially in containers i cannot see into.','What does j believe was initially in refrigerator L3?',[52.44,87.80,96.34,81.71]],
+ ['BR','Belief Revision','L1',70,'Two recordings','1–5 (incl. uncertain)','i moves one of two identical objects; depending on what j saw, j’s belief is the new location, moved-but-unknown, uncertain, or unchanged.','Where does j believe the bottle initially on the left-hand desk is?',[10.00,42.86,22.86,20.00]],
+ ['SC','Spatial Correspondence','L1',131,'Two recordings','1–8','Which of j’s reports refer to the same physical objects i found earlier, rather than look-alikes elsewhere?','Which reports refer to the same radios i found in the first clip?',[13.74,62.60,50.38,30.53]],
+ ['RR','Reference Resolution','L1',50,'Two recordings','A, B, unsure','Resolve j’s request between two same-category objects from j’s departure, return, elapsed time and path lengths; answer unsure if both remain possible.','j says “Please get me the toy.” Which toy does j mean?',[24.00,54.00,52.00,44.00]],
+ ['RG','Route Guidance','L2',66,'One recording','One option (4, 5 or 7)','Give guidance or predict turns in j’s reference frame, including turns toward where j last saw a target that i has since moved.','Which way should j turn to face the doorway to the wine’s room?',[42.42,66.67,65.15,51.52]],
+ ['IS','Information Selection','L2',29,'One recording','Set of locations (may be empty)','Second-order: which cabinets does j believe i knows are empty? Only inspections j saw i make count.','Which cabinets does j believe i knows contain no towel?',[27.59,37.93,41.38,27.59]],
+ ['MAC','Multi-Agent Collaboration','L2',45,'One recording','A–D','Predict j’s choice (nearest bottle it has seen), then pick for i the unseen bottle farthest from it; no communication.','Which unseen bottle should i choose after predicting j’s nearest seen bottle?',[57.78,68.89,71.11,66.67]]];
+const $=id=>document.getElementById(id), tip=$('tip'); let sel='BR';
+function build(){
+  $('tiers').innerHTML=tiers.map(t=>`<div class="tier"><h3><span class="sw" style="background:${t.c}"></span>${t.name}</h3><p class="tsub">${t.sub}</p>`+
+    T.filter(r=>r[2]===t.k).map(r=>`<button class="task" data-k="${r[0]}"><span class="code">${r[0]}</span>${r[1]}<span class="n">${r[3]}</span><div class="bar" style="width:${r[3]/197*100}%;background:${t.c}"></div></button>`).join('')+'</div>').join('');
+  document.querySelectorAll('.task').forEach(b=>{b.onclick=()=>{sel=b.dataset.k;show();};
+    b.onmousemove=ev=>{const r=T.find(x=>x[0]===b.dataset.k);tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-290)+'px';tip.style.top=(ev.clientY+12)+'px';
+      tip.innerHTML=`<b>${r[1]} (${r[0]})</b><br>${r[3]} questions · ${(r[3]/1172*100).toFixed(1)}% of benchmark<br>Best Direct: ${Math.max(...r[8]).toFixed(1)}%`;};
+    b.onmouseleave=()=>tip.style.display='none';});
+  let h='<table><tr><th>Task</th><th>Tier</th><th>Qs</th><th>Input</th><th>Answer</th>'+models.map(m=>`<th>${m}</th>`).join('')+'</tr>';
+  T.forEach(r=>{h+=`<tr><td>${r[0]} · ${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td>${r[8].map(v=>`<td>${v.toFixed(2)}</td>`).join('')}</tr>`;});
+  $('tbl').innerHTML=h+'</table>';
+}
+function show(){
+  document.querySelectorAll('.task').forEach(b=>b.classList.toggle('on',b.dataset.k===sel));
+  const r=T.find(x=>x[0]===sel);
+  const W=712,L=130,R=50,rowH=22,H=4*rowH+28, x=v=>L+v/100*(W-L-R);
+  let s=`<svg viewBox="0 0 ${W} ${H}"><g class="grid">`;
+  for(let v=0;v<=100;v+=25) s+=`<line x1="${x(v)}" x2="${x(v)}" y1="0" y2="${H-20}"></line><text x="${x(v)}" y="${H-6}" text-anchor="middle">${v}%</text>`;
+  s+='</g>';
+  r[8].forEach((v,i)=>{const y=i*rowH+4, w=x(v)-L;
+    s+=`<text x="${L-8}" y="${y+11}" text-anchor="end" style="fill:var(--text-primary)">${models[i]}</text>`+
+       `<path d="M${L},${y} h${w-4} a4,4 0 0 1 4,4 v6 a4,4 0 0 1 -4,4 h${-(w-4)} z" fill="${mc[i]}"></path>`+
+       `<text x="${x(v)+6}" y="${y+11}">${v.toFixed(1)}</text>`+
+       `<rect class="hit" data-i="${i}" x="0" y="${y-3}" width="${W}" height="${rowH}" fill="transparent"></rect>`;});
+  s+='</svg>';
+  $('detail').innerHTML=`<h4>${r[0]} · ${r[1]}</h4><div class="meta">${tiers.find(t=>t.k===r[2]).name} · ${r[3]} questions · input: ${r[4]} · answer: ${r[5]}</div><p class="what">${r[6]}</p><p class="ex">Example: “${r[7]}”</p><div class="legend"><span>Direct accuracy (%)</span></div>${s}`;
+  $('detail').querySelectorAll('.hit').forEach(h=>{h.onmousemove=ev=>{const i=+h.dataset.i;tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-290)+'px';tip.style.top=(ev.clientY+12)+'px';tip.innerHTML=`<b>${models[i]} · ${r[0]}</b>Direct accuracy: ${r[8][i].toFixed(2)}%`;};h.onmouseleave=()=>tip.style.display='none';});
+}
+build(); show();
+</script>
+</body></html>

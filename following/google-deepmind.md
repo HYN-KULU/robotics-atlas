@@ -11,6 +11,8 @@ models_in:
   note: Gemini-3.1 Flash as a baseline
 - id: embodiverse
   note: Gemini 4 Neon and Carbon evaluated
+- id: spatialtom
+  note: Gemini4-Argon evaluated
 added: '2026-12-09'
 ---
 

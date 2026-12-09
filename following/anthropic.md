@@ -22,6 +22,8 @@ models_in:
   note: Claude Opus 5.5 and Fable 5.2 evaluated (Claude Code)
 - id: string
   note: Opus 5.5 and Fable 5.1 as baselines
+- id: spatialtom
+  note: Claude Opus 5.5 evaluated
 added: '2026-12-09'
 ---
 
