@@ -26,6 +26,8 @@ models_in:
   note: GPT-6.2 Astra / Sol and GPT-6 Astra evaluated (Codex CLI)
 - id: exploratory-midtraining
   note: GPT-6.2 Astra run directly as a robot policy for motivation
+- id: string
+  note: Codex as the agent; GPT-6 Astra as a baseline
 added: '2026-12-09'
 ---
 

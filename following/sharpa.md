@@ -12,6 +12,8 @@ models_in:
   note: 22-DoF Sharpa hand for all real experiments; acknowledged research collaboration
 - id: force-modulated-dexterity
   note: 22-DoF Sharpa Wave hand for teleop and policies
+- id: string
+  note: Sharpa five-finger hands on both arms (donated)
 added: '2026-12-09'
 ---
 

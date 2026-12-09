@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STRING · Watch, rehearse, perform</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e3;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --s7: #6a4ce2; --s7-soft: #ece8fc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2d2c2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #2a2545;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+h3.t { font-size: 13.5px; margin: 16px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 8px 9px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 7px 8px; }
+.card h3 { margin: 0 0 3px; font-size: 12.5px; color: var(--c); }
+.card p { margin: 0; font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 5px; font-size: 10.5px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 4px; }
+.loop { font-size: 10.5px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 4px; }
+table.m { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 760px; }
+table.m th, table.m td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
+table.m th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; }
+.pill { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.p-train { background: var(--s2-soft); color: var(--s2); }
+.p-fast { background: var(--s1-soft); color: var(--s1); }
+.p-frozen { background: var(--surface-2); color: var(--text-tertiary); }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 170px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+.toy { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.ctrl input[type=range] { width: 120px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 240px; z-index: 9; }
+.hit { fill: transparent; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+details table { border-collapse: collapse; font-size: 12px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+@media (max-width: 640px) {
+  .flow, .toy { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 18px; }
+  .detail { height: auto; max-height: 260px; }
+}
+.flow4 { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr; }
+.lv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lv div { border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px; font-size: 11.5px; color: var(--text-secondary); }
+.lv b { display: block; color: var(--text-primary); font-size: 12px; margin-bottom: 2px; }
+code { font-size: 11.5px; }
+</style></head>
+</head>
+<body><div class="viz-root">
+<h2>STRING: an LLM coding agent that learns physical schemas in its own simulator, then runs them on the robot</h2>
+<p class="sub">One human demo per task is the only task-specific input. No teleoperation data, no trained policy network: what reaches the robot is schemas + subgoals + a rehearsed reference trajectory. Click a stage.</p>
+
+<div class="flow">
+  <div class="card on" tabindex="0" data-k="watch" style="--c:var(--s3);--soft:var(--s3-soft)">
+    <h3>1 · Watch</h3>
+    <p>One human demo, 3 calibrated cameras. Reconstruct MANO hands + the object into a 4D reference.</p>
+    <div class="io">out: hand motion, object motion</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="rehearse" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>2 · Rehearse in STRING World</h3>
+    <p>Retarget to the robot, fit material parameters, explore actions; read forces / slip / solver state; abstract physical schemas.</p>
+    <div class="io">out: schemas, subgoals, reference trajectory</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="perform" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>3 · Perform on the robot</h3>
+    <p>Real-time 3D reconstruction from 3 RGB-D cameras; per subgoal: register plan, fit hand, execute, check, retry.</p>
+    <div class="io">robot: 2 YAM arms + 2 five-finger Sharpa hands</div>
+  </div>
+</div>
+<div class="detail" id="detail"></div>
+
+<div class="tag">STRING World: one solver per material, all on one clock (click a row)</div>
+<table class="m" id="solv">
+  <tr><th>Sub-solver</th><th>Matter</th><th>Time stepping</th><th>Reported to the agent</th></tr>
+  <tr data-k="fem"><td><b>FEM</b></td><td>elastic solids; thin shells (cloth, cards, paper, film)</td><td>implicit Euler, barrier-free AL contact + CCD; h = 2 ms</td><td>λ<sub>i</sub>, contact force, slip, strain, hinge curvature, solver record</td></tr>
+  <tr data-k="str"><td><b>Strings</b></td><td>strings under tension + soundboard/cavity</td><td>symplectic Euler, ~1,000–3,000 fine steps per FEM step</td><td>anchor forces, audio signal p(t)</td></tr>
+  <tr data-k="mpm"><td><b>MPM</b></td><td>fracturing solids (bread), granular (snow), liquids (water)</td><td>explicit, CFL-limited, GPU (Warp); h = 21–49 µs</td><td>damage d<sub>p</sub>, plastic volume ratio</td></tr>
+  <tr data-k="air"><td><b>Air</b></td><td>air around thin shells</td><td>octree flow maps + shell–air projection by consensus ADMM; h = 0.128 ms</td><td>air impulse J<sub>f</sub>, sweeps, residuals, leak</td></tr>
+</table>
+
+<div class="tag">From observables to tasks: the four levels the agent reasons over</div>
+<div class="lv">
+  <div><b>L0 · quantities</b>position, velocity, contact force, contact point, slip (per object and contact pair)</div>
+  <div><b>L1 · events</b>windows where a channel changes state: lift stalls, grip lost, contact shifts, load transfer, hand release</div>
+  <div><b>L2 · physical schemas</b>σ = ⟨roles R, relations Φ, predicates P, phase graph G, failure signatures F, parameters Θ⟩, stored as JSON</div>
+  <div><b>L3 · tasks</b>an assembly of active schemas with role bindings and phase order; retrieved by structural match</div>
+</div>
+<p class="src">Source: Paper Sec. 3, Fig. 3, Table 6, Appendix F–G. Diagram drawn by Claude.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var D = {
+  watch: '<b class="h">Watch once</b><ul><li>A person does the task once; three calibrated cameras record it. This is the only task-specific input.</li><li>MANO hands and the object are reconstructed per frame and registered to the workcell frame, giving a 4D reference.</li><li>The object is loaded into STRING World as MPM particles, a shell mesh or a cable.</li></ul>',
+  rehearse: '<b class="h">Rehearse: the harness loop (main agent + reviewer, diagnostician, verifier sub-agents; the agent is a Codex thread)</b><ul><li>(1) Recognize the task assembly in the replayed demo. (2) Retrieve the closest stored assembly by a structural score that counts shared relations over role bijections and ignores object attributes, "so a rope matches a shoelace rather than a rod".</li><li>(3) Bind roles to the scene and initialize parameters Θ. (4) Simulate and diagnose: on failure, predicates and failure signatures name the relation and contact pair that broke; repair, restart from the last checkpoint. (5) Store the assembly.</li><li>Ends when the robot reaches every demo subgoal in simulation. Each predicate is compiled into a camera-checkable goal, e.g. "the fist holds both strands" becomes the share of rope voxels left on the table (94% after a first close, 0% after a retry 1 cm lower).</li></ul>',
+  perform: '<b class="h">Perform one subgoal at a time</b><ul><li>Reconstruct the scene from three RGB-D cameras (1 cm voxels kept if two cameras agree), locate the subgoal target, move the whole plan onto it.</li><li>Fit the model hand to the real hand before contact; in one rope run registration moved the plan 5.8 cm and two fits cut landing error from 5.9 to 0.5 cm.</li><li>Execute the reference trajectory re-solved on the measured scene (30 Hz, joints under 45°/s). Re-reconstruct and check the visible goal; a failed check undoes the stage and retries with a small change.</li></ul>',
+  fem: '<b class="h">FEM: ropes, cloth, cards, paper</b><ul><li>Ropes are tetrahedral hyperelastic solids; cloth/cards/paper are shells with membrane + hinge energy. Hinge rest angle yields plastically, so paper keeps a crease and film springs back.</li><li>Contact is kept as a linearized constraint (barrier-free, after Zheng et al.) instead of IPC\'s log barrier, solved by augmented Lagrangian + projected Newton and certified by CCD.</li><li>The multipliers give explicit normal forces per contact pair, which become agent observables.</li></ul>',
+  str: '<b class="h">Strings with audio (the harp)</b><ul><li>Strings vibrate at kHz, too fast for the implicit step, so each is a node chain under prestressed axial force with Euler–Bernoulli bending, stepped by symplectic Euler over a thousand times per FEM step.</li><li>Anchor forces drive a soundboard (Kirchhoff plate) and cavity that radiate to a microphone.</li></ul>',
+  mpm: '<b class="h">MPM: bread, snow, water</b><ul><li>Bread follows CD-MPM: phase-field damage degrades stress, so the loaf tears and sheds crumbs.</li><li>Snow clamps singular values and hardens with compaction, so a pressed ball keeps its shape. Water uses Tait pressure with a FLIP blend.</li><li>Robot links enter as fitted spheres; tools and containers as signed-distance walls.</li></ul>',
+  air: '<b class="h">Air coupled to thin shells (paper plane + hair dryer)</b><ul><li>A paper sheet weighs about as much as the air it pushes, where partitioned schemes diverge, so shell and air are solved in one step: min over v of e<sub>s</sub>(v) + e<sub>a</sub>(Nv).</li><li>Split by consensus ADMM with Robin wall conditions; the air impulse is the exact gradient of the air energy, so the exchange is energy-consistent.</li><li>One coupled step costs 102.7 ms; the plane scene runs about 13 min per simulated second.</li></ul>'
+};
+var det = document.getElementById("detail");
+function sel(k) { document.querySelectorAll(".card").forEach(function (c) { c.classList.toggle("on", c.dataset.k === k); }); document.querySelectorAll("#solv tr").forEach(function (r) { r.style.background = r.dataset.k === k ? "var(--s1-soft)" : ""; }); det.innerHTML = D[k]; }
+document.querySelectorAll(".card").forEach(function (c) { c.onclick = function () { sel(c.dataset.k); }; c.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel(c.dataset.k); } }; });
+document.querySelectorAll("#solv tr[data-k]").forEach(function (r) { r.style.cursor = "pointer"; r.onclick = function () { sel(r.dataset.k); }; });
+sel("watch");
+</script>
+</body></html>

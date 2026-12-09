@@ -16,6 +16,8 @@ models_in:
   note: Frozen π0.5 called as a primitive
 - id: exploratory-midtraining
   note: π0.5 is the base policy that is mid-trained
+- id: string
+  note: Fine-tuned π0.5 as a baseline
 added: '2026-12-09'
 ---
 

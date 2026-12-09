@@ -20,6 +20,8 @@ models_in:
   note: Opus 5.5 coding agents evolve the harness; Opus 5.5 also a controller
 - id: embodiverse
   note: Claude Opus 5.5 and Fable 5.2 evaluated (Claude Code)
+- id: string
+  note: Opus 5.5 and Fable 5.1 as baselines
 added: '2026-12-09'
 ---
 
