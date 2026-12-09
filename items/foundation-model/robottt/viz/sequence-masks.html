@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboTTT · What each timestep does in training (Illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0; --s7: #6a4ce2; --s7-soft: #ece8fc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a; --s7: #9887ef; --s7-soft: #2a2545;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; margin-bottom: 10px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 4px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.grid { display: grid; grid-template-columns: 150px repeat(16, minmax(0, 1fr)); gap: 3px; align-items: center; max-width: 720px; }
+.rl { font-size: 11.5px; color: var(--text-secondary); text-align: right; padding-right: 6px; }
+.c { height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-secondary); }
+.src-robot { background: var(--s1-soft); border: 1.5px solid var(--s1); }
+.src-human { background: var(--s2-soft); border: 1.5px solid var(--s2); }
+.src-fix { background: var(--s3-soft); border: 1.5px solid var(--s3); }
+.on-w { background: var(--s7); color: #fff; font-weight: 600; }
+.off { background: var(--surface-2); color: var(--text-tertiary); }
+.loss { background: var(--s1); color: #fff; font-weight: 600; }
+.noise { background: var(--surface-2); position: relative; overflow: hidden; }
+.noise i { position: absolute; left: 0; bottom: 0; right: 0; background: var(--text-tertiary); opacity: .55; }
+.segbar { height: 8px; border-radius: 4px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+.explain { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; font-size: 12.5px; line-height: 1.55; min-height: 92px; max-width: 700px; box-sizing: border-box; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 560px) { .grid { grid-template-columns: 90px repeat(16, minmax(0, 1fr)); } .c { font-size: 0; } }
+</style></head>
+<body><div class="viz-root">
+<h2>What each timestep does in a RoboTTT training sequence (Illustrative · not paper data)</h2>
+<p class="sub">Writing to fast weights and receiving an imitation loss are separate switches. Masking the loss turns any segment into pure context. Pick a mode.</p>
+<div class="seg" id="modes"></div>
+<div class="grid" id="g"></div>
+<div class="legend">
+  <span><i style="background:var(--s1-soft);border:1.5px solid var(--s1)"></i>robot step</span>
+  <span><i style="background:var(--s2-soft);border:1.5px solid var(--s2)"></i>human video / correction</span>
+  <span><i style="background:var(--s3-soft);border:1.5px solid var(--s3)"></i>robot's own mistake</span>
+  <span><i style="background:var(--s7)"></i>updates fast weights</span>
+  <span><i style="background:var(--s1)"></i>flow-matching loss</span>
+</div>
+<div class="explain" id="ex"></div>
+<p class="src">Schematic of Paper Sec. 3.2–3.3 and Figs. 2, 4 and 6; 16 cells stand for timesteps (real sequences are up to 8K). Drawn by Claude.</p>
+</div>
+<script>
+var N = 16;
+function rep(x) { var a = []; for (var i = 0; i < N; i++) a.push(typeof x === "function" ? x(i) : x); return a; }
+// Fixed pseudo-random noise levels for the illustration (not data)
+var NOISE = [0.82, 0.15, 0.55, 0.93, 0.31, 0.68, 0.07, 0.47, 0.76, 0.24, 0.61, 0.89, 0.36, 0.12, 0.72, 0.5];
+var MODES = {
+  "Sequence training": {
+    src: rep("robot"), w: rep(1), loss: rep(1), noise: NOISE, seg: null,
+    ex: "<b>Plain sequence training.</b> Every robot timestep updates the fast weights and gets a flow-matching loss on its action chunk. <b>Sequence action forcing</b>: each chunk gets its own noise level (bar height). With one shared level, the paper reports training is unstable."
+  },
+  "One-shot imitation": {
+    src: rep(function (i) { return i < 6 ? "human" : "robot"; }), w: rep(1), loss: rep(function (i) { return i < 6 ? 0 : 1; }), noise: null, seg: null,
+    ex: "<b>Human video as context.</b> A human video of a Circuit configuration is concatenated before a robot trajectory of the same configuration. The video only writes fast weights (loss masked); the robot part is trained. The prompt is always \"assemble circuit\", so the target is only in the video."
+  },
+  "DAgger Distillation": {
+    src: rep(function (i) { return [3, 4, 10, 11].indexOf(i) >= 0 ? "fix" : ([5, 6, 12, 13].indexOf(i) >= 0 ? "human" : "robot"); }),
+    w: rep(1), loss: rep(function (i) { return [5, 6, 12, 13].indexOf(i) >= 0 ? 1 : 0; }), noise: null, seg: null,
+    ex: "<b>Failures as context, corrections as targets.</b> In a DAgger rollout the robot's own actions (including mistakes) write fast weights but get no loss; only the human corrections are imitation targets. The model learns to respond to its own failures. Standard DAgger would train on the corrections alone."
+  },
+  "TBPTT": {
+    src: rep("robot"), w: rep(1), loss: rep(1), noise: null, seg: [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3],
+    ex: "<b>Truncated backprop through time.</b> The sequence is cut into segments. Gradients flow only inside a segment; the fast weights themselves are carried across boundaries (detached), so TTT still runs over the whole sequence. GPU memory depends on segment length, not context length."
+  },
+  "Inference": {
+    src: rep("robot"), w: rep(1), loss: rep(0), noise: null, seg: null,
+    ex: "<b>Deployment.</b> Start from the learned W<sub>0</sub>; at every step, update the fast weights on the current tokens, then apply them to predict the action chunk. The state is fixed-size, so per-step cost does not grow with history (unlike attention with a KV cache)."
+  }
+};
+var g = document.getElementById("g"), ex = document.getElementById("ex"), modes = document.getElementById("modes");
+var SEGC = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s7)"];
+function row(label, cells) { var d = document.createElement("div"); d.className = "rl"; d.textContent = label; g.appendChild(d); cells.forEach(function (c) { g.appendChild(c); }); }
+function cell(cls, text, title) { var d = document.createElement("div"); d.className = "c " + cls; d.textContent = text || ""; if (title) d.title = title; return d; }
+function draw(name) {
+  var m = MODES[name]; g.innerHTML = "";
+  row("timestep", rep(function (i) { return cell("off", "t" + (i + 1)); }));
+  row("input", m.src.map(function (s, i) { var lab = { robot: "robot", human: "human", fix: "mistake" }[s]; return cell("src-" + s, "", "t" + (i + 1) + ": " + lab); }));
+  row("writes fast weights", m.w.map(function (v, i) { return cell(v ? "on-w" : "off", v ? "W" : "–", "t" + (i + 1) + (v ? ": updates W" : ": no update")); }));
+  row("imitation loss", m.loss.map(function (v, i) { return cell(v ? "loss" : "off", v ? "ℓ" : "–", "t" + (i + 1) + (v ? ": flow-matching loss" : ": loss masked")); }));
+  if (m.noise) row("noise level (per chunk)", m.noise.map(function (v, i) { var c = cell("noise", "", "t" + (i + 1) + ": illustrative noise level"); var b = document.createElement("i"); b.style.height = Math.round(v * 100) + "%"; c.appendChild(b); return c; }));
+  if (m.seg) row("gradient segment", m.seg.map(function (s, i) { var c = cell("", "", "t" + (i + 1) + ": segment " + (s + 1)); var b = document.createElement("div"); b.className = "segbar"; b.style.background = SEGC[s]; b.style.width = "100%"; c.appendChild(b); return c; }));
+  ex.innerHTML = m.ex;
+}
+Object.keys(MODES).forEach(function (k, i) {
+  var b = document.createElement("button"); b.textContent = k; if (i === 0) b.className = "on";
+  b.onclick = function () { modes.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); draw(k); };
+  modes.appendChild(b);
+});
+draw("Sequence training");
+</script>
+</body></html>

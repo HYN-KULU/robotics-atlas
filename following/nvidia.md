@@ -15,6 +15,8 @@ works:
   note: NVIDIA Seattle Robotics Lab
 - id: astranomy
   note: NVIDIA Seattle Robotics Lab
+- id: robottt
+  note: NVIDIA GEAR with Stanford, UT Austin
 added: '2026-12-09'
 ---
 

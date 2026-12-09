@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboTTT · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 700px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) { r = Math.min(r === undefined ? 4 : r, h, w / 2); if (h <= 0) return ""; return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbarPath(x, y, w, h, r) { r = Math.min(r === undefined ? 4 : r, w, h / 2); if (w <= 0) return ""; return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function tableHTML(head, rows) {
+  var h = "<details><summary>Table view</summary><table><tr>";
+  head.forEach(function (c) { h += "<th>" + c + "</th>"; });
+  h += "</tr>";
+  rows.forEach(function (r) { h += "<tr>"; r.forEach(function (c) { h += "<td>" + c + "</td>"; }); h += "</tr>"; });
+  return h + "</table></details>";
+}
+function legend(items) { return '<div class="legend">' + items.map(function (s) { return '<span><i style="background:' + s.col + '"></i>' + s.name + '</span>'; }).join("") + '</div>'; }
+
+var M = [
+  { name: "RoboTTT", col: "var(--s1)" },
+  { name: "GR00T N1.7 (single step)", col: "var(--s2)" },
+  { name: "GR00T N1.7 Hist. (+1 frame)", col: "var(--s3)" },
+  { name: "GDN (Gated DeltaNet memory)", col: "var(--s7)" }
+];
+// Project-page chart data (Fig. 7 values); order = M
+var CATS = ["Average", "Pup Go Car", "Circuit (unseen configs)", "Gear Bot"];
+var MAIN = [[79.4, 89.25, 78, 71], [42.4, 57, 23.15, 47], [49.3, 39.5, 54.26, 54], [56.2, 56.75, 52.94, 59]];
+var FULL = [["9 / 20", "13 / 20", "2 / 10"], ["3 / 20", "3 / 20", "0 / 10"], ["0 / 20", "8 / 20", "0 / 10"], ["3 / 20", "8 / 20", "0 / 10"]];
+
+function tabMain(p) {
+  p.innerHTML = '<h2>Task completion score (%) on three long-horizon assembly tasks</h2>' +
+    '<p class="sub">RoboTTT averages 79.4 vs 42.4 for single-step GR00T N1.7 and 56.2 for the same model with a Gated DeltaNet memory; it is the only one with full Gear Bot successes (2/10).</p>' +
+    legend(M) + '<div id="c"></div>' +
+    '<p class="note">Rubric-based partial credit; 20 trials (10 for Gear Bot). Pup Go Car numbers are after DAgger training: DAgger Distillation for RoboTTT and GDN, standard DAgger for the GR00T baselines (they match Fig. 10).</p>' +
+    tableHTML(["Method"].concat(CATS).concat(["Full successes (Pup / Circuit / Gear)"]), M.map(function (m, i) { return [m.name].concat(MAIN[i].map(String)).concat([FULL[i].join(" · ")]); })) +
+    '<p class="src">Source: Paper Fig. 7 and Table 1; exact values from the project page chart data.</p>';
+  var host = p.querySelector("#c");
+  var W = 680, L = 36, B = 34, T = 14, H = 250;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var cw = (W - L) / CATS.length, bw = 16, gap = 3;
+  var sy = function (v) { return T + (H - T - B) * (1 - v / 100); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: L, x2: W, y1: sy(t), y2: sy(t) }, g); txt(svg, L - 5, sy(t) + 4, t, { "text-anchor": "end" }); });
+  CATS.forEach(function (c, ci) {
+    var gw = M.length * bw + (M.length - 1) * gap, x0 = L + ci * cw + (cw - gw) / 2;
+    txt(svg, L + ci * cw + cw / 2, H - B + 16, c, { "text-anchor": "middle", "class": ci === 0 ? "ours" : "" });
+    var th = "<b>" + c + "</b>";
+    M.forEach(function (m, mi) {
+      var v = MAIN[mi][ci], x = x0 + mi * (bw + gap);
+      el("path", { d: barPath(x, sy(v), bw, sy(0) - sy(v)), fill: m.col }, svg);
+      if (mi === 0) txt(svg, x + bw / 2, sy(v) - 5, v.toFixed(v % 1 ? 1 : 0), { "text-anchor": "middle", "class": "val" });
+      th += m.name + ": " + v + "%" + (ci > 0 ? " · full " + FULL[mi][ci - 1] : "") + "<br>";
+    });
+    var hit = el("rect", { x: L + ci * cw, y: T, width: cw, height: H - T - B + 20, "class": "hit" }, svg);
+    hover(hit, th);
+  });
+}
+
+// Project-page Fig. 2 data (paper Fig. 8)
+var CTX = ["128", "256", "512", "1K", "2K", "4K", "8K"];
+var SCALE = [
+  { name: "RoboTTT", col: "var(--s1)", v: [30.82, 28.97, 39.3, 43.9, 54.32, 60.33, 71.5] },
+  { name: "GDN", col: "var(--s7)", v: [1.5, 17.95, 40.2, 34.62, 42.59, 35.55, 44.32] }
+];
+var REF = [{ name: "GR00T N1.7 Hist. (short context)", v: 45.67, dash: "2 4", col: "var(--s3)" }, { name: "GR00T N1.7 (single step)", v: 37.63, dash: "7 4", col: "var(--s2)" }];
+function tabScale(p) {
+  p.innerHTML = '<h2>Average score vs pretraining context length</h2>' +
+    '<p class="sub">RoboTTT rises from 43.9 at 1K to 71.5 at 8K and passes the short-context baseline only from 2K on; GDN stays between 34.6 and 44.3 from 512 up.</p>' +
+    legend([{ name: "RoboTTT", col: "var(--s1)" }, { name: "GDN", col: "var(--s7)" }, { name: "GR00T baselines (dashed, no context axis)", col: "var(--text-tertiary)" }]) + '<div id="c"></div>' +
+    '<p class="note">Seven measured points per curve (128 to 8K timesteps; 8K is over four minutes at 30 Hz). All runs predate the DAgger training used in the main Pup Go Car numbers.</p>' +
+    tableHTML(["Context"].concat(CTX), SCALE.map(function (s) { return [s.name].concat(s.v.map(String)); }).concat(REF.map(function (r) { return [r.name + " (reference)"].concat(CTX.map(function () { return String(r.v); })); }))) +
+    '<p class="src">Source: Paper Fig. 8; exact values from the project page chart data.</p>';
+  var host = p.querySelector("#c");
+  var W = 680, L = 36, R = 190, B = 30, T = 12, H = 250;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var sx = function (i) { return L + 10 + i * (W - L - R - 20) / (CTX.length - 1); };
+  var sy = function (v) { return T + (H - T - B) * (1 - v / 80); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 20, 40, 60, 80].forEach(function (t) { el("line", { x1: L, x2: W - R + 10, y1: sy(t), y2: sy(t) }, g); txt(svg, L - 5, sy(t) + 4, t, { "text-anchor": "end" }); });
+  CTX.forEach(function (c, i) { txt(svg, sx(i), H - B + 16, c, { "text-anchor": "middle" }); });
+  var labels = [];
+  REF.forEach(function (r) {
+    el("line", { x1: L, x2: W - R + 10, y1: sy(r.v), y2: sy(r.v), stroke: r.col, "stroke-width": 1.6, "stroke-dasharray": r.dash }, svg);
+    labels.push({ y: sy(r.v), s: r.name.replace(" (short context)", "").replace(" (single step)", "") + " " + r.v, a: { fill: r.col } });
+  });
+  SCALE.forEach(function (s) {
+    var d = s.v.map(function (v, i) { return (i ? "L" : "M") + sx(i) + "," + sy(v); }).join("");
+    el("path", { d: d, fill: "none", stroke: s.col, "stroke-width": 2.4 }, svg);
+    s.v.forEach(function (v, i) { el("circle", { cx: sx(i), cy: sy(v), r: 4, fill: s.col }, svg); });
+    var last = s.v[s.v.length - 1];
+    labels.push({ y: sy(last), s: s.name + " " + last, a: { "class": "ours" } });
+  });
+  labels.sort(function (a, b) { return a.y - b.y; });
+  for (var k = 1; k < labels.length; k++) if (labels[k].y - labels[k - 1].y < 14) labels[k].y = labels[k - 1].y + 14;
+  labels.forEach(function (lb) { txt(svg, W - R + 16, lb.y + 4, lb.s, lb.a); });
+  CTX.forEach(function (c, i) {
+    var hit = el("rect", { x: sx(i) - 26, y: T, width: 52, height: H - T - B, "class": "hit" }, svg);
+    hover(hit, "<b>Pretraining context " + c + "</b>" + SCALE.map(function (s) { return s.name + ": " + s.v[i]; }).join("<br>") + "<br>" + REF.map(function (r) { return r.name + ": " + r.v; }).join("<br>"));
+  });
+}
+
+var CAP = [
+  { title: "One-shot imitation from one human video (Circuit, unseen configs, 10 trials)", unit: "%", max: 100,
+    rows: [["RoboTTT", 65, "var(--s1)", "6 / 10 full successes"], ["GDN", 33, "var(--s7)", "0 / 10 full successes"]],
+    src: "Paper Table 2 (score and full successes)." },
+  { title: "Recovery after a human removes the roof (Pup Go Car, out of 20)", unit: "/20", max: 20,
+    rows: [["RoboTTT", 15, "var(--s1)"], ["GDN", 13, "var(--s7)"], ["GR00T N1.7", 10, "var(--s2)"], ["GR00T N1.7 Hist.", 3, "var(--s3)"]],
+    src: "Paper Table 3." },
+  { title: "Recovery after a human removes a tire (Pup Go Car, out of 20)", unit: "/20", max: 20,
+    rows: [["RoboTTT", 18, "var(--s1)"], ["GDN", 18, "var(--s7)"], ["GR00T N1.7", 11, "var(--s2)"], ["GR00T N1.7 Hist.", 5, "var(--s3)"]],
+    src: "Paper Table 3." }
+];
+function tabCap(p) {
+  p.innerHTML = '<h2>Capabilities that need long context</h2>' +
+    '<p class="sub">Given one human video, RoboTTT completes 6/10 unseen circuit configurations and GDN none; under perturbation the two memory models are close.</p><div id="c"></div><div id="tb"></div>' +
+    '<p class="src">Source: Paper Tables 2 and 3. GR00T baselines are absent from one-shot imitation because they cannot hold the video in context.</p>';
+  var host = p.querySelector("#c");
+  var W = 680, L = 150, R = 70, bh = 13, gap = 7, ht = 22;
+  var H = 4; CAP.forEach(function (c) { H += ht + c.rows.length * (bh + gap) + 8; });
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var y = 4, rows = [];
+  CAP.forEach(function (c) {
+    txt(svg, 0, y + 14, c.title, { "class": "ours" });
+    y += ht;
+    var sx = function (v) { return L + (W - L - R) * v / c.max; };
+    c.rows.forEach(function (r) {
+      txt(svg, L - 8, y + bh - 2, r[0], { "text-anchor": "end", "class": r[0] === "RoboTTT" ? "ours" : "" });
+      el("path", { d: hbarPath(L, y, Math.max(sx(r[1]) - L, 1.5), bh), fill: r[2] }, svg);
+      txt(svg, sx(r[1]) + 5, y + bh - 2, r[1] + c.unit, { "class": "val" });
+      var hit = el("rect", { x: 0, y: y - gap / 2, width: W, height: bh + gap, "class": "hit" }, svg);
+      hover(hit, "<b>" + r[0] + "</b>" + c.title.split(" (")[0] + ": " + r[1] + c.unit + (r[3] ? "<br>" + r[3] : ""));
+      rows.push([c.title, r[0], r[1] + c.unit + (r[3] ? " (" + r[3] + ")" : "")]);
+      y += bh + gap;
+    });
+    y += 8;
+  });
+  p.querySelector("#tb").innerHTML = tableHTML(["Test", "Method", "Result"], rows);
+}
+
+var TABS = [["Main results", tabMain], ["Context scaling", tabScale], ["Long-context capabilities", tabCap]];
+var tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(function (t, i) {
+  var b = document.createElement("button"); b.textContent = t[0]; if (i === 0) b.className = "on";
+  b.onclick = function () { tabs.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; t[1](panel); };
+  tabs.appendChild(b);
+});
+TABS[0][1](panel);
+</script>
+</body></html>
