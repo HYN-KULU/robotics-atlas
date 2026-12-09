@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim-Eval · Sim–real correlation</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647; --s1l: #a8cdf5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263; --s1l: #1d4f86;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+.ctl button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 10.5px; fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 280 > innerWidth) x = e.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function bar(g, x, w, y0, y1, fill) { const h = Math.max(y0 - y1, 0.5), r = Math.min(4, h, w / 2); y1 = y0 - h; return el("path", { d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 + "H" + (x + w - r) + "Q" + (x + w) + "," + y1 + " " + (x + w) + "," + (y1 + r) + "V" + y0 + "Z", fill: fill }, g); }
+function legend(items) { return '<div class="legend">' + items.map(function (i) { return '<span style="--c:' + i[1] + '">' + i[0] + "</span>"; }).join("") + "</div>"; }
+function tableHTML(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+
+const TASKS = ["Toy packing", "Rope routing", "T-block pushing"];
+// grouped bar chart: series = [{name,color,vals:[v|null per task], note}]
+function grouped(host, series, metric, notes) {
+  const W = 720, H = 270, m = { l: 44, r: 8, t: 14, b: 30 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const max = metric === "r" ? 1 : 0.4, ticks = metric === "r" ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.1, 0.2, 0.3, 0.4];
+  const Y = function (v) { return m.t + ih * (1 - v / max); };
+  const g = el("g", { class: "grid" }, svg);
+  ticks.forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 6, Y(t) + 4, t.toFixed(metric === "r" ? 2 : 1), { "text-anchor": "end" }); });
+  const gw = iw / TASKS.length, bw = Math.min(26, (gw - 40) / series.length - 6), gap = 6;
+  TASKS.forEach(function (task, ti) {
+    const cx = m.l + gw * ti + gw / 2, n = series.length;
+    series.forEach(function (s, si) {
+      const v = s.vals[ti], x = cx + (si - (n - 1) / 2) * (bw + gap) - bw / 2;
+      if (v == null) {
+        tx(svg, x + bw / 2, Y(0) - 6, "n/a", { "text-anchor": "middle", class: "val" });
+        const hit = el("rect", { x: x - 2, width: bw + 4, y: m.t, height: ih, fill: "transparent" }, svg);
+        hv(hit, "<b>" + task + " · " + s.name + "</b>" + (notes && notes(task, s) || "not reported"));
+        return;
+      }
+      bar(svg, x, bw, Y(0), Y(v), s.color);
+      tx(svg, x + bw / 2, Y(v) - 4, v.toFixed(3).replace(/^0/, ""), { class: "val", "text-anchor": "middle" });
+      const hit = el("rect", { x: x - 2, width: bw + 4, y: m.t, height: ih, fill: "transparent" }, svg);
+      hv(hit, "<b>" + task + " · " + s.name + "</b>" + (metric === "r" ? "Pearson r = " : "MMRV = ") + v.toFixed(3) + (metric === "r" ? " (higher is better)" : " (lower is better)") + (notes ? "<br>" + (notes(task, s) || "") : ""));
+    });
+    tx(svg, cx, H - m.b + 18, task, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: "base" }, svg);
+}
+
+// Paper Table I
+const ABL = {
+  r:    { "Ours": [0.944, 0.901, 0.915], "w/o physics opt.": [0.694, 0.832, 0.905], "w/o color align.": [0.805, 0.714, 0.529], "IsaacLab": [null, 0.237, 0.649] },
+  mmrv: { "Ours": [0.076, 0.174, 0.108], "w/o physics opt.": [0.241, 0.248, 0.100], "w/o color align.": [0.200, 0.343, 0.354], "IsaacLab": [null, 0.270, 0.196] }
+};
+const ABLC = { "Ours": "var(--s1)", "w/o physics opt.": "var(--s2)", "w/o color align.": "var(--s3)", "IsaacLab": "var(--s4)" };
+// Main = Table I; Scaled = App. Fig. 9 (200 sim episodes); Replay = App. Fig. 10
+const PROT = {
+  r:    { "Closed loop, shared grid (main)": [0.944, 0.901, 0.915], "Closed loop, 200 sim episodes": [0.897, 0.918, 0.950], "Open-loop replay of real rollouts": [0.880, 0.887, 0.944] },
+  mmrv: { "Closed loop, shared grid (main)": [0.076, 0.174, 0.108], "Closed loop, 200 sim episodes": [0.105, 0.154, 0.070], "Open-loop replay of real rollouts": [0.127, 0.123, 0.047] }
+};
+const PROTC = { "Closed loop, shared grid (main)": "var(--s1)", "Closed loop, 200 sim episodes": "var(--s2)", "Open-loop replay of real rollouts": "var(--s3)" };
+// Table VIII: rows replay +/-, cols GT +/-
+const CONF = { "Toy packing": { tp: 106, fp: 37, fn: 25, tn: 132 }, "Rope routing": { tp: 276, fp: 28, fn: 24, tn: 77 }, "T-block pushing": { tp: 63, fp: 1, fn: 17, tn: 111 } };
+
+function metricPanel(p, title, sub, src, DATA, COL, notes) {
+  let metric = "r";
+  p.innerHTML = "<h2>" + title + "</h2><p class='sub'>" + sub + "</p><div class='ctl'>Metric: <button data-m='r' class='on'>Pearson r ↑</button><button data-m='mmrv'>MMRV ↓</button></div>" +
+    legend(Object.keys(COL).map(function (k) { return [k, COL[k]]; })) + "<div id='ch'></div><div id='tv'></div><p class='src'>" + src + "</p>";
+  function draw() {
+    const host = p.querySelector("#ch"); host.innerHTML = "";
+    const series = Object.keys(DATA[metric]).map(function (k) { return { name: k, color: COL[k], vals: DATA[metric][k] }; });
+    grouped(host, series, metric, notes);
+    p.querySelector("#tv").innerHTML = tableHTML(["Variant"].concat(TASKS.map(function (t) { return t + " r"; })).concat(TASKS.map(function (t) { return t + " MMRV"; })),
+      Object.keys(DATA.r).map(function (k) { return [k].concat(DATA.r[k].map(function (v) { return v == null ? "–" : v.toFixed(3); })).concat(DATA.mmrv[k].map(function (v) { return v == null ? "–" : v.toFixed(3); })); }));
+  }
+  p.querySelectorAll(".ctl button").forEach(function (b) { b.onclick = function () { metric = b.dataset.m; p.querySelectorAll(".ctl button").forEach(function (x) { x.classList.toggle("on", x === b); }); draw(); }; });
+  draw();
+}
+
+// Clopper-Pearson
+function lnC(n, k) { let s = 0; for (let i = 1; i <= k; i++) s += Math.log(n - k + i) - Math.log(i); return s; }
+function cdf(k, n, p) { let s = 0; for (let i = 0; i <= k; i++) s += Math.exp(lnC(n, i) + i * Math.log(p) + (n - i) * Math.log(1 - p)); return s; }
+function cp(k, n) { const a = 0.025; function solve(f) { let lo = 1e-9, hi = 1 - 1e-9; for (let i = 0; i < 60; i++) { const mm = (lo + hi) / 2; if (f(mm)) lo = mm; else hi = mm; } return (lo + hi) / 2; }
+  return [k === 0 ? 0 : solve(function (p) { return 1 - cdf(k - 1, n, p) < a; }), k === n ? 1 : solve(function (p) { return cdf(k, n, p) > a; })]; }
+
+const TABS = {
+  "Ablations vs IsaacLab": function (p) {
+    metricPanel(p, "Sim–real agreement: full method vs ablations vs IsaacLab",
+      "Only the full simulator keeps Pearson r above 0.9 on all three tasks; dropping color alignment hurts push-T most, dropping physics optimization hurts toy packing most.",
+      "Source: paper Table I. Toy packing has no IsaacLab entry: the plush toy could not be simulated stably there. IsaacLab's low rope MMRV reflects uniformly low success, not good ranking (paper §IV-C).",
+      ABL, ABLC, function (task, s) { if (s.name === "IsaacLab" && task === "Toy packing") return "Plush toy grasping/deformation not stable in IsaacLab; task excluded"; if (s.name === "IsaacLab" && task === "Rope routing") return "Rope approximated as an articulated chain"; return ""; });
+  },
+  "Evaluation protocols": function (p) {
+    metricPanel(p, "Same simulator, three ways of comparing with the real robot",
+      "Correlation stays between 0.88 and 0.95 whether sim uses the real initial states, 200 fresh random states, or replays the real robot's commands open-loop.",
+      "Source: Table I (main), Appendix Fig. 9 (200 randomized sim episodes per checkpoint, slightly wider ranges for rope and push-T), Appendix Fig. 10 (replay of real rollouts with identical commands).",
+      PROT, PROTC, null);
+  },
+  "Per-episode replay": function (p) {
+    p.innerHTML = "<h2>Episode-level agreement when real rollouts are replayed in sim</h2><p class='sub'>Replaying real commands open-loop reproduces the real outcome in 79–91% of episodes; the sim errs optimistic on toy packing (more false successes) and pessimistic on push-T (more false failures).</p>" +
+      legend([["Both succeed", "var(--s1)"], ["Both fail", "var(--s1l)"], ["Sim success, real fail (FP)", "var(--s2)"], ["Sim fail, real success (FN)", "var(--s8)"]]) + "<div id='ch'></div>";
+    const W = 720, H = 180, m = { l: 120, r: 70, t: 8, b: 26 }, iw = W - m.l - m.r;
+    const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p.querySelector("#ch"));
+    const rowH = (H - m.t - m.b) / 3;
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { const x = m.l + iw * t / 100; el("line", { x1: x, x2: x, y1: m.t, y2: H - m.b }, g); tx(svg, x, H - m.b + 16, t + "%", { "text-anchor": "middle" }); });
+    TASKS.forEach(function (task, i) {
+      const c = CONF[task], n = c.tp + c.fp + c.fn + c.tn, y = m.t + i * rowH + rowH * 0.2, h = rowH * 0.6;
+      let x = m.l;
+      [["Both succeed", c.tp, "var(--s1)"], ["Both fail", c.tn, "var(--s1l)"], ["Sim success, real fail (FP)", c.fp, "var(--s2)"], ["Sim fail, real success (FN)", c.fn, "var(--s8)"]].forEach(function (seg) {
+        const w = iw * seg[1] / n;
+        const r = el("rect", { x: x, y: y, width: Math.max(w - 1, 0), height: h, fill: seg[2], rx: 2 }, svg);
+        hv(r, "<b>" + task + " · " + seg[0] + "</b>" + seg[1] + " of " + n + " episodes (" + (100 * seg[1] / n).toFixed(1) + "%)");
+        if (w > 26) tx(svg, x + w / 2, y + h / 2 + 4, seg[1], { "text-anchor": "middle", style: "fill:" + (seg[2] === "var(--s1l)" ? "var(--text-primary)" : "#fff") + ";font-size:11px" });
+        x += w;
+      });
+      tx(svg, m.l - 8, y + h / 2 + 4, task, { "text-anchor": "end", style: "fill:var(--text-primary)" });
+      tx(svg, W - m.r + 6, y + h / 2 + 4, (100 * (c.tp + c.tn) / n).toFixed(1) + "% agree", { class: "val" });
+    });
+    p.insertAdjacentHTML("beforeend", tableHTML(["Task", "TP", "FP", "FN", "TN", "Total", "Agreement"], TASKS.map(function (t) { const c = CONF[t], n = c.tp + c.fp + c.fn + c.tn; return [t, c.tp, c.fp, c.fn, c.tn, n, (100 * (c.tp + c.tn) / n).toFixed(1) + "%"]; })) +
+      "<p class='src'>Source: paper Table VIII (episodes summed over checkpoints: 16×20 toy, 15×27 rope, 12×16 push-T as stated in App. II-B). Agreement % computed by Claude. Toy cells sum to 300, not the 320 that 16×20 implies.</p>");
+  },
+  "Why few episodes are noisy": function (p) {
+    p.innerHTML = "<h2>95% interval on a measured 50% success rate vs number of episodes · Illustrative · not paper data</h2><p class='sub'>At the paper's 16–27 episodes per checkpoint, a measured 50% is compatible with anything from roughly 25% to 75%; 200 episodes shrink that to about ±7 points.</p>" +
+      legend([["Episode counts used in the paper", "var(--s1)"], ["Other counts for reference", "var(--s1l)"]]) + "<div id='ch'></div>";
+    const NS_ = [10, 16, 20, 27, 50, 100, 200], USED = [16, 20, 27, 200];
+    const W = 720, H = 250, m = { l: 44, r: 8, t: 10, b: 30 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p.querySelector("#ch"));
+    const Y = function (v) { return m.t + ih * (1 - v / 100); };
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 6, Y(t) + 4, t + "%", { "text-anchor": "end" }); });
+    const gw = iw / NS_.length, rows = [];
+    NS_.forEach(function (n, i) {
+      const k = Math.round(n / 2), ci = cp(k, n), cx = m.l + gw * i + gw / 2, col = USED.indexOf(n) >= 0 ? "var(--s1)" : "var(--s1l)";
+      const r = el("rect", { x: cx - 9, width: 18, y: Y(ci[1] * 100), height: Y(ci[0] * 100) - Y(ci[1] * 100), fill: col, rx: 4 }, svg);
+      el("line", { x1: cx - 12, x2: cx + 12, y1: Y(100 * k / n), y2: Y(100 * k / n), stroke: "var(--text-primary)", "stroke-width": 1.5 }, svg);
+      hv(r, "<b>n = " + n + " episodes</b>" + k + "/" + n + " successes → 95% Clopper–Pearson " + (100 * ci[0]).toFixed(0) + "–" + (100 * ci[1]).toFixed(0) + "%");
+      tx(svg, cx, H - m.b + 16, "n=" + n, { "text-anchor": "middle", style: USED.indexOf(n) >= 0 ? "fill:var(--text-primary);font-weight:600" : "" });
+      rows.push([n, k + "/" + n, (100 * ci[0]).toFixed(1) + "%", (100 * ci[1]).toFixed(1) + "%"]);
+    });
+    p.insertAdjacentHTML("beforeend", tableHTML(["Episodes", "Successes", "CI low", "CI high"], rows) + "<p class='src'>Computed by Claude (exact Clopper–Pearson, the interval the paper reports). Paper counts: 20 toy, 27 rope, 16 push-T per checkpoint; 200 in the scaled-up appendix run.</p>");
+  }
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach(function (k, i) {
+  const b = document.createElement("button"); b.textContent = k; if (!i) b.className = "on";
+  b.onclick = function () { tabs.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); panel.innerHTML = ""; TABS[k](panel); };
+  tabs.appendChild(b);
+});
+TABS[Object.keys(TABS)[0]](panel);
+</script>
+</body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Sim-Eval · Simulator pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c-app: #257de0; --c-dyn: #f47230; --c-eval: #00b894; --c-real: #6a4ce2;
+  --t-app: rgba(37,125,224,.09); --t-dyn: rgba(244,114,48,.10); --t-eval: rgba(0,184,148,.10); --t-real: rgba(106,76,226,.09);
+  --abl: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c-app: #338ced; --c-dyn: #e76624; --c-eval: #00a888; --c-real: #9887ef;
+    --t-app: rgba(51,140,237,.14); --t-dyn: rgba(231,102,36,.15); --t-eval: rgba(0,168,136,.15); --t-real: rgba(152,135,239,.14);
+    --abl: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.legend .abl::before { background: none; border: 2px dashed var(--abl); width: 7px; height: 7px; }
+.flow { display: grid; grid-template-columns: 1fr 1.25fr 1.25fr 1.1fr; gap: 8px; }
+.lane { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.lane h3 { font-size: 12px; margin: 0 0 2px; color: var(--text-secondary); font-weight: 600; }
+.step { font: inherit; text-align: left; font-size: 12.5px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border); border-left: 4px solid var(--c); background: var(--t); color: var(--text-primary); cursor: pointer; line-height: 1.3; position: relative; }
+.step small { display: block; color: var(--text-secondary); font-size: 11px; }
+.step.on { outline: 2px solid var(--c); outline-offset: 1px; }
+.step.ablated { box-shadow: inset 0 0 0 2px var(--abl); padding-right: 52px; }
+.step .tag { position: absolute; right: 5px; top: 4px; font-size: 9.5px; color: var(--abl); font-weight: 700; }
+.real { --c: var(--c-real); --t: var(--t-real); }
+.app { --c: var(--c-app); --t: var(--t-app); }
+.dyn { --c: var(--c-dyn); --t: var(--t-dyn); }
+.ev { --c: var(--c-eval); --t: var(--t-eval); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-height: 120px; font-size: 13px; line-height: 1.45; }
+.detail h4 { margin: 0 0 4px; font-size: 13.5px; }
+.detail ul { margin: 4px 0 0 18px; padding: 0; }
+.detail .abl { color: var(--abl); font-size: 12px; margin-top: 4px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; vertical-align: top; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Building a sim that scores real-trained policies</h2>
+<p class="sub">Appearance comes from Gaussian Splatting scans, dynamics from PhysTwin spring-mass twins fit to one interaction video; both alignment steps are ablated and both matter. Click a step for details.</p>
+<div class="legend">
+  <span style="--c:var(--c-real)">Real-world inputs</span>
+  <span style="--c:var(--c-app)">Appearance</span>
+  <span style="--c:var(--c-dyn)">Dynamics</span>
+  <span style="--c:var(--c-eval)">Evaluation</span>
+  <span class="abl">Removed in an ablation</span>
+</div>
+<div class="flow" id="flow"></div>
+<div class="detail" id="detail"></div>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src">Source: paper §III, §IV-A, Appendix I (Tables II, VII, Alg. 1). Diagram drawn by Claude.</p>
+</div>
+<script>
+const LANES = [
+  { title: "Real world (once per task)", steps: ["demos", "scan", "video"] },
+  { title: "Appearance: 3D Gaussian Splatting", steps: ["seg", "pos", "color"] },
+  { title: "Dynamics: PhysTwin + Warp", steps: ["phys", "contact", "lbs"] },
+  { title: "Evaluation", steps: ["init", "gym", "metric"] }
+];
+const S = {
+  demos: { cls: "real", name: "Teleop demos → train policies", sub: "GELLO, real data only", body: ["39 (toy), 56 (rope), 60 (push-T) successful demos via GELLO teleoperation on a UFactory xArm 7.", "Cameras: wrist D405 + fixed D455 (RealSense), white balance and exposure fixed.", "ACT, DP, SmolVLA and Pi-0 are trained on real data only (no sim co-training)."] },
+  scan: { cls: "real", name: "Phone scan of the scene", sub: "Scaniverse (iPhone)", body: ["Scan the static workspace (robot, table, background), then each object separately.", "Scaniverse produces Gaussian Splatting reconstructions directly from the video."] },
+  video: { cls: "real", name: "Human–object interaction video", sub: "3 × D455, multi-view RGB-D", body: ["One multi-view RGB-D video of a person handling the object (plush sloth, rope).", "PhysTwin uses it to recover geometry and physical parameters.", "The T-block is built by sampling points in its mesh with uniform stiffness 3×10⁴ (rigid)."] },
+  seg: { cls: "app", name: "Segment GS into parts", sub: "SuperSplat", body: ["The scan is split into robot, objects and background in the SuperSplat visualizer.", "Needed once per task."] },
+  pos: { cls: "app", name: "Positional alignment", sub: "ICP + RANSAC to URDF", body: ["Coarse manual alignment, then ICP+RANSAC between robot Gaussian centers and URDF surface points (2,000 points per link).", "Each Gaussian is assigned to its nearest robot link, so the arm and gripper can move.", "Objects are aligned to their PhysTwin particles or meshes by a 6-DoF transform."] },
+  color: { cls: "app", name: "Color alignment", sub: "quadratic RGB map, IRLS", ablated: "w/o color", body: ["GS colors come from the iPhone; policies were trained on RealSense colors.", "Fit a degree-2 polynomial RGB → RGB map from 5 paired images (848×480) with robust IRLS (Tukey bi-weight), 50 iterations, brighter pixels weighted more."], abl: "Ablation 'w/o color': raw iPhone-space GS colors. Push-T r drops 0.915 → 0.529." },
+  phys: { cls: "dyn", name: "PhysTwin spring-mass twin", sub: "per-spring stiffness fit", ablated: "w/o phys", body: ["Objects are mass nodes connected by springs within distance d.", "PhysTwin optimizes d and per-spring stiffness Y so simulated motion matches the tracked video (hand keypoints act as control points)."], abl: "Ablation 'w/o phys': one global stiffness for all springs (push-T: friction changed instead). Toy r drops 0.944 → 0.694." },
+  contact: { cls: "dyn", name: "Robot contact + friction grasp", sub: "NVIDIA Warp engine", body: ["Custom Warp engine extends PhysTwin with collisions against robot and scene meshes.", "Grasps use friction only; object nodes are never glued to the gripper.", "The gripper stops closing at a total collision-force threshold.", "Runs at 5–30 FPS on one GPU depending on contact."] },
+  lbs: { cls: "dyn", name: "Move Gaussians with the physics", sub: "rigid transforms + LBS", body: ["Rigid parts (robot links, rigid objects): Gaussians follow the body transform.", "Deformable objects: Linear Blend Skinning moves each Gaussian with the spring-mass deformation."] },
+  init: { cls: "ev", name: "Shared initial states", sub: "grid over x, y, θ", body: ["A fixed grid of initial object poses is generated in sim: 20 (toy), 27 (rope), 16 (push-T).", "In the real world an overlay of the sim render on the live camera lets the operator place objects to match."] },
+  gym: { cls: "ev", name: "Gym-style API", sub: "env.step() / env.render()", body: ["Policies run closed loop on rendered wrist + fixed camera images.", "Success is computed from privileged sim state (e.g. ≥3,050 of 3,095 toy particles inside the box for >30 of the last 100 frames)."] },
+  metric: { cls: "ev", name: "Compare with real success", sub: "Pearson r, MMRV", body: ["Each policy checkpoint gives one (sim, real) success pair.", "Pearson r over checkpoints, plus MMRV (ranking errors, following SIMPLER).", "Uncertainty: Clopper–Pearson intervals and Beta-posterior violins."] }
+};
+const flow = document.getElementById("flow");
+LANES.forEach(function (L) {
+  const lane = document.createElement("div"); lane.className = "lane";
+  lane.innerHTML = "<h3>" + L.title + "</h3>";
+  L.steps.forEach(function (k) {
+    const s = S[k], b = document.createElement("button");
+    b.className = "step " + s.cls + (s.ablated ? " ablated" : ""); b.dataset.k = k;
+    b.innerHTML = (s.ablated ? "<span class='tag'>" + s.ablated + "</span>" : "") + s.name + "<small>" + s.sub + "</small>";
+    b.onclick = function () { show(k); };
+    lane.appendChild(b);
+  });
+  flow.appendChild(lane);
+});
+function show(k) {
+  document.querySelectorAll(".step").forEach(function (b) { b.classList.toggle("on", b.dataset.k === k); });
+  const s = S[k];
+  document.getElementById("detail").innerHTML = "<h4>" + s.name + "</h4><ul>" + s.body.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>" + (s.abl ? "<div class='abl'>" + s.abl + "</div>" : "");
+}
+show("phys");
+document.getElementById("tbl").innerHTML = "<tr><th>Stage</th><th>Step</th><th>Tool / detail</th><th>Ablated?</th></tr>" +
+  LANES.map(function (L) { return L.steps.map(function (k) { return "<tr><td>" + L.title + "</td><td>" + S[k].name + "</td><td>" + S[k].sub + "</td><td>" + (S[k].ablated || "") + "</td></tr>"; }).join(""); }).join("");
+</script>
+</body></html>
