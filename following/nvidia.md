@@ -17,6 +17,8 @@ works:
   note: NVIDIA Seattle Robotics Lab
 - id: robottt
   note: NVIDIA GEAR with Stanford, UT Austin
+- id: robota-rsi
+  note: NVIDIA (Song Han, Han Cai et al.)
 added: '2026-12-09'
 ---
 

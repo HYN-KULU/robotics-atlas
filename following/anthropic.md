@@ -16,6 +16,8 @@ models_in:
   note: Claude Opus 5.5 agents write the code library
 - id: agentic-robotics-behind-schedule
   note: Essay discusses Claude Fable 5 robot control
+- id: robota-rsi
+  note: Opus 5.5 coding agents evolve the harness; Opus 5.5 also a controller
 added: '2026-12-09'
 ---
 

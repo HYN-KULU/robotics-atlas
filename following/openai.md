@@ -20,6 +20,8 @@ models_in:
   note: Codex as a coding agent
 - id: agentic-robotics-behind-schedule
   note: Essay on GPT-6 Astra controlling robots
+- id: robota-rsi
+  note: GPT-6.2 Astra as a transfer controller
 added: '2026-12-09'
 ---
 

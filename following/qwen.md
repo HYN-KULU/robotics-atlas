@@ -21,6 +21,8 @@ models_in:
   note: Qwen2.5-32B base model
 - id: sft-grpo-primer
   note: Explains the Qwen3.8-27B post-training in Fast-RUA and PEAR
+- id: robota-rsi
+  note: PEAR (Qwen3.8-27B) as a transfer controller
 added: '2026-12-09'
 ---
 

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robota-RSI · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.warn { font-size: 12px; color: var(--text-primary); background: color-mix(in srgb, var(--s2) 14%, transparent); border-left: 3px solid var(--s2); padding: 5px 10px; margin: 4px 0 8px; max-width: 740px; border-radius: 0 6px 6px 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 760px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button class="on" data-t="bb">Backbones</button>
+  <button data-t="cost">Consolidation cost</button>
+  <button data-t="cat">By category</button>
+  <button data-t="rw">RoboWild dev vs test</button>
+  <button data-t="lib">LIBERO</button>
+  <button data-t="cmp">vs library (RoboDojo)</button>
+</div>
+
+<section id="bb">
+<h2>One Opus-trained harness lifts every backbone on RoboDojo</h2>
+<p class="sub">Takeaway: consolidation adds 7.6–16.8 points on top of the pretrained harness for every backbone; GPT-6.2 Astra gains most (40.0% → 65.3%) without any Astra-specific RSI.</p>
+<div class="legend"><span><i style="background:var(--neutral)"></i>Without harness</span><span><i style="background:var(--b1)"></i>Harness pre-training</span><span><i style="background:var(--b3)"></i>Robota-Harness (consolidated)</span></div>
+<svg id="bbSvg" viewBox="0 0 760 290"></svg>
+<details><summary>Table view</summary><table id="bbTab"></table></details>
+<p class="src">Source: paper Tables 1, 2, 4 and Section 4.5. 34 RoboDojo configurations (27 of 42 tasks + 7 randomized variants), 10 episodes each = 340 per bar, development layouts. Kimi K3.1 Pro was only run without harness and with Robota-Harness.</p>
+</section>
+
+<section id="cost" hidden>
+<h2>Consolidation: 3× more model calls, yet 45.5% cheaper</h2>
+<p class="sub">Takeaway: native tools shrink each reply (2,840 → 325 output tokens per decision), so cost and time fall even though decisions and input tokens rise. Change of Robota-Harness vs the pretrained harness, Opus 5.5, means over the 101 layouts both solve.</p>
+<svg id="costSvg" viewBox="0 0 760 300"></svg>
+<details><summary>Table view</summary><table id="costTab"></table></details>
+<p class="src">Source: paper Table 2 (absolute values); percent changes computed by Claude from Table 2. Cost is the paper's estimate from token prices (Eq. 2).</p>
+</section>
+
+<section id="cat" hidden>
+<h2>Where consolidation helped: Long-Horizon +30 points</h2>
+<p class="sub">Takeaway: five of six RoboDojo categories improve; only Generalization (random) drops slightly. Make Kong (0/10 → 10/10) and Tic Tac Toe (3/10 → 10/10) alone give 17 of the 37 extra successes.</p>
+<svg id="catSvg" viewBox="0 0 760 230"></svg>
+<details><summary>Table view</summary><table id="catTab"></table></details>
+<p class="src">Source: paper Figure 7b and Section 4.2 (success-rate change in percentage points, pretrained → Robota-Harness, Opus 5.5). Only Long-Horizon (24.0 → 54.0%) and Generalization (random) (37.1 → 35.7%) absolute values are given in the text.</p>
+</section>
+
+<section id="rw" hidden>
+<h2>RoboWild: best development progress overstates test progress</h2>
+<p class="sub">Takeaway: the selected strategy is the dev-best of 31 candidates × 4 runs, then re-tested 4×. Mean progress drops 0.682 → 0.488 for Robota-Harness; Hang Keychain drops 1.000 → 0.000.</p>
+<div class="seg" id="rwSeg"><button data-k="2" class="on">Robota-Harness</button><button data-k="1">Harness pre-training</button><button data-k="0">From scratch</button></div>
+<div class="legend"><span><i class="dot" style="background:var(--neutral)"></i>Best development progress (Table 8)</span><span><i class="dot" style="background:var(--s1)"></i>Final test progress, 4 runs (Table 9)</span></div>
+<svg id="rwSvg" viewBox="0 0 760 330"></svg>
+<details><summary>Table view</summary><table id="rwTab"></table></details>
+<p class="src">Source: paper Appendix B, Tables 8 and 9 (ten Mobile ALOHA tasks, 30 strategy updates, same authored scene for development and test). Lines connect two measured points; nothing is interpolated.</p>
+</section>
+
+<section id="lib" hidden>
+<h2>LIBERO transfer: a new adapter, the same strategy and tools</h2>
+<p class="sub">Takeaway: on a different simulator and a single-arm Panda, the harness raises success for both a frontier and an untrained open model, and cuts Opus calls from 33 to 5 (median).</p>
+<div class="legend"><span><i style="background:var(--neutral)"></i>Without harness</span><span><i style="background:var(--b3)"></i>+ Robota-Harness</span></div>
+<svg id="libSvg" viewBox="0 0 760 220"></svg>
+<details><summary>Table view</summary><table id="libTab"></table></details>
+<p class="src">Source: paper Table 5. Opus 5.5: 10 LIBERO-Long tasks × 5 unseen initial states (50 episodes). Base Qwen3.8-27B: 10 LIBERO-Goal + 2 LIBERO-Long tasks × 4 initial states (48 episodes). Shared tool settings were tuned on LIBERO development initial states.</p>
+</section>
+
+<section id="cmp" hidden>
+<h2>RoboDojo success rates across the library (not one leaderboard)</h2>
+<div class="warn">Not directly comparable. Robota-RSI evaluates 34 configurations built from 27 of 42 tasks on layouts seen during development; most other entries use all 42 tasks. The same GPT-6 Astra direct-control agent is 22.48% on all 42 tasks but 25.6% on Robota's 34 configurations.</div>
+<div class="legend"><span><i style="background:var(--b3)"></i>Robota-RSI (34-config subset)</span><span><i style="background:var(--neutral)"></i>Other library items (protocol in label)</span></div>
+<svg id="cmpSvg" viewBox="0 0 760 470"></svg>
+<details><summary>Table view</summary><table id="cmpTab"></table></details>
+<p class="src">Sources: this paper Tables 1, 4; unexpected-robot-policy, democratizing-rua Table 1, fewer-tokens Table 5, hexashell, embodied-turing-machines Table 2, pear appendix, as recorded in this library's notes.</p>
+</section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const tip = document.getElementById('tip');
+function el(n, a, p) { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el('text', { x, y, ...a }, p); t.textContent = s; return t; }
+function hover(e, html) { e.addEventListener('mousemove', ev => { tip.hidden = false; tip.innerHTML = html; tip.style.left = Math.min(ev.clientX + 12, innerWidth - 310) + 'px'; tip.style.top = (ev.clientY + 12) + 'px'; }); e.addEventListener('mouseleave', () => tip.hidden = true); }
+function rbar(p, x, y, w, h, fill) { // vertical bar with 4px rounded top
+  if (h <= 0) return el('rect', { x, y, width: w, height: 0 }, p);
+  const r = Math.min(4, h, w / 2);
+  return el('path', { d: `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`, fill }, p);
+}
+function hbar(p, x, y, w, h, fill) { // horizontal bar with rounded end
+  const r = Math.min(4, Math.abs(w), h / 2);
+  if (w >= 0) return el('path', { d: `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`, fill }, p);
+  const x2 = x + w; return el('path', { d: `M${x},${y}H${x2 + r}Q${x2},${y} ${x2},${y + r}V${y + h - r}Q${x2},${y + h} ${x2 + r},${y + h}H${x}Z`, fill }, p);
+}
+function table(id, head, rows) { document.getElementById(id).innerHTML = '<tr>' + head.map(h => `<th>${h}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join(''); }
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.t);
+});
+
+// 1. Backbones
+(function () {
+  const D = [
+    { m: 'Opus 5.5', v: [9.1, 38.5, 49.4], sc: [0.117, 0.485, 0.549], note: 'Harness learned with this model' },
+    { m: 'GPT-6.2 Astra', v: [40.0, 48.5, 65.3], sc: [0.474, 0.563, 0.717], note: 'Direct transfer, no Astra-specific RSI' },
+    { m: 'Kimi K3.1 Pro', v: [5.6, null, 25.3], sc: [null, null, null], note: 'Direct transfer; 19/340 → 86/340' },
+    { m: 'PEAR (Qwen3.8-27B)', v: [2.1, 16.8, 24.4], sc: [0.030, 0.212, 0.286], note: 'Direct transfer; 7 → 83 successes' }
+  ];
+  const names = ['Without harness', 'Harness pre-training', 'Robota-Harness'], cols = ['var(--neutral)', 'var(--b1)', 'var(--b3)'];
+  const svg = document.getElementById('bbSvg'), X0 = 44, Y0 = 20, H = 220, W = 700, ymax = 70;
+  const y = v => Y0 + H - v / ymax * H;
+  const g = el('g', { class: 'grid' }, svg);
+  [0, 10, 20, 30, 40, 50, 60, 70].forEach(t => { el('line', { x1: X0, x2: X0 + W, y1: y(t), y2: y(t) }, g); txt(svg, X0 - 6, y(t) + 4, t + '%', { 'text-anchor': 'end' }); });
+  const gw = W / D.length, bw = 26;
+  D.forEach((d, i) => {
+    const cx = X0 + gw * i + gw / 2;
+    d.v.forEach((v, j) => {
+      const x = cx + (j - 1) * (bw + 6) - bw / 2;
+      if (v == null) { txt(svg, x + bw / 2, y(0) - 6, 'n/a', { 'text-anchor': 'middle', 'font-size': '10' }); return; }
+      const b = rbar(svg, x, y(v), bw, y(0) - y(v), cols[j]);
+      txt(svg, x + bw / 2, y(v) - 4, v.toFixed(1), { 'text-anchor': 'middle', class: 'val' });
+      hover(b, `<b>${d.m} · ${names[j]}</b>Success ${v.toFixed(1)}% of 340` + (d.sc[j] != null ? `<br>Task score ${d.sc[j].toFixed(3)}` : '') + `<br><span style="color:var(--text-secondary)">${d.note}</span>`);
+    });
+    txt(svg, cx, Y0 + H + 18, d.m, { 'text-anchor': 'middle', 'font-weight': '600', fill: 'var(--text-primary)' });
+  });
+  el('line', { x1: X0, x2: X0 + W, y1: y(0), y2: y(0), class: 'base' }, svg);
+  table('bbTab', ['Backbone', 'Without', 'Pretrained harness', 'Robota-Harness', 'Task score (w/o → RH)'], D.map(d => [d.m, d.v[0] + '%', d.v[1] == null ? '—' : d.v[1] + '%', d.v[2] + '%', d.sc[0] == null ? '—' : d.sc[0] + ' → ' + d.sc[2]]));
+})();
+
+// 2. Cost
+(function () {
+  const D = [
+    ['Success (340 episodes)', 38.5, 49.4, '%'], ['Controller decisions', 6.35, 17.99, ''], ['Input tokens', 579113, 777017, ''], ['Total tokens', 597158, 782863, ''],
+    ['Native control steps', 503.25, 374.19, ''], ['End-to-end time (min)', 10.12, 6.81, ''], ['Estimated model cost (USD)', 1.266, 0.690, ''], ['Output tokens', 18046, 5846, '']
+  ];
+  const svg = document.getElementById('costSvg'), X0 = 190, W = 540, Y0 = 18, rh = 32, lo = -100, hi = 200;
+  const x = v => X0 + (v - lo) / (hi - lo) * W;
+  const g = el('g', { class: 'grid' }, svg);
+  [-100, -50, 0, 50, 100, 150, 200].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: Y0 - 4, y2: Y0 + rh * D.length }, g); txt(svg, x(t), Y0 + rh * D.length + 14, (t > 0 ? '+' : '') + t + '%', { 'text-anchor': 'middle' }); });
+  D.forEach((d, i) => {
+    const pc = (d[2] / d[1] - 1) * 100, yy = Y0 + i * rh + 6;
+    const good = (i === 0) ? pc > 0 : pc < 0;
+    const b = hbar(svg, x(0), yy, x(pc) - x(0), 18, i === 0 ? 'var(--b3)' : (good ? 'var(--s3)' : 'var(--s2)'));
+    txt(svg, X0 - 8, yy + 13, d[0], { 'text-anchor': 'end', fill: 'var(--text-primary)' });
+    txt(svg, pc >= 0 ? x(pc) + 5 : x(pc) - 5, yy + 13, (pc > 0 ? '+' : '') + pc.toFixed(1) + '%', { 'text-anchor': pc >= 0 ? 'start' : 'end', class: 'val' });
+    hover(b, `<b>${d[0]}</b>Pretrained harness: ${d[1].toLocaleString()}${d[3]}<br>Robota-Harness: ${d[2].toLocaleString()}${d[3]}<br>Change: ${(pc > 0 ? '+' : '') + pc.toFixed(1)}%` + (i === 0 ? '<br>(340 episodes; other rows: 101 jointly solved layouts)' : ''));
+  });
+  el('line', { x1: x(0), x2: x(0), y1: Y0 - 4, y2: Y0 + rh * D.length, class: 'base' }, svg);
+  txt(svg, x(-100), Y0 + rh * D.length + 30, 'teal = improvement, orange = increase in resource use, blue = success', { 'font-size': '11' });
+  table('costTab', ['Metric', 'Harness pre-training', 'Robota-Harness', 'Change (computed)'], D.map(d => [d[0], d[1].toLocaleString() + d[3], d[2].toLocaleString() + d[3], ((d[2] / d[1] - 1) * 100).toFixed(1) + '%']));
+})();
+
+// 3. Category
+(function () {
+  const D = [['Long-Horizon', 30.0, 5], ['Open', 13.3, 6], ['Generalization', 10.0, 7], ['Memory', 10.0, 4], ['Precision', 8.0, 5], ['Generalization (random)', -1.4, 7]];
+  const svg = document.getElementById('catSvg'), X0 = 180, W = 520, Y0 = 10, rh = 30, lo = -5, hi = 35;
+  const x = v => X0 + (v - lo) / (hi - lo) * W;
+  const g = el('g', { class: 'grid' }, svg);
+  [0, 10, 20, 30].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: Y0, y2: Y0 + rh * D.length }, g); txt(svg, x(t), Y0 + rh * D.length + 14, (t > 0 ? '+' : '') + t + ' pp', { 'text-anchor': 'middle' }); });
+  D.forEach((d, i) => {
+    const yy = Y0 + i * rh + 6;
+    const b = hbar(svg, x(0), yy, x(d[1]) - x(0), 18, d[1] >= 0 ? 'var(--b3)' : 'var(--s8)');
+    txt(svg, X0 - 8, yy + 13, `${d[0]} (${d[2]})`, { 'text-anchor': 'end', fill: 'var(--text-primary)' });
+    txt(svg, d[1] >= 0 ? x(d[1]) + 5 : x(d[1]) - 5, yy + 13, (d[1] > 0 ? '+' : '') + d[1].toFixed(1), { 'text-anchor': d[1] >= 0 ? 'start' : 'end', class: 'val' });
+    hover(b, `<b>${d[0]}</b>${d[2]} configurations<br>Success change after consolidation: ${(d[1] > 0 ? '+' : '') + d[1]} pp` + (d[0] === 'Long-Horizon' ? '<br>24.0% → 54.0%' : d[0] === 'Generalization (random)' ? '<br>37.1% → 35.7%' : ''));
+  });
+  el('line', { x1: x(0), x2: x(0), y1: Y0, y2: Y0 + rh * D.length, class: 'base' }, svg);
+  table('catTab', ['Category (configurations)', 'Change (pp)'], D.map(d => [`${d[0]} (${d[2]})`, (d[1] > 0 ? '+' : '') + d[1]]));
+})();
+
+// 4. RoboWild dev vs test
+(function () {
+  const T = ['Hang Keychain', 'Organize Screwdrivers', 'Assemble Standees', 'Insert Diffuser Reeds', 'Move Board-Game Piece', 'Cover Cake Stand', 'Insert Bookmark', 'Rinse Carrot', 'Pack Eggs', 'Sort Poker Chips'];
+  const dev = [[0.500, 0.250, 1.000], [0.050, 0.200, 0.000], [0.306, 0.444, 0.611], [0.141, 0.469, 1.000], [1.000, 1.000, 1.000], [0.023, 0.068, 0.068], [0.889, 0.889, 0.889], [0.333, 0.250, 0.917], [0.578, 0.813, 1.000], [0.306, 0.250, 0.333]];
+  const fin = [[0.250, 0.000, 0.000], [0.000, 0.100, 0.000], [0.139, 0.444, 0.500], [0.094, 0.469, 0.703], [0.833, 0.750, 0.917], [0.000, 0.068, 0.045], [0.833, 0.889, 0.778], [0.167, 0.167, 0.833], [0.359, 0.813, 0.766], [0.250, 0.222, 0.333]];
+  const succ = [['1/4', '0/4', '0/4'], ['0/4', '0/4', '0/4'], ['0/4', '0/4', '0/4'], ['0/4', '0/4', '2/4'], ['0/4', '2/4', '2/4'], ['0/4', '0/4', '0/4'], ['0/4', '0/4', '0/4'], ['0/4', '0/4', '2/4'], ['0/4', '0/4', '0/4'], ['0/4', '0/4', '0/4']];
+  const mDev = [0.412, 0.463, 0.682], mFin = [0.293, 0.392, 0.488], NM = ['From scratch', 'Harness pre-training', 'Robota-Harness'];
+  const svg = document.getElementById('rwSvg'), X0 = 170, W = 540, Y0 = 8, rh = 27;
+  const x = v => X0 + v * W;
+  function draw(k) {
+    svg.innerHTML = '';
+    const g = el('g', { class: 'grid' }, svg);
+    [0, 0.25, 0.5, 0.75, 1].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: Y0, y2: Y0 + rh * 11 }, g); txt(svg, x(t), Y0 + rh * 11 + 14, t.toFixed(2), { 'text-anchor': 'middle' }); });
+    const rows = T.map((t, i) => [t, dev[i][k], fin[i][k], succ[i][k]]).concat([['Mean of ten tasks', mDev[k], mFin[k], ['1/40', '2/40', '6/40'][k]]]);
+    rows.forEach((r, i) => {
+      const yy = Y0 + i * rh + 13, last = i === 10;
+      txt(svg, X0 - 10, yy + 4, r[0], { 'text-anchor': 'end', fill: 'var(--text-primary)', 'font-weight': last ? '700' : '400' });
+      el('line', { x1: x(r[1]), x2: x(r[2]), y1: yy, y2: yy, stroke: 'var(--text-tertiary)', 'stroke-width': 1.5 }, svg);
+      const a = el('circle', { cx: x(r[1]), cy: yy, r: 5.5, fill: 'var(--neutral)' }, svg);
+      const b = el('circle', { cx: x(r[2]), cy: yy, r: 5.5, fill: 'var(--s1)' }, svg);
+      const h = `<b>${r[0]} · ${NM[k]}</b>Best development progress: ${r[1].toFixed(3)}<br>Final test progress: ${r[2].toFixed(3)} (${r[3]} native successes)<br>Gap: ${(r[2] - r[1]).toFixed(3)}`;
+      hover(a, h); hover(b, h);
+    });
+    table('rwTab', ['Task', 'Dev best (scratch / pretrained / RH)', 'Final (scratch / pretrained / RH)', 'Final successes'], T.map((t, i) => [t, dev[i].map(v => v.toFixed(3)).join(' / '), fin[i].map(v => v.toFixed(3)).join(' / '), succ[i].join(' / ')]).concat([['Mean', mDev.join(' / '), mFin.join(' / '), '1/40 / 2/40 / 6/40']]));
+  }
+  document.querySelectorAll('#rwSeg button').forEach(b => b.onclick = () => { document.querySelectorAll('#rwSeg button').forEach(x => x.classList.toggle('on', x === b)); draw(+b.dataset.k); });
+  draw(2);
+})();
+
+// 5. LIBERO
+(function () {
+  const D = [
+    { m: 'Opus 5.5 · LIBERO-Long (50 eps)', v: [56, 80], raw: ['28/50', '40/50'], cost: ['$1.19', '$0.29'], calls: [33, 5] },
+    { m: 'Qwen3.8-27B base · Goal+Long (48 eps)', v: [2, 38], raw: ['1/48', '18/48'], cost: ['–', '–'], calls: [26, 5.5] }
+  ];
+  const svg = document.getElementById('libSvg'), X0 = 44, Y0 = 14, H = 160, W = 660;
+  const y = v => Y0 + H - v / 100 * H;
+  const g = el('g', { class: 'grid' }, svg);
+  [0, 25, 50, 75, 100].forEach(t => { el('line', { x1: X0, x2: X0 + W, y1: y(t), y2: y(t) }, g); txt(svg, X0 - 6, y(t) + 4, t + '%', { 'text-anchor': 'end' }); });
+  const gw = W / 2, bw = 34, cols = ['var(--neutral)', 'var(--b3)'], nm = ['Without harness', '+ Robota-Harness'];
+  D.forEach((d, i) => {
+    const cx = X0 + gw * i + gw / 2;
+    d.v.forEach((v, j) => {
+      const xx = cx + (j ? 6 : -bw - 6);
+      const b = rbar(svg, xx, y(v), bw, y(0) - y(v), cols[j]);
+      txt(svg, xx + bw / 2, y(v) - 4, v + '%', { 'text-anchor': 'middle', class: 'val' });
+      hover(b, `<b>${d.m} · ${nm[j]}</b>${d.raw[j]} successes<br>Median model calls: ${d.calls[j]}<br>Model cost / episode: ${d.cost[j]}`);
+    });
+    txt(svg, cx, Y0 + H + 18, d.m, { 'text-anchor': 'middle', fill: 'var(--text-primary)', 'font-weight': '600' });
+  });
+  el('line', { x1: X0, x2: X0 + W, y1: y(0), y2: y(0), class: 'base' }, svg);
+  table('libTab', ['Setting', 'Success', 'Model cost (USD/episode)', 'Median model calls'], [
+    ['Opus 5.5, without harness', '28/50 (56%)', '1.19', '33'], ['Opus 5.5 + Robota-Harness', '40/50 (80%)', '0.29', '5'],
+    ['Qwen3.8-27B, without harness', '1/48 (2%)', '–', '26'], ['Qwen3.8-27B + Robota-Harness', '18/48 (38%)', '–', '5.5']]);
+})();
+
+// 6. Library comparison
+(function () {
+  const D = [
+    { n: 'GPT-6.2 Astra + Robota-Harness', v: 65.3, p: '34 configs, dev layouts, 10 eps', us: 1, src: 'This paper, Table 4' },
+    { n: 'Opus 5.5 + Robota-Harness', v: 49.4, p: '34 configs, dev layouts, 10 eps', us: 1, src: 'This paper, Table 2' },
+    { n: 'GPT-6.2 Astra, no harness (local)', v: 40.0, p: '34 configs, 10 eps', us: 1, src: 'This paper, Table 1' },
+    { n: 'PEAR + Robota-Harness', v: 24.4, p: '34 configs, dev layouts, 10 eps', us: 1, src: 'This paper, Table 4' },
+    { n: 'HexaShell + skills (GPT-6-Astra)', v: 85.0, p: 'own eval, task skills', us: 0, src: 'hexashell note' },
+    { n: 'COAP / Embodied Turing Machines', v: 70.24, p: '42 tasks, no model at run time', us: 0, src: 'embodied-turing-machines note, Table 2' },
+    { n: 'HexaShell, no skills (GPT-6-Astra)', v: 69.9, p: 'own eval', us: 0, src: 'hexashell note' },
+    { n: 'PyRUA-Lean (GPT-6 Astra)', v: 51.62, p: '42 tasks × 50', us: 0, src: 'fewer-tokens note, Table 5' },
+    { n: 'uni-robot-agent (GPT-6 Astra)', v: 46.67, p: '42 tasks × 6', us: 0, src: 'democratizing-rua note, Table 1' },
+    { n: 'GPT-6 Astra direct (RoboProbe)', v: 22.48, p: '42 tasks × 50, official', us: 0, src: 'unexpected-robot-policy note' },
+    { n: 'PEAR (RL-trained 27B, no harness)', v: 5.50, p: 'full RoboDojo, 10 eps', us: 0, src: 'pear note' }
+  ];
+  const svg = document.getElementById('cmpSvg'), X0 = 240, W = 380, Y0 = 6, rh = 36;
+  const x = v => X0 + v / 100 * W;
+  const g = el('g', { class: 'grid' }, svg);
+  [0, 25, 50, 75, 100].forEach(t => { el('line', { x1: x(t), x2: x(t), y1: Y0, y2: Y0 + rh * D.length }, g); txt(svg, x(t), Y0 + rh * D.length + 14, t + '%', { 'text-anchor': 'middle' }); });
+  D.forEach((d, i) => {
+    const yy = Y0 + i * rh + 4;
+    const b = hbar(svg, X0, yy, x(d.v) - X0, 16, d.us ? 'var(--b3)' : 'var(--neutral)');
+    txt(svg, X0 - 8, yy + 9, d.n, { 'text-anchor': 'end', fill: 'var(--text-primary)', 'font-weight': d.us ? '600' : '400' });
+    txt(svg, X0 - 8, yy + 22, d.p, { 'text-anchor': 'end', 'font-size': '10.5', fill: 'var(--text-tertiary)' });
+    txt(svg, x(d.v) + 5, yy + 12, d.v + '%', { class: 'val' });
+    hover(b, `<b>${d.n}</b>${d.v}% success<br>Protocol: ${d.p}<br>Source: ${d.src}`);
+  });
+  el('line', { x1: X0, x2: X0, y1: Y0, y2: Y0 + rh * D.length, class: 'base' }, svg);
+  table('cmpTab', ['System', 'RoboDojo SR', 'Protocol', 'Source'], D.map(d => [d.n, d.v + '%', d.p, d.src]));
+})();
+</script>
+</body></html>
