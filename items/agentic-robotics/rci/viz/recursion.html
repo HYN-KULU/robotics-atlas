@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCI · Generations and credit rules</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-1-light: #9cc3f0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-8: #ec4647; --neutral: #aca89f; --neutral-light: #d6d3cc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-1-light: #1f5996; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-8: #eb6263; --neutral: #6b6862; --neutral-light: #45433f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; min-height: 18px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+.legend i.hollow { background: var(--surface-1) !important; border: 2px solid; width: 7px; height: 7px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; display: none; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<h2 id="title"></h2>
+<p class="sub" id="takeaway"></p>
+<div id="seg"></div>
+<div class="legend" id="legend"></div>
+<svg id="chart"></svg>
+<p class="src" id="src"></p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), svg=$('chart'), tip=$('tip'), NS='http://www.w3.org/2000/svg';
+function el(t,a,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+function showTip(ev,html){tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-310)+'px';tip.style.top=(ev.clientY+12)+'px';tip.innerHTML=html;}
+function hideTip(){tip.style.display='none';}
+const f3=v=>(v>0?'+':'')+v.toFixed(3);
+
+/* Generic categorical line/point chart. series: {name,color,vals:[num|null],line:true,hollow:false,extra:[] } */
+function lineChart(o){
+  const W=720,H=o.h||300,L=60,R=o.r||150,T=14,B=34;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML='';
+  const n=o.x.length, x=i=>L+ (n===1?0.5:i/(n-1))*(W-L-R), y=v=>T+(o.ymax-v)/(o.ymax-o.ymin)*(H-T-B);
+  const g=el('g',{class:'grid'});
+  o.yticks.forEach(v=>{el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v)},g);el('text',{x:L-6,y:y(v)+4,'text-anchor':'end'}).textContent=o.yfmt?o.yfmt(v):v;});
+  if(o.zero!==undefined){el('line',{x1:L,x2:W-R,y1:y(o.zero),y2:y(o.zero),stroke:'var(--text-tertiary)','stroke-dasharray':'4 3'});el('text',{x:L+6,y:y(o.zero)-5,style:'fill:var(--text-tertiary)'}).textContent=o.zeroLabel;}
+  o.x.forEach((lab,i)=>el('text',{x:x(i),y:H-B+18,'text-anchor':'middle'}).textContent=lab);
+  el('text',{x:16,y:(T+H-B)/2,'text-anchor':'middle',transform:`rotate(-90 16 ${(T+H-B)/2})`}).textContent=o.ylabel;
+  const labels=[];
+  o.series.forEach(s=>{
+    if(s.line!==false){let d='',started=false;s.vals.forEach((v,i)=>{if(v===null){started=false;return;}d+=(started?'L':'M')+x(i)+','+y(v);started=true;});el('path',{d,fill:'none',stroke:s.color,'stroke-width':2.2,'stroke-dasharray':s.dash||''});}
+    s.vals.forEach((v,i)=>{if(v===null)return;
+      const c=el('circle',{cx:x(i),cy:y(v),r:5,fill:s.hollow?'var(--surface-1)':s.color,stroke:s.color,'stroke-width':2});
+      const hit=el('circle',{cx:x(i),cy:y(v),r:11,fill:'transparent'});
+      hit.addEventListener('mousemove',ev=>showTip(ev,`<b>${s.name} · ${o.x[i]}</b>${o.vfmt?o.vfmt(v):v}${s.extra&&s.extra[i]?'<br>'+s.extra[i]:''}`));hit.addEventListener('mouseleave',hideTip);});
+    let li=s.vals.length-1;while(li>=0&&s.vals[li]===null)li--; if(li>=0&&!s.noLabel) labels.push({y:y(s.vals[li]),x:x(li),t:s.label||s.name,c:s.color});
+  });
+  labels.sort((a,b)=>a.y-b.y); for(let i=1;i<labels.length;i++) if(labels[i].y-labels[i-1].y<14) labels[i].y=labels[i-1].y+14;
+  labels.forEach(l=>el('text',{x:l.x+10,y:l.y+4,style:`fill:${l.c};font-weight:600`}).textContent=l.t);
+}
+function legend(items){$('legend').innerHTML=items.map(i=>`<span><i class="${i.cls||''}" style="background:${i.c};border-color:${i.c}"></i>${i.t}</span>`).join('');}
+function table(head,rows){$('tbl').innerHTML='<table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table>';}
+
+const panels=[
+{tab:'SplitBench (2 generations)',
+ title:'Two label-free generations climb past pass@n at every scale',
+ take:'Each generation trains only on turns its parent group’s protocol verified. Margins are over pass@n of base-model agents on 196 held-out tasks; hollow points are controls trained like G2 but on G0’s turns.',
+ src:'Source: paper Table 4 (SplitBench held-out). 9B standard-debate values are read on evaluation seeds 14–17.',
+ draw(){
+  const C=['var(--series-1)','var(--series-2)','var(--series-3)','var(--series-4)'];
+  const S=[['9B · 3-step debate',[-0.253,-0.028,0.159],-0.033],['27B · 3-step debate',[-0.009,0.201,0.284],0.016],['9B · standard debate',[-0.228,-0.090,0.098],null],['4B · standard debate',[-0.498,-0.077,0.117],null]];
+  const series=[];
+  S.forEach((s,i)=>{series.push({name:s[0],color:C[i],vals:s[1]});
+    if(s[2]!==null) series.push({name:s[0]+' · control',label:'ctrl',color:C[i],hollow:true,line:false,vals:[null,null,s[2]],noLabel:true,extra:[null,null,'Trained like G2 on G0’s turns; G2 minus control = '+f3(s[1][2]-s[2])]});});
+  legend(S.map((s,i)=>({t:s[0],c:C[i]})).concat([{t:'control (hollow)',c:'var(--text-tertiary)',cls:'hollow'}]));
+  lineChart({x:['G0 (base)','G1','G2'],series,ymin:-0.55,ymax:0.35,yticks:[-0.5,-0.25,0,0.25],zero:0,zeroLabel:'= pass@n',ylabel:'margin over pass@n',vfmt:v=>'Margin: '+f3(v),r:170});
+  table(['Run','G0','G1','G2','Control'],S.map(s=>[s[0],...s[1].map(f3),s[2]===null?'—':f3(s[2])]));
+ }},
+{tab:'PlanBench',
+ title:'Blocksworld planning: the group saturates by G2; the single agent keeps improving',
+ take:'Four Qwen3.5-9B agents, each generation trained on simulator-accepted plans. From G1 on, the group commits a valid plan almost whenever any agent has one. Truncated calls fall at the same time, so part of the gain may be shorter thinking.',
+ src:'Source: paper Table 6 (300-problem selection set). d is the paired gain over the predecessor on a fresh 800-problem confirmation slice.',
+ draw(){
+  const d=['–','+0.295 (SE 0.020)','+0.080 (0.014)','+0.024 (0.012)','+0.021 (0.010)'], tok=['7,416','6,802','6,651','6,523','6,541'];
+  const ex=d.map((v,i)=>`Release gain d: ${v}<br>Tokens per call: ${tok[i]}`);
+  const series=[
+   {name:'Group',color:'var(--series-1)',vals:[0.613,0.857,0.937,0.940,0.950],extra:ex},
+   {name:'Any of four agents',label:'Any of four',color:'var(--series-2)',vals:[0.683,0.860,0.937,0.947,0.950],dash:'5 3',extra:ex},
+   {name:'Single agent, final plan',label:'Single, final',color:'var(--series-3)',vals:[0.423,0.610,0.707,0.752,0.773],extra:ex},
+   {name:'Single agent, first draft',label:'Single, draft',color:'var(--series-4)',vals:[0.371,0.480,0.591,0.630,0.672],extra:ex},
+   {name:'Calls truncated at 8,192 tokens',label:'Truncated calls',color:'var(--series-8)',vals:[0.598,0.447,0.343,0.297,0.265],dash:'2 3',extra:ex}];
+  legend(series.map(s=>({t:s.name,c:s.color})));
+  lineChart({x:['G0','G1','G2','G3','G4'],series,ymin:0.2,ymax:1,yticks:[0.2,0.4,0.6,0.8,1.0],ylabel:'fraction of problems / calls',vfmt:v=>v.toFixed(3),r:120});
+  table(['Gen','Group','Any of four','Single final','Single draft','Truncated','Tokens/call','d (SE)'],[0,1,2,3,4].map(i=>['G'+i,...series.map(s=>s.vals[i].toFixed(3)),tok[i],d[i]]));
+ }},
+{tab:'HiddenBench on the ladder',
+ title:'Trained generations reach level 3 at a smaller budget',
+ take:'Each HiddenBench generation is graded against 24 independent agents of its own model. The base group sits 0.15 below pass@n; every trained generation is above it. The paper states margins only for G0, G1 and G5, so only those are plotted.',
+ src:'Source: paper Section 7.5 and Fig. 12 (200 selection tasks, which training also used, so group accuracy is optimistic). Budgets n_B: 13.9, 9.5, 9.6, 9.6, 8.5, 7.9.',
+ draw(){
+  const nb=[13.9,9.5,9.6,9.6,8.5,7.9], lv=[2,3,3,3,3,3];
+  const ex=nb.map((b,i)=>`Budget n_B: ${b} agents<br>Level: ${lv[i]}`);
+  const series=[{name:'Margin over own pass@n_B',label:'Group margin',color:'var(--series-1)',line:false,vals:[-0.15,0.06,null,null,null,0.23],extra:ex}];
+  legend([{t:'Group margin over pass@n_B (stated values only)',c:'var(--series-1)'}]);
+  lineChart({x:['G0','G1','G2','G3','G4','G5'],series,ymin:-0.2,ymax:0.3,yticks:[-0.2,-0.1,0,0.1,0.2,0.3],zero:0,zeroLabel:'= pass@n_B',ylabel:'margin over pass@n_B',vfmt:v=>'Margin: '+(v>0?'+':'')+v.toFixed(2),r:120});
+  table(['Gen','Margin','n_B','Level'],nb.map((b,i)=>['G'+i,[-0.15,0.06,null,null,null,0.23][i]===null?'not stated':f3([-0.15,0.06,null,null,null,0.23][i]).replace(/0$/,''),b,lv[i]]));
+ }},
+{tab:'Hanabi',
+ title:'Hanabi: six releases lift the challenge score from 0 to about 4.5 of 25',
+ take:'The base agents lose all lives in every game. A control that trains on games of a fixed generation instead of its own plateaus near 2.9. Each point is measured on its own 600 fresh deals, so points are not connected.',
+ src:'Source: paper Table 7 (four Qwen3.5-9B agents; challenge score max 25). The control branches from G1.',
+ draw(){
+  const gain=['–','+0.678 (0.045)','+2.363 (0.075)','+1.102 (0.087)','+0.208 (0.077)','+0.087 (0.074)','+0.125 (0.075)'];
+  const series=[
+   {name:'Recursive training',color:'var(--series-1)',line:false,vals:[0,0.678,2.953,4.110,4.420,4.523,4.482],extra:gain.map(g=>'Gain over predecessor on same deals: '+g)},
+   {name:'Non-recursive control',label:'Control',color:'var(--series-2)',line:false,hollow:true,vals:[null,null,2.000,2.907,null,null,null],extra:[null,null,'Gain: +1.365 (0.069)','Gain: +0.982 (0.085)']}];
+  legend([{t:'Recursive training',c:'var(--series-1)'},{t:'Non-recursive control',c:'var(--series-2)',cls:'hollow'}]);
+  lineChart({x:['G0','G1','G2','G3','G4','G5','G6'],series,ymin:0,ymax:5,yticks:[0,1,2,3,4,5],ylabel:'challenge score (of 25)',vfmt:v=>'Score: '+v.toFixed(3),r:110});
+  table(['Gen','Recursive','Gain (SE)','Control'],[0,1,2,3,4,5,6].map(i=>['G'+i,series[0].vals[i].toFixed(3),gain[i],series[1].vals[i]===null?'—':series[1].vals[i].toFixed(3)]));
+ }},
+{tab:'Credit rules',
+ title:'Only Shapley credit trains a group that is more precise than the untrained one',
+ take:'Qwen3.5-4B agents trained 40 steps on the group’s exact-pair F1 in a contradiction audit. Paying each agent its own success (GRPO) or the shared team reward makes agents spray low-confidence claims, and group precision collapses.',
+ src:'Source: paper Table 5 (held-out, %).',
+ metric:'Precision',
+ draw(){
+  const rows=[['Untrained',6.2,10.5,33.3,13.0,19.5,33.9],['Own success (GRPO)',5.5,7.7,12.2,9.5,10.2,9.4],['Imitate wins (RAFT)',7.8,12.3,30.9,12.2,16.3,22.7],['One trainee',5.2,8.4,25.6,10.9,16.3,30.2],['Team reward',8.3,10.9,15.3,13.7,15.8,16.0],['Shapley credit',9.2,15.9,58.4,14.2,20.1,49.7]];
+  const mi={Recall:0,F1:1,Precision:2}[this.metric];
+  $('seg').innerHTML='<span class="seg">'+['Precision','F1','Recall'].map(m=>`<button class="${m===this.metric?'on':''}" data-m="${m}">${m}</button>`).join('')+'</span>';
+  $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.metric=b.dataset.m;render();});
+  legend([{t:'Shapley credit, N = 4',c:'var(--series-1)',cls:'sq'},{t:'Shapley, N = 8',c:'var(--series-1-light)',cls:'sq'},{t:'Baselines, N = 4',c:'var(--neutral)',cls:'sq'},{t:'Baselines, N = 8',c:'var(--neutral-light)',cls:'sq'}]);
+  const W=720,L=150,R=60,T=8,rowH=40,H=T+rows.length*rowH+30, max=mi===2?60:(mi===1?25:15);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML='';
+  const x=v=>L+v/max*(W-L-R); const g=el('g',{class:'grid'});
+  const step=max/5; for(let v=0;v<=max+1e-6;v+=step){el('line',{x1:x(v),x2:x(v),y1:T,y2:H-26},g);el('text',{x:x(v),y:H-10,'text-anchor':'middle'}).textContent=v.toFixed(0);}
+  rows.forEach((r,i)=>{const y0=T+i*rowH+6, sh=r[0]==='Shapley credit';
+    el('text',{x:L-10,y:y0+16,'text-anchor':'end',style:'fill:var(--text-primary)'}).textContent=r[0];
+    [[r[1+mi],'N = 4',sh?'var(--series-1)':'var(--neutral)'],[r[4+mi],'N = 8',sh?'var(--series-1-light)':'var(--neutral-light)']].forEach((b,j)=>{
+      const y=y0+j*14, w=x(b[0])-L;
+      el('path',{d:`M${L},${y} h${Math.max(0,w-4)} a4,4 0 0 1 4,4 v4 a4,4 0 0 1 -4,4 h${-Math.max(0,w-4)} z`,fill:b[2]});
+      el('text',{x:x(b[0])+5,y:y+10,style:'font-size:10.5px'}).textContent=b[0].toFixed(1);
+      const hit=el('rect',{x:L,y:y-1,width:W-L-R,height:14,fill:'transparent'});
+      hit.addEventListener('mousemove',ev=>showTip(ev,`<b>${r[0]} · ${b[1]}</b>${this.metric}: ${b[0].toFixed(1)}%`));hit.addEventListener('mouseleave',hideTip);});
+  });
+  el('text',{x:(L+W-R)/2,y:H+4,'text-anchor':'middle'}).textContent=this.metric+' (%)';
+  table(['Method','Recall N=4','F1 N=4','Precision N=4','Recall N=8','F1 N=8','Precision N=8'],rows);
+ }}
+];
+let cur=Math.min(+(location.hash.slice(1))||0,4); const tabs=$('tabs');
+panels.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.tab;b.onclick=()=>{cur=i;render();};tabs.appendChild(b);});
+function render(){const p=panels[cur];[...tabs.children].forEach((b,i)=>b.classList.toggle('on',i===cur));
+  $('title').textContent=p.title;$('takeaway').textContent=p.take;$('src').textContent=p.src;$('seg').innerHTML='';hideTip();p.draw();}
+render();
+</script>
+</body></html>

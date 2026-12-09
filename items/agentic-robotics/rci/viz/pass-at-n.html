@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCI · Why pass@n is the right bar (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctrl { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.ctrl input[type=range] { width: 130px; vertical-align: middle; }
+.ctrl b { color: var(--text-primary); display: inline-block; min-width: 34px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid; margin-right: 5px; vertical-align: 3px; }
+.legend i.dot { width: 10px; height: 10px; border: none; border-radius: 50%; vertical-align: -1px; }
+.verdict { font-size: 13px; margin: 4px 0; padding: 6px 10px; border-radius: 7px; background: var(--surface-2); display: inline-block; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; display: none; color: var(--text-primary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data — Where must a group land to reach each ladder level?</h2>
+<p class="sub">With shared information one agent is often right, so pass@n saturates within a few agents and level 3 is nearly out of reach. With split facts one agent is rarely right, so pass@n grows at most linearly (Proposition 1(iii)) and a group that pools facts can clear it.</p>
+<div class="ctrl">
+  <span class="seg"><button id="pShared">Shared info (p = 0.85)</button><button id="pSplit">Split facts (p = 0.10)</button></span>
+  <label>Single-agent accuracy p <input type="range" id="p" min="0.02" max="0.98" step="0.01"> <b id="pv"></b></label>
+  <label>Group budget n<sub>B</sub> <input type="range" id="nb" min="1" max="32" step="1"> <b id="nbv"></b></label>
+  <label>Group accuracy Y <input type="range" id="y" min="0" max="1" step="0.01"> <b id="yv"></b></label>
+</div>
+<div class="legend">
+  <span><i style="border-color:var(--series-2)"></i>pass@n, T(n) = 1 − (1 − p)<sup>n</sup></span>
+  <span><i style="border-color:var(--neutral)"></i>majority vote V(n)</span>
+  <span><i style="border-color:var(--text-tertiary);border-top-style:dashed"></i>linear bound n·p</span>
+  <span><i class="dot" style="background:var(--series-1)"></i>your group (n<sub>B</sub>, Y)</span>
+</div>
+<div class="verdict" id="verdict"></div>
+<svg id="chart"></svg>
+<p class="src">Toy model, not from the paper: every question has the same per-agent accuracy p, agents are independent, and a wrong agent always picks the same decoy (so the vote is "right vs. decoy", ties split). The curve shapes and the level rules follow paper Section 4.1 and Proposition 1; the paper estimates V and T from real answer pools instead.</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const P=$('p'), NB=$('nb'), Y=$('y'), svg=$('chart'), tip=$('tip');
+P.value=0.10; NB.value=6; Y.value=0.6;
+$('pShared').onclick=()=>{P.value=0.85;NB.value=4;Y.value=0.9;draw();};
+$('pSplit').onclick=()=>{P.value=0.10;NB.value=6;Y.value=0.6;draw();};
+[P,NB,Y].forEach(e=>e.oninput=draw);
+function binom(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r;}
+function V(n,p){let s=0;for(let k=0;k<=n;k++){const pr=binom(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k); if(2*k>n)s+=pr; else if(2*k===n)s+=pr/2;}return s;}
+function T(n,p){return 1-Math.pow(1-p,n);}
+const NS='http://www.w3.org/2000/svg';
+function el(t,a,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+function draw(){
+  const p=+P.value, nb=+NB.value, y=+Y.value;
+  $('pv').textContent=p.toFixed(2); $('nbv').textContent=nb; $('yv').textContent=y.toFixed(2);
+  const W=720,H=300,L=44,R=20,Tp=12,B=34;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML='';
+  const x=n=>L+(n-1)/31*(W-L-R), yy=v=>Tp+(1-v)*(H-Tp-B);
+  const g=el('g',{class:'grid'});
+  for(let v=0;v<=1.0001;v+=0.25){el('line',{x1:L,x2:W-R,y1:yy(v),y2:yy(v)},g);el('text',{x:L-6,y:yy(v)+4,'text-anchor':'end'}).textContent=v.toFixed(2);}
+  [1,4,8,12,16,24,32].forEach(n=>{el('text',{x:x(n),y:H-B+16,'text-anchor':'middle'}).textContent=n;});
+  el('text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'}).textContent='number of independent agents n (token budget)';
+  const line=(f,stroke,dash)=>{let d='';for(let n=1;n<=32;n++){d+=(n===1?'M':'L')+x(n)+','+yy(Math.min(1,f(n)));}el('path',{d,fill:'none',stroke,'stroke-width':2.5,'stroke-dasharray':dash||''});};
+  line(n=>n*p,'var(--text-tertiary)','5 4');
+  line(n=>V(n,p),'var(--neutral)');
+  line(n=>T(n,p),'var(--series-2)');
+  el('line',{x1:x(nb),x2:x(nb),y1:Tp,y2:H-B,stroke:'var(--border)','stroke-width':1});
+  const c=el('circle',{cx:x(nb),cy:yy(y),r:7,fill:'var(--series-1)',stroke:'var(--surface-1)','stroke-width':2});
+  const t=T(nb,p), v=V(nb,p);
+  let lvl=0; if(y>p){lvl=1; if(y>v){lvl=2; if(y>t)lvl=3;}}
+  $('verdict').innerHTML=`At n<sub>B</sub> = ${nb}: one agent ${p.toFixed(2)}, vote ${v.toFixed(2)}, pass@n ${t.toFixed(2)} → your group reaches <b>level ${lvl}</b>`+(lvl<3?` (needs Y > ${t.toFixed(2)} for level 3)`:'');
+  const hit=el('rect',{x:L,y:Tp,width:W-L-R,height:H-Tp-B,fill:'transparent'});
+  hit.addEventListener('mousemove',ev=>{const r=svg.getBoundingClientRect();const n=Math.max(1,Math.min(32,Math.round(1+((ev.clientX-r.left)*W/r.width-L)/(W-L-R)*31)));
+    tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-270)+'px';tip.style.top=(ev.clientY+12)+'px';
+    tip.innerHTML=`<b>n = ${n}</b><br>pass@n: ${T(n,p).toFixed(3)}<br>majority vote: ${V(n,p).toFixed(3)}<br>n·p bound: ${Math.min(1,n*p).toFixed(3)}`;});
+  hit.addEventListener('mouseleave',()=>tip.style.display='none');
+  let h='<table><tr><th>n</th><th>pass@n</th><th>vote</th><th>n·p</th></tr>';
+  [1,2,4,6,8,12,16,24,32].forEach(n=>{h+=`<tr><td>${n}</td><td>${T(n,p).toFixed(3)}</td><td>${V(n,p).toFixed(3)}</td><td>${Math.min(1,n*p).toFixed(3)}</td></tr>`;});
+  $('tbl').innerHTML=h+'</table>';
+}
+draw();
+</script>
+</body></html>

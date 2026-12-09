@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RCI · Protocols on the equal-budget ladder</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-3: #00b894; --series-8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-3: #00a888; --series-8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.hollow { background: var(--surface-1); border: 2px solid var(--neutral); width: 7px; height: 7px; }
+.legend i.dash { height: 0; width: 14px; border-top: 2px dashed var(--text-tertiary); border-radius: 0; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; cursor: default; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .7; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; display: none; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<h2 id="title"></h2>
+<p class="sub" id="takeaway"></p>
+<div class="legend">
+  <span><i style="background:var(--series-1)"></i>Group accuracy</span>
+  <span><i class="hollow"></i>pass@n<sub>B</sub> of independent agents at the same token budget</span>
+  <span><i class="dash"></i><span id="refLegend">reference</span></span>
+</div>
+<svg id="chart"></svg>
+<p class="src" id="src"></p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const panels = [
+ { key:'split', tab:'Split facts (HiddenBench)',
+   title:'With split facts, passing on facts climbs above pass@n; trading conclusions does not',
+   take:'Four Qwen3.8-27B agents, each holding part of the decisive facts. Every Evidence protocol beats pass@n; plain debate and the blackboard stay below it.',
+   ref:{v:0.942, label:'Full-information agent at equal budget (0.942)'},
+   src:'Source: paper Table 2 (HiddenBench, 65 tasks, Qwen3.8-27B). pass@n = accuracy − margin.',
+   rows:[
+    ['Blackboard','Debate',0.369,8.6,-0.331,2],
+    ['Debate, 2 rounds','Debate',0.688,8.8,-0.015,2],
+    ['Debate, 3 rounds + hint','Debate',0.841,11.1,0.109,3],
+    ['Shared context','Evidence',0.881,7.9,0.190,3],
+    ['Fact forwarding','Evidence',0.959,6.2,0.310,3],
+    ['Shared context + forwarding','Evidence',0.972,6.0,0.328,3]]},
+ { key:'shared', tab:'Shared info / shared corpus',
+   title:'When everyone sees the question, interaction stays at level 0; dividing a corpus is different',
+   take:'On GPQA-Diamond the 27B blackboard and debate do not even beat one agent. On DocSweep, where no agent can read the whole corpus, assigning documents (prompt or designed aggregator) jumps far above pass@n.',
+   ref:null,
+   src:'Source: paper Table 1 (four Qwen3.8-27B agents). pass@n = accuracy − margin.',
+   rows:[
+    ['GPQA-D · Blackboard','Debate',0.909,4.22,-0.039,0],
+    ['GPQA-D · Debate, 2 rounds','Debate',0.899,4.24,-0.049,0],
+    ['DocSweep · Self-organized','Emergent',0.200,4.93,0.026,2],
+    ['DocSweep · Self-written prompt','Self-prompted',0.861,4.02,0.706,3],
+    ['DocSweep · Designed aggregator','Designed',0.930,4.56,0.759,3]]},
+ { key:'free', tab:'Emergent org · free budget',
+   title:'Self-built hubs gain accuracy but burn ~20 agents of budget',
+   take:'Identical 27B agents may give away their one-message reading budget. Hubs raise accuracy by 18 points, but the group still sits at level 2; a self-written prompt that describes the same hub reaches level 3 at under half the budget (descriptive).',
+   ref:null,
+   src:'Source: paper Table 3a, free budget (Qwen3.8-27B, HiddenBench). Prompt rows run on the 56-task subset from another batch, so their levels are descriptive.',
+   rows:[
+    ['No transfer or relay','Emergent',0.496,20.3,-0.300,2],
+    ['Self-organized','Emergent',0.677,21.3,-0.124,2],
+    ['+ planning round','Emergent',0.822,18.3,0.037,2],
+    ['Prompt · from the rules','Self-prompted',0.879,9.2,0.205,3],
+    ['Prompt · evolved','Self-prompted',0.862,9.7,0.180,3],
+    ['Designed hub','Designed',0.863,11.3,0.130,3]]},
+ { key:'cap', tab:'Emergent org · budget cap',
+   title:'Under a cap that forbids a single hub, only the designed tree reaches level 3',
+   take:'Agents build relays (mostly two-level trees) that beat forwarding-only groups, but they spend 37–44 agents of budget waiting and negotiating.',
+   ref:null,
+   src:'Source: paper Table 3a, budget cap (Qwen3.8-27B, 56 HiddenBench tasks with four private facts). The tree’s level holds before multiple-testing correction.',
+   rows:[
+    ['No transfer or relay','Emergent',0.571,37.0,-0.267,2],
+    ['Self-organized','Emergent',0.689,40.7,-0.159,2],
+    ['+ planning round','Emergent',0.677,44.4,-0.180,2],
+    ['Prompt · from the rules','Self-prompted',0.732,40.2,-0.115,2],
+    ['Prompt · evolved','Self-prompted',0.840,25.0,0.043,2],
+    ['Designed tree','Designed',0.802,10.8,0.107,3]]}
+];
+const tabs = document.getElementById('tabs'), svg = document.getElementById('chart'), tip = document.getElementById('tip');
+let cur = Math.min(+(location.hash.slice(1))||0,3);
+panels.forEach((p,i)=>{ const b=document.createElement('button'); b.textContent=p.tab; b.onclick=()=>{cur=i;render();}; tabs.appendChild(b); });
+const NS='http://www.w3.org/2000/svg';
+function el(t,a,parent){ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); (parent||svg).appendChild(e); return e; }
+function render(){
+  const p = panels[cur];
+  [...tabs.children].forEach((b,i)=>b.classList.toggle('on',i===cur));
+  document.getElementById('title').textContent = p.title;
+  document.getElementById('takeaway').textContent = p.take;
+  document.getElementById('src').textContent = p.src;
+  document.getElementById('refLegend').textContent = p.ref ? p.ref.label : ''; document.getElementById('refLegend').parentElement.style.display = p.ref ? '' : 'none';
+  svg.innerHTML='';
+  const W=760, L=200, R=120, T=20, rowH=34, H=T+p.rows.length*rowH+44;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const x=v=>L+v*(W-L-R);
+  const g=el('g',{class:'grid'});
+  for(let v=0; v<=1.0001; v+=0.2){ el('line',{x1:x(v),x2:x(v),y1:T-6,y2:H-40},g); el('text',{x:x(v),y:H-24,'text-anchor':'middle'}).textContent=v.toFixed(1); }
+  el('text',{x:x(0.5),y:H-6,'text-anchor':'middle'}).textContent='accuracy';
+  el('text',{x:W-R+12,y:T-6}).textContent='budget n_B · level';
+  if(p.ref){ el('line',{x1:x(p.ref.v),x2:x(p.ref.v),y1:T-6,y2:H-40,stroke:'var(--text-tertiary)','stroke-dasharray':'4 3','stroke-width':1.5}); }
+  p.rows.forEach((r,i)=>{
+    const [name,fam,acc,nb,margin,lvl]=r, nbs=(nb%1===0?nb.toFixed(1):String(nb)), pass=+(acc-margin).toFixed(3), y=T+i*rowH+rowH/2;
+    const hit=el('rect',{x:0,y:y-rowH/2,width:W,height:rowH,class:'hit'});
+    el('text',{x:L-10,y:y+4,'text-anchor':'end',style:'fill:var(--text-primary)'}).textContent=name;
+    el('line',{x1:x(pass),x2:x(acc),y1:y,y2:y,stroke: margin>=0?'var(--series-3)':'var(--series-8)','stroke-width':3,'stroke-linecap':'round'});
+    el('circle',{cx:x(pass),cy:y,r:5,fill:'var(--surface-1)',stroke:'var(--neutral)','stroke-width':2});
+    el('circle',{cx:x(acc),cy:y,r:5.5,fill:'var(--series-1)'});
+    el('text',{x:W-R+12,y:y+4}).textContent=`${nbs} · L${lvl}`;
+    hit.addEventListener('mousemove',ev=>{ tip.style.display='block'; tip.style.left=Math.min(ev.clientX+14, innerWidth-310)+'px'; tip.style.top=(ev.clientY+12)+'px';
+      tip.innerHTML=`<b>${name}</b>Family: ${fam}<br>Group accuracy: ${acc.toFixed(3)}<br>pass@n<sub>B</sub>: ${pass.toFixed(3)}<br>Margin over pass@n: ${margin>=0?'+':''}${margin.toFixed(3)} (${margin>=0?'green bar':'red bar'})<br>Budget n<sub>B</sub>: ${nb} independent agents<br>Ladder level: ${lvl}`; });
+    hit.addEventListener('mouseleave',()=>tip.style.display='none');
+  });
+  let h='<table><tr><th>Protocol</th><th>Family</th><th>Acc.</th><th>n_B</th><th>Margin</th><th>pass@n_B (derived)</th><th>Level</th></tr>';
+  p.rows.forEach(r=>{ h+=`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2].toFixed(3)}</td><td>${r[3]}</td><td>${r[4]>=0?'+':''}${r[4].toFixed(3)}</td><td>${(r[2]-r[4]).toFixed(3)}</td><td>${r[5]}</td></tr>`; });
+  document.getElementById('tbl').innerHTML=h+'</table>';
+}
+render();
+</script>
+</body></html>
