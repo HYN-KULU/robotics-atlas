@@ -21,6 +21,9 @@ categories:
   - slug: dexterous-manipulation
     name: Dexterous Manipulation
     desc: Multi-fingered hands, dexterous manipulation, contact-rich tasks and precision assembly
+  - slug: force-tactile
+    name: Force & Tactile
+    desc: Force/torque and tactile sensing, force control, visuo-tactile policies and world models
   - slug: world-action-model
     name: World Model
     desc: Unifying world models, video prediction and action generation
