@@ -19,6 +19,8 @@ works:
   note: NVIDIA GEAR with Stanford, UT Austin
 - id: robota-rsi
   note: NVIDIA (Song Han, Han Cai et al.)
+- id: embodiverse
+  note: NVIDIA co-affiliation; built on Newton and Isaac Sim
 added: '2026-12-09'
 ---
 

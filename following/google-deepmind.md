@@ -9,6 +9,8 @@ models_in:
   note: Gemini models evaluated on CaP-Bench
 - id: code-as-world
   note: Gemini-3.1 Flash as a baseline
+- id: embodiverse
+  note: Gemini 4 Neon and Carbon evaluated
 added: '2026-12-09'
 ---
 

@@ -18,6 +18,8 @@ models_in:
   note: Essay discusses Claude Fable 5 robot control
 - id: robota-rsi
   note: Opus 5.5 coding agents evolve the harness; Opus 5.5 also a controller
+- id: embodiverse
+  note: Claude Opus 5.5 and Fable 5.2 evaluated (Claude Code)
 added: '2026-12-09'
 ---
 

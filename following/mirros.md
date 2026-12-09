@@ -9,6 +9,8 @@ works:
   note: MirroS Technical Report
 - id: harnesseval-w
   note: MirroS Technical Report
+- id: embodiverse
+  note: MirroS (Jiangran Lyu project lead)
 added: '2026-12-09'
 ---
 

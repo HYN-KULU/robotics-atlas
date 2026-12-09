@@ -8,6 +8,8 @@ models_in:
   note: DeepSeek-Flash as a comparison model
 - id: sft-grpo-primer
   note: GRPO comes from DeepSeekMath
+- id: embodiverse
+  note: DeepSeek-V4.1-Flash evaluated
 added: '2026-12-09'
 ---
 

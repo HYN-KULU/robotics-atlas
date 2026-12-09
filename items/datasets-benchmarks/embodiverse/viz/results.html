@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmbodiVerse · nominal results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --r1: #fbd3d3; --r2: #f59a9a; --r3: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --r1: #5a2526; --r2: #9a3b3c; --r3: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 13px; margin: 10px 0 2px; color: var(--text-secondary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .inbar { fill: #fff; font-size: 10.5px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.two { display: flex; gap: 18px; flex-wrap: wrap; }
+.two > div { flex: 1 1 330px; min-width: 300px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+var panel = document.getElementById("panel");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; while (d.firstChild) panel.appendChild(d.firstChild); }
+function legend(items, host) {
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = items.map(function (i) { return "<span><i style='background:" + i[0] + "'></i>" + i[1] + "</span>"; }).join("");
+  (host || panel).appendChild(lg);
+}
+function seg(opts, cur, cb) {
+  var row = document.createElement("div"); row.className = "row";
+  var s = document.createElement("div"); s.className = "seg";
+  opts.forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === cur) b.className = "on"; b.addEventListener("click", function () { cb(p[0]); }); s.appendChild(b); });
+  row.appendChild(s); panel.appendChild(row);
+}
+// horizontal bars. rows: {label, v, col, txt, tip}
+function hChart(host, rows, opt) {
+  var W = opt.W || 720, L = opt.L || 170, R = 70, T = 4, rowH = opt.rowH || 21, axisH = 22;
+  var H = T + rows.length * rowH + axisH;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, host);
+  svg.style.maxWidth = W + "px";
+  var iw = W - L - R, bottom = H - axisH;
+  function X(v) { return L + v / opt.max * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var x = X(t); el("line", { x1: x, x2: x, y1: T, y2: bottom }, g); txt(svg, x, bottom + 14, t + (opt.unit || ""), { "text-anchor": "middle" }); });
+  el("line", { x1: L, x2: L, y1: T, y2: bottom, "class": "base" }, svg);
+  var y = T;
+  rows.forEach(function (r) {
+    var w = X(r.v) - L;
+    el("path", { d: hbar(L, y + 5, Math.max(w, 1.5), rowH - 10, 4), fill: r.col }, svg);
+    txt(svg, L - 8, y + rowH / 2 + 4, r.label, { "text-anchor": "end", "class": "lab" });
+    txt(svg, L + w + 5, y + rowH / 2 + 4, r.txt, { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + r.label + "</b>" + (r.tip || ""));
+    y += rowH;
+  });
+}
+
+// vendor colours (fixed order: blue, orange, teal, yellow, pink, green)
+var V = {
+  OpenAI: "var(--s1)", Anthropic: "var(--s2)", Google: "var(--s3)", xAI: "var(--s4)", DeepSeek: "var(--s5)", "Z.ai": "var(--s6)"
+};
+// EmbodiVerse-100: Paper Fig. 6 + text Sec. 4.1, harness from Table 5
+// [model, vendor, success %, sim time s, API cost $, harness, effort]
+var E100 = [
+  ["GPT-6.2 Astra", "OpenAI", 47.0, 180.20, 16.46, "Codex CLI", "max"],
+  ["GPT-6.2 Sol", "OpenAI", 40.0, 144.90, 9.82, "Codex CLI", "max"],
+  ["Gemini 4 Neon", "Google", 36.0, 219.30, 34.91, "Antigravity CLI", "xhigh"],
+  ["Claude Fable 5.2", "Anthropic", 34.0, 133.26, 37.44, "Claude Code", "max"],
+  ["GPT-6 Astra", "OpenAI", 32.0, 243.23, 49.10, "Codex CLI", "max"],
+  ["Claude Opus 5.5", "Anthropic", 29.0, 215.51, 25.05, "Claude Code", "max"],
+  ["Gemini 4 Carbon", "Google", 20.0, 128.72, 24.74, "Antigravity CLI", "high"],
+  ["DeepSeek-V4.1-Flash", "DeepSeek", 5.0, 348.66, 6.79, "Claude Code", "max"],
+  ["GLM-5.3-Flash", "Z.ai", 5.0, 497.30, 5.73, "Claude Code", "max"],
+  ["Grok 4.7", "xAI", 3.0, 286.12, 57.17, "Grok Build", "xhigh"]
+];
+// EmbodiVerse-500: Paper Fig. 8 (+ text Sec. 4.1). Tool-call shares read from Fig. 8 bar labels.
+// [model, vendor, success, sim time, cost, act, read preview, run code, read file, other]
+var E500 = [
+  ["GPT-6 Astra", "OpenAI", 29.2, 254.43, 51.62, 28.7, 19.1, 8.5, 42.0, 1.8],
+  ["Claude Opus 5.5", "Anthropic", 28.6, 238.89, 22.04, 33.6, 28.2, 22.2, 9.2, 6.8],
+  ["DeepSeek-V4.1-Flash", "DeepSeek", 6.8, 380.14, 6.69, 36.9, 39.9, 11.6, 5.7, 5.9],
+  ["GLM-5.3-Flash", "Z.ai", 4.0, 444.18, 4.98, 52.6, 27.8, 8.5, 5.7, 5.3]
+];
+var vendorLegend = [[V.OpenAI, "OpenAI"], [V.Anthropic, "Anthropic"], [V.Google, "Google"], [V.xAI, "xAI"], [V.DeepSeek, "DeepSeek"], [V["Z.ai"], "Z.ai"]];
+
+var tabs = [
+  { id: "e100", name: "EmbodiVerse-100 (10 models)" },
+  { id: "cost", name: "Success vs. cost" },
+  { id: "e500", name: "EmbodiVerse-500 (4 models)" },
+  { id: "fail", name: "Where it fails" }
+];
+var tabsEl = document.getElementById("tabs");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+// ---------- EmbodiVerse-100 ----------
+var m100 = "sr";
+R.e100 = function () {
+  var M = { sr: ["Success rate (%)", 2, 50, [0, 10, 20, 30, 40, 50], "%"], t: ["Mean simulation time per episode (s)", 3, 500, [0, 100, 200, 300, 400, 500], ""], c: ["Mean API cost per episode (USD)", 4, 60, [0, 20, 40, 60], ""] }[m100];
+  add("<h2>EmbodiVerse-100, nominal conditions: " + M[0] + "</h2><p class='sub'>The best model, GPT-6.2 Astra, completes fewer than half of the 100 tasks (47.0%). The two Flash models and Grok 4.7 are near zero (3–5%).</p>");
+  seg([["sr", "Success rate"], ["t", "Simulation time"], ["c", "API cost"]], m100, function (m) { m100 = m; show("e100"); });
+  legend(vendorLegend);
+  var rows = E100.map(function (r) {
+    var v = r[M[1]];
+    return { label: r[0], v: v, col: V[r[1]],
+      txt: m100 === "sr" ? v.toFixed(1) + "%" : m100 === "t" ? v.toFixed(2) + " s" : "$" + v.toFixed(2),
+      tip: "Success " + r[2].toFixed(1) + "%<br>Sim time " + r[3].toFixed(2) + " s / episode<br>API cost $" + r[4].toFixed(2) + " / episode<br>Harness: " + r[5] + ", effort " + r[6] };
+  });
+  var h = document.createElement("div"); panel.appendChild(h);
+  hChart(h, rows, { max: M[2], ticks: M[3], unit: M[4] });
+  add("<p class='src'>Source: Paper Fig. 6 and Sec. 4.1 (values); Table 5 (harness, reasoning effort). Time and cost average over successful and failed episodes; simulation time excludes model inference time.</p>");
+  add(table(E100.map(function (r) { return [r[0], r[2].toFixed(1) + "%", r[3].toFixed(2), "$" + r[4].toFixed(2), r[5], r[6]]; }), ["Model", "Success", "Sim time (s)", "API cost", "Harness", "Effort"]));
+};
+
+// ---------- Success vs cost (log x) ----------
+R.cost = function () {
+  add("<h2>Success rate vs. mean API cost per episode, EmbodiVerse-100</h2><p class='sub'>Spending more does not buy success: GPT-6.2 Sol (40.0% at $9.82) beats every model that costs more, except GPT-6.2 Astra (+7.0 points for +$6.64). Grok 4.7 is the most expensive and the least successful.</p>");
+  legend(vendorLegend);
+  var W = 720, H = 360, L = 50, Rr = 30, T = 12, B = 40;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "scatter of success vs cost" }, panel);
+  var lo = Math.log(4), hi = Math.log(80);
+  function X(c) { return L + (Math.log(c) - lo) / (hi - lo) * (W - L - Rr); }
+  function Y(s) { return T + (1 - s / 50) * (H - T - B); }
+  var g = el("g", { "class": "grid" }, svg);
+  [5, 10, 20, 40, 80].forEach(function (c) { el("line", { x1: X(c), x2: X(c), y1: T, y2: H - B }, g); txt(svg, X(c), H - B + 15, "$" + c, { "text-anchor": "middle" }); });
+  [0, 10, 20, 30, 40, 50].forEach(function (s) { el("line", { x1: L, x2: W - Rr, y1: Y(s), y2: Y(s) }, g); txt(svg, L - 6, Y(s) + 4, s + "%", { "text-anchor": "end" }); });
+  txt(svg, (L + W - Rr) / 2, H - 6, "Mean API cost per episode (USD, log scale)", { "text-anchor": "middle" });
+  // label offsets to avoid overlap
+  var off = { "GPT-6.2 Astra": [8, -6, "start"], "GPT-6.2 Sol": [8, 4, "start"], "Gemini 4 Neon": [-8, -6, "end"], "Claude Fable 5.2": [-8, 16, "end"],
+    "GPT-6 Astra": [8, -6, "start"], "Claude Opus 5.5": [-8, 4, "end"], "Gemini 4 Carbon": [-8, 4, "end"], "DeepSeek-V4.1-Flash": [8, -8, "start"],
+    "GLM-5.3-Flash": [-8, -8, "end"], "Grok 4.7": [-8, -6, "end"] };
+  E100.forEach(function (r) {
+    var x = X(r[4]), y = Y(r[2]);
+    el("circle", { cx: x, cy: y, r: 6, fill: V[r[1]], stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+    var o = off[r[0]];
+    txt(svg, x + o[0], y + o[1], r[0], { "text-anchor": o[2], "class": "lab" });
+    hover(el("circle", { cx: x, cy: y, r: 12, "class": "hit" }, svg), "<b>" + r[0] + "</b>Success " + r[2].toFixed(1) + "%<br>API cost $" + r[4].toFixed(2) + " / episode<br>Harness: " + r[5]);
+  });
+  add("<p class='src'>Source: Paper Fig. 18 (layout) with values from Fig. 6 / Sec. 4.1. Costs are at list prices, averaged over successful and failed episodes.</p>");
+  add(table(E100.map(function (r) { return [r[0], r[2].toFixed(1) + "%", "$" + r[4].toFixed(2)]; }), ["Model", "Success", "API cost / episode"]));
+};
+
+// ---------- EmbodiVerse-500 ----------
+var m500 = "sr";
+R.e500 = function () {
+  var M = { sr: ["Success rate (%)", 2, 40, [0, 10, 20, 30, 40], "%"], t: ["Mean simulation time per episode (s)", 3, 500, [0, 100, 200, 300, 400, 500], ""], c: ["Mean API cost per episode (USD)", 4, 60, [0, 20, 40, 60], ""] }[m500];
+  add("<h2>EmbodiVerse-500, nominal conditions: " + M[0] + "</h2><p class='sub'>GPT-6 Astra and Claude Opus 5.5 are tied in practice (29.2% vs 28.6%), but Astra costs over twice as much per episode ($51.62 vs $22.04). The Flash models are cheap but rarely succeed.</p>");
+  seg([["sr", "Success rate"], ["t", "Simulation time"], ["c", "API cost"]], m500, function (m) { m500 = m; show("e500"); });
+  var h = document.createElement("div"); panel.appendChild(h);
+  hChart(h, E500.map(function (r) {
+    var v = r[M[1]];
+    return { label: r[0], v: v, col: V[r[1]], txt: m500 === "sr" ? v.toFixed(1) + "%" : m500 === "t" ? v.toFixed(2) + " s" : "$" + v.toFixed(2),
+      tip: "Success " + r[2].toFixed(1) + "%<br>Sim time " + r[3].toFixed(2) + " s<br>API cost $" + r[4].toFixed(2) };
+  }), { max: M[2], ticks: M[3], unit: M[4] });
+
+  add("<h3>Tool-call composition (share of all tool calls)</h3><p class='sub'>Opus runs code far more often than Astra (22.2% vs 8.5%), the paper's evidence for Opus's plan-then-execute style. GLM spends over half its calls acting.</p>");
+  var cats = [["Act", "var(--s1)"], ["Read preview", "var(--s3)"], ["Run code", "var(--s2)"], ["Read file", "var(--s7)"], ["Other", "var(--text-tertiary)"]];
+  legend(cats.map(function (c) { return [c[1], c[0]]; }));
+  var W = 720, L = 170, Rr = 20, rowH = 26, T = 2;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + (T + E500.length * rowH + 22), role: "img", "aria-label": "stacked tool-call shares" }, panel);
+  var iw = W - L - Rr;
+  E500.forEach(function (r, i) {
+    var y = T + i * rowH, x = L;
+    txt(svg, L - 8, y + rowH / 2 + 4, r[0], { "text-anchor": "end", "class": "lab" });
+    cats.forEach(function (c, k) {
+      var v = r[5 + k], w = v / 100 * iw;
+      var rect = el("rect", { x: x, y: y + 4, width: Math.max(w - 1, 0.5), height: rowH - 8, fill: c[1], rx: 2 }, svg);
+      if (v >= 7) txt(svg, x + w / 2, y + rowH / 2 + 4, v.toFixed(1) + "%", { "text-anchor": "middle", "class": "inbar" });
+      hover(rect, "<b>" + r[0] + " · " + c[0] + "</b>" + v.toFixed(1) + "% of tool calls");
+      rect.style.pointerEvents = "all";
+      x += w;
+    });
+  });
+  var yb = T + E500.length * rowH + 14;
+  [0, 50, 100].forEach(function (t) { txt(svg, L + t / 100 * iw, yb, t + "%", { "text-anchor": "middle" }); });
+  add("<p class='src'>Source: Paper Fig. 8 and Sec. 4.1. Tool-call shares are read from the small bar labels in Fig. 8 (the text confirms only Run code: Opus 22.2%, Astra 8.5%).</p>");
+  add(table(E500.map(function (r) { return [r[0], r[2].toFixed(1) + "%", r[3].toFixed(2), "$" + r[4].toFixed(2), r[5] + " / " + r[6] + " / " + r[7] + " / " + r[8] + " / " + r[9]]; }),
+    ["Model", "Success", "Sim time (s)", "API cost", "Act / Read preview / Run code / Read file / Other (%)"]));
+};
+
+// ---------- Failures ----------
+var SKILL = [["Deformable", 91.79], ["Assembly", 88.41], ["Tool use", 87.60], ["Sensing", 85.05], ["Transfer", 82.72], ["Dexterous", 75.00], ["Mechanism", 73.41], ["Non-prehensile", 72.00]];
+var DEX = [["Tool use", 94.9], ["Precision assembly", 93.3], ["Articulated object manipulation", 75.0], ["Grasping and transfer", 73.3], ["In-hand reorientation", 66.7]];
+var ATTR = [["Force", 31.7, "Contact-force control, e.g. massage force error beyond 35 N; knife slipping while cutting a banana"], ["Spatial", 27.7, "Depth / alignment, e.g. wheelchair arm stops short of an elevator button; crane spreader misses twistlocks"],
+  ["Dynamics", 17.4, "Action consequences, e.g. excavator pushes bricks too fast; carton slides into a gap"], ["Morphology", 12.2, "Kinematics / control direction, e.g. Astrobee drifts at −1.64 cm/s instead of +5.0 cm/s; boom lowers 4.05° instead of rising"], ["Other", 11.0, "Not detailed in the paper"]];
+R.fail = function () {
+  add("<h2>Where frontier models fail</h2><p class='sub'>Every skill category fails in at least 72% of scored episodes. Force and spatial errors explain almost 60% of failures; understanding the task is rarely the problem, executing it is.</p>");
+  var wrap = document.createElement("div"); wrap.className = "two"; panel.appendChild(wrap);
+  var a = document.createElement("div"); wrap.appendChild(a);
+  a.innerHTML = "<h3>Failure rate by skill category (Fig. 16)</h3>";
+  hChart(a, SKILL.map(function (s, i) { return { label: s[0], v: s[1], col: "var(--s8)", txt: s[1].toFixed(2) + "%", tip: s[1].toFixed(2) + "% of scored episodes in this category failed" }; }),
+    { W: 360, L: 110, max: 100, ticks: [0, 50, 100], unit: "%", rowH: 20 });
+  var b = document.createElement("div"); wrap.appendChild(b);
+  b.innerHTML = "<h3>Cause of failure, share of failed episodes (Fig. 17)</h3>";
+  var shades = ["var(--r3)", "var(--r3)", "var(--r2)", "var(--r2)", "var(--r1)"];
+  hChart(b, ATTR.map(function (s, i) { return { label: s[0], v: s[1], col: shades[i], txt: s[1].toFixed(1) + "%", tip: s[1].toFixed(1) + "% of failures<br>" + s[2] }; }),
+    { W: 360, L: 90, max: 40, ticks: [0, 20, 40], unit: "%", rowH: 20 });
+  add("<h3>Dexterous-hand tasks: failure rate by sub-skill (Fig. 11a)</h3>");
+  var c = document.createElement("div"); panel.appendChild(c);
+  hChart(c, DEX.map(function (s) { return { label: s[0], v: s[1], col: "var(--s8)", txt: s[1].toFixed(1) + "%", tip: s[1].toFixed(1) + "% task failure rate" }; }),
+    { L: 210, max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", rowH: 20 });
+  add("<p class='src'>Source: Paper Figs. 11(a), 16, 17. The paper does not say which models, episodes or set these failure statistics cover, or how causes were attributed.</p>");
+  add(table(SKILL.map(function (s) { return ["Skill: " + s[0], s[1].toFixed(2) + "%"]; })
+    .concat(ATTR.map(function (s) { return ["Cause: " + s[0], s[1].toFixed(1) + "%"]; }))
+    .concat(DEX.map(function (s) { return ["Dexterous: " + s[0], s[1].toFixed(1) + "%"]; })), ["Item", "Share"]));
+};
+
+show("e100");
+</script>
+</body></html>

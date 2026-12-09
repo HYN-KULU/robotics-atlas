@@ -22,6 +22,8 @@ models_in:
   note: Essay on GPT-6 Astra controlling robots
 - id: robota-rsi
   note: GPT-6.2 Astra as a transfer controller
+- id: embodiverse
+  note: GPT-6.2 Astra / Sol and GPT-6 Astra evaluated (Codex CLI)
 added: '2026-12-09'
 ---
 
