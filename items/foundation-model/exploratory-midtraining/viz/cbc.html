@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>β-DATA · Connected behavioral coverage</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.cols { display: flex; gap: 18px; flex-wrap: wrap; }
+.col { flex: 1 1 330px; min-width: 300px; }
+.col h3 { font-size: 13px; margin: 0 0 4px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+.stat { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 0; }
+.stat b { color: var(--text-primary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Connected behavioral coverage: same states, more routes between them</h2>
+<p class="sub">Takeaway: β-DATA does not mainly visit new states; it connects the same states with more distinct transitions (e.g. tray → tray, tray → table), which is what CBC counts.</p>
+<div class="cols">
+  <div class="col">
+    <h3>One object: the cracker box in simulated packing</h3>
+    <div class="row"><div class="seg" id="sg"></div></div>
+    <div class="legend"><span><i style="background:var(--neutral)"></i>edge in both</span><span><i style="background:var(--series-1)"></i>only in β-DATA</span><span><i style="background:var(--series-2)"></i>only in standard</span></div>
+    <svg id="g" viewBox="0 0 360 250"></svg>
+    <p class="stat" id="gs"></p>
+  </div>
+  <div class="col">
+    <h3>All objects, at a matched data budget</h3>
+    <div class="legend"><span><i class="sq" style="background:var(--neutral)"></i>Standard demos</span><span><i class="sq" style="background:var(--series-1)"></i>β-DATA</span></div>
+    <svg id="b" viewBox="0 0 360 250"></svg>
+    <p class="stat">Log-log slope of CBC vs recorded hours: sim packing <b>0.30</b> vs 0.22, real packing <b>0.37</b> vs 0.15 (β-DATA vs standard).</p>
+  </div>
+</div>
+<p class="src">Source: Paper Fig. 3 (edge counts = annotated segments per edge), Fig. 4 and Table 8 (median distinct edges over 1,000 random selections at the domain's matched budget). Restricting real packing to the 82 shared states still gives 121 vs 72 edges (Sec. 4.1).</p>
+<details><summary>Table view</summary><div id="tv"></div></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => { tip.hidden = true; }); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+
+// Paper Fig. 3: [from, to, standard count, β-DATA count] (0 = edge absent)
+const NODES = { table: [62, 125], small: [180, 28], large: [300, 125], medium: [180, 222] };
+const NAME = { table: "table", small: "small tray", large: "large tray", medium: "medium tray" };
+const EDGES = [
+  ["table", "large", 132, 132], ["table", "medium", 30, 36], ["table", "small", 1, 0],
+  ["large", "table", 0, 2], ["medium", "table", 0, 2], ["large", "medium", 0, 20], ["medium", "large", 0, 11], ["large", "small", 0, 1],
+];
+// Table 8: matched-budget edges
+const BARS = [["Sim packing", 54, 85], ["Real packing", 72, 125], ["LEGO", 15, 19]];
+
+function drawGraph(mode) {
+  const svg = document.getElementById("g"); svg.innerHTML = "";
+  const defs = el("defs", {}, svg);
+  ["neutral", "series-1", "series-2"].forEach((c) => {
+    const m = el("marker", { id: "m-" + c, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0L10,5L0,10z", fill: `var(--${c})` }, m);
+  });
+  const bw = 78, bh = 26;
+  let shown = 0;
+  EDGES.forEach(([f, t, s, b]) => {
+    const n = mode === "Standard demos" ? s : b; if (!n) return; shown++;
+    const both = s && b, col = both ? "neutral" : (b ? "series-1" : "series-2");
+    const [x1, y1] = NODES[f], [x2, y2] = NODES[t];
+    // offset parallel edges so A→B and B→A don't overlap
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, off = 7;
+    // shorten to box boundary
+    const sh = (x, y, ux, uy) => { const tx = ux ? (bw / 2 + 3) / Math.abs(ux) : 1e9, ty = uy ? (bh / 2 + 3) / Math.abs(uy) : 1e9, k = Math.min(tx, ty); return [x + ux * k, y + uy * k]; };
+    const ux = dx / L, uy = dy / L;
+    const [ax, ay] = sh(x1, y1, ux, uy), [bx, by] = sh(x2, y2, -ux, -uy);
+    const X1 = ax + nx * off, Y1 = ay + ny * off, X2 = bx + nx * off, Y2 = by + ny * off;
+    const w = 1.5 + Math.log10(n + 1) * 1.6;
+    const ln = el("line", { x1: X1, y1: Y1, x2: X2, y2: Y2, stroke: `var(--${col})`, "stroke-width": w, "marker-end": `url(#m-${col})`, "stroke-dasharray": col === "series-2" ? "5 3" : "" }, svg);
+    const hit = el("line", { x1: X1, y1: Y1, x2: X2, y2: Y2, stroke: "transparent", "stroke-width": 12 }, svg);
+    txt(svg, (X1 + X2) / 2 + nx * 9, (Y1 + Y2) / 2 + ny * 9 + 4, n, { class: "val", "text-anchor": "middle" });
+    hover(hit, `<b>${NAME[f]} → ${NAME[t]}</b>${mode}: ${n} annotated segment${n > 1 ? "s" : ""}<br>Standard ${s} · β-DATA ${b}`);
+  });
+  Object.entries(NODES).forEach(([k, [x, y]]) => {
+    el("rect", { x: x - bw / 2, y: y - bh / 2, width: bw, height: bh, rx: 7, fill: "var(--surface-2)", stroke: "var(--border)" }, svg);
+    txt(svg, x, y + 4, NAME[k], { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  document.getElementById("gs").innerHTML = `<b>${shown}</b> distinct directed edges over the same 4 states. ` +
+    (mode === "β-DATA" ? "5 of them start with the box already in a tray." : "Every edge starts with the box on the table.");
+}
+function seg(c, opts, cur, f) { c.innerHTML = ""; opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on"; b.onclick = () => { [...c.children].forEach((x) => x.classList.toggle("on", x === b)); f(o); }; c.appendChild(b); }); }
+seg(document.getElementById("sg"), ["β-DATA", "Standard demos"], "β-DATA", drawGraph);
+drawGraph("β-DATA");
+
+(function drawBars() {
+  const svg = document.getElementById("b");
+  const X0 = 36, X1 = 350, Y0 = 14, Y1 = 214, y = (v) => Y1 - (v / 140) * (Y1 - Y0);
+  for (let v = 0; v <= 140; v += 35) { el("line", { x1: X0, x2: X1, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg); txt(svg, X0 - 6, y(v) + 4, v, { "text-anchor": "end" }); }
+  const gw = (X1 - X0) / BARS.length, bw = 26;
+  BARS.forEach(([d, s, b], i) => {
+    const cx = X0 + gw * (i + 0.5);
+    [[s, "neutral", -1, "Standard demos"], [b, "series-1", 1, "β-DATA"]].forEach(([v, c, sg, nm]) => {
+      const x = cx + (sg < 0 ? -bw - 2 : 2);
+      const p = el("path", { d: barPath(x, y(v), bw, Y1 - y(v)), fill: `var(--${c})` }, svg);
+      txt(svg, x + bw / 2, y(v) - 4, v, { class: "val", "text-anchor": "middle" });
+      hover(p, `<b>${d} · ${nm}</b>${v} distinct directed edges<br>β-DATA / standard = ${(b / s).toFixed(2)}×`);
+    });
+    txt(svg, cx, Y1 + 16, d, { "text-anchor": "middle" });
+    txt(svg, cx, Y1 + 30, "+" + Math.round((b / s - 1) * 100) + "%", { "text-anchor": "middle", fill: "var(--series-1)" });
+  });
+  el("line", { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: "var(--text-tertiary)" }, svg);
+})();
+
+document.getElementById("tv").innerHTML =
+  `<table><tr><th>Cracker-box edge</th><th>Standard</th><th>β-DATA</th></tr>${EDGES.map(([f, t, s, b]) => `<tr><td>${NAME[f]} → ${NAME[t]}</td><td>${s || "–"}</td><td>${b || "–"}</td></tr>`).join("")}</table>` +
+  `<table><tr><th>Domain</th><th>Standard edges</th><th>β-DATA edges</th><th>Standard hours / demos</th><th>β-DATA hours / demos</th></tr>
+   <tr><td>Sim packing</td><td>54</td><td>85</td><td>6.1 / 288</td><td>5.9 / 200</td></tr>
+   <tr><td>Real packing</td><td>72</td><td>125</td><td>4.4 / 312</td><td>4.9 / 156</td></tr>
+   <tr><td>LEGO</td><td>15</td><td>19</td><td>4.0 / 103</td><td>4.0 / 54</td></tr></table>`;
+</script>
+</body></html>

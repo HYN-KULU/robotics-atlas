@@ -24,6 +24,8 @@ models_in:
   note: GPT-6.2 Astra as a transfer controller
 - id: embodiverse
   note: GPT-6.2 Astra / Sol and GPT-6 Astra evaluated (Codex CLI)
+- id: exploratory-midtraining
+  note: GPT-6.2 Astra run directly as a robot policy for motivation
 added: '2026-12-09'
 ---
 

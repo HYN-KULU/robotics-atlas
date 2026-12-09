@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>β-DATA · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .hd { fill: var(--text-primary); font-weight: 600; font-size: 12px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => { tip.hidden = true; }); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function seg(c, opts, cur, f) { c.innerHTML = ""; opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on"; b.onclick = () => { [...c.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; f(o); }; c.appendChild(b); }); }
+function grid(svg, X0, X1, y, vmax, step) { for (let v = 0; v <= vmax + 1e-9; v += step) { el("line", { x1: X0, x2: X1, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg); txt(svg, X0 - 6, y(v) + 4, v, { "text-anchor": "end" }); } }
+const S = "var(--neutral)", B = "var(--series-1)", O = "var(--series-2)";
+const LEG = `<div class="legend"><span><i style="background:${S}"></i>Standard demos</span><span><i style="background:${B}"></i>β-DATA</span></div>`;
+const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+// ---------- Data ----------
+// Paper Table 1: [group, task, std succ, std n, β succ, β n, std progress, β progress]
+const ZS = [
+  ["Sim", "Short OOD", 136, 150, 148, 150, 95.4, 99.4], ["Sim", "Medium ID", 121, 150, 137, 150, 88.4, 94.3],
+  ["Sim", "Medium OOD", 142, 200, 183, 200, 84.9, 94.7], ["Sim", "Long ID", 50, 250, 85, 250, 41.4, 58.9],
+  ["Sim", "Long OOD", 98, 250, 144, 250, 64.0, 77.6],
+  ["Real", "LEGO ×1", 5, 20, 19, 20, 43.3, 96.7], ["Real", "LEGO ×2", 2, 20, 6, 20, 35.8, 59.4],
+  ["Real", "xArm pack", 4, 20, 12, 20, 45.0, 74.4], ["Real", "Pants", 3, 20, 14, 20, 47.5, 83.9], ["Real", "T-shirt", 5, 20, 9, 20, 63.9, 76.7],
+];
+// Paper Table 7: hours -> {std: [2,4,6 min], beta: [...]}
+const SC = [[0.65, [14.0, 15.8, 16.5], [4.7, 5.7, 6.0]], [1.3, [21.3, 25.3, 26.8], [32.8, 40.2, 43.2]], [2.6, [36.3, 44.0, 46.5], [49.7, 58.0, 60.3]], [5.2, [47.8, 56.7, 58.7], [55.5, 65.2, 69.3]]];
+
+const TABS = { "Zero-shot": drawZS, "Data & rollout-time scaling": drawScale, "Online finetuning": drawOnline, "Ablations & PostBC": drawAbl };
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k, i) => { const b = document.createElement("button"); b.textContent = k; if (!i) b.className = "on"; b.onclick = () => { [...tabs.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; TABS[k](); }; tabs.appendChild(b); });
+
+function drawZS(cur = "Success") {
+  panel.innerHTML = `<h2>Zero-shot: midtraining on β-DATA vs standard demos (same hours, same π0.5 start)</h2>
+<p class="sub">β-DATA wins every task group; the biggest real-robot jumps are LEGO ×1 (5 → 19 of 20) and pants (3 → 14 of 20). Real rows are only 20 trials each.</p>
+<div class="row"><div class="seg" id="sg"></div>${LEG}</div>
+<svg id="c" viewBox="0 0 720 290"></svg>
+<p class="src">Source: Paper Table 1 (hierarchical execution; sim 6-min and real xArm 5-min rollout limits; real rows are held-out configurations). Success % computed from the paper's success counts.</p>
+${table(ZS.map((r) => [r[0], r[1], `${r[2]}/${r[3]}`, `${r[4]}/${r[5]}`, r[6], r[7]]), ["Domain", "Task", "Std success", "β success", "Std progress %", "β progress %"])}`;
+  seg(document.getElementById("sg"), ["Success", "Progress"], cur, drawZS);
+  const svg = document.getElementById("c");
+  const X0 = 40, X1 = 712, Y0 = 22, Y1 = 236, y = (v) => Y1 - (v / 100) * (Y1 - Y0);
+  grid(svg, X0, X1, y, 100, 20);
+  const gw = (X1 - X0 - 18) / ZS.length, bw = 17;
+  ZS.forEach((r, i) => {
+    const cx = X0 + gw * (i + 0.5) + (r[0] === "Real" ? 18 : 0);
+    const sv = cur === "Success" ? (100 * r[2]) / r[3] : r[6], bv = cur === "Success" ? (100 * r[4]) / r[5] : r[7];
+    [[sv, S, -1, "Standard demos", `${r[2]}/${r[3]}`], [bv, B, 1, "β-DATA", `${r[4]}/${r[5]}`]].forEach(([v, c, s, nm, frac]) => {
+      const x = cx + (s < 0 ? -bw - 1 : 1);
+      const p = el("path", { d: barPath(x, y(v), bw, Math.max(Y1 - y(v), 0.5)), fill: c }, svg);
+      txt(svg, x + bw / 2, y(v) - 4, Math.round(v), { class: "val", "text-anchor": "middle" });
+      hover(p, `<b>${r[0]} · ${r[1]} · ${nm}</b>${cur}: ${f1(v)}%${cur === "Success" ? ` (${frac})` : ""}`);
+    });
+    txt(svg, cx, Y1 + 15, r[1], { "text-anchor": "middle", style: "font-size:10.5px" });
+  });
+  const mid = X0 + gw * 5 + 9;
+  el("line", { x1: mid, x2: mid, y1: Y0 - 14, y2: Y1 + 24, stroke: "var(--border)", "stroke-dasharray": "3 3" }, svg);
+  txt(svg, X0 + gw * 2.5, Y0 - 8, "Simulated packing (150–250 trials)", { class: "hd", "text-anchor": "middle" });
+  txt(svg, X0 + gw * 7.5 + 18, Y0 - 8, "Real robot, OOD (20 trials)", { class: "hd", "text-anchor": "middle" });
+  el("line", { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: "var(--text-tertiary)" }, svg);
+}
+
+function drawScale(cur = "6 min") {
+  const k = { "2 min": 0, "4 min": 1, "6 min": 2 }[cur];
+  panel.innerHTML = `<h2>Success vs midtraining hours, at a chosen rollout time limit</h2>
+<p class="sub">Standard demos win only at 0.65 h; from 1.3 h on, β-DATA wins at every limit, and 2.6 h of β-DATA (60.3%) ≈ 5.2 h of standard demos (58.7%) at 6 min.</p>
+<div class="row"><span style="font-size:12.5px;color:var(--text-secondary)">Rollout limit</span><div class="seg" id="sg"></div>${LEG}</div>
+<svg id="c" viewBox="0 0 720 270"></svg>
+<p class="src">Source: Paper Table 7 / Fig. 9 (12 OOD sim packing tasks, 600 trials per point). Only these 4 budgets × 3 limits are reported; lines just connect measured points. x-axis is doubling hours, evenly spaced.</p>
+${table(SC.flatMap(([h, s, b]) => [[h, "Standard", ...s], [h, "β-DATA", ...b]]), ["Hours", "Data", "2 min", "4 min", "6 min"])}`;
+  seg(document.getElementById("sg"), ["2 min", "4 min", "6 min"], cur, drawScale);
+  const svg = document.getElementById("c");
+  const X0 = 44, X1 = 600, Y0 = 12, Y1 = 226, y = (v) => Y1 - (v / 80) * (Y1 - Y0), xs = (i) => X0 + 30 + i * ((X1 - X0 - 60) / 3);
+  grid(svg, X0, X1, y, 80, 20);
+  SC.forEach(([h], i) => txt(svg, xs(i), Y1 + 16, h + " h", { "text-anchor": "middle" }));
+  txt(svg, (X0 + X1) / 2, Y1 + 32, "recorded midtraining data (hours)", { "text-anchor": "middle" });
+  el("line", { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: "var(--text-tertiary)" }, svg);
+  [[1, S, "Standard demos"], [2, B, "β-DATA"]].forEach(([j, c, nm]) => {
+    el("polyline", { points: SC.map((r, i) => `${xs(i)},${y(r[j][k])}`).join(" "), fill: "none", stroke: c, "stroke-width": 2 }, svg);
+    SC.forEach((r, i) => {
+      const v = r[j][k], c2 = el("circle", { cx: xs(i), cy: y(v), r: 4.5, fill: c, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+      const higher = v >= r[3 - j][k]; // label above the upper point, below the lower one
+      txt(svg, xs(i), y(v) + (higher ? -9 : 17), f1(v), { class: "val", "text-anchor": "middle" });
+      hover(c2, `<b>${nm} · ${r[0]} h · ${cur}</b>${f1(v)}% success<br>2/4/6 min: ${r[j].join(" / ")}`);
+    });
+    const last = SC[3][j][k];
+    txt(svg, xs(3) + 12, y(last) + 4, nm, { fill: c, style: "font-weight:600" });
+  });
+}
+
+function drawOnline() {
+  const P = [
+    { t: "Sim OOD Long · success", s: [39.2, 52.0], b: [57.6, 73.2], ru: [3810, 160], note: "after 50 admitted successes (avg of 5 tasks)", src: "Sec. 6, Fig. 11" },
+    { t: "Real xArm · success", s: [20.0, 20.0], b: [60.0, 85.0], ru: [82, 28], note: "after 20 admitted successes (20 trials each)", src: "Table 2" },
+    { t: "Real xArm · progress", s: [45.0, 68.3], b: [74.4, 98.3], ru: [82, 28], note: "after 20 admitted successes", src: "Table 2" },
+  ];
+  panel.innerHTML = `<h2>Online filtered-BC: before → after, and how many rollouts it took</h2>
+<p class="sub">β-DATA starts higher, ends higher, and needs far fewer rollouts to collect its successes; on the real robot the standard-demo policy's full-task success does not move (20% → 20%).</p>
+<div class="row">${LEG}</div>
+<svg id="c" viewBox="0 0 720 280"></svg>
+<p class="src">Source: Paper Sec. 6, Fig. 11 (sim, five OOD Long tasks; rollouts = mean per task, incl. failures), Table 2 (real xArm). Fitted online-experience slope c: β-DATA 0.43 [0.09, 0.74] vs standard 0.20 [0.02, 0.48].</p>
+${table(P.flatMap((p) => [[p.t, "Standard", p.s[0], p.s[1], p.ru[0], p.src], [p.t, "β-DATA", p.b[0], p.b[1], p.ru[1], p.src]]), ["Panel", "Data", "Before %", "After %", "Rollouts used", "Source"])}`;
+  const svg = document.getElementById("c");
+  const pw = 220, Y0 = 34, Y1 = 220, y = (v) => Y1 - (v / 100) * (Y1 - Y0);
+  P.forEach((p, i) => {
+    const ox = 34 + i * (pw + 20), xa = ox + 40, xb = ox + pw - 60;
+    txt(svg, ox + pw / 2 - 10, 14, p.t, { class: "hd", "text-anchor": "middle" });
+    for (let v = 0; v <= 100; v += 25) { el("line", { x1: ox, x2: ox + pw - 20, y1: y(v), y2: y(v), stroke: "var(--grid)" }, svg); if (!i) txt(svg, ox - 6, y(v) + 4, v, { "text-anchor": "end" }); }
+    txt(svg, xa, Y1 + 15, "before", { "text-anchor": "middle" }); txt(svg, xb, Y1 + 15, "after", { "text-anchor": "middle" });
+    [[p.s, S, "Standard demos", p.ru[0]], [p.b, B, "β-DATA", p.ru[1]]].forEach(([v, c, nm, ru], j) => {
+      el("line", { x1: xa, y1: y(v[0]), x2: xb, y2: y(v[1]), stroke: c, "stroke-width": 2.2 }, svg);
+      [[xa, v[0]], [xb, v[1]]].forEach(([x, vv], m) => {
+        const cc = el("circle", { cx: x, cy: y(vv), r: 5, fill: c, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+        txt(svg, x + (m ? 8 : -8), y(vv) + 4 + (j ? -6 : 6), f1(vv), { class: "val", "text-anchor": m ? "start" : "end" });
+        hover(cc, `<b>${p.t} · ${nm}</b>${v[0]}% → ${v[1]}% ${p.note}<br>Rollouts used: ${ru.toLocaleString()}`);
+      });
+    });
+    txt(svg, ox + pw / 2 - 10, Y1 + 34, `rollouts: std ${p.ru[0].toLocaleString()} · β ${p.ru[1]}`, { "text-anchor": "middle", style: "font-size:11px" });
+  });
+}
+
+function drawAbl(cur = "Subtask instructions (D1)") {
+  const D = {
+    "Subtask instructions (D1)": { a: "Full-task instruction", b: "Subtask instructions", rows: [["Std · OOD Medium", 2.5, 71.0, S], ["β · OOD Medium", 62.5, 91.5, B], ["Std · OOD Long", 4.8, 39.2, S], ["β · OOD Long", 20.0, 57.6, B]],
+      sub: "Giving the policy the current subtask is a huge lever for both datasets (standard OOD Medium 2.5% → 71.0%), but β-DATA keeps an 18–20 point lead with it.", src: "Paper Sec. 5 Ablation 2 / Fig. 10(b). Training labels and eval instructions change together." },
+    "Action history (D2)": { a: "No history", b: "120-step history", rows: [["β · ID Long", 28.8, 34.0, B], ["β · OOD Long", 41.6, 57.6, B]],
+      sub: "History matters most for β-DATA on long OOD tasks (+16.0 points); the paper reports only ~4 points for the standard-demo policy (exact values not given, so not plotted).", src: "Paper Sec. 5 Ablation 1 / Fig. 10(a); hierarchical execution." },
+    "vs PostBC": { a: null, rows: [["12 OOD tasks", 62.7, 64.0, 79.2], ["8 ID tasks", 42.8, 43.0, 55.5]],
+      sub: "PostBC (posterior BC, 20-member ensemble, α = 1) on the same standard demos lands right next to plain midtraining; β-DATA is ~13–15 points higher.", src: "Paper Sec. 5 and Table 4; all start from the same π0.5 checkpoint." },
+  };
+  const d = D[cur];
+  const leg = d.a ? `<div class="legend"><span><i style="background:var(--text-tertiary);opacity:.45"></i>${d.a} (light)</span><span><i style="background:var(--text-tertiary)"></i>${d.b} (solid)</span><span>colour = dataset: <b style="color:${S}">grey</b> standard, <b style="color:${B}">blue</b> β-DATA</span></div>`
+    : `<div class="legend"><span><i style="background:${S}"></i>Standard demos</span><span><i style="background:${O}"></i>PostBC</span><span><i style="background:${B}"></i>β-DATA</span></div>`;
+  panel.innerHTML = `<h2>What matters: ablations and the PostBC baseline (simulated packing, success %)</h2>
+<p class="sub">${d.sub}</p>
+<div class="row"><div class="seg" id="sg"></div></div><div class="row">${leg}</div>
+<svg id="c" viewBox="0 0 720 250"></svg>
+<p class="src">Source: ${d.src}</p>
+${d.a ? table(d.rows.map((r) => [r[0], r[1], r[2]]), ["Policy · split", d.a, d.b]) : table(d.rows.map((r) => [r[0], r[1], r[2], r[3]]), ["Split", "Standard", "PostBC", "β-DATA"])}`;
+  seg(document.getElementById("sg"), Object.keys(D), cur, drawAbl);
+  const svg = document.getElementById("c");
+  const X0 = 40, X1 = 712, Y0 = 12, Y1 = 214, y = (v) => Y1 - (v / 100) * (Y1 - Y0);
+  grid(svg, X0, X1, y, 100, 20);
+  const gw = (X1 - X0) / d.rows.length, bw = 26;
+  d.rows.forEach((r, i) => {
+    const cx = X0 + gw * (i + 0.5);
+    const bars = d.a ? [[r[1], r[3], 0.45, d.a], [r[2], r[3], 1, d.b]] : [[r[1], S, 1, "Standard"], [r[2], O, 1, "PostBC"], [r[3], B, 1, "β-DATA"]];
+    const tot = bars.length * bw + (bars.length - 1) * 3;
+    bars.forEach(([v, c, op, nm], j) => {
+      const x = cx - tot / 2 + j * (bw + 3);
+      const p = el("path", { d: barPath(x, y(v), bw, Math.max(Y1 - y(v), 0.5)), fill: c, "fill-opacity": op }, svg);
+      txt(svg, x + bw / 2, y(v) - 4, f1(v), { class: "val", "text-anchor": "middle" });
+      hover(p, `<b>${r[0]} · ${nm}</b>${f1(v)}% success`);
+    });
+    txt(svg, cx, Y1 + 16, r[0], { "text-anchor": "middle" });
+  });
+  el("line", { x1: X0, x2: X1, y1: Y1, y2: Y1, stroke: "var(--text-tertiary)" }, svg);
+}
+drawZS();
+</script>
+</body></html>

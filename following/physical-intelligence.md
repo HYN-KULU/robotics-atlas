@@ -14,6 +14,8 @@ models_in:
   note: π0.5 is the student policy
 - id: harness-vla
   note: Frozen π0.5 called as a primitive
+- id: exploratory-midtraining
+  note: π0.5 is the base policy that is mid-trained
 added: '2026-12-09'
 ---
 
