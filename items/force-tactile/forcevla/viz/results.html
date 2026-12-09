@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ForceVLA · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --muted: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #5b5852;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 90 > innerHeight) y = ev.clientY - 80; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { if (h <= 0) return ""; r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(items) { return `<div class="legend">${items.map(([n, c]) => `<span><i style="background:var(${c})"></i>${n}</span>`).join("")}</div>`; }
+// grouped vertical bars. groups: labels; series: [{n,c,v:[..]}]; max; fmt
+function grouped(host, groups, series, opt = {}) {
+  const W = opt.W || 720, H = opt.H || 250, m = { l: 36, r: 6, t: 16, b: opt.b || 40 }, max = opt.max || 100, unit = opt.unit ?? "%";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria || "Grouped bar chart" }, host);
+  const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / max) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  for (let k = 0; k <= 4; k++) { const v = (max * k) / 4; el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, +v.toFixed(2) + unit, { "text-anchor": "end" }); }
+  const gw = (W - m.l - m.r) / groups.length, n = series.length, bw = Math.min(opt.bw || 16, (gw - 10) / n - 2);
+  groups.forEach((t, i) => {
+    const cx = m.l + gw * i + gw / 2, x0 = cx - (n * (bw + 2)) / 2;
+    series.forEach((s, j) => {
+      const v = s.v[i], x = x0 + j * (bw + 2);
+      if (v == null) return;
+      if (v > 0) el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: `var(${s.c})` }, svg);
+      else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${s.c})`, "stroke-width": 2 }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y(v) - 4, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle", style: `font-size:${opt.lf || 9}px` });
+    });
+    const lines = String(t).split("\n");
+    lines.forEach((ln, k) => txt(svg, cx, H - m.b + 14 + k * 12, ln, { "text-anchor": "middle", style: opt.bold && opt.bold(i) ? "font-weight:700;fill:var(--text-primary)" : "" }));
+    const h = el("rect", { x: cx - gw / 2, y: m.t, width: gw, height: ih, class: "hit" }, svg);
+    hover(h, `<b>${String(t).replace("\n", " ")}</b>` + series.map((s) => `${s.n}: ${s.v[i] == null ? "n/a" : (opt.fmt ? opt.fmt(s.v[i]) : s.v[i]) + unit}`).join("<br>") + (opt.extra ? opt.extra(i) : ""));
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  return svg;
+}
+
+const M5 = [
+  { n: "ForceVLA (ours)", c: "--s1", v: [25, 80, 67, 64, 27, 100], avg: 60.5, d: "π0-base + FVLMoE force fusion" },
+  { n: "π0-base w/ F", c: "--s2", v: [5, 60, 83, 0, 0, 93], avg: 40.2, d: "π0 with the force vector concatenated to the state input" },
+  { n: "π0-base w/o F", c: "--s3", v: [5, 45, 33, 45, 9, 87], avg: 37.3, d: "Standard π0, no force" },
+  { n: "π0-fast w/o F", c: "--s4", v: [0, 25, 25, 91, 45, 0], avg: 31.0, d: "π0-FAST tokenized actions, no force" },
+  { n: "π0-fast w/ F", c: "--s5", v: [0, 30, 25, 20, 10, 0], avg: 14.2, d: "π0-FAST with force concatenated to state" },
+];
+const TASKS5 = ["Insert USB", "Insert Plug", "Pump Bottle", "Wipe Board-1\n(wiping motion)", "Wipe Board-2\n(fully erased)", "Peel Cucumber", "Average"];
+const TRIALS = ["20", "20", "20", "10", "10", "15", "—"];
+
+const charts = {
+  main: {
+    tab: "Main results (5 tasks)",
+    render(p) {
+      let on = new Set([0, 1, 2]);
+      p.innerHTML = `<h2>Single-task success rate on five contact-rich tasks (π0 family)</h2>
+      <p class="sub">ForceVLA averages 60.5% vs 37.3% for π0 without force and 40.2% with naive force; the gain is uneven: it loses on Pump Bottle and Wipe Board-1.</p>
+      <div class="ctrl" id="ctl">Show: </div><div id="lg"></div><div id="ch"></div>`;
+      const ctl = p.querySelector("#ctl");
+      M5.forEach((m, i) => { const b = document.createElement("button"); b.textContent = m.n; b.onclick = () => { if (i === 0) return; on.has(i) ? on.delete(i) : on.add(i); draw(); }; ctl.appendChild(b); });
+      function draw() {
+        [...ctl.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("on", on.has(i)));
+        const S = M5.filter((_, i) => on.has(i)).map((m) => ({ ...m, v: [...m.v, m.avg] }));
+        p.querySelector("#lg").innerHTML = legend(S.map((m) => [m.n, m.c]));
+        const host = p.querySelector("#ch"); host.innerHTML = "";
+        grouped(host, TASKS5, S, { H: 260, b: 44, bold: (i) => i === 6, aria: "Per-task success", extra: (i) => `<br><span style="color:var(--text-tertiary)">Trials: ${TRIALS[i]}</span>` });
+      }
+      draw();
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 5 (bar labels). ~50 demos per task, single-task training. Average = mean of the six columns (Wipe Board counted twice). Trials per §5.1: 20 insertion/pumping, 10 wiping, 15 peeling; several values (e.g. 33, 83, 91) are not multiples of 1/20 or 1/10, see note.</p>` +
+        table(M5.map((m) => [m.n, ...m.v.map((v) => v + "%"), "<b>" + m.avg + "%</b>"]), ["Method", ...TASKS5.map((t) => t.replace("\n", " "))]));
+    },
+  },
+  gen: {
+    tab: "Generalization",
+    render(p) {
+      const G = ["Object Gen. 1\n(bottle type)", "Object Gen. 2\n(plug type)", "Height Gen.\n(bottle height)", "Visual\nOcclusion", "Unstable\nSocket", "Average"];
+      const T2 = [
+        { n: "ForceVLA (ours)", c: "--s1", v: [80, 40, 88.89, 90, 20, 63.78] },
+        { n: "π0-fast w/o F", c: "--s4", v: [80, 35, 88.89, 50, 10, 52.78] },
+        { n: "π0-base w/o F", c: "--s3", v: [48, 10, 66.67, 60, 10, 38.93] },
+        { n: "π0-fast w/ F", c: "--s5", v: [32, 5, 44.44, 50, 30, 32.29] },
+        { n: "π0-base w/ F", c: "--s2", v: [32, 10, 77.78, 30, 10, 31.96] },
+      ];
+      p.innerHTML = `<h2>Success under unseen objects, heights, occlusion and an unstable socket</h2>
+      <p class="sub">ForceVLA leads on average (63.8%), but its margin over force-free π0-fast is 11 points, and it ties π0-fast on two of five settings.</p>` + legend(T2.map((m) => [m.n, m.c])) + `<div id="ch"></div>`;
+      grouped(p.querySelector("#ch"), G, T2, { H: 260, b: 44, bold: (i) => i === 5, fmt: (v) => (v % 1 ? v.toFixed(1) : v), aria: "Generalization success" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 2. Trial counts are not given; 88.89 / 77.78 / 66.67 / 44.44 suggest 9 trials for Height Gen. Note that adding naive force <i>hurts</i> both π0 variants here (38.9 → 32.0, 52.8 → 32.3).</p>` +
+        table(T2.map((m) => [m.n, ...m.v.map((v) => v + "%")]), ["Method", ...G.map((t) => t.replace("\n", " "))]));
+    },
+  },
+  multi: {
+    tab: "Multi-task",
+    render(p) {
+      const G = ["Pump Bottle", "Insert Plug", "Insert USB", "Wipe Board", "Average"];
+      const T5 = [
+        { n: "ForceVLA (ours)", c: "--s1", v: [80, 100, 10, 80, 67.5] },
+        { n: "π0-base w/ F", c: "--s2", v: [50, 100, 10, 10, 42.5] },
+        { n: "π0-base w/o F", c: "--s3", v: [20, 0, 0, 0, 5] },
+        { n: "π0-fast w/o F", c: "--s4", v: [0, 0, 0, 0, 0] },
+        { n: "π0-fast w/ F", c: "--s5", v: [0, 0, 0, 0, 0] },
+      ];
+      p.innerHTML = `<h2>One policy trained jointly on four tasks</h2>
+      <p class="sub">Here force matters a lot even without the MoE (5% → 42.5%); FVLMoE adds another 25 points, mostly from Wipe Board (10% → 80%).</p>` + legend(T5.map((m) => [m.n, m.c])) + `<div id="ch"></div>`;
+      grouped(p.querySelector("#ch"), G, T5, { H: 240, bold: (i) => i === 4, aria: "Multi-task success" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 5 (Appendix D). Multi-task Insert Plug (100%) is higher than single-task (80%), and π0-base w/o F drops from 37.3% single-task to 5% here; trial counts are not given.</p>` +
+        table(T5.map((m) => [m.n, ...m.v.map((v) => v + "%")]), ["Method", ...G]));
+    },
+  },
+  peel: {
+    tab: "Cucumber peeling",
+    render(p) {
+      const R = [
+        { n: "ForceVLA (ours)", c: "--s1", len: 14.12, st: 7 },
+        { n: "π0-base w/ F", c: "--s2", len: 13.17, st: 10 },
+        { n: "π0-base w/o F", c: "--s3", len: 10.27, st: 14 },
+      ];
+      p.innerHTML = `<h2>Peeling quality: longer peels per stroke, fewer strokes to clean</h2>
+      <p class="sub">ForceVLA peels 14.1 cm per stroke and needs 7 strokes, vs 10.3 cm and 14 strokes without force.</p>` + legend(R.map((m) => [m.n, m.c])) +
+      `<div style="display:flex;gap:10px;flex-wrap:wrap"><div id="a" style="flex:1 1 300px"></div><div id="b" style="flex:1 1 300px"></div></div>`;
+      grouped(p.querySelector("#a"), ["Avg. peel length per stroke (cm) ↑"], R.map((m) => ({ ...m, v: [m.len] })), { W: 340, H: 220, max: 16, unit: "", bw: 40, lf: 11, aria: "Peel length" });
+      grouped(p.querySelector("#b"), ["Min. strokes to clean ↓"], R.map((m) => ({ ...m, v: [m.st] })), { W: 340, H: 220, max: 16, unit: "", bw: 40, lf: 11, aria: "Strokes" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1. 15 trials of 15 strokes each (§5.1). Only these three methods are reported.</p>` +
+        table(R.map((m) => [m.n, m.len, m.st]), ["Method", "Avg. peel length (cm)", "Min. strokes to clean"]));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab;
+  b.onclick = () => { [...tabs.children].forEach((x) => x.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; c.render(panel); };
+  tabs.appendChild(b);
+});
+(([...tabs.children][Object.keys(charts).indexOf(location.hash.slice(1))]) || tabs.children[0]).click();
+</script>
+</body></html>

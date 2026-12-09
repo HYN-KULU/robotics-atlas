@@ -22,6 +22,8 @@ models_in:
   note: π0 and π0.5 as frozen foundation-policy backbones
 - id: omnitactune
   note: π0.5 as one of the frozen base policies
+- id: forcevla
+  note: π0 fine-tuned with a force-aware MoE
 added: '2026-12-09'
 ---
 
