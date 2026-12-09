@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyRUA-Lean · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function table(rows, head) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+function grouped(host, cats, series, opt) {
+  var W = 740, H = opt.h || 230, L = 44, Rr = 6, T = 16, B = opt.bottom || 40, ih = H - T - B, iw = W - L - Rr, slot = iw / cats.length, max = opt.max || 100;
+  var n = series.length, bw = Math.min(opt.bw || 18, (slot - 10) / n - 2);
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach(function (t) { var y = T + ih - t / max * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, opt.tf ? opt.tf(t) : t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  cats.forEach(function (c, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - (n * (bw + 2) - 2) / 2;
+    c.vals.forEach(function (v, j) {
+      if (v === null) return;
+      var x = x0 + j * (bw + 2), h = Math.min(v, max) / max * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: series[j].col }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y - 4, opt.vf ? opt.vf(v) : (v % 1 ? v.toFixed(1) : String(v)), { "text-anchor": "middle", "class": "val", style: "font-size:" + (n > 2 ? 9.5 : 10.5) + "px" });
+    });
+    c.label.split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), c.tip);
+  });
+}
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s.col + "'></i>" + s.name + "</span>"; }).join("") + "</div>"; }
+function segBtns(id, opts, cur, cb) { var row = add("<div class='row'><div class='seg' id='" + id + "'></div></div>"), seg = row.querySelector("#" + id); opts.forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === cur) b.className = "on"; b.addEventListener("click", function () { cb(p[0]); }); seg.appendChild(b); }); }
+
+var tabs = [["main", "Tool vs code"], ["ep", "One episode"], ["abl", "No VLA / no guides"], ["dojo", "RoboDojo"], ["coder", "Coder-4B"], ["lib", "vs library"]];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.setAttribute("data-id", t[0]); b.addEventListener("click", function () { show(t[0]); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+var TOOL = { name: "Tool calling (RPent)", col: "var(--neutral)" }, CODE = { name: "Code (PyRUA-Lean)", col: "var(--s1)" };
+
+// ---------- Main comparison (Table 2) ----------
+var MAIN = [["LIBERO-PRO\n(200)", 83.0, 94.0, 21.4, 8.4, 1230, 273, 2.49, 0.79], ["RoboTwin 2.0\n(250)", 60.0, 69.2, 12.2, 8.9, 415, 245, 1.00, 0.66], ["RC365 atomic\n(90)", 78.9, 86.7, 10.4, 5.6, 261, 171, 0.62, 0.54], ["RC365 composite\n(160)", 34.4, 39.4, 28.4, 14.9, 1220, 603, 2.01, 1.25], ["All\n(700)", 63.1, 71.7, 17.0, 8.7, 788, 276, 1.63, 0.74]];
+var mainM = "succ";
+R.main = function () {
+  var M = { succ: [1, "Success rate (%), all task instances", 100, [0, 25, 50, 75, 100], null, "Same GPT-6 Astra planner, primitives, frozen VLAs and LLM-call budget; code wins on every benchmark group (+5.0 to +11.0 points)."],
+    calls: [3, "LLM calls per solved episode (jointly solved instances)", 30, [0, 10, 20, 30], null, "Code halves the number of LLM calls (17.0 → 8.7): one cell runs ~2 acting primitives plus checks."],
+    tok: [5, "Input tokens per solved episode, thousands (jointly solved)", 1300, [0, 400, 800, 1200], function (v) { return v >= 1000 ? (v / 1000).toFixed(2) + "M" : v + "k"; }, "65% fewer input tokens overall, 4.5× fewer on LIBERO-PRO, where tool calling's three images per move pile up."],
+    cost: [7, "GPT-6 Astra list-price $ per solved episode (jointly solved)", 3, [0, 1, 2, 3], function (v) { return "$" + v.toFixed(2); }, "Cost falls less than tokens (2.2×) because the tool-calling baseline's repeated history is mostly cached input."] }[mainM];
+  add("<h2>" + M[1] + "</h2><p class='sub'>" + M[5] + "</p>");
+  segBtns("mm", [["succ", "Success"], ["calls", "LLM calls"], ["tok", "Input tokens"], ["cost", "Cost"]], mainM, function (k) { mainM = k; show("main"); });
+  add(legend([TOOL, CODE]));
+  var host = add("");
+  grouped(host, MAIN.map(function (r) { return { label: r[0], vals: [r[M[0]], r[M[0] + 1]], tip: "<b>" + r[0].replace("\n", " ") + "</b>Success " + r[1] + " → " + r[2] + "%<br>LLM calls " + r[3] + " → " + r[4] + "<br>Input tokens " + r[5] + "k → " + r[6] + "k<br>Cost $" + r[7].toFixed(2) + " → $" + r[8].toFixed(2) }; }),
+    [TOOL, CODE], { max: M[2], ticks: M[3], vf: M[4], tf: mainM === "tok" ? function (t) { return t ? t + "k" : "0"; } : (mainM === "cost" ? function (t) { return "$" + t; } : null), bw: 26 });
+  add("<p class='src'>Paper Table 2 / Fig. 1. Both agents: GPT-6 Astra (high effort) in the Codex CLI, RPent's primitives, frozen π0.5 / LingBot-VLA / RLDX-1, no cross-episode memory, one episode per task instance. Efficiency metrics only on instances both solved; including failures, the token ratios shrink (e.g. 1.1× on RC365 atomic, where costs are equal: $0.94 vs $0.96, Appendix E).</p>" +
+    table(MAIN.map(function (r) { return [r[0].replace("\n", " "), r[1], r[2], r[3], r[4], r[5] + "k", r[6] + "k", "$" + r[7].toFixed(2), "$" + r[8].toFixed(2)]; }), ["Benchmark", "Tool %", "Code %", "Tool calls", "Code calls", "Tool tokens", "Code tokens", "Tool $", "Code $"]));
+};
+
+// ---------- One episode (Table 10) ----------
+R.ep = function () {
+  var tool = [20, 50, 83, 118, 157, 196, 239, 284, 331, 382, 435, 492, 553, 616, 681, 746, 816, 888, 963, 1040];
+  var code = [22, 44, 70, 96, 126, 156, 188, 220];
+  add("<h2>One LIBERO-PRO episode, cumulative input tokens per LLM call (thousands)</h2><p class='sub'>Both agents solve “pick the akita black bowl on the stove and place it on the plate”. Tool calling needs 17 calls and 816k tokens to succeed, getting three images after every move; code needs 6 calls and 156k tokens and asks for 5 images in total.</p>");
+  add(legend([TOOL, CODE]));
+  var host = add(""), W = 740, H = 230, L = 50, Rr = 20, T = 14, B = 30, iw = W - L - Rr, ih = H - T - B, maxX = 20, maxY = 1100;
+  function X(i) { return L + (i - 1) / (maxX - 1) * iw; } function Y(v) { return T + ih - v / maxY * ih; }
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host), g = el("g", { "class": "grid" }, svg);
+  [0, 250, 500, 750, 1000].forEach(function (t) { el("line", { x1: L, x2: W - Rr, y1: Y(t), y2: Y(t) }, g); txt(svg, L - 6, Y(t) + 4, t ? t + "k" : "0", { "text-anchor": "end" }); });
+  [1, 5, 10, 15, 20].forEach(function (t) { txt(svg, X(t), H - B + 16, t, { "text-anchor": "middle" }); });
+  txt(svg, W - Rr, H - 2, "LLM call", { "text-anchor": "end", style: "font-size:10px;fill:var(--text-tertiary)" });
+  [[tool, "var(--neutral)", 17, "Tool calling"], [code, "var(--s1)", 6, "Code"]].forEach(function (s) {
+    el("polyline", { points: s[0].map(function (v, i) { return X(i + 1) + "," + Y(v); }).join(" "), fill: "none", stroke: s[1], "stroke-width": 2 }, svg);
+    s[0].forEach(function (v, i) {
+      var solved = i + 1 === s[2];
+      el("circle", { cx: X(i + 1), cy: Y(v), r: solved ? 5.5 : 3, fill: solved ? "var(--surface-1)" : s[1], stroke: s[1], "stroke-width": solved ? 2.5 : 0 }, svg);
+      hover(el("circle", { cx: X(i + 1), cy: Y(v), r: 9, "class": "hit" }, svg), "<b>" + s[3] + ", LLM call " + (i + 1) + "</b>" + v + "k tokens so far" + (solved ? "<br>task solved here" : (i + 1 > s[2] ? "<br>post-success (files, finish, final message)" : "")));
+    });
+    txt(svg, X(s[0].length) + 6, Y(s[0][s[0].length - 1]) + 4, (s[0][s[0].length - 1] / 1000).toFixed(2) + "M", { "class": "val" });
+  });
+  add("<p class='src'>Paper Appendix A, Table 10 and Fig. 8 (LIBERO-PRO spatial swap, task 7, seed 2, an instance near the median cost of each agent). Large circle = the call that solved the task; later calls write files and finish. Cached input included.</p>" +
+    table(tool.map(function (v, i) { return [i + 1, v + "k", code[i] != null ? code[i] + "k" : "—"]; }), ["LLM call", "Tool calling", "Code"]));
+};
+
+// ---------- Ablations (Table 3, Table 14) ----------
+R.abl = function () {
+  var A = [["LIBERO-PRO\nfull", 83.0, 94.0], ["LIBERO-PRO\nno guides", 84.0, 88.0], ["LIBERO-PRO\nno VLA", 73.0, 80.5], ["LIBERO-PRO\nneither", 74.0, 82.0], ["RoboTwin\nfull", 60.0, 69.2], ["RoboTwin\nno guides", 64.0, 66.8], ["RoboTwin\nno VLA", 42.8, 68.8], ["RoboTwin\nneither", 60.4, 66.4], ["RC365 atomic\nno VLA", 45.6, 65.6], ["RC365 comp.\nno VLA", 7.5, 20.0]];
+  add("<h2>Removing the VLA policy or the operating guides: success (%)</h2><p class='sub'>Code stays ahead in every setting, and its lead grows when the VLA is removed (RoboTwin +26.0, RC365 atomic +20.0): code can script grasps from classical primitives, tool calling mostly cannot.</p>");
+  add(legend([TOOL, CODE]));
+  var host = add("");
+  grouped(host, A.map(function (r) { return { label: r[0], vals: [r[1], r[2]], tip: "<b>" + r[0].replace("\n", " ") + "</b>Tool " + r[1] + "% · Code " + r[2] + "% (" + (r[2] - r[1] >= 0 ? "+" : "") + (r[2] - r[1]).toFixed(1) + ")" }; }), [TOOL, CODE], { bw: 20, h: 230 });
+  add("<p class='src'>Paper Table 3 (RoboCasa365 has no guides, so only the VLA is ablated there). Separately, Table 14: tool calling with images only on demand drops from 83.0% to 68.5% on LIBERO-PRO with the same tokens on jointly solved instances, so on-demand images alone do not reproduce the gain.</p>" +
+    table(A.map(function (r) { return [r[0].replace("\n", " "), r[1], r[2]]; }), ["Setting", "Tool %", "Code %"]));
+};
+
+// ---------- RoboDojo (Table 5) ----------
+R.dojo = function () {
+  var D = ["Average", "Generalization\n(12)", "Precision\n(8)", "Long-Horizon\n(8)", "Memory\n(6)", "Open\n(8)"];
+  var S = [{ name: "PyRUA-Lean (GPT-6 Astra, RGB only)", col: "var(--s1)", v: [51.62, 45.83, 37.25, 48.00, 63.00, 64.00], sc: [58.20, 50.65, 47.02, 63.26, 63.00, 67.09] },
+    { name: "VPP2 (top board entry, WAM)", col: "var(--s2)", v: [32.26, 29.50, 35.17, 37.00, 55.56, 4.08], sc: [39.26, 36.38, 43.03, 56.28, 56.01, 4.61] },
+    { name: "PhysicalRSI (best agent entry, + VLA)", col: "var(--s3)", v: [31.38, 15.62, 32.50, 37.33, 46.56, 24.92], sc: [36.27, 21.30, 38.05, 46.37, 46.74, 28.88] },
+    { name: "GPT-6 Astra, direct EEF control", col: "var(--s4)", v: [22.48, 30.50, 4.00, 8.25, 38.67, 31.00], sc: [28.97, 33.36, 12.65, 21.45, 43.04, 34.36] }];
+  var met = R._dojoM || "sr";
+  add("<h2>RoboDojo-Sim: " + (met === "sr" ? "success rate (%)" : "Score") + " per capability dimension</h2><p class='sub'>The same LLM that scores 22.5% when it outputs end-effector targets directly scores 51.6% when it writes programs over a few geometric primitives, with no VLA. The biggest jumps are Precision and Long-Horizon.</p>");
+  segBtns("dm", [["sr", "Success rate"], ["sc", "Score"]], met, function (k) { R._dojoM = k; show("dojo"); });
+  add(legend(S));
+  var host = add("");
+  grouped(host, D.map(function (d, i) { return { label: d, vals: S.map(function (s) { return s[met === "sr" ? "v" : "sc"][i]; }), tip: "<b>" + d.replace("\n", " tasks ") + "</b>" + S.map(function (s) { return s.name + ": " + s.v[i] + "% SR · Score " + s.sc[i]; }).join("<br>") }; }), S, { labels: false, bw: 16, h: 230, max: 80, ticks: [0, 20, 40, 60, 80] });
+  add("<p class='src'>Paper Table 5 and Fig. 6. PyRUA-Lean: one evaluation seed (2,100 episodes) with RoboDojo's own evaluation code; leaderboard as of October 9, 2026. With depth (not admitted on the board), three seeds give 52.9% ± 0.35. About $2.4 and 12.7 min per episode, $5,100 for the seed.</p>" +
+    table(S.map(function (s) { return [s.name].concat(s.v.map(function (v, i) { return s.sc[i] + " / " + v; })); }), ["Entry (Score / SR)"].concat(D.map(function (d) { return d.replace("\n", " "); }))));
+};
+
+// ---------- Coder-4B (Table 8) ----------
+R.coder = function () {
+  var C = ["LIBERO-PRO\ntrained (45)", "LIBERO-PRO\nother (155)", "RoboTwin 2.0\n(250)", "RC365 atomic\n(90)", "RC365 comp.\n(160)", "All unseen\n(655)"];
+  var S = [{ name: "Qwen3.5-4B base", col: "var(--neutral)", v: [37.8, 13.5, 14.0, 52.2, 12.5, 18.8] }, { name: "Qwen3.5-27B base", col: "var(--s4)", v: [64.4, 38.1, 20.8, 65.6, 13.1, 29.2] },
+    { name: "PyRUA-Lean Coder v0.1-4B", col: "var(--s1)", v: [71.1, 37.4, 52.4, 76.7, 19.4, 44.1] }, { name: "GPT-6 Astra (different loop)", col: "var(--s2)", v: [100.0, 92.3, 69.2, 86.7, 39.4, 69.8] }];
+  add("<h2>PyRUA-Lean Coder v0.1-4B: GRPO on 45 LIBERO-PRO instances, success (%)</h2><p class='sub'>Pure 0/1-reward GRPO, no SFT, 60 optimizer steps (~12 h on 8 GPUs) lifts a 4B planner from 18.8% to 44.1% on instances it never saw, above the 27B base. The authors say it learned to use the interface step by step, not new manipulation skill.</p>");
+  add(legend(S));
+  var host = add("");
+  grouped(host, C.map(function (c, i) { return { label: c, vals: S.map(function (s) { return s.v[i]; }), tip: "<b>" + c.replace("\n", " ") + "</b>" + S.map(function (s) { return s.name + ": " + s.v[i] + "%"; }).join("<br>") }; }), S, { labels: false, bw: 16, h: 230 });
+  add("<p class='src'>Paper Table 8 and Table 9. Same 700 instances, prompts, primitives and frozen VLAs as the main comparison; the open models run in PyRUA-Lean's own loop with a 65k context, so the GPT-6 Astra row (Codex CLI) is a reference, not a controlled comparison. After training the model writes 1 cell per call (base: 9.0) and requests 0.8 images per episode (base: 19.3).</p>" +
+    table(S.map(function (s) { return [s.name].concat(s.v.map(function (v) { return v.toFixed(1); })); }), ["Planner"].concat(C.map(function (c) { return c.replace("\n", " "); }))));
+};
+
+// ---------- vs library ----------
+R.lib = function () {
+  var Cc = { same: ["var(--ok)", "same split"], diff: ["var(--warn)", "different protocol"], none: ["var(--bad)", "not comparable"] };
+  var rows = [
+    ["RoboDojo (official protocol, leaderboard format)", "51.6% SR / 58.2 Score (GPT-6 Astra planner, no VLA)", "CaPtain-4B 0.8% / 1.7 (zero-shot); PEAR 5.50 (full benchmark); VPP2 32.26 (leaderboard #1)", "diff", "All use RoboDojo's evaluation, but PyRUA-Lean is a frontier-API agent with a hand-written primitive library; CaPtain and PEAR are small open models. VPP2's number is on the same leaderboard snapshot."],
+    ["LIBERO-PRO", "94.0% (GPT-6 Astra + code, 40 tasks × 5 seeds, π0.5 VLA, success flag readable)", "CaPtain 78.5 / 68.6 (Pos+Task, 3 / 4 suites, states 1–10); AgenticRoboRL 71.0", "diff", "Different task/seed selections; PyRUA-Lean's Section-3 agents can read the benchmark's success flag (robo.done) and call a π0.5 trained on LIBERO. CaPtain quotes the 94.0 as context, not as a like-for-like baseline."],
+    ["RoboTwin 2.0", "Coder-4B 52.4% (250 randomized scenes, latched success, LingBot-VLA tool)", "CaPtain-4B 22.6% (official Hard, 5,000 eps); 21.6% on the same 250 scenes", "diff", "CaPtain re-ran the same 250 scenes and got 21.6 (SFT 16.8), but without a VLA tool and on a different embodiment setup; the gap is mostly the VLA."],
+    ["Small open model + RL", "Qwen3.5-4B, GRPO only, 45 instances, 60 steps → 44.1% unseen", "CaPtain Qwen3.5-4B SFT + critic RL; Fast-RUA 27B SFT + GRPO; PEAR 27B RL only", "none", "Here the VLA executes manipulation; the 4B model only learns to sequence and check calls."],
+    ["Token / latency efficiency", "Tokens and LLM calls per solved episode; no wall-clock latency (shared gateway)", "Fast-RUA ≈1 s/decision; CaPtain 1.2 s/request; ZAP 6.2 s/turn", "none", "PyRUA-Lean measures LLM calls and tokens for a frontier API; the others measure local decision latency."]];
+  var h = "<h2>PyRUA-Lean vs library items</h2><p class='sub'>Two numbers are widely quoted by other papers: 94.0% on LIBERO-PRO (by CaPtain) and the RoboTwin 52.4% of the 4B coder (CaPtain's PyRUA-Lean-4B baseline). Neither is a like-for-like comparison. Hover a row.</p>";
+  h += "<table class='h2h'><tr><th>Benchmark / aspect</th><th style='color:var(--s1)'>PyRUA-Lean</th><th>Library items</th><th>Comparable?</th></tr>";
+  rows.forEach(function (r, i) { h += "<tr data-i='" + i + "'><td>" + r[0] + "</td><td class='us'>" + r[1] + "</td><td>" + r[2] + "</td><td><span class='pill' style='--c:" + Cc[r[3]][0] + "'>" + Cc[r[3]][1] + "</span></td></tr>"; });
+  h += "</table><p class='src'>PyRUA-Lean: paper Tables 2, 5, 8 and Section 4. CaPtain, AgenticRoboRL, Fast-RUA, PEAR, ZAP, VPP2: from their notes in this library. Pills are Claude's judgement.</p>";
+  panel.innerHTML = h;
+  Array.prototype.forEach.call(panel.querySelectorAll(".h2h tr[data-i]"), function (tr) { var r = rows[+tr.getAttribute("data-i")]; hover(tr, "<b>" + r[0] + "</b>" + r[4]); });
+};
+
+show("main");
+</script>
+</body></html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyRUA-Lean · Interface and Coder training</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail ul { margin: 2px 0; padding-left: 18px; }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+table.cfg { border-collapse: collapse; font-size: 11.5px; width: 100%; max-width: 760px; }
+table.cfg td, table.cfg th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+table.cfg th { color: var(--text-tertiary); font-weight: 600; }
+table.cfg td:first-child { color: var(--text-secondary); white-space: nowrap; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr !important; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>PyRUA-Lean: tool calling vs a Python cell over the same primitives</h2>
+<p class="sub">Same GPT-6 Astra planner, same RPent primitives and frozen VLAs; only how the planner reaches them changes. Hover or click a box.</p>
+<div class="tag">1 · Tool calling (RPent baseline): one primitive per LLM call</div><div class="row" style="grid-template-columns:1fr 16px 1fr 16px 1fr"><div class="box" tabindex="0" data-k="tctx" style="--c:var(--s7);--soft:var(--s7-soft)"><b>LLM call</b><span>Read history, choose one tool</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="tprim" style="--c:var(--s2);--soft:var(--s2-soft)"><b>One primitive</b><span>move_to, pi0_pick, segment, back_project…</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="tobs" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Automatic feedback</b><span>3 camera images + state after every move</span></div></div>
+<div class="tag">2 · PyRUA-Lean: one Python cell per LLM call</div><div class="row" style="grid-template-columns:1fr 16px 1fr 16px 1fr"><div class="box" tabindex="0" data-k="cctx" style="--c:var(--s1);--soft:var(--s1-soft)"><b>LLM call</b><span>Write or revise one code cell</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="crun" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Runtime: compose + check</b><span>~2.1 acting primitives per cell, local retries</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="cobs" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Selective feedback</b><span>Only printed lines + images the code asks for</span></div></div><div class="loopnote">Example (Fig. 2c): one cell replaces LLM calls 14–17 of the baseline and returns 5 printed lines, no image.</div>
+<div class="tag">3 · PyRUA-Lean Coder v0.1-4B (open planner, Section 5)</div><div class="row" style="grid-template-columns:1fr 16px 1fr 16px 1fr"><div class="box" tabindex="0" data-k="base" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Qwen3.5-4B</b><span>Base: 18.8% on unseen instances</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="grpo" style="--c:var(--s3);--soft:var(--s3-soft)"><b>GRPO, 0/1 reward</b><span>45 LIBERO-PRO instances, 30 iterations</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="coder" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Coder v0.1-4B</b><span>44.1% unseen (27B base: 29.2%)</span></div></div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box for details.</span></div>
+<div class="tag">Evaluation settings (main comparison)</div><table class="cfg"><tr><th>Setting</th><th>Value</th></tr><tr><td>Planner</td><td>GPT-6 Astra, high reasoning effort, Codex CLI</td></tr><tr><td>Benchmarks</td><td>LIBERO-PRO 40 tasks, RoboTwin 2.0 50, RoboCasa365 Target50 50</td></tr><tr><td>Seeds</td><td>5 per task → 700 instances, one episode per agent</td></tr><tr><td>VLAs (frozen)</td><td>π0.5 · LingBot-VLA · RLDX-1</td></tr><tr><td>LLM-call budget</td><td>40 per episode (100 for RC365 composite), 2 h</td></tr><tr><td>Memory</td><td>None across episodes</td></tr></table>
+<p class="src">Drawn by Claude from paper Sections 3 and 5, Tables 1, 12, 16 and Fig. 2.</p>
+</div>
+<script>
+var D = {"tctx": "<b class='h'>Tool-calling LLM call</b><ul><li>The model picks the next tool from the latest observation.</li><li>Dependent operations (locate → move → check) need one LLM call each.</li><li>All earlier results stay in the conversation and are re-read every call.</li></ul>", "tprim": "<b class='h'>RPent primitives</b><ul><li>Motion: move_to, move_pose, move_delta, rotate_wrist, rotate_pitch.</li><li>Gripper: set_gripper, release, scripted_grasp.</li><li>VLA: pi0_pick (π0.5), lingbot_act, rldx_skill / rldx_arm.</li><li>Perception: segment (SAM 3), back_project, query_world_map.</li></ul>", "tobs": "<b class='h'>Automatic observations</b><ul><li>Every motion call returns three camera images and the state, including the success flag.</li><li>In the example episode this is 33 images before success.</li><li>Making images on-demand alone lowers success (83.0 → 68.5% on LIBERO-PRO) and saves no tokens.</li></ul>", "cctx": "<b class='h'>Code LLM call</b><ul><li>The model writes a cell for the single <code>python(code)</code> tool.</li><li>GPT-6 Astra writes one cell per call.</li><li>A persistent namespace keeps variables and helper functions across cells.</li><li>An uncaught exception ends the cell and returns the traceback.</li></ul>", "crun": "<b class='h'>What cells do (Table 12, all 700 episodes)</b><ul><li>2.1 acting primitives per cell vs 0.65 per tool-calling call.</li><li>45% of cells run two or more acting primitives.</li><li>30% compute with NumPy (plane fits, hinge circles, placement heights).</li><li>8% retry a VLA policy.</li><li>The runtime stops a cell if the task has already succeeded.</li></ul><pre>if approach.reached and not robo.done:\n    picked = robo.pi0_pick('pick up the black bowl ...', max_chunks=20)</pre>", "cobs": "<b class='h'>Selective observation</b><ul><li>Images arrive only via <code>robo.show(camera)</code>, at the end of the cell.</li><li>84% of cells ask for an image; 20% only if the task is not done.</li><li>Both agents run in the Codex CLI, which compacts history only near 272k tokens.</li></ul>", "base": "<b class='h'>Base model</b><ul><li>Qwen3.5-4B, a reasoning VLM.</li><li>Writes 9.0 code cells per LLM call: commits many actions before seeing results.</li><li>52.7% of its unseen episodes end on the cell budget, 19.2% on context overflow.</li></ul>", "grpo": "<b class='h'>Training (Table 16)</b><ul><li>No SFT, no demonstrations.</li><li>16 instances × 8 rollouts per iteration; 2 optimizer steps of 64 episodes.</li><li>Clip 0.2 / 0.28, no KL, no entropy term, Adam lr 1e-6.</li><li>Training limits: 24 cells, 25 min, 4,096 new tokens per call.</li><li>30 iterations = 3,840 episodes = 60 steps, ~12 h on one 8-GPU node.</li></ul>", "coder": "<b class='h'>Result (Tables 8–9)</b><ul><li>Unseen instances: 18.8 → 44.1%.</li><li>RoboTwin 2.0: 14.0 → 52.4%.</li><li>Now 1.0 cell per LLM call and 0.8 requested images per episode (was 19.3).</li><li>More episodes end by giving up (25.2%) or on the wall clock (16.8%).</li><li>Weights: DAGroup-PKU/PyRUA-Lean-Coder-v0.1-4B.</li></ul>"};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>
