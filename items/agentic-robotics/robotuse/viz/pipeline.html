@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RobotUse · Harness pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 9px 0 4px; }
+.row { display: grid; gap: 8px; }
+.r4 { grid-template-columns: repeat(4, 1fr); }
+.r5 { grid-template-columns: repeat(5, 1fr); }
+.r2 { grid-template-columns: repeat(2, 1fr); }
+.r3 { grid-template-columns: repeat(3, 1fr); }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.box code { font-size: 10.5px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 160px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.detail table { border-collapse: collapse; font-size: 11.5px; margin: 3px 0; }
+.detail td, .detail th { border-bottom: 1px solid var(--border); padding: 1px 10px 1px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .r4, .r5, .r3, .r2 { grid-template-columns: 1fr 1fr; } .detail { height: auto; max-height: 260px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>RobotUse: decide in language, specify on the image, execute in the backend</h2>
+<p class="sub">Colour = who decides: <b style='color:var(--s1)'>main agent</b>, <b style='color:var(--s3)'>subagent</b>, <b style='color:var(--s7)'>backend</b>, <b style='color:var(--s4)'>between episodes</b>. Hover or click a box.</p>
+<div class="tag">1 · Task level (main agent, language)</div>
+<div class="row r3">
+  <div class="box" tabindex="0" data-k="main" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Main agent</b><span>Sees state, playbook, returned reports</span></div>
+  <div class="box" tabindex="0" data-k="handoff" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Handoff</b><span>Subgoal + constraints + task context</span></div>
+  <div class="box" tabindex="0" data-k="report" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Report back</b><span>Outcome, reason, current image, open issues</span></div>
+</div>
+<div class="tag">2 · Spatial specification (subagent, on the image)</div>
+<div class="row r3">
+  <div class="box" tabindex="0" data-k="point" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Point</b><span>Click a target; it becomes a reference</span></div>
+  <div class="box" tabindex="0" data-k="cand" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Choose a candidate</b><span>Backend-generated grasps / placements</span></div>
+  <div class="box" tabindex="0" data-k="edit" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Inspect & edit pose</b><span>Pose cards; mm / degree edits</span></div>
+</div>
+<div class="tag">3 · Execution (backend) and learning (between episodes)</div>
+<div class="row r3">
+  <div class="box" tabindex="0" data-k="backend" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Robot backend</b><span>Geometry, IK, path check, control</span></div>
+  <div class="box" tabindex="0" data-k="refiner" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Refiner</b><span>Reads main-agent turns, edits playbook</span></div>
+  <div class="box" tabindex="0" data-k="playbook" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Playbook</b><span>Versioned Markdown, per-role sections</span></div>
+</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Numbers are from the paper (Sections 4–5, Tables 3, 9, 10, App. B).</span></div>
+<p class="src">Drawn by Claude from Paper Figs. 1–2, Section 4 and App. B. All agents use Gemini-3.8-Flash on RoboLab.</p>
+</div>
+<script>
+var D = {
+"main": "<b class='h'>Main agent</b>Keeps the task intent in language. From the goal, the playbook and its history H<sub>i</sub>, it picks the next subgoal g<sub>i</sub> and its constraints.<div class='note'>Main-agent context on 40 seed-0 tasks: 10.62 turns per episode, 9.12k input tokens per request (peak 12.58k). CaP-X's code agent: 6.48 turns, 7.37k (peak 11.90k).</div>",
+"handoff": "<b class='h'>Handoff unit (Eq. 4)</b>H<sub>i+1</sub> = H<sub>i</sub> ⊕ (g<sub>i</sub>, ρ(h<sup>(i)</sup>)). The main context only grows by the subgoal and the subagent's report, never by the subagent's full transcript.",
+"report": "<b class='h'>Report ρ(h)</b>Returned when the subgoal is done, or when progress needs the subgoal or its constraints reconsidered. Carries outcome and reason, the current image, the selections and revisions made, and unresolved issues.",
+"point": "<b class='h'>Pointing</b>The subagent selects a target on a calibrated RGB-D image. The selection is registered as a reference that later candidate-generation calls consume. Stale references are rejected after the scene changes.",
+"cand": "<b class='h'>Candidate selection</b>Grasp and placement tools return candidate references with camera projections and measured metadata. The agent picks one instead of a scoring rule picking it.<div class='note'>Butter-box example: 4 candidate grasps, 1 path-rejected; the agent picks one 90° across the narrow side.</div>",
+"edit": "<b class='h'>Pose cards and edits</b>Inspecting a candidate gives a card with side, top and closing-plane views of measured points and the gripper mesh. Translations are in robot-base XYZ (mm); rotations are about the gripper contact centre.<div class='note'>Example: measured offset +27 mm → nudge +20 mm, then close.</div>",
+"backend": "<b class='h'>Backend</b>Resolves the specification into a pose, checks it, plans and executes. Previews and feasibility diagnostics come back before motion; an infeasible request returns diagnostics without moving. Task completion is judged by RoboLab's native verifier.<div class='note'>CaP-X's RoboLab integration reuses this backend's IK, controller and path check (3 mm / 0.025 rad interpolation), for fairness.</div>",
+"refiner": "<b class='h'>Continual harness</b>Between rounds, a refiner reads only the main-agent trajectories (delegations, reports, decisions) and edits the playbook. Model weights and backend code stay fixed.<div class='note'>Seed-0 rounds 0→3: 19, 20, 22, 22 successes of 40 (in-sample).</div>",
+"playbook": "<b class='h'>Playbook</b>Common section plus one section per role; each prompt gets common + its own role. The loader records a SHA-256 hash per episode.<table><tr><th>Version</th><th>Change</th></tr><tr><td>v1</td><td>+ target checklist; − yaw-only constraint (allow tilt)</td></tr><tr><td>v2</td><td>+ directions in robot frame; + diagnose rejected grasp before retry</td></tr><tr><td>v3</td><td>+ re-check original stack; M confirm reorientation from observation</td></tr></table>"
+};
+var det = document.getElementById("detail"), all = [];
+function pick(node) { all.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  all.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>

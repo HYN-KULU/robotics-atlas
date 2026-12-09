@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RobotUse · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --neutral: #aca89f; --neutral2: #d3d0c9; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --neutral: #6b6862; --neutral2: #4a4844; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lbl { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function vbar(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s[1] + "'></i>" + s[0] + "</span>"; }).join("") + "</div>"; }
+// grouped vertical bars. groups: [{label, vals:[...], tip}], series: [[name, colour]]
+function grouped(groups, series, opt) {
+  var W = 720, H = opt.h || 240, L = 40, Rr = 8, T = 16, B = opt.bottom || 32, ih = H - T - B, iw = W - L - Rr, slot = iw / groups.length;
+  var n = series.length, bw = Math.min(opt.bw || 26, (slot - 16) / n - 3);
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var y = T + ih - t / opt.max * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - (n * (bw + 3) - 3) / 2;
+    gr.vals.forEach(function (v, j) {
+      if (v === null) return;
+      var x = x0 + j * (bw + 3), h = v / opt.max * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: series[j][1] }, svg);
+      txt(svg, x + bw / 2, y - 4, opt.fmt ? opt.fmt(v) : v, { "text-anchor": "middle", "class": "val" });
+    });
+    gr.label.split("\n").forEach(function (ln, k) { txt(svg, cx, T + ih + 14 + k * 12, ln, { "text-anchor": "middle", "class": "lbl", style: "font-size:11px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), gr.tip);
+  });
+}
+
+var tabs = [
+  { id: "robolab", name: "RoboLab (40 tasks)" },
+  { id: "cost", name: "Cost & context" },
+  { id: "grasp", name: "Grasp tool removed" },
+  { id: "rev", name: "Playbook revisions" },
+  { id: "real", name: "Real Franka" },
+  { id: "dojo", name: "RoboDojo (project page)" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+R.robolab = function () {
+  var M = [
+    ["RobotUse", "var(--s1)", 45.00, 53.97, 35.90, 33.33, "54/120", "Gemini-3.8-Flash; 60-min wall-clock limit per episode"],
+    ["CaP-X", "var(--s2)", 38.33, 42.86, 35.90, 27.78, "46/120", "Gemini-3.8-Flash; initial program + 10 regenerations; shares RobotUse's IK/controller and path check"],
+    ["Cosmos 3", "var(--neutral)", 42.25, 44.76, 45.38, 26.67, "169/400", "Direct-action policy; 10 rollouts per task; per-task report supplied to the authors"],
+    ["π0.5", "var(--neutral2)", 30.75, 30.48, 33.08, 26.67, "123/400", "Public pi05_droid_jointpos checkpoint; native RoboLab initialization"],
+    ["mini-SWE", "var(--s4)", 20.83, 25.40, 17.95, 11.11, "25/120", "Gemini-3.8-Flash on CaP-X's low-level interface"],
+    ["Open Robot Skill", "var(--s5)", 20.00, 31.75, 10.26, 0.00, "24/120", "Gemini-3.8-Flash; $1.50 API-cost cap per episode"]
+  ];
+  var G = ["Overall (40)", "Simple (21)", "Moderate (13)", "Complex (6)"];
+  panel.innerHTML = "<h2>RoboLab, 40 selected tasks: full-task success (%)</h2><p class='sub'>RobotUse leads overall (+6.7 over CaP-X) and on Simple and Complex; Cosmos 3 leads on Moderate, and the Complex column is 6 tasks × 3 seeds = 18 episodes.</p>";
+  add(legend(M.map(function (m) { return [m[0], m[1]]; })));
+  grouped(G.map(function (g, i) {
+    return { label: g, vals: M.map(function (m) { return m[2 + i]; }), tip: "<b>" + g + "</b>" + M.map(function (m) { return m[0] + ": " + m[2 + i].toFixed(2) + "%"; }).join("<br>") };
+  }), M.map(function (m) { return [m[0], m[1]]; }), { max: 60, ticks: [0, 20, 40, 60], h: 240, fmt: function (v) { return Math.round(v); }, bw: 18 });
+  add("<p class='src'>Paper Table 1 and App. A.1. Language agents: 3 seeds × 40 tasks = 120 episodes, method-specific stopping rules. Direct-action policies: 10 rollouts × 40 tasks with a separate initialization protocol. Bar labels are rounded; exact values in the table.</p>" +
+    table(M.map(function (m) { return [m[0], m[2].toFixed(2), m[3].toFixed(2), m[4].toFixed(2), m[5].toFixed(2), m[6], m[7]]; }), ["Method", "Overall", "Simple", "Moderate", "Complex", "Successes", "Setup"]));
+};
+
+R.cost = function () {
+  var C = [
+    ["CaP-X", "var(--s2)", 0.1672, 38.33, 642.80, 119.94, 0.4417],
+    ["RobotUse", "var(--s1)", 0.5110, 45.00, 1880.51, 596.80, 1.1984],
+    ["RobotUse, single agent\n(no subagents)", "var(--b1)", 1.221, 40.8, null, 2909, null],
+    ["Open Robot Skill", "var(--s5)", 1.3800, 20.00, 1185.77, 5779.41, 7.1346]
+  ];
+  panel.innerHTML = "<h2>API cost per episode vs success on RoboLab</h2><p class='sub'>RobotUse buys its +6.7 points over CaP-X at ~3× the API cost and ~2.9× the time per episode. Subagents are what keep it cheap: one long conversation costs 2.4× more and succeeds less.</p>";
+  add(legend(C.map(function (c) { return [c[0].replace("\n", " "), c[1]]; })));
+  var W = 720, H = 250, L = 46, Rr = 20, T = 14, B = 34, iw = W - L - Rr, ih = H - T - B;
+  var X = function (v) { return L + v / 1.6 * iw; }, Y = function (v) { return T + ih - v / 60 * ih; };
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Cost vs success scatter" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 15, 30, 45, 60].forEach(function (t) { el("line", { x1: L, x2: W - Rr, y1: Y(t), y2: Y(t) }, g); txt(svg, L - 6, Y(t) + 4, t, { "text-anchor": "end" }); });
+  [0, 0.4, 0.8, 1.2, 1.6].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + ih }, g); txt(svg, X(t), T + ih + 14, "$" + t.toFixed(1), { "text-anchor": "middle" }); });
+  txt(svg, L + iw / 2, H - 2, "API cost per episode (USD, excludes local GPU/perception)", { "text-anchor": "middle", style: "font-size:10.5px" });
+  txt(svg, L, T - 4, "success (%)", { style: "font-size:10.5px" });
+  C.forEach(function (c) {
+    var x = X(c[2]), y = Y(c[3]);
+    el("circle", { cx: x, cy: y, r: 7, fill: c[1], stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+    var lines = c[0].split("\n"), anchor = c[2] > 1.2 ? "end" : "start", dx = anchor === "end" ? -11 : 11;
+    lines.forEach(function (ln, k) { txt(svg, x + dx, y - 2 + k * 12, (k === 0 ? ln + " · " + c[3] + "%" : ln), { "text-anchor": anchor, "class": "lbl", style: "font-size:11px" }); });
+    var t = "<b>" + c[0].replace("\n", " ") + "</b>$" + c[2] + " per episode · " + c[3] + "% success<br>" + c[5].toLocaleString("en-US") + "k tokens per episode";
+    if (c[4]) t += "<br>" + c[4] + " s per episode · $" + c[6] + " per success";
+    hover(el("circle", { cx: x, cy: y, r: 14, "class": "hit" }, svg), t);
+  });
+  add("<p class='src'>Paper Table 7 / Fig. 10 (means over three runs, 120 episodes) and Table 3 / App. A.4 (single-agent ablation: same model, tools, playbook v0; $1.221 and 2,909k tokens per episode; mean input per call 55.0k vs 13.1k).</p>" +
+    table(C.map(function (c) { return [c[0].replace("\n", " "), "$" + c[2], c[3], c[5].toLocaleString("en-US"), c[4] === null ? "—" : c[4], c[6] === null ? "—" : "$" + c[6]]; }), ["Configuration", "$/episode", "Success (%)", "Tokens (k/ep.)", "Time (s/ep.)", "$/success"]));
+};
+
+R.grasp = function () {
+  var G = [["Overall", 45.00, 17.50, 50.00, 37.50], ["Simple (21)", 52.38, 23.81, 47.62, 47.62], ["Moderate (13)", 38.46, 7.69, 53.85, 23.08], ["Complex (6)", 33.33, 16.67, 50.00, 33.33]];
+  var S = [["CaP-X with grasp tool", "var(--s2)"], ["CaP-X without", "var(--neutral2)"], ["RobotUse with grasp tool", "var(--b3)"], ["RobotUse without", "var(--b1)"]];
+  panel.innerHTML = "<h2>Success (%) with and without the grasp tool, seed 1 only</h2><p class='sub'>Remove the grasp generator and CaP-X loses 27.5 points; RobotUse loses 12.5 by clicking a point and editing the pose from the wrist view. Note: one seed, 40 episodes per bar.</p>";
+  add(legend(S));
+  grouped(G.map(function (g) { return { label: g[0], vals: [g[1], g[2], g[3], g[4]], tip: "<b>" + g[0] + "</b>CaP-X " + g[1] + " → " + g[2] + "%<br>RobotUse " + g[3] + " → " + g[4] + "%" }; }), S,
+    { max: 60, ticks: [0, 20, 40, 60], h: 230, fmt: function (v) { return v.toFixed(1); }, bw: 24 });
+  add("<p class='src'>Paper Table 10 / Fig. 5 (seed 1, randomized placements, 40 tasks per condition). These seed-1 numbers differ from the 3-seed means in Table 1 (RobotUse 45.0, CaP-X 38.3).</p>" +
+    table(G.map(function (g) { return [g[0], g[1], g[2], g[3], g[4]]; }), ["Tasks", "CaP-X with", "CaP-X without", "RobotUse with", "RobotUse without"]));
+};
+
+R.rev = function () {
+  var V = [[0, 47.50, 61.90, 30.77, 33.33, 0.4787, 19], [1, 50.00, 66.67, 38.46, 16.67, 0.5409, 20], [2, 55.00, 71.43, 46.15, 16.67, 0.5277, 22], [3, 55.00, 76.19, 30.77, 33.33, 0.5401, 22]];
+  panel.innerHTML = "<h2>Continual harnessing: success (%) per playbook revision, same 40 seed-0 tasks</h2><p class='sub'>19 → 22 successes out of 40 over three revisions. Evaluated on the tasks the playbook was refined on, one episode each, so +3 episodes is within run-to-run noise.</p>";
+  add(legend([["Overall", "var(--s1)"], ["Simple (21)", "var(--b2)"], ["Moderate (13)", "var(--s3)"], ["Complex (6)", "var(--s7)"]]));
+  var W = 720, H = 230, L = 46, Rr = 60, T = 14, B = 30, iw = W - L - Rr, ih = H - T - B;
+  var X = function (r) { return L + 20 + r / 3 * (iw - 40); }, Y = function (v) { return T + ih - v / 100 * ih; };
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Revision line chart" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: L, x2: W - Rr, y1: Y(t), y2: Y(t) }, g); txt(svg, L - 6, Y(t) + 4, t, { "text-anchor": "end" }); });
+  V.forEach(function (v) { txt(svg, X(v[0]), T + ih + 16, "Round " + v[0], { "text-anchor": "middle" }); });
+  [[1, "var(--s1)", "Overall", 3], [2, "var(--b2)", "Simple", 2], [3, "var(--s3)", "Moderate", 2], [4, "var(--s7)", "Complex", 2]].forEach(function (s) {
+    var d = V.map(function (v, i) { return (i ? "L" : "M") + X(v[0]) + "," + Y(v[s[0]]); }).join("");
+    el("path", { d: d, fill: "none", stroke: s[1], "stroke-width": s[3] }, svg);
+    V.forEach(function (v) { el("circle", { cx: X(v[0]), cy: Y(v[s[0]]), r: s[0] === 1 ? 4.5 : 3.5, fill: s[1] }, svg); });
+    var last = V[3][s[0]];
+    txt(svg, X(3) + 10, Y(last) + 4 + (s[0] === 3 ? 6 : s[0] === 4 ? -6 : 0), s[2], { "class": "lbl", style: "font-size:10.5px" });
+  });
+  V.forEach(function (v) { txt(svg, X(v[0]), Y(v[1]) - 9, v[1].toFixed(1), { "text-anchor": "middle", "class": "val" }); });
+  V.forEach(function (v) {
+    hover(el("rect", { x: X(v[0]) - 40, y: T, width: 80, height: ih, "class": "hit" }, svg),
+      "<b>Round " + v[0] + "</b>Overall " + v[1] + "% (" + v[6] + "/40)<br>Simple " + v[2] + " · Moderate " + v[3] + " · Complex " + v[4] + "<br>$" + v[5] + " per episode");
+  });
+  add("<p class='src'>Paper Table 4 / Fig. 7 / Table 6. Round 0 is the seed-0 run of the main evaluation. The project page's data notes say revisions \"include implementation and execution changes alongside playbook updates\". Complex = 6 episodes per round.</p>" +
+    table(V.map(function (v) { return ["Round " + v[0], v[1], v[2], v[3], v[4], v[6] + "/40", "$" + v[5]]; }), ["Round", "Overall", "Simple", "Moderate", "Complex", "Successes", "$/episode"]));
+};
+
+R.real = function () {
+  var T = [["Pick and Place", 68, 92, 100], ["Stack Cube", 20, 80, 100], ["Press Button", 40, 88, 100]];
+  var S = [["π0.5 (fine-tuned)", "var(--neutral2)"], ["Cosmos 3 (fine-tuned)", "var(--neutral)"], ["RobotUse (playbook frozen)", "var(--s1)"]];
+  panel.innerHTML = "<h2>Real Franka Panda: success (%) over 25 evaluation trials per task</h2><p class='sub'>RobotUse succeeds in all 75 trials after learning each task until its first success; but three short pick/stack/press tasks are close to its home turf, and the project page calls the robot demos selected records without an aggregate success rate.</p>";
+  add(legend(S));
+  grouped(T.map(function (t) { return { label: t[0], vals: [t[1], t[2], t[3]], tip: "<b>" + t[0] + "</b>π0.5 " + t[1] + "% · Cosmos 3 " + t[2] + "% · RobotUse " + t[3] + "% (25 trials each)" }; }), S,
+    { max: 100, ticks: [0, 25, 50, 75, 100], h: 230, bw: 30 });
+  add("<p class='src'>Paper Fig. 9 and Section 5.4 (bar values read from the figure labels). Objects randomly placed in a 50 × 50 cm workspace; wrist + two fixed cameras. Fine-tuning data for π0.5 / Cosmos 3 is not described.</p>" +
+    table(T.map(function (t) { return [t[0], t[1], t[2], t[3]]; }), ["Task", "π0.5", "Cosmos 3", "RobotUse"]));
+};
+
+R.dojo = function () {
+  var D = [["API cost\n≤ $0.75", 6.0, 46.0], ["API cost\n≤ $1.00", 22.0, 54.0], ["Wall-clock\n≤ 10 min", 2.0, 26.0], ["Wall-clock\n≤ 15 min", 8.0, 40.0], ["LLM calls\n≤ 20", 10.0, 36.0], ["Tokens\n≤ 1.5M", 10.0, 44.0]];
+  var S = [["Direct EEF (Gemini 4 Carbon)", "var(--s2)"], ["RobotUse (Gemini 4 Carbon)", "var(--s1)"]];
+  panel.innerHTML = "<h2>RoboDojo, 50 episodes per method: success (%) under a per-episode budget cap</h2><p class='sub'>Not in the paper. Same VLM, same RGB-only observations: RobotUse's visual-selection interface beats direct end-effector control under every cap.</p>";
+  add(legend(S));
+  grouped(D.map(function (d) { return { label: d[0], vals: [d[1], d[2]], tip: "<b>" + d[0].replace("\n", " ") + "</b>Direct EEF " + d[1] + "% · RobotUse " + d[2] + "%<br>Episodes over the cap count as failures." }; }), S,
+    { max: 60, ticks: [0, 20, 40, 60], h: 230, bottom: 40, bw: 28 });
+  add("<p class='src'>RobotUse project page (robotuse-team.github.io), \"Results on RoboDojo\". Which RoboDojo tasks make up the 50 episodes is not stated; no uncapped success rate is given. With the 20-call cap counted on main turns only, RobotUse reaches 42%.</p>" +
+    table(D.map(function (d) { return [d[0].replace("\n", " "), d[1], d[2]]; }), ["Cap", "Direct EEF SR (%)", "RobotUse SR (%)"]));
+};
+
+show("robolab");
+</script>
+</body></html>
