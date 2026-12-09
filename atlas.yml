@@ -13,8 +13,8 @@ categories:
     name: Agentic Robotics
     desc: LLM/VLM-driven robot agents, planning and tool use
   - slug: foundation-model
-    name: Foundation Model
-    desc: Robot foundation models, VLAs, large-scale pretraining
+    name: Foundation Model & Reinforcement Learning
+    desc: Robot foundation models, VLAs, large-scale pretraining, and the SFT/RL post-training methods they build on (incl. LLM RL such as GRPO/DAPO)
   - slug: dexterous-manipulation
     name: Dexterous Manipulation
     desc: Multi-fingered hands, dexterous manipulation, contact-rich tasks and precision assembly
