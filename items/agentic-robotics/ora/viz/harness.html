@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORA · Harness</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 9px 0 4px; }
+.row { display: grid; gap: 8px; }
+.r4 { grid-template-columns: repeat(4, 1fr); }
+.r5 { grid-template-columns: repeat(5, 1fr); }
+.r2 { grid-template-columns: repeat(2, 1fr); }
+.r3 { grid-template-columns: repeat(3, 1fr); }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.box code { font-size: 10.5px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 160px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.detail table { border-collapse: collapse; font-size: 11.5px; margin: 3px 0; }
+.detail td, .detail th { border-bottom: 1px solid var(--border); padding: 1px 10px 1px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .r4, .r5, .r3, .r2 { grid-template-columns: 1fr 1fr; } .detail { height: auto; max-height: 260px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>ORA: a ReAct loop with a seven-layer prompt, 20 tools and four-layer context</h2>
+<p class="sub">Colour = part: <b style='color:var(--s1)'>prompt bundle</b>, <b style='color:var(--s3)'>tools</b>, <b style='color:var(--s7)'>context management</b>, <b style='color:var(--s4)'>environment</b>. Hover or click a box.</p>
+<div class="tag">Prompt bundle · 7 layers, rebuilt every turn</div>
+<div class="row r4">
+  <div class="box" tabindex="0" data-k="sys" style="--c:var(--s1);--soft:var(--s1-soft)"><b>System policy + evidence rules</b><span>Shared by every robot and task</span></div>
+  <div class="box" tabindex="0" data-k="bound" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Benchmark boundary + robot card</b><span>Frames, controlled point, gripper constants</span></div>
+  <div class="box" tabindex="0" data-k="task" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Task + completion contract</b><span>Exact instruction + success test in words</span></div>
+  <div class="box" tabindex="0" data-k="schema" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Tool schemas + round facts</b><span>When to use, what it doesn't do</span></div>
+</div>
+<div class="tag">Tool suite · 20 tools</div>
+<div class="row r4">
+  <div class="box" tabindex="0" data-k="look" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Look</b><span>vision_ground · vision_segment · mark_point · observe</span></div>
+  <div class="box" tabindex="0" data-k="meas" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Measure</b><span>geometry_query · compute · grasp_plan · align_plan</span></div>
+  <div class="box" tabindex="0" data-k="act" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Act</b><span>move_pose · set_gripper · grasp_execute · …</span></div>
+  <div class="box" tabindex="0" data-k="epi" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Episode</b><span>check_task · finish_episode · report_issue · artifact_read</span></div>
+</div>
+<div class="tag">Context management (newest first) and environment</div>
+<div class="row r4">
+  <div class="box" tabindex="0" data-k="now" style="--c:var(--s7);--soft:var(--s7-soft)"><b>This turn + recent turns</b><span>Full observation; last results verbatim</span></div>
+  <div class="box" tabindex="0" data-k="old" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Older turns → references</b><span>Images and >50 KB results become refs</span></div>
+  <div class="box" tabindex="0" data-k="ckpt" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Round checkpoints</b><span>~1,200-token summary past ~150k tokens</span></div>
+  <div class="box" tabindex="0" data-k="envr" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Environment</b><span>RGB-D, robot state, receipts; keeps success check</span></div>
+</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Everything here is from the ORA blog post (How ORA works, Context Management, Cost).</span></div>
+<p class="src">Drawn by Claude from the ORA blog (Figs. 6–11, Table 7). Model: DeepSeek-V4.1-Flash, self-hosted.</p>
+</div>
+<script>
+var D = {
+"sys": "<b class='h'>System policy and evidence rules</b>Read-only tools may be batched; a world-changing tool must be the only call in its reply. Every derived number goes through <code>compute</code>.<pre>An identical call against an unchanged premise is not a\nrecovery, and when two attempts fail the same way the\npremise is what to test.</pre>States kept apart: direct evidence, inferred, candidate, executed, verified.",
+"bound": "<b class='h'>Per benchmark and per robot</b>World frame, table, cameras, what is private, where the official verdict comes from. The robot card gives the controlled point and gripper constants.<table><tr><th>Robot</th><th>Benchmark</th><th>Full jaw opening</th></tr><tr><td>ARX X5 (2 arms)</td><td>RoboDojo</td><td>88.8 mm</td></tr><tr><td>ALOHA-AgileX (2 arms)</td><td>RoboTwin</td><td>94.9 mm</td></tr><tr><td>Franka Panda</td><td>LIBERO / LIBERO-Pro</td><td>80 mm</td></tr></table>",
+"task": "<b class='h'>Task and completion contract</b>The benchmark's own instruction, unchanged, plus a contract restating the official success criteria in plain words.<div class='note'>Paired RoboTwin cases: 64.1% with the contract vs 53.4% without (other components also changed). Paraphrased LIBERO instruction: 2/10 seeds vs 10/10 with the exact words.</div>",
+"schema": "<b class='h'>Tool schemas and round facts</b>Each of 20 schemas says when to use the tool, what it changes and returns, what it does not do and how it refuses. Round facts give budgets, first images and fixed-camera calibration.",
+"look": "<b class='h'>Looking</b>SAM 3 masks for a named object or pointed pixels, each looked up in depth to give positions in metres. Up to 3 candidates; rank is \"not an oracle\".<div class='note'>Example: a point the model chose on the head view landed on the table; the wrist-view mask fixed it.</div>",
+"meas": "<b class='h'>Measuring</b><code>compute</code> takes over vector maths: 12.2% of 35,270 responses derived vectors or rotations by hand, sometimes wrongly. <code>grasp_plan</code> uses Contact-GraspNet.<div class='note'>Returning the target centre as seen from above raised two LIBERO task families from 29 to 42 of 59 states.</div>",
+"act": "<b class='h'>Acting</b>Targets for the controlled point, never joints. cuRobo does IK and planning; every action returns a receipt.<pre>Refused: target 434 mm away, straight path reachable for\n75% of the way, nearest reachable orientation tilts 15°</pre><div class='note'>Replayed offline, refusals naming the nearest reachable orientation resolve 69 of 77 refused moves.</div>",
+"epi": "<b class='h'>Episode tools</b><code>check_task</code> returns the official yes/no (the model may call it). <code>finish_episode</code> ends a round early; <code>report_issue</code> flags a harness fault; <code>artifact_read</code> reopens stored results.",
+"now": "<b class='h'>Current and recent turns</b>This turn arrives in full: receipt, three images, poses, budget, paired with the observation the action was chosen from. The two most recent action steps keep images inline; the last three results stay exact.<div class='note'>Cutting observations to about half their length dropped RoboDojo success from 17 to 10 of 27 rounds.</div>",
+"old": "<b class='h'>Exact references</b>Every fourth action step, older images (and results over 50 KB) are replaced by references to the stored bytes, which <code>observe</code> or <code>artifact_read</code> reopen.<div class='note'>In 250 RoboTwin cases, the model reopened earlier evidence 65 times, in 30 cases.</div>",
+"ckpt": "<b class='h'>History summary</b>Past ~150k input tokens the same model folds a completed round into one record: official result, confirmed facts, failed attempts, what not to repeat, and a reference to the transcript.<div class='note'>In one 123-turn session, 104 of 122 later requests extended the previous one byte for byte; estimated cache hit rate 86%.</div>",
+"envr": "<b class='h'>Environment</b>A supervisor checks every motion against the robot's limits, runs it and returns a measured receipt. The model never sees the success-check code, object ground truth or simulator contacts.<div class='note'>Simulator pauses while the model thinks; median episode 14–25 min.</div>"
+};
+var det = document.getElementById("detail"), all = [];
+function pick(node) { all.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  all.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>

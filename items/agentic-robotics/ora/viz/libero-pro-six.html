@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORA · LIBERO-Pro six-suite comparison</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lbl { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>LIBERO-Pro, six suites (Task + Swap/position × Spatial, Object, Goal): mean success (%)</h2>
+<p class="sub">An open model in a ReAct harness (ORA, DeepSeek-V4.1-Flash) lands above code-writing agents and Robo-Harness K1 and near HexaShell without skills; only agents with task-specific knowledge (HexaShell skills, RPent task memory + VLA) are higher. Protocols differ across rows.</p>
+<div class="legend">
+  <span><i style="background:var(--s1)"></i>ORA (this post)</span>
+  <span><i style="background:var(--s3)"></i>Harness agents, no VLA</span>
+  <span><i style="background:var(--s2)"></i>RPent: LLM + VLA + task memory</span>
+  <span><i style="background:var(--s7)"></i>Code-writing agents</span>
+  <span><i style="background:var(--neutral)"></i>VLA</span>
+</div>
+<div id="chart"></div>
+<p class="src">Sources: ORA blog Table 5 and text (ORA 89.2, ASPIRE 71.7, RATs 43.8, CaP-Agent0 18.2); HexaShell paper Table 8 (HexaShell 83.3 / 98.0, Robo-Harness K1 77.2). Rows marked "my mean" are Claude's average of the six per-suite values in the ORA blog's Table 5 (RPent leaderboard numbers). Each system uses its own episodes, models and protocols, so this is a map, not a ranking.</p>
+<div id="tbl"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+// name, mean, colour, per-suite [SpT, SpS, ObT, ObS, GoT, GoS] or null, note, mine?
+var D = [
+  ["HexaShell (GPT-6-Astra) + skills", 98.0, "var(--s3)", null, "One-page skill per task written from earlier runs. Own evaluation, test initial states.", false],
+  ["RPent + GPT-6 Astra", 97.3, "var(--s2)", [100, 98, 100, 99, 88, 99], "Language model directing a VLA with task-specific memory (frozen memory batches). RPent leaderboard.", true],
+  ["ORA + DeepSeek-V4.1-Flash", 89.2, "var(--s1)", [98, 91, 93, 98, 77, 78], "Open-weight model, zero-shot, no VLA, no robot training, no task memory. One attempt per case, 10 tasks × 10 seeds per suite.", false],
+  ["HexaShell (GPT-6-Astra), no skills", 83.3, "var(--s3)", null, "General tools only; run on other initial states than the skill run.", false],
+  ["RPent + GPT-5.5", 79.3, "var(--s2)", [81, 69, 94, 91, 75, 66], "RPent leaderboard.", true],
+  ["RPent Flash Mode (Molmo2-8B)", 77.8, "var(--s2)", [79, 70, 86, 93, 74, 65], "Released memory; best of ten seeds.", true],
+  ["Robo-Harness K1 (Gemini 3.7 Flash)", 77.2, "var(--s3)", null, "As cited in HexaShell Table 8.", false],
+  ["RPent + Qwen3.6-27B", 77.2, "var(--s2)", [82, 78, 83, 84, 68, 68], "Open-weight model, but with VLA + task memory.", true],
+  ["ASPIRE (Claude Opus 4.6)", 71.7, "var(--s7)", [60, 51, 95, 98, 45, 81], "Learns skills on seeds 51–65, tests on held-out seeds. The library's ASPIRE note reports 99% on all 80 LIBERO-Pro tasks with Opus 5.5 (different setup).", false],
+  ["RATs", 43.8, "var(--s7)", [31, 29, 63, 61, 36, 43], "Code-writing agent with skill library.", false],
+  ["CaP-Agent0", 18.2, "var(--s7)", [14, 12, 18, 22, 17, 26], "Code-writing agent; 50 trials per condition.", false],
+  ["π0.5", 13.2, "var(--neutral)", [1, 20, 1, 17, 2, 38], "VLA trained on LIBERO demos. HexaShell cites 12.8% for π0.5 on the same six cells (via CaP-X).", true]
+];
+var W = 720, L = 250, Rr = 60, T = 6, rh = 22, H = T + rh * D.length + 22;
+var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "LIBERO-Pro six-suite comparison" }, document.getElementById("chart"));
+var X = function (v) { return L + v / 100 * (W - L - Rr); };
+var g = el("g", { "class": "grid" }, svg);
+[0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rh * D.length }, g); txt(svg, X(t), T + rh * D.length + 14, t, { "text-anchor": "middle" }); });
+var S = ["Spatial Task", "Spatial Swap", "Object Task", "Object Swap", "Goal Task", "Goal Swap"];
+D.forEach(function (d, i) {
+  var y = T + rh * i;
+  txt(svg, L - 8, y + rh / 2 + 4, d[0], { "text-anchor": "end", "class": "lbl", style: "font-size:11px" + (d[2] === "var(--s1)" ? ";font-weight:700" : "") });
+  el("path", { d: hbar(X(0), y + 4, X(d[1]) - X(0), rh - 8, 4), fill: d[2] }, svg);
+  txt(svg, X(d[1]) + 5, y + rh / 2 + 4, d[1].toFixed(1) + (d[5] ? "*" : ""), { "class": "val" });
+  var h = "<b>" + d[0] + "</b>Six-suite mean " + d[1].toFixed(1) + "%" + (d[5] ? " (my mean of the blog's per-suite values)" : "") + "<br>";
+  if (d[3]) h += S.map(function (s, k) { return s + " " + d[3][k]; }).join(" · ") + "<br>";
+  hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg), h + d[4]);
+});
+document.getElementById("tbl").innerHTML = "<details><summary>Table view</summary><table><tr><th>System</th><th>Mean</th>" + S.map(function (s) { return "<th>" + s + "</th>"; }).join("") + "<th>Note</th></tr>" +
+  D.map(function (d) { return "<tr><td>" + d[0] + "</td><td>" + d[1].toFixed(1) + (d[5] ? "*" : "") + "</td>" + (d[3] ? d[3].map(function (v) { return "<td>" + v + "</td>"; }).join("") : "<td colspan='6'>per-suite values not shown here (see HexaShell Table 8)</td>") + "<td>" + d[4] + "</td></tr>"; }).join("") +
+  "</table><p>* Claude's mean of the six per-suite values in the ORA blog's Table 5.</p></details>";
+</script>
+</body></html>
