@@ -24,6 +24,8 @@ related:
     note: Cited as the code-generation route (frontier coding agent compiles a task program) that the paper says takes hours and is task-specific; no numbers compared
   - id: aspire
     note: Cited among harness / code-library approaches with frozen frontier models; Fast-RUA instead trains an open model to use a fixed harness; no numbers compared
+  - id: fast-rua-zhihu
+    note: Zhihu walkthrough that documents the harness API and the full SFT/RL configs from the released repo
   - id: vpp2
     note: Same lead author and team; cited as a world action model (WAM) in the related work that Fast-RUA positions RUAs against
 ---
@@ -118,6 +120,7 @@ Headline claims: the LIBERO training curve hits **88.76% after 30 RL updates (~1
 
 - **2026-12-07**: Initial write-up.
 - **2026-12-09**: Finished reading. Verdict: interesting but low-hanging fruit. The ingredients (tool harness, concise teacher-distilled SFT, short binary-reward GRPO) are each standard, and the controlled harness-vs-no-harness RL comparison is the most informative result. Background on SFT/GRPO for this paper: [[sft-grpo-primer]].
+- **2026-12-09**: Repo configs (via [[fast-rua-zhihu]], checked against the repo): the RL is PEAR's recipe (bypass-mode REINFORCE with GRPO advantages, DAPO filter, score centering, no KL, no clipping, token-mean, lr 1e-6, 128 × 8) plus an 80% skip of solved initial states; SFT drops every turn whose code raised an error.
 
 ## My Notes
 
