@@ -81,7 +81,11 @@ class Doc:
     """A library item (paper, blog post, news, tweet, video...) or a thought."""
 
     def __init__(self, kind, id, src, rel_dir, fm, body):
-        self.kind = kind  # "item" | "thought"
+        self.kind = kind  # "item" | "thought" | "follow"
+        self.group = str(fm.get("group") or "researcher") if kind == "follow" else ""
+        self.works = []  # follow pages: [(item Doc, note)]
+        self.models = []  # company follow pages: [(item Doc, note)] items that use their models
+        self.followed = []  # items: [(follow Doc, role)]
         self.id = id
         self.src = src  # source .md path
         self.rel_dir = rel_dir  # output dir (relative to site root)
@@ -155,7 +159,55 @@ def load_all(cfg):
         if tid in docs:
             warn(f"duplicate id: {tid}")
         docs[tid] = d
+    fdir = ROOT / "following"
+    for md in sorted(fdir.glob("*.md")) if fdir.exists() else []:
+        fm, body = read_doc(md)
+        fid = str(fm.get("id") or md.stem)
+        d = Doc("follow", fid, md, f"following/{fid}", fm, body)
+        if d.group not in ("researcher", "company"):
+            warn(f"{fid}: group must be researcher or company")
+        if fid in docs:
+            warn(f"duplicate id: {fid}")
+        docs[fid] = d
     return docs
+
+
+def norm_name(s):
+    return re.sub(r"[^a-z0-9]+", " ", str(s).lower()).strip()
+
+
+def attach_following(docs):
+    """Link each followed person/org to library items: by author-name match, plus hand-listed works/models."""
+    items = [d for d in docs.values() if d.kind == "item"]
+    for f in [d for d in docs.values() if d.kind == "follow"]:
+        aliases = {norm_name(a) for a in as_list(f.fm.get("aliases"))} | {norm_name(f.title)}
+        works = {}
+        for it in items:
+            auths = it.fm.get("authors") or []
+            auths = [auths] if isinstance(auths, str) else auths
+            if any(norm_name(a) in aliases for a in auths):
+                works[it.id] = "Author"
+        for key, target in (("works", works), ("models_in", None)):
+            entries = {}
+            for e in as_list(f.fm.get(key)):
+                rid, note = (str(e.get("id")), str(e.get("note") or "")) if isinstance(e, dict) else (str(e), "")
+                if rid not in docs or docs[rid].kind != "item":
+                    warn(f"{f.id}: '{rid}' in {key} is not a library item")
+                    continue
+                entries[rid] = note
+            if target is not None:
+                for rid, note in entries.items():
+                    target[rid] = note or target.get(rid, "")
+            else:
+                f.models = [(docs[r], n) for r, n in entries.items()]
+        f.works = [(docs[r], n) for r, n in works.items()]
+        key = lambda x: (str(x[0].year or ""), str(x[0].date or x[0].added or ""))
+        f.works.sort(key=key, reverse=True)
+        f.models.sort(key=key, reverse=True)
+        for it, n in f.works:
+            it.followed.append((f, "work"))
+        for it, n in f.models:
+            it.followed.append((f, "model"))
 
 
 # --------------------------------------------------------------------------- Markdown
@@ -361,6 +413,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
         ("library/index.html", "Library", "library"),
         ("graph/index.html", "Graph", "graph"),
         ("notes/index.html", "TODOs & Thoughts", "notes"),
+        ("following/index.html", "Following", "following"),
         ("thoughts/index.html", "Thoughts", "thoughts"),
         ("tags/index.html", "Keywords", "tags"),
     ]
@@ -553,6 +606,9 @@ def item_page(cfg, d: Doc, docs, backlinks, root):
         side += f'<div class="side-block"><h4>Related</h4><ul>{"".join(rel_items)}</ul></div>'
     if bl_items:
         side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl_items)}</ul></div>'
+    if d.followed:
+        fl = [f'<li><a href="{f.url(root)}">{esc(f.label)}</a>{"<span class=muted> — their model</span>" if role == "model" else ""}</li>' for f, role in d.followed]
+        side += f'<div class="side-block"><h4>Following</h4><ul>{"".join(fl)}</ul></div>'
     if todo_items:
         side += f'<div class="side-block"><h4>Open TODOs</h4><ul class="side-todos">{"".join(todo_items)}</ul></div>'
 
@@ -605,6 +661,66 @@ def thought_page(cfg, d: Doc, docs, backlinks, root):
     return page(cfg, root, d.title, body, "thoughts", math='class="math"' in d.html)
 
 
+def follow_table(cfg, rows, root, note_head):
+    if not rows:
+        return '<p class="muted">Nothing in the library yet.</p>'
+    tr = "".join(
+        f'<tr><td>{esc(it.year or "")}</td><td>{type_badge(cfg, it)} <a href="{it.url(root)}">{esc(it.label)}</a>'
+        f'<div class="muted" style="font-size:13px">{esc(it.title if it.short else "")}</div></td>'
+        f'<td>{esc(n)}</td><td>{status_pill(cfg, it.status)}</td></tr>'
+        for it, n in rows
+    )
+    return f'<table class="follow-table"><thead><tr><th>Year</th><th>Item</th><th>{note_head}</th><th>Status</th></tr></thead><tbody>{tr}</tbody></table>'
+
+
+def follow_page(cfg, d: Doc, docs, backlinks, root):
+    grp = "Companies & labs" if d.group == "company" else "Researchers"
+    aff = d.fm.get("affiliation")
+    links = []
+    for key, label in (("homepage", "Homepage"), ("scholar", "Google Scholar"), ("x", "X"), ("github", "GitHub")):
+        v = d.fm.get(key)
+        if v:
+            links.append(f'<a class="btn" href="{esc(v)}" target="_blank" rel="noopener">{label} ↗</a>')
+    works_h = f'<h2 id="in-the-library">In the library <span class="muted">({len(d.works)})</span></h2>' + follow_table(cfg, d.works, root, "Role / note")
+    models_h = ""
+    if d.group == "company":
+        models_h = (f'<h2 id="their-models">Their models or hardware in the library <span class="muted">({len(d.models)})</span></h2>'
+                    + follow_table(cfg, d.models, root, "How it is used"))
+    bl = [f'<li><a href="{docs[b].url(root)}">{esc(docs[b].label)}</a></li>' for b in sorted(backlinks.get(d.id, [])) if b in docs]
+    side = f'<div class="side-block"><h4>At a glance</h4><ul><li>{len(d.works)} items {"by them" if d.group == "company" else "as author"}</li>' + (f"<li>{len(d.models)} items use their models</li>" if d.group == "company" else "") + "</ul></div>"
+    if d.toc:
+        side += f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>'
+    if bl:
+        side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl)}</ul></div>'
+    body = f"""<article class="paper"><header class="paper-head">
+<div class="crumbs"><a href="{root}following/index.html">Following</a> / {grp}</div>
+<h1>{esc(d.title)}</h1>
+{f'<div class="authors">{esc(aff)}</div>' if aff else ''}
+{f'<div class="paper-links">{"".join(links)}</div>' if links else ''}
+{f'<div class="tldr-box"><span class="tldr-label">Gist</span>{esc(d.tldr)}</div>' if d.tldr else ''}
+</header><div class="paper-layout"><div class="prose">{works_h}{models_h}{d.html}</div><aside class="paper-side">{side}</aside></div></article>"""
+    return page(cfg, root, d.title, body, "following", math='class="math"' in d.html)
+
+
+def following_index(cfg, docs, root):
+    fs = [d for d in docs.values() if d.kind == "follow"]
+    def tile(d):
+        rows = d.works[:4] if d.works else d.models[:4]
+        lis = "".join(f'<li><a href="{it.url(root)}">{esc(it.label)}</a></li>' for it, _ in rows)
+        extra = f" · {len(d.models)} use their models" if d.group == "company" and d.models else ""
+        return (f'<div class="cat-tile"><a class="card-link" href="{d.url(root)}" aria-label="{esc(d.title)}"></a>'
+                f'<div class="cat-tile-head"><h3>{esc(d.title)}</h3><span class="count">{len(d.works)}</span></div>'
+                f'<p class="muted">{esc(d.fm.get("affiliation") or "")}{extra}</p>'
+                f'<ul>{lis or "<li class=muted>Nothing in the library yet</li>"}</ul></div>')
+    def section(group, title):
+        ds = sorted([d for d in fs if d.group == group], key=lambda d: (-len(d.works) - len(d.models), d.title.lower()))
+        return f'<section><h2 class="sec-title">{title} <span class="muted">({len(ds)})</span></h2><div class="cat-grid">{"".join(tile(d) for d in ds)}</div></section>'
+    body = (f'<section class="page-head"><h1>Following</h1><p class="muted">People and companies I follow, linked to their work in the library. '
+            f'Papers are matched by author name automatically; the count is items they authored. Affiliations are last known and may be out of date. Files live in <code>following/</code>.</p></section>'
+            + section("researcher", "Researchers") + section("company", "Companies & labs"))
+    return page(cfg, root, "Following", body, "following")
+
+
 def home_page(cfg, docs, root):
     papers = [d for d in docs.values() if d.kind == "item"]
     thoughts = [d for d in docs.values() if d.kind == "thought"]
@@ -638,6 +754,7 @@ def home_page(cfg, docs, root):
     body = f"""<section class="hero"><h1>{esc(cfg['site']['title'])}</h1><p class="muted">{esc(cfg['site'].get('subtitle', ''))}</p>
 <div class="stats">
 <a href="{root}library/index.html"><b>{len(papers)}</b><span>items</span></a>
+<a href="{root}following/index.html"><b>{sum(d.kind == "follow" for d in docs.values())}</b><span>following</span></a>
 <a href="{root}thoughts/index.html"><b>{len(thoughts)}</b><span>thoughts</span></a>
 <a href="{root}notes/index.html"><b>{open_todos}</b><span>open TODOs</span></a>
 <a href="{root}notes/index.html#questions"><b>{questions}</b><span>open questions</span></a>
@@ -728,6 +845,7 @@ def tags_page(cfg, docs, root):
 
 def graph_page(cfg, docs, backlinks, root):
     nodes, edges, seen = [], [], set()
+    docs = {k: v for k, v in docs.items() if v.kind != "follow"}
     for d in docs.values():
         nodes.append(
             {
@@ -776,6 +894,7 @@ def build(strict=False):
             if rid not in docs:
                 warn(f"{d.id}: '{rid}' in related does not exist")
 
+    attach_following(docs)
     backlinks = defaultdict(set)
     for d in docs.values():
         for t in d.links_out:
@@ -822,6 +941,8 @@ def build(strict=False):
                     dest = OUT / d.rel_dir / f.relative_to(d.src.parent)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(f, dest)
+        elif d.kind == "follow":
+            write(f"{d.rel_dir}/index.html", follow_page(cfg, d, docs, backlinks, root))
         else:
             write(f"{d.rel_dir}/index.html", thought_page(cfg, d, docs, backlinks, root))
     assets_dir = ROOT / "thoughts" / "assets"
@@ -839,6 +960,7 @@ def build(strict=False):
         )
     write("notes/index.html", notes_page(cfg, docs, "../"))
     write("thoughts/index.html", thoughts_index(cfg, docs, "../"))
+    write("following/index.html", following_index(cfg, docs, "../"))
     write("tags/index.html", tags_page(cfg, docs, "../"))
     write("graph/index.html", graph_page(cfg, docs, backlinks, "../"))
 

@@ -14,6 +14,7 @@ items/<category-slug>/<item-id>/
     figs/                         Figures cropped from the PDF / website (png/webp/svg)
     viz/                          Interactive visualizations drawn by Claude (single-file HTML)
 thoughts/<id>.md                  Cross-item thoughts, research questions, surveys
+following/<id>.md                 People and companies I follow (Following page); group: researcher | company
 templates/paper.md                Template for papers
 templates/blog.md                 Template for blog posts, long-form articles and videos
 templates/short.md                Template for news and tweets/threads
@@ -44,6 +45,8 @@ I usually give you a link (arXiv, blog, X/Twitter, YouTube, news site) or a PDF 
    - Category: pick **one primary category** from `atlas.yml` (it determines the folder); secondary categories can be added in `categories`. If none truly fits, ask me first whether to add a category; **do not add it to atlas.yml yourself**.
 
 4. **Find connections**: run `python site/build.py --catalog` to list existing items (`[type] id | ...`), keywords and TLDRs. Check for duplicates first (the same work may already be in the library as a paper, blog or tweet; if so, tell me and suggest linking rather than duplicating). Put the genuinely related items in `related`, with a one-line note on the relationship (e.g. "Blog post announcing this paper"). When the body mentions another item, link it with `[[id]]`.
+
+   - **Following**: papers link to followed researchers automatically by author name (add name variants to `aliases:` in `following/<id>.md` if a match is missed). If the item is *by* a followed company, add it to that company's `works:`; if it uses a followed company's model or hardware (e.g. GPT-6 Astra, Claude, Qwen, π0.5), add it to `models_in:` with a one-line note.
 
 5. **Write the note**: copy the template for the type (`templates/paper.md`, `templates/blog.md` or `templates/short.md`) to `items/<category>/<id>/index.md` and fill it in following the type-specific steps below and the format further down.
 

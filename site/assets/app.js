@@ -70,7 +70,7 @@
       ? items.map(({ d }, i) => {
           const sn = terms.length && !d._d.includes(terms[0]) ? snippet(d.b || "", terms) : d.d;
           return `<a class="sr${i === 0 ? " sel" : ""}" href="${ROOT}${d.u}"><b>${highlight(d.s ? d.s + " · " + d.t : d.t, terms)}</b>` +
-            `<span class="sr-meta">${d.y === "thought" ? "Thought" : escH(d.c || "")}</span><p>${highlight(sn || "", terms)}</p></a>`;
+            `<span class="sr-meta">${d.y === "thought" ? "Thought" : d.y === "follow" ? "Following" : escH(d.c || "")}</span><p>${highlight(sn || "", terms)}</p></a>`;
         }).join("")
       : `<div class="sr"><p>No results for “${escH(q)}”</p></div>`;
   }

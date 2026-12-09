@@ -1,0 +1,22 @@
+---
+title: Anthropic
+group: company
+models_in:
+- id: aspire
+  note: Claude Code / Claude Opus as the coding agent
+- id: rax
+  note: Claude Code as the coding agent
+- id: enpire
+  note: Claude Code as a coding agent
+- id: cleo
+  note: Claude Opus 5.5 as the robot-dev agent
+- id: openrua
+  note: Claude Code / Opus 5 with a terminal on ROS 2
+- id: embodied-turing-machines
+  note: Claude Opus 5.5 agents write the code library
+- id: agentic-robotics-behind-schedule
+  note: Essay discusses Claude Fable 5 robot control
+added: '2026-12-09'
+---
+
+## My Notes

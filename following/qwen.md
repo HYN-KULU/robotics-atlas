@@ -1,0 +1,27 @@
+---
+title: Qwen
+group: company
+affiliation: Alibaba's Qwen team
+models_in:
+- id: fast-rua
+  note: Qwen3.8-27B is the base model
+- id: pear
+  note: Qwen3.8-27B is the base model
+- id: captain
+  note: Qwen 27B base model
+- id: agenticroborl
+  note: Qwen3.8-27B as teacher
+- id: democratizing-rua
+  note: Qwen3.8 open models in a unified harness
+- id: zap
+  note: Qwen 3.6 27B base model
+- id: code-as-world
+  note: 27B Qwen reasoning variant
+- id: dapo
+  note: Qwen2.5-32B base model
+- id: sft-grpo-primer
+  note: Explains the Qwen3.8-27B post-training in Fast-RUA and PEAR
+added: '2026-12-09'
+---
+
+## My Notes

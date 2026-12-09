@@ -1,6 +1,7 @@
 ---
-title: "Following: Yanjiang Guo"
-short: Yanjiang Guo
+title: Yanjiang Guo
+group: researcher
+affiliation: Tsinghua University · RobotEra
 keywords: [researcher, world action model, video prediction, world model, robot-use agent]
 tldr: Final-year Tsinghua PhD student (advisor Jianyu Chen; visited Chelsea Finn at Stanford Mar 2025 – Jan 2026), also at RobotEra. His line of work runs from video-prediction policies to a controllable world model to robot-use agents; four papers in the library, read in chronological order.
 added: 2026-12-07
@@ -32,3 +33,5 @@ related: [vpp, ctrl-world, vpp2, fast-rua]
 
 - VPP2 appears as a baseline in [[rax]].
 - Fast-RUA and [[pear]] post-train the same open base model into a robot-use agent from opposite directions: with a perception/motion tool harness versus harness-free.
+
+## My Notes

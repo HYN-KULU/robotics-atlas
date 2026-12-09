@@ -291,3 +291,6 @@ div.math { overflow-x: auto; margin: 12px 0; }
   .type-badge.t-paper { color: #7fb0f0; } .type-badge.t-blog { color: #5fd0a2; } .type-badge.t-news { color: #f0a06a; }
   .type-badge.t-tweet { color: #a99cf5; } .type-badge.t-video { color: #f08aa2; }
 }
+
+.follow-table td { vertical-align: top; }
+.follow-table td:first-child { white-space: nowrap; color: var(--text-3); }
