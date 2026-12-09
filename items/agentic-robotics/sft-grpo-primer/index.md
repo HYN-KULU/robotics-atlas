@@ -164,7 +164,7 @@ Why it works: the group mean is an estimate of "how well the model usually does 
 - **Credit assignment is crude.** Every token of a successful episode, the good and the useless alike, gets the same push. Over many samples the noise averages out, but it costs rollouts. In an agent, observations and tool outputs are masked out, exactly as in SFT.
 - **Compute is dominated by generation**, not by the backward pass: G full rollouts per prompt, each possibly many turns and many thousands of tokens. That is why response length (106 vs 4,670 tokens in [[fast-rua]]) directly sets RL cost.
 
-{{viz: viz/grpo-playground.html height=600 caption="Illustrative: GRPO advantages for a group you can edit, which tasks produce signal, and what PPO clipping does (interactive)"}}
+{{viz: viz/grpo-playground.html height=660 caption="Illustrative: GRPO advantages for a group you can edit, which tasks produce signal, and what PPO clipping does (interactive)"}}
 
 ### 4.3 The variants you will see named
 
