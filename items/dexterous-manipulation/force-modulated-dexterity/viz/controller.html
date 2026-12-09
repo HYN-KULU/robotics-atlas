@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOMO-Dex · Controller</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+/* pipeline */
+.flow { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+.step { flex: 1 1 120px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 7px 9px; font-size: 12px; color: var(--text-secondary); }
+.step b { display: block; color: var(--text-primary); font-size: 12.5px; margin-bottom: 2px; }
+.arrow { align-self: center; color: var(--text-tertiary); font-size: 14px; }
+.cards { display: flex; gap: 8px; flex-wrap: wrap; }
+.card { flex: 1 1 170px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: pointer; background: var(--surface-1); font-size: 12.5px; }
+.card.on { border-color: var(--series-1); box-shadow: 0 0 0 1px var(--series-1) inset; }
+.card b { display: block; font-size: 13px; }
+.card span { color: var(--text-secondary); }
+.detail { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 12.5px; }
+.detail ul { margin: 4px 0; padding-left: 18px; }
+.detail li { margin: 2px 0; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+/* sim */
+.controls { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 6px; align-items: center; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.controls input[type=range] { width: 120px; }
+.controls output { color: var(--text-primary); font-weight: 600; min-width: 46px; display: inline-block; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 9px; cursor: pointer; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+
+// ---------- Tab 1: realizations (Paper Sec. 3.3.4, Table 1) ----------
+const REAL = [
+  { id: "card", name: "Unilateral load relief", task: "Card picking",
+    dirs: "One direction pointing away from the supporting surface",
+    err: "Unilateral: zero below the limit, positive above it",
+    adm: "Integrating response (m = k = 0)",
+    via: "Finger joints (damped least-squares IK)",
+    stiff: "All other finger and arm motion",
+    why: "Excessive fingertip force against the table disturbs the pickup or damages the object (a chip cracks under stiff control in Fig. 1).",
+    t1: { target: "–", limit: "3.0 N", contact: "0.6 / 0.6 N", maxc: "0.05 rad" } },
+  { id: "cut", name: "Translational tool compliance", task: "Paper cutting (utility knife)",
+    dirs: "Lateral and surface-normal directions; the cutting direction is excluded",
+    err: "Lateral: bilateral (yields to force from either side). Normal: unilateral (retreat above the press limit)",
+    adm: "Second-order mass–spring–damper (directional tool motion)",
+    via: "Arm: shifts the Cartesian equilibrium pose of the impedance controller",
+    stiff: "Motion along the cut",
+    why: "A mismatch between commanded motion and blade orientation creates lateral force that deflects the blade or tears the paper.",
+    t1: { target: "–", limit: "3.5 N", contact: "5.0 / 2.0 N", maxc: "0.06 m" } },
+  { id: "rot", name: "Multi-contact force regulation", task: "Bolt-nut and screwdriving",
+    dirs: "Local fingertip contact normals, one per active contact",
+    err: "Bilateral: tracks a compressive target per contact, derived from a shared grip level g",
+    adm: "Integrating response (m = k = 0)",
+    via: "Finger joints (damped least-squares IK)",
+    stiff: "The commanded rotation",
+    why: "While fingers move around the rotation axis, small motion errors cause contact loss (slip) or over-compression.",
+    t1: { target: "0.5–2.4 N", limit: "3.0 N", contact: "0.25 / 0.15 N", maxc: "0.10 rad" } },
+];
+function renderReal(p) {
+  p.innerHTML = `<h2>One template, three task configurations</h2>
+  <p class="sub">The same four steps run in every task; what changes is which directions are modulated, the error type and where the correction acts. Click a card.</p>
+  <div class="flow">
+    <div class="step"><b>1 · Directions</b>from task geometry and contacts</div><div class="arrow">→</div>
+    <div class="step"><b>2 · Project force</b>f<sub>i</sub> = a<sub>i</sub><sup>T</sup>F<sub>i</sub></div><div class="arrow">→</div>
+    <div class="step"><b>3 · Force error</b>bilateral (target) or unilateral (limit)</div><div class="arrow">→</div>
+    <div class="step"><b>4 · Admittance</b>ξ<sub>i</sub> → Δx<sub>i</sub> = ξ<sub>i</sub>a<sub>i</sub> → arm or fingers</div>
+  </div>
+  <div class="cards" id="cards"></div><div class="detail" id="detail"></div>
+  <p class="note">Source: Paper Sec. 3.3 and Table 1. Controller rate is 90 Hz in all tasks.</p>`;
+  const cards = p.querySelector("#cards"), det = p.querySelector("#detail");
+  function show(r) {
+    cards.querySelectorAll(".card").forEach((c) => c.classList.toggle("on", c.dataset.id === r.id));
+    det.innerHTML = `<b>${r.name} · ${r.task}</b>
+    <ul><li><b>Why:</b> ${r.why}</li><li><b>Modulated directions:</b> ${r.dirs}</li><li><b>Force error:</b> ${r.err}</li>
+    <li><b>Admittance:</b> ${r.adm}</li><li><b>Correction acts through:</b> ${r.via}</li><li><b>Kept stiff:</b> ${r.stiff}</li></ul>
+    <table><tr><th>Force target</th><th>Force limit</th><th>Contact on / off</th><th>Max correction</th></tr>
+    <tr><td>${r.t1.target}</td><td>${r.t1.limit}</td><td>${r.t1.contact}</td><td>${r.t1.maxc}</td></tr></table>`;
+  }
+  REAL.forEach((r) => {
+    const c = document.createElement("div"); c.className = "card"; c.dataset.id = r.id;
+    c.innerHTML = `<b>${r.name}</b><span>${r.task}</span>`; c.onclick = () => show(r); cards.appendChild(c);
+  });
+  show(REAL[0]);
+}
+
+// ---------- Tab 2: illustrative 1-D simulation ----------
+// A fingertip is commanded down into a flat surface (spring contact). FOMO-Dex adds an integrating
+// correction along the "away from surface" direction. All parameters are made up for illustration.
+const S = { mode: "uni", level: 3.0, gain: 10 };
+function simulate(mode, level, gain) {
+  const dt = 1 / 90, T = 4, kEnv = 2.0, maxC = 8; // N/mm, mm
+  const out = [];
+  let xi = 0;
+  for (let i = 0; i <= T / dt; i++) {
+    const t = i * dt;
+    // nominal: approach from +4 mm, press down to -5 mm by t = 2.5 s, with operator tremor
+    const ramp = t < 2.5 ? 4 - 9 * (t / 2.5) : -5;
+    const xNom = ramp + 0.8 * Math.sin(2 * Math.PI * 1.3 * t) + 0.4 * Math.sin(2 * Math.PI * 3.1 * t + 1);
+    const fStiff = kEnv * Math.max(0, -xNom);
+    const x = xNom + xi;
+    const f = kEnv * Math.max(0, -x);
+    let e = 0;
+    if (mode === "uni") e = Math.max(0, f - level);
+    else if (f > 0.25 || xi > 0) e = f - level; // bilateral: only active once in contact
+    xi = Math.min(maxC, Math.max(mode === "uni" ? 0 : -maxC, xi + gain * e * dt));
+    out.push({ t, fStiff, f, xi });
+  }
+  return out;
+}
+function renderSim(p) {
+  p.innerHTML = `<h2>Illustrative · not paper data: what unilateral vs bilateral modulation does to contact force</h2>
+  <p class="sub">A fingertip is commanded into a table with operator tremor. Stiff control passes every millimetre of error into force; FOMO-Dex caps it (unilateral) or holds it near a target (bilateral).</p>
+  <div class="controls">
+    <span class="seg" id="seg"><button data-m="uni">Unilateral (limit)</button><button data-m="bi">Bilateral (target)</button></span>
+    <label><span id="lvlname">Force limit</span> <input type="range" id="lvl" min="1" max="6" step="0.5"><output id="lvlo"></output></label>
+    <label>Admittance gain 1/d <input type="range" id="gain" min="1" max="30" step="1"><output id="gaino"></output></label>
+  </div>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>FOMO-Dex (modulated)</span><span><i style="background:var(--series-2)"></i>Stiff (nominal command)</span><span><i style="background:var(--text-tertiary)"></i>limit / target</span></div>
+  <div id="chart"></div><div id="tbl"></div>
+  <p class="note">Toy model: spring contact 2 N/mm, 90 Hz loop (the paper's rate), integrating admittance (m = k = 0) with an 8 mm cap. Only the structure (Eqs. 4–7) comes from the paper; every number here is invented. Low gain = slow correction; the 3.0 N default mirrors the card-picking limit in Table 1.</p>`;
+  const seg = p.querySelector("#seg"), lvl = p.querySelector("#lvl"), gain = p.querySelector("#gain");
+  lvl.value = S.level; gain.value = S.gain;
+  seg.querySelectorAll("button").forEach((b) => b.onclick = () => { S.mode = b.dataset.m; draw(); });
+  lvl.oninput = () => { S.level = +lvl.value; draw(); };
+  gain.oninput = () => { S.gain = +gain.value; draw(); };
+  function draw() {
+    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === S.mode));
+    p.querySelector("#lvlname").textContent = S.mode === "uni" ? "Force limit" : "Force target";
+    p.querySelector("#lvlo").textContent = S.level.toFixed(1) + " N";
+    p.querySelector("#gaino").textContent = S.gain + " mm/(N·s)";
+    const d = simulate(S.mode, S.level, S.gain);
+    const box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, H = 250, m = { l: 44, r: 12, t: 12, b: 30 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Contact force over time, stiff vs FOMO-Dex (illustrative)" }, box);
+    const yMax = 16, x = (t) => m.l + (t / 4) * (W - m.l - m.r), y = (v) => m.t + (1 - Math.min(v, yMax) / yMax) * (H - m.t - m.b);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 4, 8, 12, 16].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + " N", { "text-anchor": "end" }); });
+    [0, 1, 2, 3, 4].forEach((t) => txt(svg, x(t), H - m.b + 16, t + " s", { "text-anchor": "middle" }));
+    el("line", { x1: m.l, x2: W - m.r, y1: y(S.level), y2: y(S.level), stroke: "var(--text-tertiary)", "stroke-dasharray": "5 4" }, svg);
+    txt(svg, W - m.r, y(S.level) - 5, (S.mode === "uni" ? "limit " : "target ") + S.level.toFixed(1) + " N", { "text-anchor": "end" });
+    const line = (key) => d.map((r, i) => (i ? "L" : "M") + x(r.t).toFixed(1) + "," + y(r[key]).toFixed(1)).join("");
+    el("path", { d: line("fStiff"), fill: "none", stroke: "var(--series-2)", "stroke-width": 2 }, svg);
+    el("path", { d: line("f"), fill: "none", stroke: "var(--series-1)", "stroke-width": 2.2 }, svg);
+    const last = d[d.length - 1];
+    txt(svg, x(4) - 4, y(last.fStiff) - 6, "Stiff", { "text-anchor": "end", style: "fill:var(--series-2);font-weight:600" });
+    txt(svg, x(4) - 4, y(last.f) + 14, "FOMO-Dex", { "text-anchor": "end", style: "fill:var(--series-1);font-weight:600" });
+    const cur = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--text-tertiary)", visibility: "hidden" }, svg);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", (ev) => {
+      const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+      const t = Math.max(0, Math.min(4, ((px - m.l) / (W - m.l - m.r)) * 4));
+      const row = d[Math.round(t * 90)];
+      cur.setAttribute("x1", x(row.t)); cur.setAttribute("x2", x(row.t)); cur.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>t = ${row.t.toFixed(2)} s</b>Stiff force: ${row.fStiff.toFixed(2)} N<br>FOMO-Dex force: ${row.f.toFixed(2)} N<br>Correction ξ: ${row.xi.toFixed(2)} mm`;
+      tip.hidden = false; moveTip(ev);
+    });
+    hit.addEventListener("mouseleave", () => { tip.hidden = true; cur.setAttribute("visibility", "hidden"); });
+    const stat = (k) => { const v = d.map((r) => r[k]); const ex = v.reduce((a, f) => a + Math.max(0, f - S.level), 0) / v.length; return [Math.max(...v).toFixed(2), ex.toFixed(3)]; };
+    const [sp, se] = stat("fStiff"), [fp, fe] = stat("f");
+    p.querySelector("#tbl").innerHTML = `<details><summary>Table view (simulated, current settings)</summary><table>
+      <tr><th>Controller</th><th>Peak force</th><th>Mean force above the line (Eq. 12 style)</th></tr>
+      <tr><td>Stiff</td><td>${sp} N</td><td>${se} N</td></tr><tr><td>FOMO-Dex</td><td>${fp} N</td><td>${fe} N</td></tr></table></details>`;
+  }
+  draw();
+}
+
+const TABS = [["Three realizations", renderReal], ["Illustrative: force modulation in 1-D", renderSim]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fn(panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>

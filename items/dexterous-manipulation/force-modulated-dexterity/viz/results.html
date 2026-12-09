@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOMO-Dex · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+.seg { margin: 2px 0 8px; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 10px; cursor: pointer; margin-right: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; }
+.row > div { flex: 1 1 300px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+const CTRL = [["Stiff", "--series-2"], ["Naive compliant", "--series-3"], ["FOMO-Dex", "--series-1"]];
+
+// ---------- Paper Table 2 ----------
+const T2 = {
+  "Card picking": { take: "FOMO-Dex has the highest success and the lowest excess force; naive compliance lowers force but success drops to 37.5%.", m: [
+    ["Success (%)", "↑", [[90.9], [37.5], [93.8]]],
+    ["Duration (s)", "↓", [[22.1, 4.2], [17.2, 2.4], [16.9, 4.2]]],
+    ["Exc. frames (%)", "↓", [[13.0, 5.4], [7.4, 7.9], [5.9, 2.8]]],
+    ["Force exceedance (N)", "↓", [[0.32, 0.29], [0.10, 0.13], [0.05, 0.03]]]] },
+  "Paper cutting": { take: "FOMO-Dex has the lowest lateral and normal force at a cut rate close to stiff; naive cuts fastest but presses hardest.", m: [
+    ["Cut rate (cm/s)", "↑", [[2.47, 0.15], [3.16, 1.12], [2.63, 0.41]]],
+    ["Lateral force (N)", "↓", [[2.00, 0.41], [1.61, 0.43], [1.41, 0.14]]],
+    ["Normal force (N)", "↓", [[4.39, 0.94], [5.28, 0.77], [3.62, 0.18]]]] },
+  "Bolt-nut": { take: "No clear winner: FOMO-Dex sits between stiff (more turns, more force) and naive (less force, fewer turns).", m: [
+    ["Turns/ep", "↑", [[23.7, 1.2], [17.0, 2.1], [20.3, 1.2]]],
+    ["Exc. frames (%)", "↓", [[27.4, 4.1], [8.0, 2.0], [23.3, 4.3]]],
+    ["Force exceedance (N)", "↓", [[0.64, 0.18], [0.09, 0.03], [0.57, 0.21]]]] },
+  "Screwdriving": { take: "The big win: 34.7 turns per episode vs 4.2 stiff, with fewer slips. Stiff's low force numbers come from the tool slipping out.", m: [
+    ["Turns/ep", "↑", [[4.2, 2.2], [14.6, 6.9], [34.7, 5.7]]],
+    ["Slip events/ep", "↓", [[1.00, 0.00], [0.75, 0.43], [0.28, 0.46]]],
+    ["Exc. frames (%)", "↓", [[0.4, 0.9], [0.2, 0.2], [0.3, 1.2]]],
+    ["Force exceedance (N)", "↓", [[0.186, 0.073], [0.001, 0.001], [0.002, 0.009]]]] },
+};
+let curTask = "Screwdriving";
+function renderTeleop(p) {
+  p.innerHTML = `<h2>Teleoperation with three controllers (Paper Table 2)</h2><div class="seg" id="seg"></div><p class="sub" id="take"></p>
+  <div class="legend">${CTRL.map(([n, c]) => `<span><i style="background:var(${c})"></i>${n}</span>`).join("")}</div><div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table 2 (mean ± std; "over 50 trials" per the caption). Each metric has its own scale; ↑ / ↓ = higher / lower is better. Whiskers show ±1 std.</p>`;
+  const seg = p.querySelector("#seg");
+  Object.keys(T2).forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.onclick = () => { curTask = k; draw(); }; seg.appendChild(b); });
+  function draw() {
+    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === curTask));
+    const T = T2[curTask]; p.querySelector("#take").textContent = T.take;
+    const box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, rowH = 20, head = 18, gapM = 12, m = { l: 110, r: 110, t: 4 };
+    const gh = head + 3 * rowH + gapM, H = m.t + T.m.length * gh;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Table 2 metrics for ${curTask}` }, box);
+    T.m.forEach(([name, dir, vals], k) => {
+      const y0 = m.t + k * gh, yb = y0 + head;
+      const max = Math.max(...vals.map((v) => v[0] + (v[1] || 0))) * 1.05 || 1;
+      const x = (v) => m.l + (v / max) * (W - m.l - m.r);
+      txt(svg, 0, y0 + 12, `${name} ${dir}`, { style: "fill:var(--text-primary);font-weight:600" });
+      el("line", { x1: m.l, x2: m.l, y1: yb, y2: yb + 3 * rowH, class: "base" }, svg);
+      vals.forEach(([v, sd], j) => {
+        const cy = yb + j * rowH, [cn, col] = CTRL[j];
+        if (v > 0) el("path", { d: hbarPath(m.l, cy + 4, Math.max(1, x(v) - m.l), rowH - 8), fill: `var(${col})` }, svg);
+        if (sd) el("line", { x1: x(Math.max(0, v - sd)), x2: x(v + sd), y1: cy + rowH / 2, y2: cy + rowH / 2, stroke: "var(--text-tertiary)", "stroke-width": 1.2 }, svg);
+        txt(svg, x(v + (sd || 0)) + 6, cy + rowH / 2 + 4, sd !== undefined ? `${v} ±${sd}` : `${v}`, { class: "val" });
+        txt(svg, m.l - 6, cy + rowH / 2 + 4, cn, { "text-anchor": "end", "font-size": "10.5" });
+        const h = el("rect", { x: 0, y: cy, width: W, height: rowH, class: "hit" }, svg);
+        hover(h, `<b>${cn} · ${curTask}</b>${name}: ${v}${sd !== undefined ? " ± " + sd : ""}`);
+      });
+    });
+    p.querySelector("#tbl").innerHTML = table(T.m.map(([n, d, v]) => [n + " " + d, ...v.map(([a, s]) => (s !== undefined ? `${a} ± ${s}` : a))]), ["Metric", ...CTRL.map((c) => c[0])]);
+  }
+  draw();
+}
+
+// ---------- Paper Table 3 ----------
+const T3 = [
+  { task: "Card picking", s0: [11.9, 5.2], f0: [20.6, 4.0], s1: [24.3, 9.4], f1: [29.3, 5.6] },
+  { task: "Bolt-nut", s0: [41.0, 1.1], f0: [40.7, 1.0], s1: [30.3, 12.8], f1: [50.2, 7.0] },
+  { task: "Screwdriving", s0: [11.8, 6.4], f0: [17.9, 15.2], s1: [12.4, 4.7], f1: [30.7, 10.9] },
+];
+function renderUser(p) {
+  p.innerHTML = `<h2>User study: successful demo minutes per hour of teleoperation (Paper Table 3)</h2>
+  <p class="sub">After 10 minutes of practice, FOMO-Dex leads on all three tasks; zero-shot it ties on bolt-nut. Only 4 participants, so the error bars are wide.</p>
+  <div class="legend"><span><i style="background:var(--series-2)"></i>Stiff</span><span><i style="background:var(--series-1)"></i>FOMO-Dex</span><span>lighter bar = zero-shot, solid bar = after 10 min practice</span></div><div id="chart"></div>
+  <p class="note">Source: Paper Table 3 (mean ± std over 4 participants, 10 trials per condition). Whiskers show ±1 std.</p>`;
+  const W = 640, H = 270, m = { l: 44, r: 10, t: 14, b: 44 }, yMax = 60;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "User study successful data per hour" }, p.querySelector("#chart"));
+  const y = (v) => m.t + (1 - v / yMax) * (H - m.t - m.b);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 15, 30, 45, 60].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  txt(svg, 4, m.t - 2, "min/h", {});
+  const gw = (W - m.l - m.r) / T3.length, bw = 26;
+  T3.forEach((d, i) => {
+    const cx = m.l + gw * i + gw / 2;
+    const bars = [["s0", "Stiff · zero-shot", "--series-2", 0.45], ["f0", "FOMO-Dex · zero-shot", "--series-1", 0.45], ["s1", "Stiff · +10 min", "--series-2", 1], ["f1", "FOMO-Dex · +10 min", "--series-1", 1]];
+    bars.forEach(([k, name, col, op], j) => {
+      const xx = cx - 2 * bw - 9 + j * (bw + 2) + (j >= 2 ? 14 : 0), [v, sd] = d[k];
+      el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: `var(${col})`, "fill-opacity": op }, svg);
+      el("line", { x1: xx + bw / 2, x2: xx + bw / 2, y1: y(Math.max(0, v - sd)), y2: y(Math.min(yMax, v + sd)), stroke: "var(--text-tertiary)" }, svg);
+      txt(svg, xx + bw / 2, y(Math.min(yMax, v + sd)) - 4, v, { class: "val", "text-anchor": "middle", "font-size": "10.5" });
+      const h = el("rect", { x: xx, y: m.t, width: bw, height: H - m.t - m.b, class: "hit" }, svg); hover(h, `<b>${d.task} · ${name}</b>${v} ± ${sd} min of successful data per hour`);
+    });
+    txt(svg, cx - bw - 4, H - m.b + 14, "zero-shot", { "text-anchor": "middle", "font-size": "10.5" });
+    txt(svg, cx + bw + 12, H - m.b + 14, "+10 min", { "text-anchor": "middle", "font-size": "10.5" });
+    txt(svg, cx, H - m.b + 32, d.task, { "text-anchor": "middle", style: "fill:var(--text-primary);font-weight:600" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  p.insertAdjacentHTML("beforeend", table(T3.map((d) => [d.task, ...["s0", "f0", "s1", "f1"].map((k) => `${d[k][0]} ± ${d[k][1]}`)]), ["Task", "Stiff 0-shot", "FOMO 0-shot", "Stiff +10 min", "FOMO +10 min"]));
+}
+
+// ---------- Paper Table 4 ----------
+function renderBC(p) {
+  p.innerHTML = `<h2>Behavior cloning on 50 demos per setting (Paper Table 4)</h2>
+  <p class="sub">Imitating the force-modulated actions works; imitating raw commands and adding FOMO-Dex at test time gives zero lifts. FOMO-Dex demos also train policies that turn more.</p>
+  <div class="row"><div id="a"></div><div id="b"></div></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table 4. (a) 18 trials per policy, staged success. (b) 10 trials, mean ± std turns per episode.</p>`;
+  // (a)
+  const A = [["Stiff demos", "--series-2", [100, 100, 56]], ["Raw cmds + FOMO at test", "--series-3", [100, 89, 0]], ["FOMO-applied actions", "--series-1", [100, 89, 67]]];
+  const stages = ["Reach", "Retrieve", "Lift"];
+  const pa = p.querySelector("#a");
+  pa.innerHTML = `<div style="font-size:13px;font-weight:600">(a) Card picking: which actions to imitate</div><div class="legend" style="flex-direction:column;gap:2px;margin:4px 0">${A.map(([n, c]) => `<span><i style="background:var(${c})"></i>${n}</span>`).join("")}</div>`;
+  let W = 320, H = 200, m = { l: 36, r: 6, t: 14, b: 22 };
+  let svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Card picking BC ablation" }, pa);
+  let y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+  let g = el("g", { class: "grid" }, svg);
+  [0, 50, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - m.l - m.r) / 3, bw = 20;
+  stages.forEach((s, i) => {
+    const cx = m.l + gw * i + gw / 2;
+    A.forEach(([n, c, v], j) => {
+      const xx = cx - 1.5 * bw - 2 + j * (bw + 2), val = v[i];
+      if (val > 0) el("path", { d: barPath(xx, y(val), bw, y(0) - y(val)), fill: `var(${c})` }, svg);
+      else el("line", { x1: xx, x2: xx + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${c})`, "stroke-width": 2 }, svg);
+      txt(svg, xx + bw / 2, y(val) - 4, val, { class: "val", "text-anchor": "middle", "font-size": "10" });
+      const h = el("rect", { x: xx, y: m.t, width: bw, height: H - m.t - m.b, class: "hit" }, svg); hover(h, `<b>${n}</b>${s} success: ${val}% (18 trials)`);
+    });
+    txt(svg, cx, H - 6, s, { "text-anchor": "middle" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  // (b)
+  const B = [["Bolt-nut", [24.5, 4.2], [60.8, 4.5]], ["Screwdriving", [0.6, 0.8], [6.3, 2.2]]];
+  const pb = p.querySelector("#b");
+  pb.innerHTML = `<div style="font-size:13px;font-weight:600">(b) Turns per episode: stiff vs FOMO-Dex demos</div><div class="legend" style="flex-direction:column;gap:2px;margin:4px 0"><span><i style="background:var(--series-2)"></i>Policy trained on stiff demos</span><span><i style="background:var(--series-1)"></i>Policy trained on FOMO-Dex demos</span><span>&nbsp;</span></div>`;
+  W = 320; m = { l: 36, r: 6, t: 14, b: 22 };
+  svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Turns per episode for BC policies" }, pb);
+  y = (v) => m.t + (1 - v / 70) * (H - m.t - m.b);
+  g = el("g", { class: "grid" }, svg);
+  [0, 35, 70].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, v, { "text-anchor": "end" }); });
+  const gw2 = (W - m.l - m.r) / 2, bw2 = 34;
+  B.forEach(([task, s, f], i) => {
+    const cx = m.l + gw2 * i + gw2 / 2;
+    [[s, "--series-2", "Stiff demos"], [f, "--series-1", "FOMO-Dex demos"]].forEach(([[v, sd], c, n], j) => {
+      const xx = cx - bw2 - 1 + j * (bw2 + 2);
+      el("path", { d: barPath(xx, y(v), bw2, Math.max(1, y(0) - y(v))), fill: `var(${c})` }, svg);
+      el("line", { x1: xx + bw2 / 2, x2: xx + bw2 / 2, y1: y(Math.max(0, v - sd)), y2: y(v + sd), stroke: "var(--text-tertiary)" }, svg);
+      txt(svg, xx + bw2 / 2, y(v + sd) - 4, v, { class: "val", "text-anchor": "middle", "font-size": "10.5" });
+      const h = el("rect", { x: xx, y: m.t, width: bw2, height: H - m.t - m.b, class: "hit" }, svg); hover(h, `<b>${task} · ${n}</b>${v} ± ${sd} turns per episode (10 trials)`);
+    });
+    txt(svg, cx, H - 6, task, { "text-anchor": "middle" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  p.querySelector("#tbl").innerHTML = table([
+    ...A.map(([n, , v]) => ["(a) " + n, ...v.map((x) => x + "%"), ""]),
+    ...B.map(([t, s, f]) => ["(b) " + t, "", "", "", `stiff ${s[0]} ± ${s[1]} · FOMO ${f[0]} ± ${f[1]}`])], ["Policy / task", "Reach", "Retrieve", "Lift", "Turns/ep"]);
+}
+
+const TABS = [["Teleop controllers", renderTeleop], ["User study", renderUser], ["Behavior cloning", renderBC]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fn(panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>
