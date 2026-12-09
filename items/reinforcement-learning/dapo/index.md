@@ -8,7 +8,7 @@ venue: NeurIPS
 arxiv: https://arxiv.org/abs/2503.14476
 website: https://dapo-sia.github.io/
 code: https://github.com/BytedTsinghua-SIA/DAPO
-categories: [foundation-model]
+categories: [reinforcement-learning]
 keywords: [reinforcement learning, GRPO, PPO, RLVR, post-training, entropy collapse, dynamic sampling, long chain-of-thought, reward shaping, math reasoning]
 tldr: ByteDance Seed and Tsinghua AIR release a full LLM RL recipe (algorithm, verl code, 17K-problem math set) that takes Qwen2.5-32B base from naive GRPO's 30 to 50 on AIME 2024, above DeepSeek-R1-Zero-Qwen-32B (47). Four fixes do it, Clip-Higher, Dynamic Sampling, token-level loss and overlong reward shaping, plus dropping the KL term. Dynamic Sampling (drop all-correct/all-wrong groups) is the largest single step, +8.
 status: to-read

@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2611.18562
 website: https://mit-han-lab.github.io/pear-blog/
 code: https://github.com/mit-han-lab/pear
-categories: [agentic-robotics, foundation-model]
+categories: [agentic-robotics, foundation-model, reinforcement-learning]
 keywords: [robot-use agent, reasoning model, VLM, reinforcement learning, GRPO, sim-to-real, zero-shot transfer, cross-embodiment, LIBERO, chain of thought]
 tldr: Trains an open-weight 27B reasoning VLM (Qwen3.8-27B) to drive robots "like a computer-use agent". Each round it looks at camera frames and arm state, reasons in a chain of thought, and outputs a JSON end-effector pose delta for IK to execute, trained with binary-reward RL only in simulation (LIBERO, then two RoboDojo tasks) via the PEAR infrastructure. LIBERO goes from 1.6% to 74.4% (GPT-6 Astra at max effort reaches 80.6%), and the model succeeds in 18/30 zero-shot trials on an unseen real dual-arm robot (base 0/30) with no measurable loss on nine general benchmarks.
 status: to-read

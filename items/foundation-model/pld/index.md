@@ -8,7 +8,7 @@ venue: ICLR
 arxiv: https://arxiv.org/abs/2511.00091
 website: https://wenlixiao.com/self-improve-VLA-PLD
 code:
-categories: [foundation-model]
+categories: [foundation-model, reinforcement-learning]
 keywords: [VLA, VLA post-training, residual RL, self-improvement, off-policy RL, RLPD, data generation, LIBERO, SimplerEnv, real-world RL]
 tldr: Freezes a VLA, trains a small per-task residual policy on top of it with sample-efficient off-policy RL, collects successful trajectories that start with the VLA acting alone and end with the residual taking over, and distills them back into the VLA with plain SFT. On LIBERO (Spatial/Object/Goal) this lifts π0 from 93.4 to 97.2 and OpenVLA from 91.8 to 99.2; in LIBERO-90 coverage experiments it beats human data on seen tasks while roughly tying it on unseen ones.
 status: to-read

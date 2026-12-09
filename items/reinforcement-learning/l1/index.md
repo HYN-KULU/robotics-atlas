@@ -8,7 +8,7 @@ venue: COLM
 arxiv: https://arxiv.org/abs/2503.04697
 website: https://cmu-l3.github.io/l1
 code: https://github.com/cmu-l3/l1
-categories: [foundation-model]
+categories: [reinforcement-learning]
 keywords: [reasoning model, length control, reinforcement learning, GRPO, reward shaping, concise reasoning, test-time compute, chain of thought, RLVR, math reasoning]
 tldr: LCPO puts a target length ("Think for N tokens.") in the prompt and trains with GRPO on correctness minus a length term, turning 1.5B DeepScaleR into L1 (~3% mean length error on math). At 512–1024 tokens it beats S1 budget forcing by 20–25 points; at ~820 tokens L1-Max averages 47.8% on four math sets vs GPT-4o's 45.6%.
 status: to-read

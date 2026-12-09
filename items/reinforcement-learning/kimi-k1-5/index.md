@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2501.12599
 website: https://github.com/MoonshotAI/Kimi-k1.5
 code:
-categories: [foundation-model]
+categories: [reinforcement-learning]
 keywords: [reasoning model, reinforcement learning, RLVR, length control, concise reasoning, chain of thought, policy gradient, curriculum learning, test-time compute, VLM]
 tldr: Moonshot's report on RL for a multimodal LLM with up to 128k-token CoT, using a mirror-descent policy gradient (mean baseline, no critic) and partial rollouts. The long-CoT model reaches 77.5 on AIME 2024; long2short methods (group-relative length reward, shorter rollout caps) give a short-CoT model with 60.8 at 3,272 tokens.
 status: to-read

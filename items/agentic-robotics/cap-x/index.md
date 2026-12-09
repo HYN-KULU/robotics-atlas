@@ -8,7 +8,7 @@ venue: ICML
 arxiv: https://arxiv.org/abs/2603.22435
 website: https://capgym.github.io
 code:
-categories: [agentic-robotics, code-as-representation, datasets-benchmarks]
+categories: [agentic-robotics, code-as-representation, datasets-benchmarks, reinforcement-learning]
 keywords: [code as policies, coding agent, benchmark, CaP-Bench, test-time compute, skill library, visual feedback, GRPO, LIBERO-Pro, sim-to-real]
 tldr: A gym (CaP-Gym, 187 tasks over Robosuite, LIBERO-PRO and BEHAVIOR) and benchmark (CaP-Bench, 7 tasks × 8 tiers × 12 models) for LLM agents that control robots by writing code. Removing human-written macros drops every model sharply (Gemini 3 Pro 66 → 28% on a 6-task average), while multi-turn feedback through a text "visual differencing" module wins most of it back. The training-free CaP-Agent0 reaches 68% on low-level primitives and matches human expert code on 4 of 7 tasks; CaP-RL (GRPO on a 7B coder) lifts Lift/Stack on a real Franka from 24/12% to 84/76%.
 status: to-read
