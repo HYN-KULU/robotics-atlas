@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code as Policies · LMP hierarchy and hierarchical code generation</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+  --hl: #fff3c4;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+    --hl: #4a3d10;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 170px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.45; overflow-x: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+/* stepper */
+.steps { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; align-items: center; }
+.steps button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 14px; padding: 2px 10px; cursor: pointer; }
+.steps button.on { background: var(--s1); border-color: var(--s1); color: #fff; font-weight: 600; }
+.steps .nav { border-radius: 6px; }
+.split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.lmp { border: 1.5px solid var(--c); border-radius: 8px; margin-bottom: 6px; overflow: hidden; }
+.lmp .t { font-size: 11px; font-weight: 600; color: var(--c); background: var(--soft); padding: 2px 8px; }
+.lmp pre { border: none; margin: 0; border-radius: 0; }
+.lmp.dim { opacity: .38; }
+mark { background: var(--hl); color: inherit; border-radius: 2px; }
+.explain { background: var(--surface-2); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; line-height: 1.55; }
+.explain b.h { display: block; margin-bottom: 3px; }
+.cmp { display: grid; grid-template-columns: 112px 1fr 1fr; font-size: 11.5px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.cmp div { padding: 4px 8px; border-bottom: 1px solid var(--border); line-height: 1.4; }
+.cmp div:nth-last-child(-n+3) { border-bottom: none; }
+.cmp .h { font-weight: 600; background: var(--surface-2); }
+.cmp .k { color: var(--text-tertiary); }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; } .row3 { grid-template-columns: 1fr 1fr; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .split { grid-template-columns: 1fr; }
+  .cmp { grid-template-columns: 80px 1fr 1fr; }
+}
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-id="arch" class="on">LMP stack</button>
+  <button data-id="hier">Hierarchical code-gen, step by step</button>
+  <button data-id="then">Then vs 2026 coding agents</button>
+</div>
+
+<!-- ============ Tab 1 ============ -->
+<section id="p-arch">
+<h2>Code as Policies: an LLM writes the glue between perception and control</h2>
+<p class="sub">No training: a few-shot-prompted code LLM (Codex code-davinci-002, temperature 0) turns each command into Python that is exec'd against hand-written perception and control APIs. Hover or click any box.</p>
+<div class="tag">1 · One command (real tabletop domain, Appendix I)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="user" style="--c:var(--s7);--soft:var(--s7-soft)"><b>User command</b><span>Spoken, turned into a code comment: <i># put the blocks in bowls with non-matching colors</i></span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="ui" style="--c:var(--s1);--soft:var(--s1-soft)"><b>High-level LMP (tabletop_ui)</b><span>Few-shot prompt: Hints (imports) + Examples (comment → code)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="exec" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Safety check + exec()</b><span>No imports / __ / exec / eval; globals = APIs, locals = new vars</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="robot" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Robot</b><span>UR5e + suction; MDETR detections lifted to 3D with depth</span></div>
+</div>
+<div class="tag">2 · What the generated code can call</div>
+<div class="row3">
+  <div class="box" tabindex="0" data-k="sub" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Other LMPs</b><span>parse_obj_name · parse_position · parse_question (each its own prompt)</span></div>
+  <div class="box" tabindex="0" data-k="fgen" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Function-generation LMP</b><span>Writes any function the code calls but nobody defined</span></div>
+  <div class="box" tabindex="0" data-k="percep" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Perception APIs</b><span>get_obj_names · get_obj_pos · get_bbox · get_color_rgb · is_obj_visible</span></div>
+  <div class="box" tabindex="0" data-k="ctrl" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Control APIs</b><span>put_first_on_second · say (tabletop); goto_pos, pick_obj (mobile); draw (whiteboard)</span></div>
+</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Everything here is from the paper (Section III, Appendices A, G–K); code snippets are quoted from it.</span></div>
+<p class="src">Drawn by Claude from Paper Section III and Appendices G–K. API names are those listed for the real tabletop domain unless stated.</p>
+</section>
+
+<!-- ============ Tab 2 ============ -->
+<section id="p-hier" hidden>
+<h2>Hierarchical code generation: undefined functions are written on demand</h2>
+<p class="sub">The paper's own worked example (Section III-C). The code LLM may call functions that don't exist yet; the system parses the AST, finds them, and asks the function-generation LMP to write them, depth-first. Step through it.</p>
+<div class="steps" id="steps"></div>
+<div class="split">
+  <div id="code"></div>
+  <div class="explain" id="explain"></div>
+</div>
+<p class="src">Code quoted from Paper Section III-C (pp. 4–5); comment lines are the instructions, everything else is LLM output. Step ordering is Claude's reading of the depth-first procedure the paper describes.</p>
+</section>
+
+<!-- ============ Tab 3 ============ -->
+<section id="p-then" hidden>
+<h2>What the 2026 robot coding agents kept from CaP, and what they changed</h2>
+<p class="sub">CaP's core bet (the model writes Python against perception + control APIs; perception and IK do the precise work) survives almost unchanged. What changed is everything around the single forward pass.</p>
+<div class="cmp">
+  <div class="h"></div><div class="h" style="color:var(--s1)">Code as Policies (2022)</div><div class="h">2026 descendants in the library</div>
+  <div class="k">Model</div><div>Codex code-davinci-002, few-shot, temperature 0, one completion per command</div><div>Frontier coding agents (Claude Code, Codex) in multi-turn loops ([rax], [aspire]); or an open 27B model post-trained to use a tool harness ([fast-rua])</div>
+  <div class="k">Feedback</div><div>None inside a command; the paper tried LLM code-editing to fix bugs and dropped it as inconsistent (App. A)</div><div>Execution is the point: per-primitive traces and debugging ([aspire]), exploration episodes until a confirmed success ([rax]), CodeAct-style observation after every turn ([fast-rua])</div>
+  <div class="k">APIs</div><div>Handful of hand-written primitives per domain (pick-place by name or 2D point; no orientation)</div><div>Richer geometry stacks: segmentation, depth lifting, IK / motion planning ([rax], [aspire], [fast-rua])</div>
+  <div class="k">Reuse</div><div>Functions accumulate within a session's exec scope</div><div>Persistent skill libraries / repos verified before admission ([aspire], [rax])</div>
+  <div class="k">Output</div><div>A fresh program per command</div><div>One frozen program per task, tested on held-out seeds ([aspire], [rax]); or a per-step agent ([fast-rua], [pear] without code)</div>
+  <div class="k">Evaluation</div><div>Hand-built blocks-and-bowls sim (14 templates × 50 trials); real robots shown as demos only</div><div>Shared benchmarks: LIBERO-Pro, RoboLab, RoboDojo, BEHAVIOR-1K</div>
+</div>
+<p class="src">Left column: Paper Sections III–IV, Appendices A, K. Right column: summarized from the RAX, ASPIRE, Fast-RUA and PEAR notes in this library; ids in brackets.</p>
+</section>
+</div>
+<script>
+// ---------- tabs ----------
+var tabsEl = document.getElementById("tabs");
+Array.prototype.forEach.call(tabsEl.children, function (b) {
+  b.addEventListener("click", function () {
+    Array.prototype.forEach.call(tabsEl.children, function (x) { x.classList.toggle("on", x === b); });
+    ["arch", "hier", "then"].forEach(function (id) { document.getElementById("p-" + id).hidden = id !== b.getAttribute("data-id"); });
+  });
+});
+
+// ---------- tab 1 ----------
+var D = {
+  user: "<b class='h'>User command</b>Voice via Google Cloud speech-to-text; the text becomes a comment line appended to the prompt. Commands are issued in a sequence and the session is kept, so later ones can say <i>undo that</i> or <i>do the same with the other blocks</i>.<div class='note'>Example sequence from Appendix I: <i>Put the blocks in a horizontal line near the top → … → Make the square bigger → Undo that → rotate the square by 45 degrees → Can you throw blocks?</i></div>",
+  ui: "<b class='h'>High-level LMP</b>The prompt has two parts. <b>Hints</b>: import lines that name the available APIs. <b>Examples</b>: instruction comments followed by solution code. The model completes code for the new comment. Representative prompt (Appendix B.4):<pre>import numpy as np\nfrom utils import get_pos, put_first_on_second, parse_obj\nobjs = ['yellow block', 'yellow bowl', 'gray block', 'gray bowl']\n# move the sun colored block toward the left.\nblock_name = parse_obj('sun colored block')\ntarget_pos = get_pos(block_name) + [-0.3, 0]\nput_first_on_second(block_name, target_pos)</pre>",
+  exec: "<b class='h'>Execution</b>Before running: reject code with <code>import</code> statements, names starting with <code>__</code>, or calls to <code>exec</code>/<code>eval</code>. Then Python <code>exec(code, globals, locals)</code>: globals hold every API the code might call; locals start empty and collect new variables and functions. If the LMP is meant to return a value, it is read from <code>ret_val</code> in locals.<div class='note'>There is no retry or self-correction loop. Appendix A: using an LLM to edit buggy code \"yielded inconsistent results\", so it was not used.</div>",
+  robot: "<b class='h'>Robots and perception (Appendix G)</b>Real tabletop and whiteboard: UR5e with MDETR detections. Mobile kitchen: Everyday Robots base + 7-DoF arm with ViLD. Detections (box + mask) are deprojected with a registered depth camera to robot-frame coordinates.<div class='note'>Per the authors, many real-world failures come from inaccurate detections, and the detector needs its own prompt engineering: MDETR finds blocks more reliably as \"square\" than \"block\".</div>",
+  sub: "<b class='h'>LMPs calling LMPs</b>Each sub-LMP has its own prompt with more examples, which keeps each prompt inside the context limit. <code>parse_obj_name</code> maps a description to object names, using NumPy on positions when needed (Appendix B.5):<pre># the right most block.\nblock_names = ['orange block', 'cyan block']\nblock_positions = np.array([get_pos(n) for n in block_names])\nret_val = block_names[np.argmax(block_positions[:, 0])]</pre>Natural-language arguments (<code>parse_obj('the left most block')</code>) are the interface between levels.",
+  fgen: "<b class='h'>Function generation</b>Parse the AST of generated code, find called functions that are not in scope, call the function-generation LMP with <i># define function: name(args).</i>, add the result to scope, and repeat on the new function's body (depth-first). See the next tab.<div class='note'>Same trick on HumanEval: 39.8% pass@1 vs 34.9% flat (Table II). Only 6.5% of the 164 HumanEval problems actually triggered hierarchical generation (Appendix D).</div>",
+  percep: "<b class='h'>Perception APIs (real tabletop)</b><code>get_obj_names()</code> (prespecified list) · <code>get_obj_pos(name)</code> 2D centre · <code>is_obj_visible(name)</code> · <code>get_bbox(name)</code> in robot coordinates · <code>get_segmask(name)</code> in pixels · <code>get_color_rgb(name)</code> · <code>get_corner_name(pos)</code> · <code>get_side_name(pos)</code> · <code>denormalize_xy(pos)</code>.<div class='note'>Only unique objects are supported: duplicates can't be tracked across detections (Appendix I).</div>",
+  ctrl: "<b class='h'>Control APIs</b>Tabletop: <code>put_first_on_second(obj, target)</code>, a scripted top-down suction pick-and-place to an object or 2D point, and <code>say(msg)</code>. Mobile: <code>goto_pos</code>, <code>goto_loc</code>, <code>pick_obj</code>, <code>place_at_pos</code>, <code>place_at_obj</code>. Whiteboard: <code>draw(pts_2d)</code>, <code>erase(pts_2d)</code>.<div class='note'>Appendix F also shows the LLM writing a CartPole PD controller and an end-effector impedance controller in PyBullet (no Coriolis/gravity compensation); gains are not tuned from feedback.</div>"
+};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+
+// ---------- tab 2 ----------
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+var L = {
+  hi: { t: "High-level LMP (tabletop_ui)", c: "var(--s1)", s: "var(--s1-soft)",
+    code: "objs = ['red block', 'blue bowl', 'blue block', 'red bowl']\n# while there are blocks with area bigger than 0.2 that are left of the\n# red bowl, move them toward the right.\nblock_names = parse_obj('blocks with area bigger than 0.2 that are\n    left of the red bowl')\nwhile len(block_names) > 0:\n    for block_name in block_names:\n        target_pos = get_pos(block_name) + np.array([0.1, 0])\n        put_first_on_second(block_name, target_pos)\n    block_names = parse_obj('blocks with area bigger than 0.2 that are\n        left of the red bowl')" },
+  po: { t: "parse_obj LMP", c: "var(--s3)", s: "var(--s3-soft)",
+    code: "objs = ['red block', 'blue bowl', 'blue block', 'red bowl']\n# blocks with area bigger than 0.2 that are left of the red bowl.\nblock_names = ['red block', 'blue block']\nred_bowl_pos = get_pos('red bowl')\nuse_block_names = [name for name in block_names\n    if get_pos(name)[0] < red_bowl_pos[0]]\nuse_block_names = get_objs_bigger_than_area_th(use_block_names, 0.2)\nret_val = use_block_names" },
+  f1: { t: "Function-generation LMP (call 1)", c: "var(--s7)", s: "var(--s7-soft)",
+    code: "# define function: get_objs_bigger_than_area_th(obj_names, bbox_area_th).\ndef get_objs_bigger_than_area_th(obj_names, bbox_area_th):\n    return [name for name in obj_names\n        if get_obj_bbox_area(name) > bbox_area_th]" },
+  f2: { t: "Function-generation LMP (call 2)", c: "var(--s7)", s: "var(--s7-soft)",
+    code: "# define function: get_obj_bbox_area(obj_name).\ndef get_obj_bbox_area(obj_name):\n    x1, y1, x2, y2 = get_obj_bbox_xyxy(obj_name)\n    return (x2 - x1) * (y2 - y1)" }
+};
+var S = [
+  { name: "1 · command", show: ["hi"], mark: { hi: ["parse_obj"] },
+    h: "High-level LMP writes the control flow", x: "The comment is the user's instruction. The LLM writes a feedback loop (re-query, move, re-query) it was never shown for this exact phrasing, and delegates the object query to <code>parse_obj</code> as a natural-language string." },
+  { name: "2 · sub-LMP", show: ["hi", "po"], mark: { po: ["get_objs_bigger_than_area_th"] },
+    h: "parse_obj answers the query in code", x: "A separate prompt resolves the description with positions. It calls <code>get_objs_bigger_than_area_th</code>, which is only <i>imported in the Hints</i> of this prompt, never implemented." },
+  { name: "3 · AST scan", show: ["hi", "po", "f1"], mark: { f1: ["get_obj_bbox_area"] },
+    h: "Undefined name found → function-generation LMP", x: "The system parses the AST, sees the function is not in scope, and asks the function-generation LMP to <i>define function: get_objs_bigger_than_area_th(...)</i>. Its body in turn calls <code>get_obj_bbox_area</code>, which also doesn't exist." },
+  { name: "4 · recurse", show: ["hi", "po", "f1", "f2"], mark: { f2: ["get_obj_bbox_xyxy"] },
+    h: "Depth-first: generate the next missing function", x: "Same procedure on the new body. <code>get_obj_bbox_xyxy</code> is a real API, so recursion stops. The paper notes the prompt never said what it returns; the name alone was enough for the LLM to unpack <code>x1, y1, x2, y2</code>." },
+  { name: "5 · exec", show: ["hi", "po", "f1", "f2"], mark: {},
+    h: "All functions in scope → exec on the robot", x: "Generated functions are added to the exec scope and persist for later commands in the session. Every value used for control (target offset 0.1, area threshold 0.2) is in readable code.<div class='note'>Why it helps: on RoboCodeGen (37 problems), hierarchical vs flat pass rate is 95 vs 81 for code-davinci, with the biggest gain on \"Productivity\" (longer or deeper code than the examples). See Key Results.</div>" }
+];
+var cur = 0, stepsEl = document.getElementById("steps"), codeEl = document.getElementById("code"), exEl = document.getElementById("explain");
+var prev = document.createElement("button"); prev.className = "nav"; prev.textContent = "◀"; prev.setAttribute("aria-label", "previous step");
+stepsEl.appendChild(prev);
+var sbtn = S.map(function (s, i) { var b = document.createElement("button"); b.textContent = s.name; b.addEventListener("click", function () { go(i); }); stepsEl.appendChild(b); return b; });
+var next = document.createElement("button"); next.className = "nav"; next.textContent = "▶"; next.setAttribute("aria-label", "next step");
+stepsEl.appendChild(next);
+prev.addEventListener("click", function () { go(Math.max(0, cur - 1)); });
+next.addEventListener("click", function () { go(Math.min(S.length - 1, cur + 1)); });
+function go(i) {
+  cur = i; var s = S[i];
+  sbtn.forEach(function (b, j) { b.classList.toggle("on", j === i); });
+  codeEl.innerHTML = "";
+  ["hi", "po", "f1", "f2"].forEach(function (k) {
+    if (s.show.indexOf(k) < 0) return;
+    var l = L[k], html = esc(l.code);
+    (s.mark[k] || []).forEach(function (m) { html = html.split(m).join("<mark>" + m + "</mark>"); });
+    var d = document.createElement("div");
+    d.className = "lmp" + (k === s.show[s.show.length - 1] || i === S.length - 1 ? "" : " dim");
+    d.style.setProperty("--c", l.c); d.style.setProperty("--soft", l.s);
+    d.innerHTML = "<div class='t'>" + l.t + "</div><pre>" + html + "</pre>";
+    codeEl.appendChild(d);
+  });
+  exEl.innerHTML = "<b class='h'>" + s.h + "</b>" + s.x;
+}
+go(0);
+</script>
+</body></html>

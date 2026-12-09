@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code as Policies · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function legend(items) { return "<div class='legend'>" + items.map(function (i) { return "<span><i style='background:" + i[1] + "'></i>" + i[0] + "</span>"; }).join("") + "</div>"; }
+function f(v) { return v === null ? "N/A" : (Math.round(v * 10) / 10).toString(); }
+
+// Grouped vertical bars. groups: [{label}], series: [{name,col,vals}], vals may be null (N/A)
+function grouped(host, groups, series, opt) {
+  var W = 720, H = opt.h || 260, L = 36, R = 6, T = 16, B = opt.bottom || 40;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria }, host);
+  var iw = W - L - R, ih = H - T - B, slot = iw / groups.length, n = series.length;
+  var bw = Math.min(18, slot * 0.7 / n), gap = 3, gw = n * bw + (n - 1) * gap;
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 20, 40, 60, 80, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - R, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - R, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var x0 = L + slot * i + (slot - gw) / 2;
+    series.forEach(function (s, j) {
+      var v = s.vals[i], x = x0 + j * (bw + gap);
+      if (v === null) { txt(svg, x + bw / 2, T + ih - 4, "n/a", { "text-anchor": "middle", style: "font-size:9px" }); return; }
+      var h = Math.max(v / 100 * ih, 0), y = T + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: s.col }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y - 3, f(v), { "text-anchor": "middle", "class": "val" });
+    });
+    gr.label.split("\n").forEach(function (ln, k) { txt(svg, L + slot * i + slot / 2, T + ih + 14 + k * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    var hit = el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg);
+    hover(hit, "<b>" + gr.label.replace(/\n/g, " ") + "</b>" + series.map(function (s) { return s.name + ": " + (s.vals[i] === null ? "N/A" : f(s.vals[i]) + "%"); }).join("<br>") + (gr.note ? "<br><span style='color:var(--text-tertiary)'>" + gr.note + "</span>" : ""));
+  });
+}
+
+var tabs = [{ id: "sim", name: "Simulated tabletop" }, { id: "reason", name: "Code vs NL reasoning" }, { id: "hier", name: "Hierarchical code-gen" }];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id); b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+// ---------- Simulated tabletop: Table VI ----------
+// [split, task, family, CLIPort oracle, CLIPort no oracle, NL planner, CaP]
+var T6 = [
+  ["SA·SI", "Pick <obj1>, place on <obj2>/<bowl>", "LH", 88, 44, 98, 100],
+  ["SA·SI", "Stack all the blocks", "LH", 98, 4, 94, 94],
+  ["SA·SI", "Put all the blocks on the <corner/side>", "LH", 96, 8, 46, 92],
+  ["SA·SI", "Put the blocks in the <bowl>", "LH", 100, 22, 94, 100],
+  ["SA·SI", "Blocks in bowls with matching colors", "LH", 12, 14, 100, 100],
+  ["SA·SI", "Block to the <direction> of <bowl> → <corner/side>", "SG", 100, 80, null, 72],
+  ["SA·SI", "Block <distance> to <bowl> → <corner/side>", "SG", 92, 54, null, 98],
+  ["SA·SI", "<nth> block from the <direction> → <corner/side>", "SG", 100, 38, null, 98],
+  ["UA·SI", "Pick <obj1>, place on <obj2>/<bowl>", "LH", 12, 10, 98, 100],
+  ["UA·SI", "Stack all the blocks", "LH", 96, 8, 96, 100],
+  ["UA·SI", "Put all the blocks on the <corner/side>", "LH", 0, 0, 58, 100],
+  ["UA·SI", "Put the blocks in the <bowl>", "LH", 46, 0, 88, 96],
+  ["UA·SI", "Blocks in bowls with matching colors", "LH", 30, 26, 100, 92],
+  ["UA·SI", "Block to the <direction> of <bowl> → <corner/side>", "SG", 0, 0, null, 60],
+  ["UA·SI", "Block <distance> to <bowl> → <corner/side>", "SG", 0, 0, null, 100],
+  ["UA·SI", "<nth> block from the <direction> → <corner/side>", "SG", 0, 0, null, 60],
+  ["UA·UI", "Put all the blocks in different corners", "LH", 0, 0, 60, 98],
+  ["UA·UI", "Blocks in bowls with mismatched colors", "LH", 0, 0, 92, 60],
+  ["UA·UI", "Stack all the blocks on the <corner/side>", "LH", 0, 0, 40, 82],
+  ["UA·UI", "Place <obj1> <magnitude> to the <direction> of <bowl>", "SG", 0, 0, null, 38],
+  ["UA·UI", "Place <obj1> in the corner <distance> to <bowl>", "SG", 4, 0, null, 58],
+  ["UA·UI", "Put all the blocks in a <line> line", "SG", 0, 0, null, 90]
+];
+// family totals as printed in Table VI
+var FAM = [
+  { label: "Seen attr · seen instr\nLong-Horizon", v: [78.8, 18.4, 86.4, 97.2] },
+  { label: "Seen · seen\nSpatial-Geometric", v: [97.3, 57.3, null, 89.3] },
+  { label: "Unseen attr · seen instr\nLong-Horizon", v: [36.8, 8.8, 88.0, 97.6] },
+  { label: "Unseen · seen\nSpatial-Geometric", v: [0.0, 0.0, null, 73.3] },
+  { label: "Unseen attr · unseen instr\nLong-Horizon", v: [0.0, 0.0, 64.0, 80.0] },
+  { label: "Unseen · unseen\nSpatial-Geometric", v: [1.3, 0.0, null, 62.0], note: "Table III prints CLIPort 0.01 here; Table VI (oracle termination) prints 1.3." }
+];
+var SER = [["CaP (ours)", "var(--s1)", 3], ["NL Planner", "var(--s2)", 2], ["CLIPort (oracle termination)", "var(--s3)", 0], ["CLIPort (no oracle)", "var(--s4)", 1]];
+var simView = "fam";
+R.sim = function () {
+  panel.innerHTML = "<h2>Blocks-and-bowls simulation: CaP holds up when attributes and instructions are unseen</h2>" +
+    "<p class='sub'>CLIPort (30k demos) beats CaP only where everything was in its training set (seen spatial-geometric tasks, 97.3 vs 89.3) and collapses to ≈0 otherwise. The natural-language planner can't express the spatial-geometric tasks at all. 50 trials per task.</p>" +
+    "<div class='row'><div class='seg' id='sseg'></div>" + legend(SER.map(function (s) { return [s[0], s[1]]; })) + "</div><div id='sc'></div>";
+  var seg = document.getElementById("sseg");
+  [["fam", "Task families (Table III/VI totals)"], ["UA·UI", "Per task: unseen attr + instr"], ["UA·SI", "Per task: unseen attr"], ["SA·SI", "Per task: seen"]].forEach(function (o) {
+    var b = document.createElement("button"); b.textContent = o[1]; b.classList.toggle("on", o[0] === simView);
+    b.addEventListener("click", function () { simView = o[0]; R.sim(); }); seg.appendChild(b);
+  });
+  var host = document.getElementById("sc");
+  if (simView === "fam") {
+    grouped(host, FAM, SER.map(function (s) { return { name: s[0], col: s[1], vals: FAM.map(function (g) { return g.v[s[2]]; }) }; }), { h: 270, bottom: 42, aria: "task family success rates" });
+  } else {
+    var rows = T6.filter(function (r) { return r[0] === simView; });
+    var groups = rows.map(function (r) { return { label: (r[2] === "LH" ? "LH " : "SG ") + (rows.indexOf(r) + 1), note: r[1] }; });
+    grouped(host, groups, SER.map(function (s) { return { name: s[0], col: s[1], vals: rows.map(function (r) { return r[3 + s[2]]; }) }; }), { h: 270, bottom: 30, labels: false, aria: "per-task success rates" });
+    host.insertAdjacentHTML("beforeend", "<p class='src' style='margin-top:0'>Hover a group for the task template and values (value labels hidden here to avoid overlap; see table). LH = Long-Horizon, SG = Spatial-Geometric (NL planner: N/A).</p>");
+  }
+  host.insertAdjacentHTML("beforeend", table(T6.map(function (r) { return [r[0], r[1].replace(/</g, "&lt;"), r[2], f(r[6]), f(r[5]), f(r[3]), f(r[4])]; }), ["Split", "Task", "Family", "CaP", "NL Planner", "CLIPort (oracle)", "CLIPort (no oracle)"]) +
+    "<p class='src'>Source: Paper Table VI (per task and family totals) and Table III. SA/UA = seen/unseen attributes, SI/UI = seen/unseen instructions. CLIPort trained on 30k demonstrations; CaP and the NL planner are few-shot prompted with one example rollout per seen task. Perception in sim is a scripted detector.</p>");
+};
+
+// ---------- Code vs NL reasoning: Table IV ----------
+R.reason = function () {
+  panel.innerHTML = "<h2>Spatial-geometric reasoning: writing code beats chain-of-thought</h2>" +
+    "<p class='sub'>Given object positions as text, the LLM picks an object or outputs coordinates (correct if within 1 cm). Code gets 98% overall vs 58% for chain-of-thought, because the arithmetic is done by Python, not by the model.</p>" +
+    legend([["LMP (code)", "var(--s1)"], ["Chain of Thought", "var(--s2)"], ["Vanilla", "var(--s4)"]]) + "<div id='rc'></div>";
+  var G = [{ label: "Object selection\n(28 questions)" }, { label: "Position selection\n(23 questions)" }, { label: "Total" }];
+  grouped(document.getElementById("rc"), G, [
+    { name: "LMP (code)", col: "var(--s1)", vals: [96, 100, 98] },
+    { name: "Chain of Thought", col: "var(--s2)", vals: [68, 48, 58] },
+    { name: "Vanilla", col: "var(--s4)", vals: [39, 30, 35] }
+  ], { h: 250, bottom: 36, aria: "code vs natural language reasoning" });
+  document.getElementById("rc").insertAdjacentHTML("beforeend", table([["Object selection", 39, 68, 96], ["Position selection", 30, 48, 100], ["Total", 35, 58, 98]], ["Task", "Vanilla", "CoT", "LMP (code)"]) +
+    "<p class='src'>Source: Paper Appendix C, Table IV (mean %). 51 questions in total; model is code-davinci-002 per the paper's default.</p>");
+};
+
+// ---------- Hierarchical code-gen: Tables I and V ----------
+var hierView = "robo";
+R.hier = function () {
+  panel.innerHTML = "<h2>Hierarchical code generation helps once the model is strong enough</h2>" +
+    "<p class='sub' id='hsub'></p><div class='row'><div class='seg' id='hseg'></div><div id='hleg'></div></div><div id='hc'></div>";
+  var seg = document.getElementById("hseg");
+  [["robo", "RoboCodeGen (Table I)"], ["he", "HumanEval (Table V)"]].forEach(function (o) {
+    var b = document.createElement("button"); b.textContent = o[1]; b.classList.toggle("on", o[0] === hierView);
+    b.addEventListener("click", function () { hierView = o[0]; R.hier(); }); seg.appendChild(b);
+  });
+  var host = document.getElementById("hc");
+  if (hierView === "robo") {
+    document.getElementById("hsub").textContent = "37 robotics-themed function-writing problems, % passing unit tests. Hierarchical wins for every model, by +16 for the 175B text model and +14 for Codex davinci, but only +2 and +3 for the two smaller models.";
+    document.getElementById("hleg").innerHTML = legend([["Hierarchical", "var(--s1)"], ["Flat", "var(--b1)"]]);
+    var G = [{ label: "GPT-3 6.7B" }, { label: "InstructGPT 175B" }, { label: "Codex cushman" }, { label: "Codex davinci" }];
+    grouped(host, G, [{ name: "Flat", col: "var(--b1)", vals: [3, 68, 54, 81] }, { name: "Hierarchical", col: "var(--s1)", vals: [5, 84, 57, 95] }], { h: 240, bottom: 26, aria: "RoboCodeGen pass rates" });
+    host.insertAdjacentHTML("beforeend", table([["GPT-3 6.7B", 3, 5], ["175B (InstructGPT, per footnote)", 68, 84], ["Codex cushman", 54, 57], ["Codex davinci", 81, 95]], ["Model", "Flat", "Hierarchical"]) +
+      "<p class='src'>Source: Paper Table I and footnote 1 (the 175B model is InstructGPT; Codex sizes are not public).</p>");
+  } else {
+    document.getElementById("hsub").textContent = "164 standard HumanEval problems, code-davinci-002. Hierarchical prompting + generation reaches 39.8% pass@1 vs 34.9% for the bare model. Shades go light → dark: no prompt, flat prompt, hierarchical.";
+    document.getElementById("hleg").innerHTML = legend([["Flat CodeGen + no prompt", "var(--b1)"], ["Flat CodeGen + flat prompt", "var(--b2)"], ["Hier. CodeGen + hier. prompt", "var(--b3)"]]);
+    var H = [{ label: "Greedy (T=0)" }, { label: "pass@1 (T=0.8)" }, { label: "pass@10" }, { label: "pass@100" }];
+    grouped(host, H, [
+      { name: "Flat + no prompt", col: "var(--b1)", vals: [45.7, 34.9, 75.1, 90.9] },
+      { name: "Flat + flat prompt", col: "var(--b2)", vals: [50.6, 36.6, 77.6, 93.3] },
+      { name: "Hier. + hier. prompt", col: "var(--b3)", vals: [53.0, 39.8, 80.6, 95.7] }
+    ], { h: 240, bottom: 26, aria: "HumanEval pass rates" });
+    host.insertAdjacentHTML("beforeend", table([
+      ["code-davinci-001 (from [11])", "–", 36.0, "–", 81.7], ["PaLM Coder (from [11])", "–", 36.0, "–", 88.4],
+      ["Flat CodeGen + No Prompt", 45.7, 34.9, 75.1, 90.9], ["Flat CodeGen + Flat Prompts", 50.6, 36.6, 77.6, 93.3], ["Hier. CodeGen + Hier Prompts", 53.0, 39.8, 80.6, 95.7]
+    ], ["Method", "Greedy", "P@1", "P@10", "P@100"]) +
+      "<p class='src'>Source: Paper Table V (Appendix D; Table II in the main text omits the flat-prompt row). Only 6.5% of the 164 problems actually triggered hierarchical generation; on those, flat variants got 44% and hierarchical 56%. Prior-work rows use code-davinci-001, so the comparison to them mixes models.</p>");
+  }
+};
+show("sim");
+</script>
+</body></html>
