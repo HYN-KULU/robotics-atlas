@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FoAR · Pipeline and reactive control</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+.box { cursor: pointer; }
+.box rect { stroke-width: 1.5; }
+.box:hover rect, .box.on rect { stroke-width: 3; }
+.box .t { fill: var(--text-primary); font-weight: 600; font-size: 12.5px; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; background: var(--surface-2); min-height: 80px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.ctl { display: flex; gap: 20px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 8px; }
+.ctl label { display: flex; gap: 8px; align-items: center; }
+.ctl input[type=range] { width: 140px; }
+.ctl b { color: var(--text-primary); min-width: 44px; display: inline-block; }
+.flow { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.step { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--text-tertiary); }
+.step.on { border-color: var(--s1); color: var(--text-primary); background: var(--surface-2); border-width: 2px; }
+.step code { font-size: 11.5px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+// ---------- Tab 1: architecture ----------
+const BOX = {
+  pc: { x: 10, y: 10, w: 160, h: 48, c: "--s2", t: "Point cloud p_t", s: "front RGB-D camera",
+    d: ["RISE's backbone: sparse 3D encoder (shallow ResNet) → point tokens → Transformer with sparse point encodings → scene feature h_s (512-d)."] },
+  rgb: { x: 10, y: 92, w: 160, h: 48, c: "--s3", t: "RGB image I_t", s: "same camera",
+    d: ["Used only by the future contact predictor (ResNet-18). The paper says RGB performs similarly to point clouds for contact-state determination and is lighter."] },
+  ft: { x: 10, y: 170, w: 160, h: 48, c: "--s4", t: "F/T history", s: "100 Hz · T_o = 200 (~2 s)",
+    d: ["OptoForce sensor between flange and gripper.", "Each 6-D reading → 3-layer MLP → 512-d token; tokens → Transformer with temporal sinusoidal encodings → force feature h_f."] },
+  pred: { x: 240, y: 92, w: 170, h: 54, c: "--s7", t: "Contact predictor", s: "ϕ ∈ [0, 1]",
+    d: ["Inputs: RGB (ResNet-18) + F/T (MLP), concatenated → linear → probability that contact occurs in the coming steps.",
+        "Labels come free from demos: F/T above a threshold δ_demo within a window around the timestep. BCE loss, weight α = 0.1.",
+        "F/T helps it correct itself when unexpected contact happens.",
+        "Ablation: sharing RISE's 3D encoder for the predictor (FoAR 3D-cls) drops wiping score to 0.175, below plain RISE."] },
+  fuse: { x: 240, y: 180, w: 170, h: 54, c: "--s1", t: "Contact-gated fusion", s: "h = [h_s ; ϕ·h_f + (1−ϕ)·h*]",
+    d: ["h* is a learnable neutral embedding. At ϕ ≈ 0 the force slot is filled by h*, so noisy F/T cannot reach the policy in free space.",
+        "At ϕ ≈ 1 the real force feature is passed through.",
+        "Compared with: force tokens inside the RISE transformer (force-token) and plain concatenation (force-concat)."] },
+  head: { x: 480, y: 50, w: 170, h: 54, c: "--s2", t: "Diffusion action head", s: "EE action chunk a_{t:t+Ta}",
+    d: ["Same as RISE: denoises end-effector actions conditioned on h. L2 diffusion loss + α·BCE(predictor). Other hyperparameters as in RISE."] },
+  react: { x: 480, y: 180, w: 170, h: 54, c: "--s1", t: "Reactive control", s: "plain position control",
+    d: ["Uses ϕ again at deployment: if ϕ ≥ 0.9 (contact expected) but measured force < 8 N and torque < 5 N·m, push the chunk 0.006 m further along its own direction.",
+        "Separate temporal-ensemble buffers for contact and non-contact phases.",
+        "See the second tab to step through Alg. 1."] },
+};
+const LINKS = [["pc", "head", "h_s"], ["rgb", "pred", ""], ["ft", "pred", ""], ["ft", "fuse", "h_f"], ["pred", "fuse", "ϕ"], ["fuse", "head", ""], ["pred", "react", "ϕ"], ["head", "react", "chunk"]];
+function renderArch(p) {
+  p.innerHTML = `<h2>FoAR = RISE + a force branch that is switched on by predicted contact</h2>
+  <p class="sub">The same contact probability ϕ gates the force feature during training and inference, and drives the reactive correction at deployment. Click a block.</p>
+  <div id="svg"></div><div class="detail" id="det"></div>
+  <p class="note">Source: Paper §III, Fig. 2, Alg. 1, §IV-A Implementation. Schematic drawn by Claude.</p>`;
+  const W = 660, H = 246;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "FoAR architecture" }, p.querySelector("#svg"));
+  const defs = el("defs", {}, svg); const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+  const ctr = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+  function edge(a, b) { const [ax, ay] = ctr(a), [bx, by] = ctr(b), dx = bx - ax, dy = by - ay; const s = Math.min(Math.abs((a.w / 2) / (dx || 1e-9)), Math.abs((a.h / 2) / (dy || 1e-9))); return [ax + dx * s, ay + dy * s]; }
+  LINKS.forEach(([a, b, lab]) => { const A = BOX[a], B = BOX[b], [x1, y1] = edge(A, B), [x2, y2] = edge(B, A); el("line", { x1, y1, x2, y2, class: "arrow" }, svg); if (lab) txt(svg, (x1 + x2) / 2 + 4, (y1 + y2) / 2 - 4, lab, { "font-size": "10.5", style: "fill:var(--text-tertiary)" }); });
+  const det = p.querySelector("#det"); let first;
+  Object.entries(BOX).forEach(([k, b]) => {
+    const g = el("g", { class: "box" }, svg);
+    el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: "var(--surface-2)", stroke: `var(${b.c})` }, g);
+    txt(g, b.x + 10, b.y + 21, b.t, { class: "t" }); txt(g, b.x + 10, b.y + 38, b.s, { "font-size": "10.5" });
+    g.addEventListener("click", () => show(k, g)); hover(g, `<b>${b.t}</b>click for details`);
+    if (k === "fuse") first = g;
+  });
+  function show(k, g) { svg.querySelectorAll(".box").forEach((n) => n.classList.remove("on")); g.classList.add("on"); const b = BOX[k]; det.innerHTML = `<b>${b.t}</b> <span style="color:var(--text-tertiary)">· ${b.s}</span><ul>${b.d.map((s) => `<li>${s}</li>`).join("")}</ul>`; }
+  show("fuse", first);
+}
+
+// ---------- Tab 2: Alg. 1 stepper ----------
+function renderReact(p) {
+  p.innerHTML = `<h2>Step through Alg. 1 (reactive control)</h2>
+  <p class="sub" id="take"></p>
+  <div class="ctl">
+    <label>predicted contact ϕ <input type="range" id="phi" min="0" max="1" step="0.01" value="0.95"><b id="phiv"></b></label>
+    <label>measured |force| <input type="range" id="f" min="0" max="20" step="0.5" value="4"><b id="fv"></b></label>
+    <label>measured |torque| <input type="range" id="t" min="0" max="10" step="0.25" value="1"><b id="tv"></b></label>
+  </div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap"><div style="flex:1 1 280px" class="flow" id="flow"></div><div style="flex:1 1 280px" id="gate"></div></div>
+  <p class="note">Logic and thresholds from Paper Alg. 1 and §IV-A (δ<sub>ϕ</sub> = 0.9, δ<sub>f</sub> = 8 N, δ<sub>t</sub> = 5 N·m, ε = 0.006 m). The slider values are inputs you choose, not measurements. The paper does not say whether "force(f_t)" is a norm or a single axis.</p>`;
+  const phi = p.querySelector("#phi"), f = p.querySelector("#f"), t = p.querySelector("#t");
+  phi.oninput = f.oninput = t.oninput = draw;
+  function draw() {
+    const P = +phi.value, F = +f.value, T = +t.value;
+    p.querySelector("#phiv").textContent = P.toFixed(2); p.querySelector("#fv").textContent = F + " N"; p.querySelector("#tv").textContent = T + " N·m";
+    const contact = P >= 0.9, weak = F < 8 && T < 5, correct = contact && weak;
+    const steps = [
+      [true, "Every N<sub>inference</sub> steps: perceive (p_t, I_t, f_{t−T_o:t}, q_t), run FoAR → ϕ and chunk a_{t:t+T_a}"],
+      [!contact, `ϕ &lt; 0.9 → <b>non-contact</b>: add chunk to <code>buffer</code>`],
+      [contact, `ϕ ≥ 0.9 → <b>contact phase</b>`],
+      [correct, `force &lt; 8 N and torque &lt; 5 N·m → too little contact: d = avg(chunk).pos − q_t.pos; shift chunk by 0.006 m · d/‖d‖`],
+      [contact, `add chunk to <code>contact_buffer</code>`],
+      [true, `execute a_t from <code>${contact ? "contact_buffer" : "buffer"}</code> (temporal ensemble)`],
+    ];
+    p.querySelector("#flow").innerHTML = steps.map(([on, s]) => `<div class="step${on ? " on" : ""}">${s}</div>`).join("");
+    p.querySelector("#take").textContent = correct ? "Contact is expected but the sensor feels too little: FoAR nudges the whole chunk 6 mm further along its direction of travel (e.g. presses the eraser harder)."
+      : contact ? "Contact is expected and the measured force is already above threshold: the predicted chunk is executed unchanged from the contact buffer."
+      : "No contact expected: force is ignored for correction and mostly masked out of the policy input.";
+    // fusion gate bar
+    const g = p.querySelector("#gate"); g.innerHTML = `<div style="font-size:13px;font-weight:600">Force slot of the fused feature at this ϕ</div><div class="legend"><span><i style="background:var(--s1)"></i>real force feature h_f</span><span><i style="background:var(--s4)"></i>learned neutral h*</span></div>`;
+    const W = 300, H = 70, svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Fusion weight" }, g);
+    const bw = W - 20;
+    const r1 = el("rect", { x: 10, y: 10, width: bw * P, height: 26, fill: "var(--s1)", rx: 4 }, svg);
+    const r2 = el("rect", { x: 10 + bw * P, y: 10, width: bw * (1 - P), height: 26, fill: "var(--s4)", rx: 4 }, svg);
+    hover(r1, `<b>h_f weight</b>ϕ = ${P.toFixed(2)}`); hover(r2, `<b>h* weight</b>1 − ϕ = ${(1 - P).toFixed(2)}`);
+    txt(svg, 10, 54, `${(P * 100).toFixed(0)}% h_f`, { style: "fill:var(--s1);font-weight:600" });
+    txt(svg, W - 10, 54, `${((1 - P) * 100).toFixed(0)}% h*`, { "text-anchor": "end", style: "fill:var(--s4);font-weight:600" });
+    g.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Quantity</th><th>Value</th></tr><tr><td>ϕ</td><td>${P.toFixed(2)}</td></tr><tr><td>Phase</td><td>${contact ? "contact" : "non-contact"}</td></tr><tr><td>Correction applied</td><td>${correct ? "yes, 0.006 m" : "no"}</td></tr><tr><td>Buffer</td><td>${contact ? "contact_buffer" : "buffer"}</td></tr></table></details>`);
+  }
+  draw();
+}
+
+const TABS = [["Architecture", renderArch], ["Reactive control (Alg. 1)", renderReact]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([n, fn], i) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fn(panel); }; tabs.appendChild(b); if (i === 0) { b.classList.add("on"); fn(panel); } });
+</script>
+</body></html>
