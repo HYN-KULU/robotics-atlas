@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WAM-TTT · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --h0: #eef5fd; --h1: #cfe2f8; --h2: #9cc4f2; --h3: #5c9fe8; --h4: #257de0; --h5: #1857a3; --lite-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --h0: #1f2834; --h1: #1d3550; --h2: #1f4a78; --h3: #2a64a3; --h4: #338ced; --h5: #7db6f4; --lite-text: #10141a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.hollow { background: var(--surface-1) !important; border: 2px solid var(--text-secondary); width: 7px; height: 7px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+svg .hd { font-size: 10.5px; }
+svg .cell { fill: var(--text-primary); font-size: 11px; }
+svg .cell.lite { fill: var(--lite-text); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 700px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbarPath(x, y, w, h, r) { r = Math.min(r === undefined ? 4 : r, w, h / 2); if (w <= 0) return ""; return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function tableHTML(head, rows) {
+  var h = "<details><summary>Table view</summary><table><tr>";
+  head.forEach(function (c) { h += "<th>" + c + "</th>"; });
+  h += "</tr>";
+  rows.forEach(function (r) { h += "<tr>"; r.forEach(function (c) { h += "<td>" + c + "</td>"; }); h += "</tr>"; });
+  return h + "</table></details>";
+}
+
+// ---------- Data (Paper Table 1 / Table C.1, Table 2, Table 3, Table E.1, Table E.3) ----------
+var TASKS = ["Transfer Bottle", "Table Bussing", "Deliver Drink", "Swap Place", "Pour Water", "Stamp Paper", "Flip Steak", "Pyramid Stacking", "Multi-step Steak"];
+var METHODS = [
+  { name: "WAM-TTT", col: "var(--s1)", ours: true,
+    orig: [77.8, 100.0, 90.0, 88.9, 63.3, 35.0, 44.0, 10.0, 40.6], origAvg: 61.1,
+    nw: [55.6, 100.0, 66.7, 66.7, 30.0, 8.3, 34.3, 10.4, 43.8], newAvg: 46.2 },
+  { name: "LDA (backbone)", col: "var(--s2)",
+    orig: [72.0, 90.0, 80.0, 66.7, 33.6, 50.0, 33.3, 6.7, 19.2], origAvg: 50.2,
+    nw: [56.0, 70.0, 55.0, 44.4, 20.0, 33.3, 10.0, 0.6, 3.0], newAvg: 32.5 },
+  { name: "WAM-ICL", col: "var(--s7)",
+    orig: [60.0, 89.0, 70.3, 68.7, 55.3, 36.0, 33.3, 4.7, 18.2], origAvg: 48.4,
+    nw: [10.0, 10.0, 14.2, 10.0, 0.0, 5.0, 10.0, 2.0, 2.5], newAvg: 7.1 },
+  { name: "π0.5", col: "var(--s3)",
+    orig: [55.5, 80.0, 70.0, 12.2, 25.0, 31.1, 4.4, 6.1, 2.0], origAvg: 31.8,
+    nw: [33.4, 36.0, 15.0, 7.4, 10.0, 24.4, 2.0, 4.7, 0.3], newAvg: 14.8 },
+  { name: "EgoScale (re-impl.)", col: "var(--s4)",
+    orig: [69.4, 80.0, 69.6, 10.0, 30.0, 2.7, 5.0, 2.0, 2.0], origAvg: 30.1,
+    nw: [34.4, 44.0, 33.3, 6.0, 7.5, 1.1, 5.0, 2.0, 2.0], newAvg: 15.0 },
+  { name: "WAM-CoTrain", col: "var(--s5)",
+    orig: [11.6, 40.0, 59.4, 74.1, 26.3, 10.0, 21.0, 9.4, 16.8], origAvg: 29.8,
+    nw: [10.0, 10.0, 44.3, 48.1, 24.0, 21.7, 34.2, 12.0, 23.8], newAvg: 25.3 }
+];
+
+// ---------- Tab 1: dumbbell Orig -> New ----------
+function tabAvg(p) {
+  p.innerHTML = '<h2>Average progress: in-cubicle (Orig.) vs unseen household (New)</h2>' +
+    '<p class="sub">WAM-TTT has the best average in both settings; WAM-ICL, which gets the same human videos as context, falls from 48.4 to 7.1 once the scene changes.</p>' +
+    '<div class="legend"><span><i class="hollow"></i>Orig. (training cubicle)</span><span><i style="background:var(--text-secondary)"></i>New (household scenes)</span><span>Line colour = method</span></div><div id="c"></div>' +
+    '<p class="note">Progress = partial-credit score from per-task milestone rubrics (Appendix D), 9-task mean, 25 trials per cell as stated by the paper.</p>' +
+    tableHTML(["Method", "Orig.", "New", "New/Orig", "Orig − New"], METHODS.map(function (m) { return [m.name, m.origAvg.toFixed(1), m.newAvg.toFixed(1), (m.newAvg / m.origAvg).toFixed(2), (m.origAvg - m.newAvg).toFixed(1)]; })) +
+    '<p class="src">Source: Paper Table 1 and Table C.1 (Avg. column); New/Orig ratio as in the Appendix C summary table.</p>';
+  var host = p.querySelector("#c");
+  var W = 680, L = 150, R = 40, rh = 30, top = 8, H = top + METHODS.length * rh + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var sx = function (v) { return L + (W - L - R) * v / 70; };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 10, 20, 30, 40, 50, 60, 70].forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: top - 4, y2: H - 18 }, g); txt(svg, sx(t), H - 5, t + "%", { "text-anchor": "middle" }); });
+  METHODS.forEach(function (m, i) {
+    var y = top + i * rh + rh / 2;
+    txt(svg, L - 10, y + 4, m.name, { "text-anchor": "end", "class": m.ours ? "ours" : "" });
+    el("line", { x1: sx(m.newAvg), x2: sx(m.origAvg), y1: y, y2: y, stroke: m.col, "stroke-width": 3, "stroke-linecap": "round" }, svg);
+    el("circle", { cx: sx(m.origAvg), cy: y, r: 5.5, fill: "var(--surface-1)", stroke: m.col, "stroke-width": 2.5 }, svg);
+    el("circle", { cx: sx(m.newAvg), cy: y, r: 6, fill: m.col }, svg);
+    txt(svg, sx(m.newAvg) - 9, y + 4, m.newAvg.toFixed(1), { "text-anchor": "end", "class": "val" });
+    txt(svg, sx(m.origAvg) + 9, y + 4, m.origAvg.toFixed(1), { "class": "val" });
+    var hit = el("rect", { x: 0, y: y - rh / 2, width: W, height: rh, "class": "hit" }, svg);
+    hover(hit, "<b>" + m.name + "</b>Orig.: " + m.origAvg.toFixed(1) + "%<br>New: " + m.newAvg.toFixed(1) + "%<br>Drop: " + (m.origAvg - m.newAvg).toFixed(1) + " pts (" + Math.round(100 * m.newAvg / m.origAvg) + "% retained)");
+  });
+}
+
+// ---------- Tab 2: heatmap per task ----------
+function tabTask(p) {
+  p.innerHTML = '<h2>Per-task progress (%) by method</h2>' +
+    '<p class="sub">In the New setting WAM-TTT is best on 6 of 9 tasks; it loses Transfer Bottle to LDA by 0.4, Pyramid Stacking to CoTrain and Stamp Paper badly (8.3 vs 33.3).</p>' +
+    '<div class="seg" id="sw"><button class="on" data-k="nw">New (household)</button><button data-k="orig">Orig. (cubicle)</button></div>' +
+    '<div id="c"></div><p class="note">Darker blue = higher progress. Bold outline = best in column (ties outlined together).</p><div id="tb"></div>' +
+    '<p class="src">Source: Paper Table 1 (New) and Table C.1 (Orig. and New).</p>';
+  var key = "nw";
+  function draw() {
+    var host = p.querySelector("#c"); host.innerHTML = "";
+    var W = 680, L = 128, top = 56, ch = 26, cw = (W - L) / 10, H = top + METHODS.length * ch + 4;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+    var cols = TASKS.concat(["Avg."]);
+    cols.forEach(function (t, j) {
+      var x = L + j * cw + cw / 2, words = t.split(" ");
+      words.forEach(function (w, k) { txt(svg, x, top - 8 - (words.length - 1 - k) * 13, w, { "text-anchor": "middle", "class": t === "Avg." ? "ours hd" : "hd" }); });
+    });
+    var shades = ["--h0", "--h1", "--h2", "--h3", "--h4", "--h5"];
+    var best = cols.map(function (_, j) { return Math.max.apply(null, METHODS.map(function (m) { return j < 9 ? m[key][j] : m[key === "nw" ? "newAvg" : "origAvg"]; })); });
+    METHODS.forEach(function (m, i) {
+      var y = top + i * ch;
+      txt(svg, L - 8, y + ch / 2 + 4, m.name, { "text-anchor": "end", "class": m.ours ? "ours" : "" });
+      cols.forEach(function (t, j) {
+        var v = j < 9 ? m[key][j] : m[key === "nw" ? "newAvg" : "origAvg"];
+        var si = Math.min(5, Math.floor(v / 20));
+        var x = L + j * cw;
+        el("rect", { x: x + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 3, fill: "var(" + shades[si] + ")", stroke: v === best[j] ? "var(--text-primary)" : "none", "stroke-width": 1.6 }, svg);
+        txt(svg, x + cw / 2, y + ch / 2 + 4, v.toFixed(1), { "text-anchor": "middle", "class": "cell" + (si >= 4 ? " lite" : "") });
+        var hit = el("rect", { x: x, y: y, width: cw, height: ch, "class": "hit" }, svg);
+        hover(hit, "<b>" + m.name + " · " + t + "</b>" + (key === "nw" ? "New" : "Orig.") + ": " + v.toFixed(1) + "%" + (v === best[j] ? "<br>Best in column" : ""));
+      });
+    });
+    var rows = METHODS.map(function (m) { return [m.name].concat(m[key].map(function (v) { return v.toFixed(1); })).concat([(key === "nw" ? m.newAvg : m.origAvg).toFixed(1)]); });
+    p.querySelector("#tb").innerHTML = tableHTML(["Method"].concat(TASKS).concat(["Avg."]), rows);
+  }
+  p.querySelectorAll("#sw button").forEach(function (b) { b.onclick = function () { p.querySelectorAll("#sw button").forEach(function (x) { x.classList.toggle("on", x === b); }); key = b.dataset.k; tip.hidden = true; draw(); }; });
+  draw();
+}
+
+// ---------- Tab 3: ablations ----------
+var ABL = {
+  "Protocol (Table 3)": { sub: "Removing meta-training or swapping the fast-weight memory for LoRA drops Swap Place to 0; 10 trials per cell.", max: 100,
+    groups: ["Table Bussing", "Swap Place"],
+    rows: [["WAM-TTT", [100.0, 88.9], "var(--s1)", true], ["w/o Memory Recon.", [66.7, 72.0], "var(--s2)"], ["w/o TTT", [40.0, 74.1], "var(--s3)"], ["WAM-LoRA", [30.0, 0.0], "var(--s4)"], ["w/o Meta Training", [9.0, 0.0], "var(--s7)"]],
+    src: "Paper Table 3 (New setting, 10 trials per cell)." },
+  "Human-video interface (Table 2)": { sub: "On unseen Sharpa Swap Place, writing the human video into fast weights beats feeding it as full context (66.7 vs 50.0).", max: 100,
+    groups: ["Swap Place"],
+    rows: [["WAM-TTT (fast-weight write)", [66.7], "var(--s1)", true], ["LingBot-style ICL (full context)", [50.0], "var(--s7)"], ["WAM, no adaptation", [44.4], "var(--s2)"], ["UniSkill-style (ISD latent)", [15.2], "var(--s5)"], ["XSkill-style (+SAT)", [10.4], "var(--s4)"]],
+    src: "Paper Table 2 (same backbone, data and trials; interface variants, not the original systems)." },
+  "Robot/human data mix (Table E.1)": { sub: "At 200 episodes per task, 100 robot + 100 human ≈ 200 robot (74.1 vs 73.7); 10 robot + 190 human falls to 51.4.", max: 100,
+    groups: ["3-task avg."],
+    rows: [["(100 robot, 100 human) ours", [74.1], "var(--s1)", true], ["(200, 0)", [73.7], "var(--s2)"], ["(100, 200)", [73.3], "var(--s3)"], ["(100, 0)", [59.5], "var(--s4)"], ["(10, 190)", [51.4], "var(--s7)"]],
+    src: "Paper Table E.1 (Transfer Bottle, Table Bussing, Deliver Drink; New setting)." },
+  "Pseudo-actions (Table E.3)": { sub: "Adding MANO-retargeted pseudo-actions with a forward-dynamics loss cuts the 4-task average from 72.3 to 28.9.", max: 100,
+    groups: ["4-task avg."],
+    rows: [["Video loss only (ours)", [72.3], "var(--s1)", true], ["+ FD loss on pseudo-actions", [28.9], "var(--s2)"]],
+    src: "Paper Table E.3 (Transfer Bottle, Table Bussing, Deliver Drink, Swap Place; New setting)." }
+};
+function tabAbl(p) {
+  var names = Object.keys(ABL);
+  p.innerHTML = '<h2>Ablations</h2><div class="seg" id="sw"></div><p class="sub" id="s"></p><div id="c"></div><div id="tb"></div><p class="src" id="src"></p>';
+  var sw = p.querySelector("#sw");
+  names.forEach(function (n, i) { var b = document.createElement("button"); b.textContent = n; if (i === 0) b.className = "on"; b.onclick = function () { sw.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; draw(n); }; sw.appendChild(b); });
+  function draw(n) {
+    var a = ABL[n];
+    p.querySelector("#s").textContent = a.sub;
+    p.querySelector("#src").textContent = "Source: " + a.src;
+    var host = p.querySelector("#c"); host.innerHTML = "";
+    var W = 680, L = 210, R = 50, bh = 13, gap = 8, gh = 20, top = 4;
+    var nG = a.groups.length, perG = a.rows.length * (bh + gap) + gh;
+    var H = top + nG * perG + 22;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+    var sx = function (v) { return L + (W - L - R) * v / a.max; };
+    var g = el("g", { "class": "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: top, y2: H - 18 }, g); txt(svg, sx(t), H - 5, t + "%", { "text-anchor": "middle" }); });
+    a.groups.forEach(function (gn, gi) {
+      var y0 = top + gi * perG;
+      txt(svg, L, y0 + 13, gn, { "class": "ours" });
+      a.rows.forEach(function (r, ri) {
+        var y = y0 + gh + ri * (bh + gap), v = r[1][gi];
+        txt(svg, L - 8, y + bh - 3, r[0], { "text-anchor": "end", "class": r[3] ? "ours" : "" });
+        el("path", { d: hbarPath(L, y, Math.max(sx(v) - L, 1.5), bh), fill: r[2] }, svg);
+        txt(svg, sx(v) + 5, y + bh - 3, v.toFixed(1), { "class": "val" });
+        var hit = el("rect", { x: 0, y: y - gap / 2, width: W, height: bh + gap, "class": "hit" }, svg);
+        hover(hit, "<b>" + r[0] + "</b>" + gn + ": " + v.toFixed(1) + "%");
+      });
+    });
+    p.querySelector("#tb").innerHTML = tableHTML(["Configuration"].concat(a.groups), a.rows.map(function (r) { return [r[0]].concat(r[1].map(function (v) { return v.toFixed(1); })); }));
+  }
+  draw(names[0]);
+}
+
+var TABS = [["Orig. → New averages", tabAvg], ["Per task", tabTask], ["Ablations", tabAbl]];
+var tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(function (t, i) {
+  var b = document.createElement("button"); b.textContent = t[0]; if (i === 0) b.className = "on";
+  b.onclick = function () { tabs.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; t[1](panel); };
+  tabs.appendChild(b);
+});
+TABS[0][1](panel);
+</script>
+</body></html>

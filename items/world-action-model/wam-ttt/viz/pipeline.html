@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WAM-TTT · Pipeline and what gets updated</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --s7: #6a4ce2; --s7-soft: #ece8fc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #2a2545; --s4: #d28e05; --s4-soft: #3a2e12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 8px 9px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 7px 8px; }
+.card h3 { margin: 0 0 3px; font-size: 12.5px; color: var(--c); }
+.card p { margin: 0; font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 5px; font-size: 10.5px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 4px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 4px; }
+table.m { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 760px; }
+table.m th, table.m td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
+table.m th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; }
+table.m td.k { color: var(--text-primary); }
+.pill { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.p-train { background: var(--s2-soft); color: var(--s2); }
+.p-inner { background: var(--s1-soft); color: var(--s1); }
+.p-frozen { background: var(--surface-2); color: var(--text-tertiary); }
+.p-none { color: var(--text-tertiary); font-weight: 400; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) {
+  .flow { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 18px; }
+  .detail { height: auto; max-height: 280px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>WAM-TTT: one gradient step on human video, at deployment</h2>
+<p class="sub">Meta-training teaches a small fast-weight memory to turn human video into robot behaviour; at test time only that memory moves. Click a stage for details.</p>
+
+<div class="flow">
+  <div class="card" tabindex="0" data-k="pre" style="--c:var(--s3);--soft:var(--s3-soft)">
+    <h3>0 · Pretrained WAM (LDA)</h3>
+    <p>Qwen3-VL-4B + 16-block MMDiT; each block has a <b>video expert</b> and an <b>action expert</b> joined by attention</p>
+    <div class="io">from prior work [23], not trained here first</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="meta" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>1 · Human–robot meta-training</h3>
+    <p>Inner loop: fast weights take a step on the <b>human</b> clip. Outer loop: WAM loss on the paired <b>robot</b> episode</p>
+    <div class="io">2,286 paired episodes · 100k steps · 8× H800</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="ttt" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>2 · Test-time training</h3>
+    <p>A small batch of unlabeled human videos from the target scene; <b>1 SGD step</b> on the fast weights only</p>
+    <div class="io">video-prediction + KV-reconstruction loss · η = 0.01</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="roll" style="--c:var(--s7);--soft:var(--s7-soft)">
+    <h3>3 · Robot rollout</h3>
+    <p>Adapted fast weights W<sub>N</sub> fixed; robot video tokens query them; the residual goes into the <b>video</b> stream only</p>
+    <div class="io">a<sub>t:t+k</sub> ~ p(a | o<sub>t</sub>, g; W<sub>N</sub>)</div>
+  </div>
+</div>
+
+<div class="tag">What is updated where</div>
+<table class="m">
+  <tr><th>Parameters</th><th>Pretraining</th><th>Meta-training</th><th>Test time</th><th>Rollout</th></tr>
+  <tr><td class="k">WAM Θ (VLM, video + action experts)</td><td><span class="pill p-train">trained</span></td><td><span class="pill p-train">trained (outer)</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+  <tr><td class="k">TTT slow projections θ<sub>K,V,Q,O</sub></td><td><span class="p-none">absent</span></td><td><span class="pill p-train">trained (outer)</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+  <tr><td class="k">Fast-weight init W<sub>init</sub></td><td><span class="p-none">absent</span></td><td><span class="pill p-train">trained (outer)</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+  <tr><td class="k">Fast weights W (MLP, hidden 128)</td><td><span class="p-none">absent</span></td><td><span class="pill p-inner">inner SGD, reset per example</span></td><td><span class="pill p-inner">inner SGD (1 step)</span></td><td><span class="pill p-frozen">fixed W<sub>N</sub></span></td></tr>
+</table>
+
+<div class="detail" id="detail"></div>
+<p class="src">Source: Paper Sec. 3, Algorithm A.1 and Table B.1. Diagram drawn by Claude.</p>
+</div>
+<script>
+var D = {
+  pre: '<b class="h">Backbone: LDA, a world action model</b><ul><li>VLM: Qwen3-VL-4B-Instruct; action head: DiT-L MMDiT with 16 blocks, hidden 1536, 32 heads.</li><li>Each block has a video expert (visual latent tokens) and an action expert (action tokens), coupled by joint attention.</li><li>WAM-TTT adds TTT residual branches to the <b>video expert only</b>; the action stream is untouched.</li></ul>',
+  meta: '<b class="h">Meta-training on paired human–robot episodes</b><ul><li>Human and robot frames are paired by normalized phase t/T (nearest frame).</li><li>Inner loop: human tokens → keys/values; fast weights take N = 1 SGD step (η = 0.1) on human video prediction + λ·KV-memory reconstruction (λ = 0.04).</li><li>Outer loop: robot video tokens query the adapted memory; loss = LDA video + action diffusion loss on the robot episode + λ·KV reconstruction; backprop through the inner step into Θ, θ and W<sub>init</sub>.</li></ul><div class="note">The human videos for meta-training were recorded in the same household scenes later used as the "New" test setting (Appendix B).</div>',
+  ttt: '<b class="h">Test-time training from human video</b><ul><li>Input: a small batch of action-free egocentric human videos (GoPro) from the deployment scene.</li><li>Same objective form as the inner loop: video prediction + λ·KV reconstruction, both computed from the human side alone.</li><li>Only fast weights move: N = 1 step at η = 0.01. No robot actions, hand poses or retargeting.</li></ul>',
+  roll: '<b class="h">Rollout with the adapted memory</b><ul><li>Each TTT layer computes Δz = θ<sub>O</sub> f<sub>W</sub>(θ<sub>Q</sub> z) from the robot video tokens and adds it to the video stream.</li><li>Later joint video–action blocks carry the change into the action expert.</li><li>Appendix A argues that, in the linear case, minimizing KV reconstruction makes f<sub>W</sub> a linear-attention readout over the human keys/values.</li></ul>'
+};
+var cards = document.querySelectorAll(".card"), det = document.getElementById("detail");
+function pick(k) { cards.forEach(function (c) { c.classList.toggle("on", c.dataset.k === k); }); det.innerHTML = D[k]; }
+cards.forEach(function (c) { c.addEventListener("click", function () { pick(c.dataset.k); }); c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(c.dataset.k); } }); });
+pick("meta");
+</script>
+</body></html>
