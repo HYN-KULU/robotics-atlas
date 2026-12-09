@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxPoser · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --b1: #b9d6f7; --b3: #257de0; --o1: #f9c4a8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --b1: #1b4a85; --b3: #338ced; --o1: #6b3418;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function legend(items) { return "<div class='legend'>" + items.map(function (i) { return "<span><i style='background:" + i[1] + "'></i>" + i[0] + "</span>"; }).join("") + "</div>"; }
+function f(v) { return (Math.round(v * 10) / 10).toString(); }
+
+// grouped bars; series vals in %, optional err (±) arrays
+function grouped(host, groups, series, opt) {
+  var W = 720, H = opt.h || 250, L = 36, R = 6, T = 16, B = opt.bottom || 36;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria }, host);
+  var iw = W - L - R, ih = H - T - B, slot = iw / groups.length, n = series.length;
+  var bw = Math.min(opt.bw || 22, slot * 0.7 / n), gap = 3, gw = n * bw + (n - 1) * gap;
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - R, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - R, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var x0 = L + slot * i + (slot - gw) / 2;
+    series.forEach(function (s, j) {
+      var v = s.vals[i], x = x0 + j * (bw + gap), h = v / 100 * ih, y = T + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: s.col }, svg);
+      var top = y;
+      if (s.err) { var e = s.err[i] / 100 * ih; el("line", { x1: x + bw / 2, x2: x + bw / 2, y1: y - e, y2: y + e, stroke: "var(--text-primary)", "stroke-width": 1.2 }, svg); top = y - e; }
+      if (opt.labels !== false) txt(svg, x + bw / 2, top - 3, opt.fmt ? opt.fmt(v, s, i) : f(v), { "text-anchor": "middle", "class": "val" });
+    });
+    gr.label.split("\n").forEach(function (ln, k) { txt(svg, L + slot * i + slot / 2, T + ih + 14 + k * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    var hit = el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg);
+    hover(hit, "<b>" + (gr.full || gr.label.replace(/\n/g, " ")) + "</b>" + series.map(function (s) { return s.name + ": " + (s.tipv ? s.tipv[i] : f(s.vals[i]) + "%"); }).join("<br>"));
+  });
+}
+
+var tabs = [{ id: "real", name: "Real world" }, { id: "sim", name: "Simulated generalization" }, { id: "dyn", name: "Dynamics learning" }];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id); b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+// ---------- Real world: Table 1 ----------
+var T1 = [["Move & Avoid", 0, 0, 9, 8], ["Set Up Table", 7, 0, 9, 7], ["Close Drawer", 0, 0, 10, 7], ["Open Bottle", 5, 0, 7, 5], ["Sweep Trash", 0, 0, 9, 8]];
+R.real = function () {
+  panel.innerHTML = "<h2>Real Franka, 5 tasks × 10 trials: VoxPoser keeps working under disturbances, the primitive baseline doesn't</h2>" +
+    "<p class='sub'>Total 88% static / 70% with disturbances vs 24% / 0% for LLM + primitives (a Code-as-Policies variant given only move/rotate/velocity/gripper primitives). Light shade = static, full shade = with disturbances.</p>" +
+    legend([["VoxPoser, static", "var(--b1)"], ["VoxPoser, disturbances", "var(--b3)"], ["LLM + Prim., static", "var(--o1)"], ["LLM + Prim., disturbances", "var(--s2)"]]) + "<div id='c'></div>";
+  var G = T1.map(function (r) { return { label: r[0] }; }).concat([{ label: "Total" }]);
+  function col(k) { return T1.map(function (r) { return r[k] * 10; }).concat([[0, 0, 24, 0, 88, 70][k]]); }
+  function tv(k) { return T1.map(function (r) { return r[k] + "/10"; }).concat([[0, 0, "24.0%", "0.0%", "88.0%", "70.0%"][k]]); }
+  grouped(document.getElementById("c"), G, [
+    { name: "VoxPoser static", col: "var(--b1)", vals: col(3), tipv: tv(3) },
+    { name: "VoxPoser dist.", col: "var(--b3)", vals: col(4), tipv: tv(4) },
+    { name: "LLM + Prim. static", col: "var(--o1)", vals: col(1), tipv: tv(1) },
+    { name: "LLM + Prim. dist.", col: "var(--s2)", vals: col(2), tipv: tv(2) }
+  ], { h: 240, bw: 16, aria: "real-world success", fmt: function (v) { return Math.round(v); } });
+  document.getElementById("c").insertAdjacentHTML("beforeend", table(T1.map(function (r) { return [r[0], r[1] + "/10", r[2] + "/10", r[3] + "/10", r[4] + "/10"]; }).concat([["Total", "24.0%", "0.0%", "88.0%", "70.0%"]]), ["Task", "LLM+Prim. static", "LLM+Prim. dist.", "VoxPoser static", "VoxPoser dist."]) +
+    "<p class='src'>Source: Paper Table 1 and Appendix A.4. Disturbances: random forces on the robot, displaced task/distractor objects, and reverted progress (only where the entity of interest is an object). Baseline primitives: move_to_pos, rotate_by_quat, set_vel, open_gripper, close_gripper (no pick-and-place).</p>");
+};
+
+// ---------- Sim: Table 2 + Table 4 ----------
+var T2 = [["SI · SA", "Object Int.", 21.0, 41.0, 64.0], ["SI · SA", "Composition", 53.8, 43.8, 77.5], ["SI · UA", "Object Int.", 3.0, 46.0, 60.0], ["SI · UA", "Composition", 3.8, 25.0, 58.8], ["UI · UA", "Object Int.", 0.0, 17.5, 65.0], ["UI · UA", "Composition", 0.0, 25.0, 76.7]];
+var T4 = [
+  ["move to the [preposition] the [obj]", 95, 0, 85, 60, 90, 55],
+  ["move to the [pos] while staying on the [preposition] the [obj]", 100, 10, 80, 30, 95, 50],
+  ["move to the [pos] while moving at [velocity] when within [dist]cm from the obj", 80, 0, 10, 0, 100, 95],
+  ["close the [deixis] drawer by pushing", 0, 0, 60, 60, 80, 80],
+  ["push the [obj] along the [line]", 0, 0, 0, 0, 65, 30],
+  ["grasp the [obj] from the table at [velocity]", 35, 0, 75, 70, 65, 40],
+  ["drop the [obj] to the [pos]", 70, 10, 60, 100, 60, 100],
+  ["push the [obj] while letting it stay on [region]", 0, 5, 10, 0, 50, 50],
+  ["move to the [region]", 5, 0, 100, 95, 100, 100],
+  ["move to the [pos] while staying at least [dist]cm from the [obj]", 0, 0, 15, 20, 85, 90],
+  ["move to the [pos] while moving at [velocity] in the [region]", 0, 0, 90, 45, 85, 85],
+  ["push the [obj] to the [pos] while staying away from [obstacle]", 0, 0, 0, 10, 45, 55],
+  ["push the [obj] to the [pos]", 0, 0, 20, 25, 80, 75]
+];
+var simView = "cat";
+R.sim = function () {
+  panel.innerHTML = "<h2>SAPIEN block world: value maps generalize where learned costmaps don't</h2>" +
+    "<p class='sub' id='ssub'></p><div class='row'><div class='seg' id='sseg'></div>" +
+    legend([["VoxPoser (LLM + MP)", "var(--s1)"], ["LLM + Prim.", "var(--s2)"], ["U-Net + MP", "var(--s3)"]]) + "</div><div id='c'></div>";
+  var seg = document.getElementById("sseg");
+  [["cat", "By category (Table 2)"], ["sa", "Per task, seen attr (Table 4)"], ["ua", "Per task, unseen attr (Table 4)"]].forEach(function (o) {
+    var b = document.createElement("button"); b.textContent = o[1]; b.classList.toggle("on", o[0] === simView);
+    b.addEventListener("click", function () { simView = o[0]; R.sim(); }); seg.appendChild(b);
+  });
+  var host = document.getElementById("c");
+  if (simView === "cat") {
+    document.getElementById("ssub").textContent = "13 templated tasks, 20 episodes each. The learned U-Net costmap drops to 0% on unseen instructions; VoxPoser stays at 58.8–77.5% across all splits.";
+    grouped(host, T2.map(function (r) { return { label: r[0] + "\n" + r[1] }; }), [
+      { name: "VoxPoser", col: "var(--s1)", vals: T2.map(function (r) { return r[4]; }) },
+      { name: "LLM + Prim.", col: "var(--s2)", vals: T2.map(function (r) { return r[3]; }) },
+      { name: "U-Net + MP", col: "var(--s3)", vals: T2.map(function (r) { return r[2]; }) }
+    ], { h: 250, bottom: 40, aria: "simulated success by category" });
+    host.insertAdjacentHTML("beforeend", table(T2.map(function (r) { return [r[0], r[1], r[2] + "%", r[3] + "%", r[4] + "%"]; }), ["Split", "Category", "U-Net + MP", "LLM + Prim.", "VoxPoser"]));
+  } else {
+    var k = simView === "sa" ? 0 : 1;
+    document.getElementById("ssub").textContent = (k ? "Unseen attributes" : "Seen attributes") + ", 20 episodes per task. VoxPoser is not best everywhere: the primitive baseline ties or wins on grasp, drop and simple move tasks. Hover for the template.";
+    grouped(host, T4.map(function (r, i) { return { label: "T" + (i + 1), full: r[0] }; }), [
+      { name: "VoxPoser", col: "var(--s1)", vals: T4.map(function (r) { return r[5 + k]; }) },
+      { name: "LLM + Prim.", col: "var(--s2)", vals: T4.map(function (r) { return r[3 + k]; }) },
+      { name: "U-Net + MP", col: "var(--s3)", vals: T4.map(function (r) { return r[1 + k]; }) }
+    ], { h: 250, bottom: 26, labels: false, aria: "simulated success per task" });
+    host.insertAdjacentHTML("beforeend", "<p class='src' style='margin-top:0'>Value labels hidden (13 groups); hover a group or open the table.</p>");
+    host.insertAdjacentHTML("beforeend", table(T4.map(function (r, i) { return ["T" + (i + 1), r[0], r[1 + k] + "%", r[3 + k] + "%", r[5 + k] + "%"]; }), ["#", "Task template", "U-Net + MP", "LLM + Prim.", "VoxPoser"]));
+  }
+  host.insertAdjacentHTML("beforeend", "<p class='src'>Source: Paper Table 2 (categories) and Appendix Table 4 (per task, SA/UA only). SI/UI = seen/unseen instructions, SA/UA = seen/unseen attributes. Table 4 does not say which tasks are seen vs unseen instructions or which category each belongs to, so the two tables can't be reconciled from the paper. U-Net + MP follows Sharma et al. (learned RGB-D → costmap); LLM + Prim. follows Code as Policies.</p>");
+};
+
+// ---------- Dynamics learning: Table 3 ----------
+R.dyn = function () {
+  panel.innerHTML = "<h2>Zero-shot trajectories as an exploration prior make dynamics learning tractable</h2>" +
+    "<p class='sub'>Contact-rich articulated tasks in simulation. Zero-shot VoxPoser rarely succeeds (3–18%), but sampling near its trajectory learns an MLP dynamics model in ~1–2.5 min of interaction; exploring without the prior exceeds the 12-hour limit on every task.</p>" +
+    legend([["w/ prior (VoxPoser trajectory)", "var(--s1)"], ["No prior", "var(--s4)"], ["Zero-shot", "var(--s3)"]]) + "<div id='c'></div>";
+  var rows = [["Door", 6.7, 4.4, 58.3, 4.4, 88.3, 1.67, "142.3 ± 22.4"], ["Window", 3.3, 3.3, 36.7, 1.7, 80.0, 2.9, "137.0 ± 7.5"], ["Fridge", 18.3, 3.3, 70.0, 2.9, 91.7, 4.4, "71.0 ± 4.4"]];
+  grouped(document.getElementById("c"), rows.map(function (r) { return { label: r[0] }; }), [
+    { name: "w/ prior", col: "var(--s1)", vals: rows.map(function (r) { return r[5]; }), err: rows.map(function (r) { return r[6]; }), tipv: rows.map(function (r) { return r[5] + "% ± " + r[6] + " · time " + r[7] + " s"; }) },
+    { name: "No prior", col: "var(--s4)", vals: rows.map(function (r) { return r[3]; }), err: rows.map(function (r) { return r[4]; }), tipv: rows.map(function (r) { return r[3] + "% ± " + r[4] + " · time: TLE (>12 h)"; }) },
+    { name: "Zero-shot", col: "var(--s3)", vals: rows.map(function (r) { return r[1]; }), err: rows.map(function (r) { return r[2]; }), tipv: rows.map(function (r) { return r[1] + "% ± " + r[2]; }) }
+  ], { h: 230, bw: 26, aria: "dynamics learning success" });
+  document.getElementById("c").insertAdjacentHTML("beforeend", table(rows.map(function (r) { return [r[0], r[1] + " ± " + r[2] + "%", r[3] + " ± " + r[4] + "%", "TLE", r[5] + " ± " + r[6] + "%", r[7]]; }), ["Task", "Zero-shot", "No prior: success", "No prior: time", "w/ prior: success", "w/ prior: time (s)"]) +
+    "<p class='src'>Source: Paper Table 3, 3 seeds, ± as printed. TLE = time limit exceeded (12 h). The paper does not say how the \"No prior\" success was measured given the run hit the time limit (presumably at the limit). Error bars are the printed ± values.</p>");
+};
+show("real");
+</script>
+</body></html>

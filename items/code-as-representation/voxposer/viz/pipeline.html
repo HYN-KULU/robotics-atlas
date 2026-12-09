@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoxPoser · LMP stack and value-map planning</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.loopnote b { color: var(--s1); }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 180px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; overflow-x: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+/* toy */
+.toy { display: grid; grid-template-columns: 1fr 230px; gap: 12px; align-items: start; }
+canvas { width: 100%; max-width: 480px; display: block; border-radius: 8px; border: 1px solid var(--border); cursor: crosshair; }
+.ctl { font-size: 12px; color: var(--text-secondary); }
+.ctl label { display: block; margin: 8px 0 2px; color: var(--text-primary); font-weight: 600; font-size: 12px; }
+.ctl input[type=range] { width: 100%; }
+.ctl .v { float: right; font-weight: 400; color: var(--text-secondary); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.status { margin-top: 8px; font-size: 12px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
+.illus { display: inline-block; font-size: 10.5px; border: 1px solid var(--s2); color: var(--s2); border-radius: 9px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; font-weight: 600; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 16px; }
+  .toy { grid-template-columns: 1fr; }
+}
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-id="arch" class="on">Pipeline</button>
+  <button data-id="toy">Value-map toy</button>
+</div>
+
+<section id="p-arch">
+<h2>VoxPoser: the LLM writes code that paints 3D value maps; a planner turns them into motion</h2>
+<p class="sub">Same LMP structure as Code as Policies, but the code's output is a 100×100×100 voxel map, not a primitive call. GPT-4, no training of any component. Hover or click any box.</p>
+<div class="tag">1 · Language → value maps (once per sub-task; output cached)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="planner" style="--c:var(--s7);--soft:var(--s7-soft)"><b>planner LMP</b><span>"open the top drawer" → sub-tasks ℓ₁…ℓₙ (real world only)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="composer" style="--c:var(--s1);--soft:var(--s1-soft)"><b>composer LMP</b><span>Picks the entity of interest and asks for each map in language</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="maps" style="--c:var(--s1);--soft:var(--s1-soft)"><b>value-map LMPs</b><span>affordance · avoidance · rotation · velocity · gripper</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="percep" style="--c:var(--s4);--soft:var(--s4-soft)"><b>parse_query_obj</b><span>OWL-ViT box → SAM mask → XMem tracking → point cloud</span></div>
+</div>
+<div class="tag">2 · Value maps → trajectory (re-planned every step)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="smooth" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Densify</b><span>Distance transform (affordance), Gaussian (avoidance)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="plan" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Motion planner</b><span>Cost from normalized affordance and avoidance, weights 2 : 1; greedy search for waypoints</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="mpc" style="--c:var(--s3);--soft:var(--s3-soft)"><b>MPC</b><span>Execute first waypoint, re-plan at 5 Hz on fresh observations</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="robot" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Franka + OSC</b><span>6-DoF EE pose, velocity, gripper per waypoint</span></div>
+</div>
+<div class="loopnote">↺ Perception re-runs every step; <b>the LLM does not</b> (its code is cached for the sub-task, footnote 3).</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Details from Paper Sections 3–4 and Appendices A.3–A.6; code from the released prompts on the project page.</span></div>
+<p class="src">Drawn by Claude from Paper Sections 3.2–3.3, 4 (implementation), Appendix A.3 and the real-world composer / affordance prompts on voxposer.github.io.</p>
+</section>
+
+<section id="p-toy" hidden>
+<h2>How an affordance map and an avoidance map combine <span class="illus">Illustrative · not paper data</span></h2>
+<p class="sub">A 2D slice of the idea: the target attracts (distance transform), the vase repels (Gaussian), the cost is the weighted difference, and a greedy planner walks downhill. The paper's weights are 2 : 1. Click to move the target or the vase.</p>
+<div class="toy">
+  <div>
+    <canvas id="cv" width="480" height="320" aria-label="value map toy"></canvas>
+    <div class="legend"><span><i style="background:var(--s1)"></i>start (gripper)</span><span><i style="background:var(--s3)"></i>target (affordance)</span><span><i style="background:var(--s8)"></i>vase (avoidance, occupied)</span><span><i style="background:var(--s4)"></i>greedy path</span></div>
+  </div>
+  <div class="ctl">
+    <div class="seg" id="mode"><button data-m="target" class="on">Click sets target</button><button data-m="vase">Click sets vase</button></div>
+    <label>Affordance weight <span class="v" id="wav">2</span></label>
+    <input type="range" id="wa" min="0" max="4" step="0.5" value="2">
+    <label>Avoidance weight <span class="v" id="wvv">1</span></label>
+    <input type="range" id="wv" min="0" max="4" step="0.5" value="1">
+    <label>Avoidance spread σ <span class="v" id="sgv">6 cells</span></label>
+    <input type="range" id="sg" min="2" max="14" step="1" value="6">
+    <label>Show</label>
+    <div class="seg" id="layer"><button data-l="cost" class="on">cost</button><button data-l="aff">affordance</button><button data-l="av">avoidance</button></div>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+<p class="src">Illustrative 60×40 grid written by Claude to mirror Section 4's description (distance-transformed affordance, Gaussian avoidance, normalized and weighted 2 : 1, greedy search over collision-free cells). Not the authors' code; real maps are 100³ voxels and include rotation, velocity and gripper maps.</p>
+</section>
+</div>
+<script>
+var tabsEl = document.getElementById("tabs");
+Array.prototype.forEach.call(tabsEl.children, function (b) {
+  b.addEventListener("click", function () {
+    Array.prototype.forEach.call(tabsEl.children, function (x) { x.classList.toggle("on", x === b); });
+    ["arch", "toy"].forEach(function (id) { document.getElementById("p-" + id).hidden = id !== b.getAttribute("data-id"); });
+    if (b.getAttribute("data-id") === "toy") draw();
+  });
+});
+
+// ---------- pipeline details ----------
+var D = {
+  planner: "<b class='h'>planner LMP</b>Takes the user instruction L and outputs sub-tasks ℓ<sub>1:N</sub> (e.g. \"grasp the top drawer handle\", \"pull open the drawer\"). The paper notes decomposition is done by the LLM but is \"not the focus of our contributions\". Not used in simulation, where every task is a single phase (Appendix A.6).",
+  composer: "<b class='h'>composer LMP</b>For one sub-task, chooses the <i>entity of interest</i> (the gripper, an object, or an object part) and calls the map LMPs with language arguments. From the released real-world prompt:<pre># Query: move the gripper behind the bowl, and slow down when near the bowl.\nmovable = parse_query_obj('gripper')\naffordance_map = get_affordance_map('a point 15cm behind the bowl')\navoidance_map = get_avoidance_map('10cm near the bowl')\nvelocity_map = get_velocity_map('slow down when near the bowl')\nexecute(movable, affordance_map=affordance_map, avoidance_map=avoidance_map, velocity_map=velocity_map)</pre>",
+  maps: "<b class='h'>Value-map LMPs</b>One LMP per map type, each with 5–20 examples. Output shape (100, 100, 100, k): k = 1 for affordance/avoidance (cost), k = 4 for rotation (quaternion). Released affordance prompt excerpt:<pre>affordance_map = get_empty_affordance_map()\ntable = parse_query_obj('table')\ncenter_x, center_y, center_z = table.position\nx = center_x; y = max_y; z = center_z   # right side\naffordance_map[x, y, z] = 1</pre>APIs include <code>cm2index</code>, <code>set_voxel_by_radius</code>, <code>pointat2quat</code> (Appendix A.3).",
+  percep: "<b class='h'>Perception</b>Object or part name → OWL-ViT bounding box → Segment Anything mask → XMem video tracking → masked RGB-D → point cloud. <code>detect</code> returns per instance: center position, occupancy grid, mean normal. Real world: two Azure Kinect RGB-D cameras at opposite table corners, 20 Hz. Sim: four RGB-D cameras.<div class='note'>Per the authors, most real-world errors come from perception; the detector is sensitive to initial object poses and weaker on object parts (Section 4.4).</div>",
+  smooth: "<b class='h'>Densify sparse maps</b>LLM code typically marks a single voxel (\"a point 10cm above the plate\") or an occupancy region. The maps are densified so the planner gets a gradient: Euclidean distance transform for affordance maps, Gaussian filter for avoidance maps. The authors relate this to potential-field path planning (footnote 1).",
+  plan: "<b class='h'>Motion planner</b>Only affordance and avoidance maps enter the search: the cost map is the negative of the weighted sum of normalized affordance and avoidance maps, weights 2 and 1 (avoidance counted as repulsion). Greedy search finds collision-free end-effector positions p<sub>1:N</sub>; rotation, velocity and gripper maps are then looked up at each p.<div class='note'>When the entity is an object, a dynamics model is needed to find the robot action that moves it. The paper uses only a heuristic planar-push model (translate the point cloud along the push direction), optimized by random-shooting MPC, then a pre-defined pushing primitive.</div>",
+  mpc: "<b class='h'>Closed loop</b>After a 6-DoF trajectory is synthesized, only the first waypoint is executed; then the trajectory is re-planned at 5 Hz from the latest observation. <code>movable</code> and the maps are functions re-evaluated on new observations, so a moved target or a re-opened drawer changes the plan.<div class='note'>This is what makes disturbance recovery work: real-world success with disturbances is 70% vs 0% for the LLM + primitives baseline (Table 1).</div>",
+  robot: "<b class='h'>Execution</b>Franka Emika Panda with an Operational Space Controller with impedance (Deoxys). Each waypoint is a desired 6-DoF end-effector pose, velocity and gripper action. Sim: SAPIEN Franka, IK-interpolated waypoints with a PD controller. The authors list end-effector-only planning (rather than whole-arm) as a limitation."
+};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+
+// ---------- toy ----------
+var W = 60, H = 40, CS = 8;
+var st = { start: [5, 20], target: [52, 12], vase: [30, 18], vr: 3, wa: 2, wv: 1, sg: 6, mode: "target", layer: "cost" };
+var cv = document.getElementById("cv"), cx = cv.getContext("2d");
+function css(v) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim(); }
+function hexRgb(h) { h = h.replace("#", ""); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+function occ(x, y) { var dx = x - st.vase[0], dy = y - st.vase[1]; return dx * dx + dy * dy <= st.vr * st.vr; }
+function compute() {
+  var A = [], V = [], C = [], amax = 0, vmax = 0, x, y;
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+    var d = Math.hypot(x - st.target[0], y - st.target[1]); A.push(d); if (d > amax) amax = d;
+    var dv = Math.hypot(x - st.vase[0], y - st.vase[1]); var g = Math.exp(-(dv * dv) / (2 * st.sg * st.sg)); V.push(g); if (g > vmax) vmax = g;
+  }
+  for (var i = 0; i < A.length; i++) { A[i] = 1 - A[i] / amax; V[i] = V[i] / vmax; C.push(-(st.wa * A[i] - st.wv * V[i])); }
+  return { A: A, V: V, C: C };
+}
+function greedy(C) {
+  var p = st.start.slice(), path = [p.slice()], seen = {}, i;
+  seen[p[0] + "," + p[1]] = 1;
+  for (i = 0; i < 400; i++) {
+    if (p[0] === st.target[0] && p[1] === st.target[1]) return { path: path, ok: true };
+    var best = null, bc = Infinity, cur = C[p[1] * W + p[0]];
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      var nx = p[0] + dx, ny = p[1] + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || occ(nx, ny) || seen[nx + "," + ny]) continue;
+      var c = C[ny * W + nx]; if (c < bc) { bc = c; best = [nx, ny]; }
+    }
+    if (!best || bc >= cur) return { path: path, ok: false };
+    p = best; seen[p[0] + "," + p[1]] = 1; path.push(p.slice());
+  }
+  return { path: path, ok: false };
+}
+function draw() {
+  var m = compute(), arr = st.layer === "cost" ? m.C : st.layer === "aff" ? m.A : m.V;
+  var lo = Infinity, hi = -Infinity; arr.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; });
+  var dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  var base = hexRgb(dark ? "#1e1e1c" : "#ffffff"), hot = hexRgb(st.layer === "av" ? css("--s8") : css("--s1"));
+  for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+    var v = (arr[y * W + x] - lo) / ((hi - lo) || 1);
+    if (st.layer === "cost") v = 1 - v; // dark = low cost = attractive
+    var t = 0.08 + 0.72 * v;
+    cx.fillStyle = "rgb(" + [0, 1, 2].map(function (k) { return Math.round(base[k] * (1 - t) + hot[k] * t); }).join(",") + ")";
+    cx.fillRect(x * CS, y * CS, CS, CS);
+  }
+  // vase
+  cx.fillStyle = css("--s8");
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (occ(x, y)) cx.fillRect(x * CS + 1, y * CS + 1, CS - 2, CS - 2);
+  var g = greedy(m.C);
+  cx.strokeStyle = css("--s4"); cx.lineWidth = 3; cx.beginPath();
+  g.path.forEach(function (p, i) { var px = p[0] * CS + CS / 2, py = p[1] * CS + CS / 2; if (i) cx.lineTo(px, py); else cx.moveTo(px, py); });
+  cx.stroke();
+  function dot(p, col) { cx.fillStyle = col; cx.beginPath(); cx.arc(p[0] * CS + CS / 2, p[1] * CS + CS / 2, 6, 0, 7); cx.fill(); cx.strokeStyle = dark ? "#1e1e1c" : "#ffffff"; cx.lineWidth = 2; cx.stroke(); }
+  dot(st.start, css("--s1")); dot(st.target, css("--s3"));
+  var sEl = document.getElementById("status");
+  sEl.innerHTML = g.ok ? "<b>Reached the target</b> in " + (g.path.length - 1) + " greedy steps." :
+    "<b>Stuck in a local minimum</b> after " + (g.path.length - 1) + " steps. Greedy search on a summed potential field can't escape it; VoxPoser's MPC re-plans every step, but re-planning from the same map hits the same minimum.";
+  document.getElementById("wav").textContent = st.wa; document.getElementById("wvv").textContent = st.wv; document.getElementById("sgv").textContent = st.sg + " cells";
+}
+cv.addEventListener("click", function (e) {
+  var r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * W), y = Math.floor((e.clientY - r.top) / r.height * H);
+  x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y));
+  if (st.mode === "target") { if (!occ(x, y)) st.target = [x, y]; } else st.vase = [x, y];
+  if (occ(st.target[0], st.target[1]) || occ(st.start[0], st.start[1])) { st.vase = [30, 18]; }
+  draw();
+});
+function segBind(id, key, attr) {
+  var el = document.getElementById(id);
+  Array.prototype.forEach.call(el.children, function (b) {
+    b.addEventListener("click", function () { Array.prototype.forEach.call(el.children, function (x) { x.classList.toggle("on", x === b); }); st[key] = b.getAttribute(attr); draw(); });
+  });
+}
+segBind("mode", "mode", "data-m"); segBind("layer", "layer", "data-l");
+[["wa", "wa"], ["wv", "wv"], ["sg", "sg"]].forEach(function (p) { document.getElementById(p[0]).addEventListener("input", function (e) { st[p[1]] = +e.target.value; draw(); }); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+</script>
+</body></html>
