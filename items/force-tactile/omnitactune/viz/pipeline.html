@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniTacTune · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+svg { display: block; width: 100%; max-width: 760px; }
+svg text { font-size: 11.5px; fill: var(--text-primary); }
+svg .small { font-size: 10px; fill: var(--text-secondary); }
+svg .lane { font-size: 11px; font-weight: 600; }
+.node rect { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.2; cursor: pointer; }
+.node:hover rect { stroke: var(--text-secondary); }
+.node.on rect { stroke-width: 2.4; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.dash { stroke-dasharray: 4 3; }
+#info { border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.5; margin-top: 8px; min-height: 96px; }
+#info b.t { display: block; font-size: 13px; margin-bottom: 3px; }
+#info ul { margin: 2px 0 0; padding-left: 18px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<h2>OmniTacTune pipeline: frozen visual policy + tactile residual learned by real-world SAC</h2>
+<p class="sub">Vision decides where to go; touch only nudges the action (at most 15% of the normalized range) once contact is detected. Click a box for details.</p>
+<svg id="svg" viewBox="0 0 760 330" role="img" aria-label="Clickable pipeline diagram of OmniTacTune"></svg>
+<div id="info"></div>
+<details><summary>Table view (all components)</summary><div id="tbl"></div></details>
+<p class="note">Source: paper Sec. 3, App. A.1–A.8, Tables 3–4. Diagram drawn by Claude.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg"), info = document.getElementById("info");
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+const defs = el("defs");
+const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+
+// lanes
+[["Data → base policy", 10, "--s3"], ["Stage I · warm-start (12 min)", 262, "--s4"], ["Stage II · online residual RL", 508, "--s1"]].forEach(([n, x, c]) => {
+  el("rect", { x, y: 4, width: 240, height: 318, rx: 10, fill: "none", stroke: `var(${c})`, "stroke-width": 1.2, "stroke-dasharray": "5 4" });
+  txt(svg, x + 10, 22, n, { class: "lane", style: `fill:var(${c})` });
+});
+
+const nodes = [
+  { id: "demo", x: 22, y: 36, w: 216, h: 44, c: "--s3", t: "50 human demos / task", s: "3rd-view RGB + Quest hand pose → robot frame",
+    d: ["Human hand demos: third-view RGB camera + Meta Quest 6-DoF hand pose, retargeted to the robot base frame via ArUco markers (similar to HUDOR).", "Thumb–index distance → binary gripper command.", "Teleop (OpenTeach via Quest) is used only for the ACT / DP / π0.5 / TeleOp-flow base policies on Peg-in-Hole."] },
+  { id: "flowgen", x: 22, y: 100, w: 216, h: 44, c: "--s3", t: "Object-flow generator", s: "Im2Flow2Act init, LoRA fine-tune",
+    d: ["DINOv2 + SAM find the object; 32 keypoints tracked with CoTracker 3.", "Generator predicts the whole task's object flow from the first frame; fine-tuned per task on 50 demos (LoRA rank 16).", "Sparsified into L = 30 subgoals: used as policy input and as the dense flow reward."] },
+  { id: "base", x: 22, y: 164, w: 216, h: 50, c: "--s3", t: "Frozen visual base policy", s: "Flow policy (MLP) · ACT · DP · π0.5",
+    d: ["Default: lightweight flow policy (small MLPs) over object-centroid states; outputs 6D delta-pose chunks (K = 8) + binary grasp.", "Alternatives tested: ACT, Diffusion Policy and LoRA-fine-tuned π0.5 on teleop data (single third-view camera).", "Kept frozen in both stages; base success 5–40% on the four tasks."] },
+  { id: "tac", x: 22, y: 236, w: 216, h: 44, c: "--s3", t: "GelSight Mini on gripper", s: "AnyTouch2 / Sparsh / T3 / markers",
+    d: ["xArm7 + gripper with a GelSight Mini, one calibrated RealSense D435 third-view camera.", "Tactile encoders: pretrained AnyTouch2 (default), Sparsh, T3 (frozen backbones, train projection + adapter), or marker displacements with a 2-layer MLP.", "Encoder input: two consecutive tactile frames; latent dim 32."] },
+
+  { id: "roll", x: 274, y: 36, w: 216, h: 44, c: "--s4", t: "Autonomous base rollouts", s: "residual = 0, tactile logged",
+    d: ["Run the frozen base policy on hardware with a_r = 0 to collect on-policy tactile experience under the base policy's own state distribution.", "Needed because the visual demos have no tactile channel, so they cannot seed a tactile replay buffer or critic (PLD's offline-demo critic init is impossible here)."] },
+  { id: "aug", x: 274, y: 100, w: 216, h: 44, c: "--s4", t: "ControlTac augmentation", s: "×2 synthetic tactile trajectories",
+    d: ["After each rollout, contact segments get 2 synthetic tactile trajectories from ControlTac (force-conditioned tactile image generator).", "Force perturbation Δf ~ U[−3, 10], applied consistently over a trajectory; pose offset from {−1, −0.5, 0, 0.5, 1}.", "Markers are inpainted out before generation and copied back after. States, actions, rewards unchanged."] },
+  { id: "critic", x: 274, y: 164, w: 216, h: 50, c: "--s4", t: "Bootstrap critic + tactile encoder", s: "L_E = L_Q + 0.1·L_rec, contact frames only",
+    d: ["Twin 3-layer MLP critics Q(q, z_flow, z_tac, a) trained with Bellman loss on base-policy transitions.", "Tactile projection/adapter trained with critic loss + reconstruction regularizer (λ_rec = 0.1), only on contact transitions (marker displacement > 1.5 px).", "Ablation (App. C.2): dropping this optimization = PLD*, unstable early and weaker overall; dropping ControlTac, critic loss or reconstruction loss also hurts."] },
+  { id: "buf", x: 274, y: 236, w: 216, h: 44, c: "--s4", t: "Replay buffer", s: "max 10⁴ transitions",
+    d: ["Holds real + augmented warm-start transitions, then keeps filling during online RL.", "Asynchronous actor/learner like HIL-SERL and WSRL; networks updated every 500 optimization steps."] },
+
+  { id: "res", x: 520, y: 36, w: 216, h: 56, c: "--s1", t: "Residual tactile actor (SAC)", s: "in: q, z_flow, g·z_tac, a_b, a_b chunk",
+    d: ["Inputs are policy-agnostic: proprioception, flow/keypoint subgoal features, gated tactile latent, current base action and the base action chunk.", "No access to the base policy's internals, so the same actor attaches to flow, ACT, DP or π0.5.", "SAC: γ 0.99, τ 0.005, actor/critic lr 3e-4, encoder lr 1e-4, batch 256."] },
+  { id: "gate", x: 520, y: 110, w: 216, h: 44, c: "--s1", t: "Contact gate g_t", s: "g = 1[marker disp. > 1.5 px]",
+    d: ["Tactile features are zeroed until contact, so the residual cannot react to tactile noise in free space.", "Ablation (Fig. 16): removing the gate lowers performance."] },
+  { id: "sum", x: 520, y: 172, w: 216, h: 50, c: "--s1", t: "a = a_b + s_t · a_r", s: "s_t: 0.05 → 0.10 → 0.15",
+    d: ["Residual scale increases every 500 online steps (PLD-style scheduler) so early exploration stays near the base policy.", "Ablations (Fig. 18): no scheduler, no scaling, or scale 0.5 all do worse than 0–0.15.", "Charger Insertion residual is restricted to x/y/z translation + yaw."] },
+  { id: "rew", x: 520, y: 240, w: 216, h: 56, c: "--s7", t: "Multi-sensory dense reward", s: "reach + tactile grasp + flow − safety",
+    d: ["r = (1.0·r_reach + 0.5·r_grasp + 2.0·r_flow − 1.0·r_safety) / 3.5, plus a terminal success reward of 1 given by the operator.", "Safety: mean marker displacement > 8 px ⇒ penalty, episode ends, robot resets.", "Ablation (Fig. 15): removing reaching, flow, tactile or all dense terms slows learning. See the reward explorer below."] },
+];
+const byId = {};
+nodes.forEach((n) => {
+  const g = el("g", { class: "node", tabindex: 0 });
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 7, style: `stroke:var(${n.c})` }, g);
+  txt(g, n.x + 10, n.y + 18, n.t, { style: "font-weight:600" });
+  txt(g, n.x + 10, n.y + 34, n.s, { class: "small" });
+  g.addEventListener("click", () => select(n.id));
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter") select(n.id); });
+  byId[n.id] = { n, g };
+});
+function arrow(x1, y1, x2, y2, cls = "") { el("path", { d: `M${x1},${y1}L${x2},${y2}`, class: "arrow " + cls }); }
+arrow(130, 80, 130, 100); arrow(130, 144, 130, 164); arrow(130, 236, 130, 214, "dash");
+arrow(238, 189, 274, 70); arrow(382, 80, 382, 100); arrow(382, 144, 382, 164); arrow(382, 236, 382, 214);
+arrow(490, 189, 520, 64); arrow(628, 92, 628, 110, "dash"); arrow(628, 154, 628, 172); el("path", { d: "M180,214L180,302L500,302L500,205L520,205", class: "arrow dash" });
+arrow(628, 240, 628, 222, "dash");
+txt(svg, 290, 316, "base action + chunk → residual actor", { class: "small" });
+
+function select(id) {
+  Object.values(byId).forEach((o) => o.g.classList.toggle("on", o.n.id === id));
+  const n = byId[id].n;
+  info.innerHTML = `<b class="t">${n.t}</b><ul>${n.d.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+}
+select("critic");
+document.getElementById("tbl").innerHTML = `<table><tr><th>Component</th><th>Details</th></tr>${nodes.map((n) => `<tr><td>${n.t}</td><td>${n.d.join(" ")}</td></tr>`).join("")}</table>`;
+</script>
+</body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniTacTune · Reward explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 8px 24px; max-width: 740px; }
+label { font-size: 12.5px; color: var(--text-secondary); display: block; }
+label b { color: var(--text-primary); }
+input[type=range] { width: 100%; accent-color: var(--s1); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 10px 0 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+.out { font-size: 13px; margin-top: 4px; }
+.out b { font-size: 15px; }
+.warn { color: var(--s8); font-weight: 600; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Reward explorer: how the multi-sensory reward scores one step (Illustrative · not paper data)</h2>
+<p class="sub">The flow term carries most of the weight (2.0 of 3.5) and also counts reached subgoals, so the reward climbs as the object follows the generated flow.</p>
+<div class="grid2">
+  <label>End-effector distance to initial object centroid: <b id="vd"></b><input id="d" type="range" min="0" max="0.2" step="0.005" value="0.06"></label>
+  <label>Mean tactile depth over sensor (contact if &gt; 0.10): <b id="vg"></b><input id="g" type="range" min="0" max="0.3" step="0.01" value="0.14"></label>
+  <label>Flow subgoals already reached ℓ (of L = 30): <b id="vl"></b><input id="l" type="range" min="0" max="29" step="1" value="10"></label>
+  <label>Pose error to current flow subgoal: <b id="vf"></b><input id="f" type="range" min="0" max="0.08" step="0.002" value="0.04"></label>
+  <label>Mean marker displacement (safety if &gt; 8 px): <b id="vm"></b><input id="m" type="range" min="0" max="10" step="0.1" value="3"></label>
+</div>
+<div class="legend"><span><i style="background:var(--s1)"></i>Flow 2.0·r_flow</span><span><i style="background:var(--s2)"></i>Reach 1.0·r_reach</span><span><i style="background:var(--s3)"></i>Tactile grasp 0.5·r_grasp</span><span><i style="background:var(--s8)"></i>Safety −1.0 (outside the normalization)</span></div>
+<svg id="svg" viewBox="0 0 740 74" role="img" aria-label="Stacked bar of weighted reward terms"></svg>
+<div class="out" id="out"></div>
+<details><summary>Table view (current terms and paper constants)</summary><div id="tbl"></div></details>
+<p class="note">Formula and constants: paper Eq. 20–26 and Table 4 (d_reach_max 0.15 m, d_flow_max 0.05, ε_flow 0.03, ε_depth 0.10, ε_safety 8 px, weights 1.0 / 0.5 / 2.0 / 1.0, normalizer 3.5). Slider values are made up. Sec. 3.4 and Table 4 subtract the safety term after normalization (range [−1, 0]); App. Eq. 20 puts it inside the /3.5. This explorer follows Sec. 3.4. The paper says reach applies "before grasping" and flow "after grasping"; how the two are switched inside Eq. 20 is not spelled out, so all terms are shown at once here. Terminal success (+1, operator-assigned) is not shown.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id), svg = $("svg"), tip = $("tip");
+const clip = (x, a, b) => Math.max(a, Math.min(b, x));
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function hover(n, html) { n.addEventListener("mousemove", (e) => { tip.innerHTML = html; tip.hidden = false; let x = e.clientX + 12; if (x + 290 > innerWidth) x = e.clientX - 292; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function render() {
+  const d = +$("d").value, g = +$("g").value, l = +$("l").value, f = +$("f").value, m = +$("m").value;
+  $("vd").textContent = d.toFixed(3) + " m"; $("vg").textContent = g.toFixed(2); $("vl").textContent = l; $("vf").textContent = f.toFixed(3); $("vm").textContent = m.toFixed(1) + " px";
+  const rReach = 1 - clip(d / 0.15, 0, 1);
+  const rGrasp = g > 0.10 ? 1 : 0;
+  const reached = f < 0.03;
+  const rFlow = l / 30 + (1 / 30) * (1 - clip(f / 0.05, 0, 1));
+  const rSafe = m > 8 ? 1 : 0;
+  const terms = [
+    { n: "Flow", w: 2.0, r: rFlow, c: "--s1", why: `ℓ/L = ${l}/30 plus (1/30)·(1 − clip(${f.toFixed(3)}/0.05))` + (reached ? "<br>Error < 0.03: subgoal counts as reached, policy moves to the next one" : "") },
+    { n: "Reach", w: 1.0, r: rReach, c: "--s2", why: `1 − clip(${d.toFixed(3)} / 0.15 m)` },
+    { n: "Tactile grasp", w: 0.5, r: rGrasp, c: "--s3", why: `1[mean depth ${g.toFixed(2)} > 0.10]` },
+  ];
+  const pos = terms.reduce((s, t) => s + t.w * t.r, 0) / 3.5;
+  const total = pos - rSafe * 1.0;
+  svg.innerHTML = "";
+  const X = (v) => 30 + (v + 1.1) / 2.15 * 690;
+  [-1, -0.5, 0, 0.25, 0.5, 0.75, 1].forEach((v) => { el("line", { x1: X(v), x2: X(v), y1: 6, y2: 46, stroke: "var(--grid)" }); const t = el("text", { x: X(v), y: 62, "text-anchor": "middle" }); t.textContent = v; });
+  let acc = 0;
+  terms.forEach((t) => {
+    const v = t.w * t.r / 3.5; if (v <= 0) return;
+    const r = el("rect", { x: X(acc), y: 12, width: X(acc + v) - X(acc), height: 28, fill: `var(${t.c})` });
+    hover(r, `<b>${t.n}</b>r = ${t.r.toFixed(3)} × weight ${t.w} / 3.5 = ${v.toFixed(3)}<br>${t.why}`);
+    acc += v;
+  });
+  if (rSafe) { const r = el("rect", { x: X(-1), y: 12, width: X(0) - X(-1), height: 28, fill: "var(--s8)" }); hover(r, "<b>Safety penalty</b>Marker displacement > 8 px: penalty, episode terminates and the robot resets"); }
+  el("line", { x1: X(0), x2: X(0), y1: 6, y2: 46, stroke: "var(--text-tertiary)" });
+  $("out").innerHTML = `Step reward r = <b>${total.toFixed(3)}</b> &nbsp;(positive part ${pos.toFixed(3)} of max 1.0)` + (rSafe ? ` &nbsp;<span class="warn">Safety triggered → episode ends, reset</span>` : "");
+  $("tbl").innerHTML = `<table><tr><th>Term</th><th>Raw value</th><th>Weight</th><th>Contribution</th></tr>${terms.map((t) => `<tr><td>${t.n}</td><td>${t.r.toFixed(3)}</td><td>${t.w}</td><td>${(t.w * t.r / 3.5).toFixed(3)}</td></tr>`).join("")}<tr><td>Safety</td><td>${rSafe}</td><td>−1.0</td><td>${(-rSafe).toFixed(3)}</td></tr></table>`;
+}
+["d", "g", "l", "f", "m"].forEach((id) => $(id).addEventListener("input", render));
+render();
+</script>
+</body></html>

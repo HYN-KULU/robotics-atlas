@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniTacTune · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --base: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --base: #5a5853;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:var(${s.c})"></i>${s.n}</span>`).join("")}</div>`; }
+
+// Grouped vertical bars. groups: [{g, vals:[...]}], series: [{n, c}]
+function grouped(p, groups, series, opts = {}) {
+  const W = 720, H = opts.h || 250, m = { l: 40, r: 8, t: 18, b: 34 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria || "Grouped bar chart" }, p);
+  const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 100) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - m.l - m.r) / groups.length, ns = series.length;
+  const bw = Math.min(26, (gw - 18) / ns - 2);
+  groups.forEach((d, i) => {
+    const x0 = m.l + gw * i + (gw - ns * (bw + 2)) / 2;
+    d.vals.forEach((v, j) => {
+      if (v == null) return;
+      const x = x0 + j * (bw + 2), s = series[j];
+      if (v > 0) el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: `var(${s.c})` }, svg);
+      else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${s.c})`, "stroke-width": 2 }, svg);
+      txt(svg, x + bw / 2, y(v) - 4, v, { class: "val", "text-anchor": "middle" });
+      const h = el("rect", { x: x - 1, y: m.t, width: bw + 2, height: ih, class: "hit" }, svg);
+      hover(h, `<b>${s.n} · ${d.g}</b>${v}% success${opts.extra ? opts.extra(d, j) : ""}`);
+    });
+    txt(svg, m.l + gw * i + gw / 2, H - 12, d.g, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+}
+
+const charts = {
+  main: {
+    tab: "Four tasks vs RL baselines",
+    render(p) {
+      const series = [
+        { n: "Base policy (human flow, before RL)", c: "--base" },
+        { n: "OmniTacTune", c: "--s1" },
+        { n: "PLD* (tactile, no critic/encoder warm-start)", c: "--s2" },
+        { n: "PLD (visual only)", c: "--s3" },
+        { n: "ViTAL (from scratch)", c: "--s4" },
+      ];
+      const groups = [
+        { g: "Peg-in-Hole", t: 50, vals: [40, 100, 65, 60, 50] },
+        { g: "Charger Insertion", t: 40, vals: [10, 100, 60, 30, 50] },
+        { g: "Cap Opening", t: 60, vals: [5, 90, 50, 40, 45] },
+        { g: "Box Opening", t: 80, vals: [5, 85, 35, 20, 30] },
+        { g: "Average", t: null, vals: [null, 93.75, 52.5, 37.5, 43.75] },
+      ];
+      p.innerHTML = `<h2>Final success after real-world RL: OmniTacTune vs residual-RL baselines</h2>
+      <p class="sub">Every RL method lifts the weak base policy, but only OmniTacTune gets to 85–100%; the visual-only PLD ends lowest despite a fast start.</p>` + legend(series);
+      grouped(p, groups, series, { h: 260, aria: "Final success per task for base policy, OmniTacTune and three RL baselines",
+        extra: (d, j) => (j === 0 ? "<br>20 evaluation trials" : "<br>20 trials, final checkpoint") + (d.t ? `<br>Total training budget: ${d.t} min (incl. 12-min warm-start)` : "") });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1 (final RL success) and Sec. 4.1 (base-policy success). Fig. 4 labels Box Opening "5% to 80%" while Table 1 says 85%.</p>` +
+        table(groups.map((d) => [d.g, ...d.vals.map((v) => v == null ? "–" : v + "%"), d.t ? d.t + " min" : "–"]), ["Task", "Base", "OmniTacTune", "PLD*", "PLD (visual)", "ViTAL", "Budget"]));
+    },
+  },
+  base: {
+    tab: "Across base policies",
+    render(p) {
+      const series = [{ n: "Before (frozen base policy)", c: "--base" }, { n: "After OmniTacTune (50 min)", c: "--s1" }];
+      const groups = [
+        { g: "Human Flow", vals: [40, 100], txt: "40%" },
+        { g: "TeleOp Flow", vals: [50, 90], txt: "50%" },
+        { g: "TeleOp ACT", vals: [25, 80], txt: "20%" },
+        { g: "TeleOp DP", vals: [30, 90], txt: "30%" },
+        { g: "TeleOp π0.5", vals: [15, 75], txt: "20%" },
+      ];
+      p.innerHTML = `<h2>One residual actor on five different base policies (Peg-in-Hole)</h2>
+      <p class="sub">Gains are +40 to +60 points for every base policy; the smooth human-video flow policy ends highest (100%).</p>` + legend(series);
+      grouped(p, groups, series, { h: 240, aria: "Before and after success for five base policies",
+        extra: (d, j) => (j === 0 ? `<br>Sec. 4.2 text gives ${d.txt}` : "") });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 5 bar labels. Sec. 4.2 text gives different "before" values for ACT (20%) and π0.5 (20%); Table 2 agrees with Fig. 5 (25%, 15%). Only Peg-in-Hole was tested, because teleop data for the other tasks was too noisy.</p>` +
+        table(groups.map((d) => [d.g, d.vals[0] + "%", d.txt, d.vals[1] + "%", "+" + (d.vals[1] - d.vals[0])]), ["Base policy", "Before (Fig. 5)", "Before (text)", "After", "Gain (pts)"]));
+    },
+  },
+  il: {
+    tab: "vs visuo-tactile imitation",
+    render(p) {
+      const series = [
+        { n: "Visual-only IL (50 demos)", c: "--base" },
+        { n: "Visuo-tactile IL (90 demos)", c: "--s2" },
+        { n: "OmniTacTune on that backbone", c: "--s1" },
+      ];
+      const groups = [
+        { g: "ACT", vals: [25, 60, 80], tn: "ACT + Tactile (concat)" },
+        { g: "DP", vals: [30, 65, 90], tn: "RDP" },
+        { g: "π0.5", vals: [15, 45, 75], tn: "π0.5 + Tactile tokens (SFT)" },
+        { g: "Human flow", vals: [null, null, 100], tn: "–" },
+      ];
+      p.innerHTML = `<h2>Same extra time: 40 more tactile demos vs 50 minutes of residual RL (Peg-in-Hole)</h2>
+      <p class="sub">Adding touch through imitation helps (+30–35 pts), but residual RL on the same backbone adds another 20–30 pts.</p>` + legend(series);
+      grouped(p, groups, series, { h: 240, aria: "Imitation-learning baselines vs OmniTacTune per backbone",
+        extra: (d, j) => (j === 1 ? `<br>Method: ${d.tn}` : "") });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 2. IL baselines got the extra teleop data collected in the same 50-min budget (50 → 90 demos).</p>` +
+        table(groups.map((d) => [d.g, d.vals[0] == null ? "–" : d.vals[0] + "%", d.tn, d.vals[1] == null ? "–" : d.vals[1] + "%", d.vals[2] + "%"]), ["Backbone", "Visual IL", "Tactile IL method", "Tactile IL", "OmniTacTune"]));
+    },
+  },
+  tac: {
+    tab: "Tactile encoders",
+    render(p) {
+      const series = [
+        { n: "Base policy (same for all encoders)", c: "--base" },
+        { n: "AnyTouch2", c: "--s1" }, { n: "Sparsh", c: "--s2" }, { n: "T3", c: "--s3" }, { n: "Markers + 2-layer MLP", c: "--s4" },
+      ];
+      const groups = [
+        { g: "Peg-in-Hole", vals: [40, 100, 100, 90, 100] },
+        { g: "Charger Insertion", vals: [10, 100, 80, 70, 100] },
+      ];
+      p.innerHTML = `<h2>Swapping the tactile representation</h2>
+      <p class="sub">Raw marker displacements with a tiny MLP match the AnyTouch2 foundation encoder; Sparsh and T3 fall behind on the more dynamic charger task.</p>` + legend(series);
+      grouped(p, groups, series, { h: 230, aria: "Final success per tactile encoder on two tasks" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 6 (radar-chart labels). AnyTouch2 is the default encoder in all other experiments.</p>` +
+        table(groups.map((d) => [d.g, ...d.vals.map((v) => v + "%")]), ["Task", "Base", "AnyTouch2", "Sparsh", "T3", "Markers"]));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab; b.onclick = () => show(k); b.dataset.k = k; tabs.appendChild(b);
+});
+function show(k) { [...tabs.children].forEach((b) => b.classList.toggle("on", b.dataset.k === k)); panel.innerHTML = ""; charts[k].render(panel); }
+show("main");
+</script>
+</body></html>
