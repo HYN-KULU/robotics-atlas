@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G2D · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --seq-1: #84b9f3; --seq-2: #338ced; --seq-3: #1757ac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --seq-1: #1757ac; --seq-2: #2370cd; --seq-3: #6aabf1;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.lane { margin: 6px 0; }
+.lane-title { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+.flow { display: flex; align-items: stretch; gap: 4px; flex-wrap: wrap; }
+.box { flex: 1 1 96px; border: 1px solid var(--border); border-left: 4px solid var(--lc); border-radius: 7px; padding: 6px 8px; font-size: 12px; cursor: pointer; background: var(--surface-1); color: var(--text-secondary); }
+.box b { display: block; color: var(--text-primary); font-size: 12.5px; }
+.box.on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--lc) inset; }
+.arrow { align-self: center; color: var(--text-tertiary); }
+.pre { --lc: var(--series-1); } .down { --lc: var(--series-2); } .run { --lc: var(--series-3); }
+.detail { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 12.5px; min-height: 120px; }
+.detail ul { margin: 4px 0; padding-left: 18px; } .detail li { margin: 2px 0; }
+.ev { margin-top: 6px; padding: 6px 8px; background: var(--surface-2); border-radius: 6px; color: var(--text-secondary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 10.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbarPath(x, y, w, h, r = 3) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+
+const STAGES = {
+  dexo: { lane: "pre", t: "Dexonomy grasps", s: "9.5M grasps", items: ["10.7k objects, 9.5M grasps of a 22-DoF Shadow hand", "31 grasp types from the GRASP taxonomy", "Each sample: pre-grasp, grasp and squeeze poses (static, no trajectory)"], ev: "Why Dexonomy rather than GraspXL: taxonomy-level grasp diversity. GraspXL-PT averages 48.7% vs 64.6% at 100 demos, but with a different (encoder-only) transfer protocol." },
+  aug: { lane: "pre", t: "Augment to trajectories", s: "approach → grasp → lift", items: ["Random spatial offset on object and target hand pose", "Approach: motion planner from a random hand pose, collision-checked against the object point cloud", "Grasp: interpolate pre-grasp → grasp → squeeze", "Post-grasp: interpolate to a lifted / random pose"], ev: "Dropping a stage hurts (50 demos): w/o Approach 52.8%, w/o Lift 56.9% vs 60.3% with all stages (Table 3)." },
+  filt: { lane: "pre", t: "Simulate + filter", s: "ManiSkill3", items: ["Floating Shadow hand in ManiSkill3, joint-position delta control", "Keep only trajectories where the simulator reports a valid grasp at the end", "Store actions, proprioception, scene / current-hand / goal-hand point clouds"], ev: "Output: 355,677 trajectories (Table 7)." },
+  g2d: { lane: "pre", t: "G2D-Pretrain", s: "355,677 traj.", items: ["Stage-wise goal hand point clouds built from key transition frames", "So the low-level policy can be pretrained goal-conditioned, exactly as it will be used downstream"], ev: "Scale matters: a 215k subset gives 55.6% vs 60.3% with 355k (50 demos, Table 3). See the grasp-type tab for the distribution." },
+  ptl: { lane: "pre", t: "Pretrain low level", s: "Shadow action space", items: ["Modified DP3: hand keypoints attend to the scene and to the goal hand keypoints (Act3D-style cross-attention)", "Actions: 6-DoF delta EE + 22 Shadow joint deltas", "Only the low level is pretrained; the high level is not"], ev: "Pretraining also helps a flat policy: DP3-PT 29.7% vs DP3 19.1% at 100 demos (Table 1)." },
+  demos: { lane: "down", t: "Task demos", s: "sim 5→100, real 50", items: ["Sim (DexCraft): 5 keyboard-teleop demos per task, expanded to 100 with MimicGen (~10% generation success)", "Real: 50 demos per task with a Manus glove on GELLO at 30 Hz"], ev: "Budgets tested in sim: 20 / 50 / 100 demos." },
+  ann: { lane: "down", t: "Annotate stages", s: "grasp · align · actuate", items: ["Sub-goal = last frame of each stage", "Real-world sub-goal frames are annotated by hand"], ev: "Manual labeling is the first limitation the authors list." },
+  adapt: { lane: "down", t: "LEAP → Shadow adapter", s: "fixed joint map", items: ["Each of the 16 LEAP joints is copied to its semantic Shadow slot (Table 8)", "Unused Shadow joints are zero; missing state entries are zero-padded", "Reverse map at inference; no learned parameters"], ev: "No ablation isolates the adapter's cost." },
+  ft: { lane: "down", t: "Finetune + train high level", s: "independent", items: ["Low level: finetune from the G2D checkpoint on task demos (BC loss)", "High level: PointNet++ with a dense per-point GMM over 16 hand keypoints, trained from scratch", "Both trained on ground-truth sub-goals"], ev: "16 keypoints beat a 5-keypoint (fingertips + palm) goal in Appendix D.1." },
+  hi: { lane: "run", t: "High level", s: "16 keypoints", items: ["Input: scene point cloud + current hand keypoints", "Sample one anchor point from the GMM and use its mean as the next hand sub-goal", "Re-predicted from the current observation every step"], ev: "Learned sub-goals beat replaying oracle demo sub-goals: 64.6% vs 57.8% at 100 demos (Table 10)." },
+  lo: { lane: "run", t: "Low level", s: "action chunks", items: ["Predicts 16 steps, executes 4; DDIM with 10 denoising steps", "Real robot: Franka + LEAP hand, 15 Hz"], ev: "Real-world full-task success 40.7% vs 25.9% (no pretraining) and 7.4% (DP3) (Table 4)." },
+};
+const LANES = [["pre", "1 · Pretraining (once)", ["dexo", "aug", "filt", "g2d", "ptl"]], ["down", "2 · Per task", ["demos", "ann", "adapt", "ft"]], ["run", "3 · Deployment", ["hi", "lo"]]];
+function renderPipe(p) {
+  p.innerHTML = `<h2>From static grasps to a finetuned hierarchical policy</h2>
+  <p class="sub">Click a stage for details and the paper's evidence for it.</p><div id="lanes"></div><div class="detail" id="detail"></div>
+  <p class="note">Source: Paper Sections 4–5, Appendix B, Tables 1, 3, 4, 7, 8, 10. Diagram drawn by Claude.</p>`;
+  const lanes = p.querySelector("#lanes"), det = p.querySelector("#detail");
+  LANES.forEach(([cls, title, ids]) => {
+    const L = document.createElement("div"); L.className = "lane";
+    L.innerHTML = `<div class="lane-title">${title}</div><div class="flow"></div>`;
+    const f = L.querySelector(".flow");
+    ids.forEach((id, i) => {
+      if (i) f.insertAdjacentHTML("beforeend", `<span class="arrow">→</span>`);
+      const b = document.createElement("div"); b.className = `box ${cls}`; b.dataset.id = id;
+      b.innerHTML = `<b>${STAGES[id].t}</b>${STAGES[id].s}`; b.onclick = () => show(id); f.appendChild(b);
+    });
+    lanes.appendChild(L);
+  });
+  function show(id) {
+    lanes.querySelectorAll(".box").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
+    const s = STAGES[id];
+    det.innerHTML = `<b>${s.t}</b><ul>${s.items.map((x) => `<li>${x}</li>`).join("")}</ul><div class="ev"><b>Evidence:</b> ${s.ev}</div>`;
+  }
+  show("aug");
+}
+
+// Paper Table 7
+const GT = [["Large Diameter",37003],["Small Diameter",15176],["Medium Wrap",16453],["Adducted Thumb",4293],["Light Tool",3783],["Prismatic 4 Finger",2970],["Prismatic 3 Finger",3323],["Prismatic 2 Finger",2585],["Palmar Pinch",1428],["Power Disk",459],["Power Sphere",23707],["Precision Disk",22407],["Precision Sphere",18850],["Tripod",5186],["Fixed Hook",11487],["Lateral",1511],["Index Finger Extension",12159],["Extensior Type",11590],["Writing Tripod",5669],["Parallel Extension",11458],["Adduction Grip",2342],["Tip Pinch",6382],["Lateral Tripod",6801],["Sphere 4 Finger",17516],["Quadpod",423],["Sphere 3 Finger",24354],["Stick",21628],["Palmar",20887],["Ring",15018],["Ventral",17410],["Inferior Pincer",11419]];
+function renderTypes(p) {
+  const total = GT.reduce((a, [, n]) => a + n, 0);
+  const rows = [...GT].sort((a, b) => b[1] - a[1]);
+  p.innerHTML = `<h2>G2D-Pretrain trajectories per grasp type (Paper Table 7)</h2>
+  <p class="sub">Far from uniform: the 5 largest types (led by Large Diameter) hold ${(rows.slice(0, 5).reduce((a, r) => a + r[1], 0) / total * 100).toFixed(0)}% of trajectories, while precision grasps like Quadpod and Power Disk have under 500 each.</p><div id="chart"></div>
+  <p class="note">Source: Paper Table 7 (31 types, total ${total.toLocaleString()}; the paper lists 355,677). Shares computed by Claude. Type names as printed in the paper.</p>`;
+  const W = 640, rh = 13, m = { l: 140, r: 70, t: 4, b: 20 }, H = m.t + rows.length * rh + m.b;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Trajectories per grasp type" }, p.querySelector("#chart"));
+  const x = (v) => m.l + (v / 40000) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 10000, 20000, 30000, 40000].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, g); txt(svg, x(v), H - m.b + 13, v / 1000 + "k", { "text-anchor": "middle" }); });
+  rows.forEach(([n, v], i) => {
+    const cy = m.t + i * rh;
+    txt(svg, m.l - 6, cy + rh - 3, n, { "text-anchor": "end" });
+    el("path", { d: hbarPath(x(0), cy + 2, x(v) - x(0), rh - 4), fill: "var(--series-1)" }, svg);
+    txt(svg, x(v) + 4, cy + rh - 3, v.toLocaleString(), { class: "val" });
+    const h = el("rect", { x: 0, y: cy, width: W, height: rh, class: "hit" }, svg);
+    hover(h, `<b>${n}</b>${v.toLocaleString()} trajectories (${(v / total * 100).toFixed(1)}%)`);
+  });
+  p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Grasp type</th><th># Traj.</th><th>Share</th></tr>${rows.map(([n, v]) => `<tr><td>${n}</td><td>${v.toLocaleString()}</td><td>${(v / total * 100).toFixed(1)}%</td></tr>`).join("")}</table></details>`);
+}
+
+const TABS = [["Pipeline", renderPipe], ["Grasp types in G2D-Pretrain", renderTypes]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fn(panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>

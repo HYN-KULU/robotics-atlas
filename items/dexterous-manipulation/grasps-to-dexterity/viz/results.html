@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G2D · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+.seg { margin: 2px 0 8px; display: flex; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 9px; cursor: pointer; margin: 0 -1px 0 0; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function segButtons(box, keys, cur, onPick) { box.innerHTML = ""; keys.forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.className = k === cur ? "on" : ""; b.onclick = () => onPick(k); box.appendChild(b); }); }
+
+// Paper Table 1: success (%) at 20 / 50 / 100 demos
+const TASKS = ["Avg", "Spray bottle", "Lighter", "Dispenser", "Pliers", "Stapler", "Pen"];
+const T1 = {
+  "Ours":        { c: "--series-1", d: [[59.2,61.4,68.4],[33.2,46.4,45.4],[54.0,72.8,78.6],[32.8,58.0,62.6],[49.2,66.6,77.2],[43.8,56.4,54.6],[45.4,60.3,64.6]] },
+  "HP-Scratch":  { c: "--series-2", d: [[43.6,58.6,57.0],[29.8,27.8,44.2],[43.8,64.2,73.8],[31.6,50.0,54.2],[34.2,61.8,70.8],[48.8,31.0,47.6],[38.7,48.9,58.0]] },
+  "GraspXL-PT":  { c: "--series-3", d: [[16.8,44.0,44.2],[7.4,34.6,36.8],[3.2,42.0,58.8],[15.8,32.6,38.8],[21.0,43.2,71.6],[13.6,31.4,42.0],[13.0,37.8,48.7]] },
+  "DP3-PT":      { c: "--series-4", d: [[7.6,15.2,29.0],[11.2,26.6,35.2],[11.4,5.8,17.4],[10.4,21.2,23.2],[10.4,38.8,43.8],[9.2,25.8,29.6],[10.1,22.3,29.7]] },
+  "DP3":         { c: "--series-5", d: [[2.4,4.8,21.0],[3.2,8.0,15.8],[1.8,4.4,14.2],[2.4,7.6,13.4],[2.4,20.0,39.2],[2.2,5.6,10.4],[2.4,8.4,19.1]] },
+  "DP":          { c: "--series-6", d: [[0.4,0.4,0.8],[2.0,2.4,3.8],[0.6,0.8,1.8],[0.4,1.8,2.2],[0.0,1.6,2.2],[2.8,3.6,3.2],[1.0,1.8,2.3]] },
+};
+const DESC = { "Ours": "Hierarchy + G2D-Pretrain (full)", "HP-Scratch": "Hierarchy, no pretraining", "GraspXL-PT": "Hierarchy, GraspXL pretraining (encoder-only transfer)", "DP3-PT": "Flat DP3 + G2D-Pretrain", "DP3": "Flat 3D diffusion policy", "DP": "Flat RGB diffusion policy" };
+const taskIdx = (t) => (t === "Avg" ? 6 : TASKS.indexOf(t) - 1);
+let simTask = "Avg";
+function renderSim(p) {
+  p.innerHTML = `<h2>DexCraft success vs number of demos (Paper Table 1)</h2><div class="seg" id="seg"></div>
+  <p class="sub">Hierarchical methods (top three) sit far above the flat diffusion policies at every budget; grasp pretraining adds a smaller step on top.</p>
+  <div class="legend">${Object.keys(T1).map((k) => `<span><i style="background:var(${T1[k].c})"></i>${k}</span>`).join("")}</div><div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table 1, 500 evaluation episodes per point. Only three budgets were measured; lines just connect the measured points. No seed variance reported.</p>`;
+  function draw() {
+    segButtons(p.querySelector("#seg"), TASKS, simTask, (k) => { simTask = k; draw(); });
+    const i = taskIdx(simTask), box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, H = 290, m = { l: 40, r: 120, t: 12, b: 30 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Success vs demos, ${simTask}` }, box);
+    const xs = [20, 50, 100], x = (j) => m.l + 20 + j * ((W - m.l - m.r - 40) / 2), y = (v) => m.t + (1 - v / 80) * (H - m.t - m.b);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 20, 40, 60, 80].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+    xs.forEach((n, j) => txt(svg, x(j), H - m.b + 16, n + " demos", { "text-anchor": "middle" }));
+    const labels = [];
+    Object.entries(T1).forEach(([name, s]) => {
+      const v = s.d[i];
+      el("path", { d: v.map((vv, j) => (j ? "L" : "M") + x(j) + "," + y(vv)).join(""), fill: "none", stroke: `var(${s.c})`, "stroke-width": name === "Ours" ? 2.6 : 1.6 }, svg);
+      v.forEach((vv, j) => {
+        el("circle", { cx: x(j), cy: y(vv), r: name === "Ours" ? 4.5 : 3.5, fill: `var(${s.c})` }, svg);
+        const h = el("circle", { cx: x(j), cy: y(vv), r: 9, class: "hit" }, svg);
+        hover(h, `<b>${name} · ${simTask} · ${xs[j]} demos</b>${vv}% success<br><span style="color:var(--text-tertiary)">${DESC[name]}</span>`);
+      });
+      labels.push({ name, y: y(v[2]), v: v[2], c: s.c });
+    });
+    labels.sort((a, b) => a.y - b.y);
+    for (let k = 1; k < labels.length; k++) if (labels[k].y - labels[k - 1].y < 13) labels[k].y = labels[k - 1].y + 13;
+    labels.forEach((l) => txt(svg, x(2) + 10, l.y + 4, `${l.name} ${l.v}`, { style: `fill:var(${l.c});font-weight:600` }));
+    p.querySelector("#tbl").innerHTML = table(Object.entries(T1).map(([n, s]) => [n, ...s.d[i]]), ["Method (" + simTask + ")", "20 demos", "50 demos", "100 demos"]);
+  }
+  draw();
+}
+
+// Where the gain comes from: DP3 -> HP-Scratch -> Ours
+function renderGain(p) {
+  const rows = [
+    { n: "Sim avg, 20 demos", a: 2.4, b: 38.7, c: 45.4, src: "Table 1" },
+    { n: "Sim avg, 50 demos", a: 8.4, b: 48.9, c: 60.3, src: "Table 1" },
+    { n: "Sim avg, 100 demos", a: 19.1, b: 58.0, c: 64.6, src: "Table 1" },
+    { n: "Real avg, full task", a: 7.4, b: 25.9, c: 40.7, src: "Table 4 (Trigger)" },
+  ];
+  p.innerHTML = `<h2>Where the gain comes from: hierarchy vs grasp pretraining</h2>
+  <p class="sub">In simulation the hierarchy adds 36–41 points over flat DP3; grasp pretraining adds 6.6–11.4 more. In the real world the two contributions are closer (+18.5 vs +14.8).</p>
+  <div class="legend"><span><i style="background:var(--series-5)"></i>DP3 (flat baseline)</span><span><i style="background:var(--series-2)"></i>+ hierarchy (HP-Scratch − DP3)</span><span><i style="background:var(--series-1)"></i>+ G2D-Pretrain (Ours − HP-Scratch)</span></div><div id="chart"></div>
+  <p class="note">Source: Paper Table 1 (average over six DexCraft tasks) and Table 4 (average Trigger success over three real tasks, 18 trials each). Segment widths are differences between reported rows, computed by Claude.</p>`;
+  const W = 640, rh = 34, m = { l: 140, r: 60, t: 6, b: 26 }, H = m.t + rows.length * rh + m.b;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Stacked gain decomposition" }, p.querySelector("#chart"));
+  const x = (v) => m.l + (v / 80) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60, 80].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, g); txt(svg, x(v), H - m.b + 16, v + "%", { "text-anchor": "middle" }); });
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rh + 6, h = rh - 12;
+    txt(svg, m.l - 8, cy + h / 2 + 4, r.n, { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    const segs = [[0, r.a, "--series-5", "DP3", `${r.a}%`], [r.a, r.b, "--series-2", "+ hierarchy", `+${(r.b - r.a).toFixed(1)}`], [r.b, r.c, "--series-1", "+ G2D-Pretrain", `+${(r.c - r.b).toFixed(1)}`]];
+    segs.forEach(([s0, s1, col, name, lab], k) => {
+      const node = k === 2 ? el("path", { d: hbarPath(x(s0), cy, x(s1) - x(s0), h), fill: `var(${col})` }, svg) : el("rect", { x: x(s0), y: cy, width: x(s1) - x(s0), height: h, fill: `var(${col})` }, svg);
+      if (x(s1) - x(s0) > 30) txt(svg, (x(s0) + x(s1)) / 2, cy + h / 2 + 4, lab, { "text-anchor": "middle", style: "fill:#fff;font-weight:600" });
+      hover(node, `<b>${r.n} · ${name}</b>${k === 0 ? "DP3 success " + r.a + "%" : name === "+ hierarchy" ? `HP-Scratch ${r.b}% − DP3 ${r.a}% = ${lab}` : `Ours ${r.c}% − HP-Scratch ${r.b}% = ${lab}`}<br><span style="color:var(--text-tertiary)">${r.src}</span>`);
+    });
+    txt(svg, x(r.c) + 6, cy + h / 2 + 4, r.c + "%", { class: "val" });
+  });
+  p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r.n, r.a, r.b, r.c, "+" + (r.b - r.a).toFixed(1), "+" + (r.c - r.b).toFixed(1)]), ["Setting", "DP3", "HP-Scratch", "Ours", "Hierarchy gain", "Pretraining gain"]));
+}
+
+// Paper Table 4
+const T4 = {
+  "Avg": { DP3: [38.9, 20.4, 7.4], "HP-Scratch": [61.1, 42.6, 25.9], Ours: [77.8, 66.6, 40.7] },
+  "Syringe": { DP3: [44.4, 5.6, 5.6], "HP-Scratch": [55.6, 44.4, 33.3], Ours: [88.9, 72.2, 38.9] },
+  "Spray bottle": { DP3: [27.8, 16.7, 5.6], "HP-Scratch": [61.1, 44.4, 22.2], Ours: [88.9, 83.3, 38.9] },
+  "Scissors": { DP3: [44.4, 38.9, 11.1], "HP-Scratch": [66.7, 38.9, 22.2], Ours: [55.6, 44.4, 44.4] },
+};
+const RC = { DP3: "--series-5", "HP-Scratch": "--series-2", Ours: "--series-1" };
+let realTask = "Avg";
+function renderReal(p) {
+  p.innerHTML = `<h2>Real-world stage-wise success, 50 demos (Paper Table 4)</h2><div class="seg" id="seg"></div>
+  <p class="sub">Ours keeps more episodes alive at every stage on average; full-task (Trigger) success is 40.7% vs 7.4% for DP3. On scissors, HP-Scratch grasps more often.</p>
+  <div class="legend">${Object.keys(RC).map((k) => `<span><i style="background:var(${RC[k]})"></i>${k}</span>`).join("")}</div><div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table 4. 18 evaluation episodes per setting (so 5.6% ≈ 1 episode). A stage counts only if all earlier stages succeeded.</p>`;
+  function draw() {
+    segButtons(p.querySelector("#seg"), Object.keys(T4), realTask, (k) => { realTask = k; draw(); });
+    const D = T4[realTask], box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, H = 250, m = { l: 40, r: 10, t: 14, b: 26 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Real-world stage success, ${realTask}` }, box);
+    const y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+    const stages = ["Grasp", "Align", "Trigger (full task)"], gw = (W - m.l - m.r) / 3, bw = 40;
+    stages.forEach((s, i) => {
+      const cx = m.l + gw * i + gw / 2;
+      Object.keys(RC).forEach((k, j) => {
+        const v = D[k][i], xx = cx - 1.5 * bw - 2 + j * (bw + 2);
+        el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: `var(${RC[k]})` }, svg);
+        txt(svg, xx + bw / 2, y(v) - 4, v, { class: "val", "text-anchor": "middle", "font-size": "10.5" });
+        const h = el("rect", { x: xx, y: m.t, width: bw, height: H - m.t - m.b, class: "hit" }, svg);
+        hover(h, `<b>${k} · ${realTask} · ${s}</b>${v}% success`);
+      });
+      txt(svg, cx, H - 8, s, { "text-anchor": "middle" });
+    });
+    el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+    p.querySelector("#tbl").innerHTML = table(Object.keys(RC).map((k) => [k, ...D[k]]), ["Method (" + realTask + ")", "Grasp", "Align", "Trigger"]);
+  }
+  draw();
+}
+
+// Paper Table 3 (+ Table 2 UniDex-VLA)
+function renderAbl(p) {
+  const rows = [
+    { n: "Ours (355k, all stages)", v: 60.3, c: "--series-1", note: "50 demos" },
+    { n: "PT w/o Lift", v: 56.9, c: "--series-2", note: "50 demos; pretraining without the post-grasp stage" },
+    { n: "PT-215k", v: 55.6, c: "--series-2", note: "50 demos; 215k-trajectory subset" },
+    { n: "PT w/o Approach", v: 52.8, c: "--series-2", note: "50 demos; pretraining without the approach stage" },
+    { n: "Dex1B architecture", v: 2.9, c: "--series-3", note: "100 demos; CVAE generative model trained from scratch" },
+    { n: "UniDex-VLA (finetuned)", v: 0.5, c: "--series-3", note: "100 demos, 50 epochs (Table 2)" },
+  ];
+  p.innerHTML = `<h2>Pretraining-data ablations and other baselines (Paper Tables 2–3)</h2>
+  <p class="sub">Shrinking the pretraining set or dropping a trajectory stage costs 3–8 points; a dexterous VLA and the Dex1B model barely solve any task.</p>
+  <div class="legend"><span><i style="background:var(--series-1)"></i>Full method</span><span><i style="background:var(--series-2)"></i>Pretraining ablations (50 demos)</span><span><i style="background:var(--series-3)"></i>Other baselines (100 demos)</span></div><div id="chart"></div>
+  <p class="note">Source: Paper Table 3 (ablations, Dex1B) and Table 2 (UniDex-VLA full success). Average over six DexCraft tasks. Note the different demo budgets for the baselines.</p>`;
+  const W = 640, rh = 28, m = { l: 170, r: 50, t: 4, b: 24 }, H = m.t + rows.length * rh + m.b;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablation bars" }, p.querySelector("#chart"));
+  const x = (v) => m.l + (v / 70) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, g); txt(svg, x(v), H - m.b + 16, v + "%", { "text-anchor": "middle" }); });
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rh + 6, h = rh - 12;
+    txt(svg, m.l - 8, cy + h / 2 + 4, r.n, { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    el("path", { d: hbarPath(x(0), cy, Math.max(2, x(r.v) - x(0)), h), fill: `var(${r.c})` }, svg);
+    txt(svg, x(r.v) + 6, cy + h / 2 + 4, r.v + "%", { class: "val" });
+    const hit = el("rect", { x: 0, y: cy - 4, width: W, height: rh, class: "hit" }, svg);
+    hover(hit, `<b>${r.n}</b>${r.v}% average success<br><span style="color:var(--text-tertiary)">${r.note}</span>`);
+  });
+  p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r.n, r.v + "%", r.note]), ["Variant", "Avg. success", "Setting"]));
+}
+
+const TABS = [["Sim: demos vs success", renderSim], ["Hierarchy vs pretraining", renderGain], ["Real world", renderReal], ["Ablations", renderAbl]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fn(panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>
