@@ -22,6 +22,8 @@ Suggested order: start with the benchmark, then the code-as-world paper that use
 - [ ] [[pld]]: residual off-policy RL probes a frozen VLA and distills its own successes back via SFT; read before ENPIRE, which reuses its pipeline
 - [ ] [[cleo]]: a coding agent builds the robot stack (sim scene, privileged teachers, DAgger into π0.5) instead of acting as the controller
 
+- [ ] [[cap-x]]: the benchmark and gym the robot coding-agent cluster builds on (added 2026-12-09; was a suggestion below)
+
 ## Suggested (not in the library yet)
 
 Picked for relevance to these papers; all from established groups.
@@ -31,7 +33,6 @@ Picked for relevance to these papers; all from established groups.
 - *HydroShear: Hydroelastic Shear Simulation for Tactile Sim-to-Real RL*, Fazeli lab (U. Michigan) with Amazon, [arXiv 2603.00446](https://arxiv.org/abs/2603.00446). Tactile shear simulation for zero-shot GelSight policies; 93% average over four real tasks incl. peg insertion (25/30).
 
 **Coding agents for robots (the ENPIRE / ASPIRE / RAX lineage)**
-- *CaP-X: A Framework for Benchmarking and Improving Coding Agents for Robot Manipulation*, NVIDIA, UC Berkeley, Stanford, CMU (Goldberg, Fei-Fei Li, Jiajun Wu, Shi, Zhu, Fan), [arXiv 2603.22435](https://arxiv.org/abs/2603.22435). The benchmark and gym that this cluster builds on.
 - *RHO: Your Coding Agent is Secretly a Roboticist*, UC Berkeley (Seshia, Zaharia), [arXiv 2606.16458](https://arxiv.org/abs/2606.16458). Coding agents evolve whole multi-file policy repos from reward; reports 70.0% on CaP-Bench Robosuite.
 
 **Code as world models**
