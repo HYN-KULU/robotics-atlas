@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CFGRL · Guidance weight as policy improvement (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+input[type=range] { width: 220px; accent-color: var(--series-1); vertical-align: middle; }
+.wval { font-weight: 700; color: var(--series-1); min-width: 36px; display: inline-block; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+.stat { background: var(--surface-2); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--text-secondary); min-width: 120px; }
+.stat b { display: block; font-size: 16px; color: var(--text-primary); }
+.panels { display: flex; gap: 2%; flex-wrap: nowrap; max-width: 760px; }
+svg { display: block; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; margin: 6px 0 0; max-width: 720px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Guidance weight w sharpens π̂(a|s) toward high-advantage actions · Illustrative · not paper data</h2>
+<p class="sub">π<sub>w</sub>(a|s) ∝ π̂(a|s) · p(o|s,a)<sup>w</sup>. w = 0 is plain BC, w = 1 is the optimality-conditioned policy (GCBC in Sec. 6), w &gt; 1 is what CFG adds. Drag w and watch the mass move right while the KL to the data policy grows.</p>
+<div class="row">
+  <span>Guidance w <input id="w" type="range" min="0" max="6" step="0.25" value="3"> <span class="wval" id="wv">3</span></span>
+  <span>Optimality f(A): <span class="seg" id="fs"></span></span>
+</div>
+<div class="legend">
+  <span><i style="background:var(--neutral)"></i>π̂(a|s), data / BC (w = 0)</span>
+  <span><i style="background:var(--series-2)"></i>conditioned, w = 1</span>
+  <span><i style="background:var(--series-1)"></i>guided, current w</span>
+</div>
+<div class="stats" id="stats"></div>
+<div class="panels">
+  <svg id="dens" viewBox="0 0 460 262" style="width:63%;min-width:0"></svg>
+  <svg id="curve" viewBox="0 0 240 262" style="width:33%;min-width:0"></svg>
+</div>
+<div class="note" id="fnote"></div>
+<p class="src">Toy 1D bandit drawn by Claude: π̂ is a 3-mode Gaussian mixture, Q(a) = 2·tanh(a), A = Q − E<sub>π̂</sub>[Q]. Densities are computed exactly on a grid (idealized sampling, as in the paper's theory), not by running a diffusion sampler. The product form and the role of w follow paper Eqs. 5–6 and 12–13.</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+
+// ---- toy model ----
+const N = 301, LO = -3, HI = 3, dx = (HI - LO) / (N - 1);
+const X = Array.from({ length: N }, (_, i) => LO + i * dx);
+const g = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+const prior = X.map((x) => 0.45 * g(x, -1.5, 0.5) + 0.35 * g(x, 0.3, 0.45) + 0.20 * g(x, 1.8, 0.35));
+const Q = X.map((x) => 2 * Math.tanh(x));
+const V = Q.reduce((s, q, i) => s + q * prior[i] * dx, 0);
+const A = Q.map((q) => q - V);
+const F = {
+  "exp(A)": { f: (a) => Math.exp(a), note: "exp(A): the AWR / KL-regularized choice. π<sub>w</sub> ∝ π̂·exp(w·A) is exactly the solution of the KL-penalized objective with β = 1/w (paper Remark 2), so w plays the role of AWR's 1/β, but chosen at test time." },
+  "sigmoid(A/0.3)": { f: (a) => 1 / (1 + Math.exp(-a / 0.3)), note: "A soft 'is this action good?' probability. Larger w keeps pushing mass toward the best mode, with diminishing returns once low-A actions are already suppressed." },
+  "1[A ≥ 0]": { f: (a) => (a >= 0 ? 1 : 0), note: "The paper's offline-RL label (Eq. 15). In theory f<sup>w</sup> = f for every w &gt; 0, so the ideal policy does not move as w grows; only w = 0 differs. The authors note that varying w still helped in practice, which this idealized picture cannot explain." },
+};
+let fkey = "exp(A)", w = 3;
+
+function policy(wt) {
+  const fz = F[fkey].f;
+  const un = prior.map((p, i) => p * Math.pow(Math.max(fz(A[i]), 0), wt === 0 ? 0 : wt));
+  // define 0^0 = 1 so w = 0 returns the prior
+  const fixed = wt === 0 ? prior.slice() : un;
+  const Z = fixed.reduce((s, v) => s + v * dx, 0);
+  return fixed.map((v) => v / Z);
+}
+function stats(p) {
+  const EA = p.reduce((s, v, i) => s + v * A[i] * dx, 0);
+  let KL = 0; p.forEach((v, i) => { if (v > 1e-12) KL += v * Math.log(v / prior[i]) * dx; });
+  const Pg = p.reduce((s, v, i) => s + (A[i] >= 0 ? v * dx : 0), 0);
+  return { EA, KL, Pg };
+}
+
+// ---- controls ----
+const fs = document.getElementById("fs");
+Object.keys(F).forEach((k) => { const b = document.createElement("button"); b.textContent = k; if (k === fkey) b.className = "on"; b.onclick = () => { [...fs.children].forEach((x) => x.classList.toggle("on", x === b)); fkey = k; draw(); }; fs.appendChild(b); });
+const wIn = document.getElementById("w");
+wIn.oninput = () => { w = +wIn.value; draw(); };
+
+function draw() {
+  document.getElementById("wv").textContent = w;
+  document.getElementById("fnote").innerHTML = F[fkey].note;
+  const p0 = prior, p1 = policy(1), pw = policy(w);
+  const s0 = stats(p0), s1 = stats(p1), sw = stats(pw);
+  document.getElementById("stats").innerHTML =
+    `<div class="stat">E[A] under π̂ (BC)<b>${Math.abs(s0.EA) < 0.005 ? "0.00" : s0.EA.toFixed(2)}</b></div>` +
+    `<div class="stat">E[A] at w = 1<b style="color:var(--series-2)">${s1.EA.toFixed(2)}</b></div>` +
+    `<div class="stat">E[A] at w = ${w}<b style="color:var(--series-1)">${sw.EA.toFixed(2)}</b></div>` +
+    `<div class="stat">KL(π<sub>w</sub> ‖ π̂) at w = ${w}<b>${sw.KL.toFixed(2)} nats</b></div>`;
+
+  // density panel
+  const svg = document.getElementById("dens"); svg.innerHTML = "";
+  const L = 40, R = 450, T = 18, B = 170, B2T = 192, B2B = 238;
+  const xs = (x) => L + ((x - LO) / (HI - LO)) * (R - L);
+  const ymax = Math.max(...pw, ...p1, ...p0) * 1.08;
+  const ys = (v) => B - (v / ymax) * (B - T);
+  txt(svg, L, 10, "Action density over a (one state s)", { style: "font-weight:600;fill:var(--text-primary)" });
+  for (let k = 0; k <= 4; k++) { const v = (ymax * k) / 4, y = ys(v); el("line", { x1: L, x2: R, y1: y, y2: y, stroke: "var(--grid)" }, svg); txt(svg, L - 5, y + 4, v.toFixed(1), { "text-anchor": "end" }); }
+  el("line", { x1: L, x2: R, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+  const path = (arr) => arr.map((v, i) => `${i ? "L" : "M"}${xs(X[i]).toFixed(1)},${ys(v).toFixed(1)}`).join("");
+  el("path", { d: path(p0) + `L${xs(HI)},${B}L${xs(LO)},${B}Z`, fill: "var(--neutral)", opacity: 0.25 }, svg);
+  el("path", { d: path(p0), fill: "none", stroke: "var(--neutral)", "stroke-width": 2 }, svg);
+  el("path", { d: path(p1), fill: "none", stroke: "var(--series-2)", "stroke-width": 2, "stroke-dasharray": "5 3" }, svg);
+  el("path", { d: path(pw), fill: "none", stroke: "var(--series-1)", "stroke-width": 2.5 }, svg);
+  // direct labels at each curve's peak
+  const lab = (arr, s, c, dy) => { let im = 0; arr.forEach((v, i) => { if (v > arr[im]) im = i; }); txt(svg, Math.min(xs(X[im]) + 6, R - 70), Math.max(ys(arr[im]) + dy, T + 8), s, { fill: c, style: "font-weight:600" }); };
+  lab(p0, "BC", "var(--neutral)", -4); lab(pw, `w = ${w}`, "var(--series-1)", -4);
+  // advantage strip
+  txt(svg, L, B2T - 4, "Advantage A(a) = Q(a) − V", { style: "font-weight:600;fill:var(--text-primary)" });
+  const amin = Math.min(...A), amax = Math.max(...A), ya = (a) => B2B - ((a - amin) / (amax - amin)) * (B2B - B2T - 4);
+  el("line", { x1: L, x2: R, y1: ya(0), y2: ya(0), stroke: "var(--grid)" }, svg);
+  txt(svg, L - 5, ya(0) + 4, "0", { "text-anchor": "end" });
+  el("path", { d: A.map((a, i) => `${i ? "L" : "M"}${xs(X[i]).toFixed(1)},${ya(a).toFixed(1)}`).join(""), fill: "none", stroke: "var(--series-3)", "stroke-width": 2 }, svg);
+  txt(svg, R - 4, ya(amax) + 12, "A > 0", { "text-anchor": "end", fill: "var(--series-3)" });
+  txt(svg, L + 4, ya(amin) - 4, "A < 0", { fill: "var(--series-3)" });
+  [-3, -2, -1, 0, 1, 2, 3].forEach((t) => txt(svg, xs(t), B2B + 14, t, { "text-anchor": "middle" }));
+  txt(svg, (L + R) / 2, B2B + 26, "action a", { "text-anchor": "middle" });
+  const cur = el("line", { x1: 0, x2: 0, y1: T, y2: B2B, stroke: "var(--text-tertiary)", "stroke-dasharray": "2 3", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: L, y: T, width: R - L, height: B2B - T, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", (ev) => {
+    const r = svg.getBoundingClientRect(); const px = ((ev.clientX - r.left) / r.width) * 460;
+    const i = Math.max(0, Math.min(N - 1, Math.round(((px - L) / (R - L)) * (N - 1))));
+    cur.setAttribute("x1", xs(X[i])); cur.setAttribute("x2", xs(X[i])); cur.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>a = ${X[i].toFixed(2)}</b>A(a) = ${A[i].toFixed(2)}<br>BC density: ${p0[i].toFixed(3)}<br>w = 1 density: ${p1[i].toFixed(3)}<br>w = ${w} density: ${pw[i].toFixed(3)}`;
+    tip.hidden = false; moveTip(ev);
+  });
+  hit.addEventListener("mouseleave", () => { tip.hidden = true; cur.setAttribute("visibility", "hidden"); });
+
+  // E[A] vs w panel
+  const c = document.getElementById("curve"); c.innerHTML = "";
+  const cl = 38, cr = 230, ct = 18, cb = 220;
+  const WS = []; for (let v = 0; v <= 6.001; v += 0.25) WS.push(v);
+  const EAs = WS.map((v) => stats(policy(v)).EA);
+  const lo = Math.min(0, ...EAs), hi = Math.max(...EAs) * 1.1 + 1e-6;
+  const cx = (v) => cl + (v / 6) * (cr - cl), cy = (v) => cb - ((v - lo) / (hi - lo)) * (cb - ct);
+  txt(c, cl, 10, "E[A] under π_w as w grows", { style: "font-weight:600;fill:var(--text-primary)" });
+  for (let k = 0; k <= 4; k++) { const v = lo + ((hi - lo) * k) / 4, y = cy(v); el("line", { x1: cl, x2: cr, y1: y, y2: y, stroke: "var(--grid)" }, c); txt(c, cl - 5, y + 4, (Math.abs(v) < 0.05 ? 0 : v).toFixed(1), { "text-anchor": "end" }); }
+  el("line", { x1: cl, x2: cr, y1: cb, y2: cb, stroke: "var(--text-tertiary)" }, c);
+  [0, 1, 2, 3, 4, 5, 6].forEach((t) => txt(c, cx(t), cb + 14, t, { "text-anchor": "middle" }));
+  txt(c, (cl + cr) / 2, cb + 28, "guidance weight w", { "text-anchor": "middle" });
+  el("polyline", { points: WS.map((v, i) => `${cx(v)},${cy(EAs[i])}`).join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }, c);
+  WS.forEach((v, i) => {
+    const isCur = Math.abs(v - w) < 1e-9, is1 = Math.abs(v - 1) < 1e-9;
+    const dot = el("circle", { cx: cx(v), cy: cy(EAs[i]), r: isCur ? 5.5 : is1 ? 4.5 : 2.5, fill: is1 && !isCur ? "var(--series-2)" : "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, c);
+    dot.addEventListener("mouseenter", (e) => { const s = stats(policy(v)); tip.innerHTML = `<b>w = ${v}</b>E[A] = ${s.EA.toFixed(3)}<br>KL to π̂ = ${s.KL.toFixed(3)} nats<br>P(A ≥ 0) = ${(100 * s.Pg).toFixed(1)}%`; tip.hidden = false; moveTip(e); });
+    dot.addEventListener("mousemove", moveTip); dot.addEventListener("mouseleave", () => (tip.hidden = true));
+  });
+  txt(c, cx(1) + 6, cy(EAs[4]) + 14, "w = 1", { fill: "var(--series-2)", style: "font-weight:600" });
+
+  // table
+  const rows = [0, 0.5, 1, 1.5, 2, 3, 4, 6].map((v) => { const s = stats(policy(v)); return `<tr><td>${v}</td><td>${s.EA.toFixed(3)}</td><td>${s.KL.toFixed(3)}</td><td>${(100 * s.Pg).toFixed(1)}%</td></tr>`; }).join("");
+  document.getElementById("tbl").innerHTML = `<table><tr><th>w</th><th>E[A]</th><th>KL(π_w‖π̂) nats</th><th>P(A ≥ 0)</th></tr>${rows}</table><p>f = ${fkey}. Toy numbers, not from the paper.</p>`;
+}
+draw();
+</script>
+</body></html>

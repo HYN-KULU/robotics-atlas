@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CFGRL · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function seg(c, opts, cur, onPick) { c.innerHTML = ""; opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o; if (o === cur) b.className = "on"; b.onclick = () => { tip.hidden = true; onPick(o); }; c.appendChild(b); }); }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// ---------- Data: Paper Table 1 (offline RL), [mean, std]; null = not run ----------
+const M1 = ["AWR", "Diffusion AWR", "FQL", "DDPG", "CFGRL"];
+const C1 = { "AWR": "var(--series-2)", "Diffusion AWR": "var(--series-3)", "FQL": "var(--series-4)", "DDPG": "var(--series-5)", "CFGRL": "var(--series-1)" };
+const T1 = {
+  "OGBench (9 tasks)": [
+    ["pointmaze-large", [41.7, 43.3], [98.3, 2.9], [98.3, 2.9], [0.0, 0.0], [75.0, 43.3]],
+    ["pointmaze-teleport", [0.0, 0.0], [35.0, 15.9], [0.8, 1.4], [0.0, 0.0], [49.2, 15.9]],
+    ["antmaze-large", [45.0, 27.3], [15.0, 8.3], [19.2, 29.4], [1.7, 1.7], [45.0, 23.4]],
+    ["antmaze-teleport", [10.0, 7.5], [5.0, 5.5], [37.5, 8.6], [3.3, 4.1], [19.2, 6.0]],
+    ["humanoidmaze-large", [5.8, 4.3], [0.8, 1.4], [0.0, 0.0], [0.0, 0.0], [8.3, 2.9]],
+    ["antsoccer-arena", [8.3, 5.0], [14.2, 4.9], [31.7, 7.6], [1.7, 1.7], [41.7, 6.9]],
+    ["cube-single", [40.0, 19.3], [40.0, 17.8], [56.7, 14.7], [8.3, 5.5], [45.8, 23.7]],
+    ["scene", [39.2, 12.6], [35.8, 9.2], [0.0, 0.0], [5.8, 4.3], [44.2, 11.1]],
+    ["puzzle-3x3", [1.7, 1.7], [5.8, 2.8], [0.0, 0.0], [0.8, 1.4], [2.5, 1.4]],
+  ],
+  "Robomimic (8 tasks)": [
+    ["square-ph", null, [15.6, 5.7], [4.4, 4.2], null, [50.0, 7.2]],
+    ["square-mh", null, [3.3, 2.7], [1.1, 1.6], null, [16.7, 2.7]],
+    ["can-ph", null, [95.6, 6.3], [84.4, 1.6], null, [98.9, 1.6]],
+    ["can-mh", null, [64.4, 6.3], [41.1, 17.5], null, [77.8, 9.6]],
+    ["lift-ph", null, [100.0, 0.0], [91.1, 10.3], null, [100.0, 0.0]],
+    ["lift-mh", null, [80.0, 8.2], [80.0, 12.5], null, [97.8, 1.6]],
+    ["transport-ph", null, [5.6, 1.6], [2.2, 1.6], null, [6.7, 0.0]],
+    ["transport-mh", null, [0.0, 0.0], [0.0, 0.0], null, [2.2, 1.6]],
+  ],
+};
+// ---------- Data: Paper Table 2 (goal-conditioned), success % ----------
+// [task, BC, FlowBC, GCBC, FlowGCBC, CFGRL, HGCBC, FlowHGCBC, HCFGRL]
+const T2 = [
+  ["pointmaze-medium", 0, 1, 9, 66, 77, 0, 57, 63], ["pointmaze-large", 0, 0, 25, 74, 77, 0, 75, 57],
+  ["pointmaze-giant", 0, 0, 2, 4, 30, 0, 6, 18], ["pointmaze-teleport", 0, 0, 24, 46, 41, 6, 37, 38],
+  ["antmaze-medium", 13, 15, 25, 42, 53, 45, 67, 90], ["antmaze-large", 11, 5, 20, 22, 24, 45, 61, 78],
+  ["antmaze-giant", 0, 0, 0, 0, 1, 8, 14, 38], ["antmaze-teleport", 4, 3, 19, 24, 35, 35, 38, 50],
+  ["humanoidmaze-medium", 3, 2, 6, 8, 19, 13, 23, 64], ["humanoidmaze-large", 0, 0, 2, 1, 3, 8, 11, 38],
+  ["antsoccer-arena", 2, 4, 4, 10, 15, 8, 16, 37], ["antsoccer-medium", 0, 0, 6, 5, 5, 7, 8, 11],
+  ["cube-single", 4, 7, 6, 8, 11, 12, 26, 46], ["cube-double", 1, 2, 2, 3, 2, 2, 21, 42],
+  ["scene", 5, 5, 4, 15, 19, 7, 14, 18], ["puzzle-3x3", 3, 2, 3, 1, 2, 3, 1, 2], ["puzzle-4x4", 0, 0, 0, 0, 0, 0, 0, 0],
+  ["visual-antmaze-medium", 14, 7, 11, 19, 23], ["visual-antmaze-large", 6, 1, 5, 3, 11],
+  ["visual-cube-single", 1, 1, 1, 13, 37], ["visual-cube-double", 0, 0, 0, 10, 7],
+  ["visual-scene", 5, 7, 5, 25, 40], ["visual-puzzle-3x3", 1, 0, 0, 0, 0], ["visual-puzzle-4x4", 0, 0, 0, 0, 0],
+];
+
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+const TABS = { "Goal-conditioned: guidance on top of GCBC (Table 2)": () => drawGC(), "Offline RL: policy extraction (Table 1)": () => drawRL() };
+Object.keys(TABS).forEach((k, i) => { const b = document.createElement("button"); b.textContent = k; if (!i) b.className = "on"; b.onclick = () => { [...tabs.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; TABS[k](); }; tabs.appendChild(b); });
+
+function axisX(svg, X0, X1, Y0, Y1, xs) {
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: xs(v), x2: xs(v), y1: Y0, y2: Y1, stroke: "var(--grid)" }, svg); txt(svg, xs(v), Y1 + 13, v, { "text-anchor": "middle" }); }
+  txt(svg, (X0 + X1) / 2, Y1 + 27, "success rate (%)", { "text-anchor": "middle" });
+}
+
+function drawGC(cur = "Flat, state-based") {
+  const MODES = {
+    "Flat, state-based": { rows: T2.filter((r) => r.length === 9), a: 4, b: 5, an: "Flow GCBC (w = 1)", bn: "CFGRL (w = 3)", g: 3, gn: "GCBC (Gaussian)", seeds: 8 },
+    "Flat, visual": { rows: T2.filter((r) => r.length === 6), a: 4, b: 5, an: "Flow GCBC (w = 1)", bn: "CFGRL (w = 3)", g: 3, gn: "GCBC (Gaussian)", seeds: 4 },
+    "Hierarchical, state-based": { rows: T2.filter((r) => r.length === 9), a: 7, b: 8, an: "Flow HGCBC", bn: "HCFGRL", g: 6, gn: "HGCBC (Gaussian)", seeds: 8 },
+  };
+  const m = MODES[cur];
+  const rows = m.rows.slice().sort((p, q) => (q[m.b] - q[m.a]) - (p[m.b] - p[m.a]));
+  let W = 0, T = 0, L = 0; rows.forEach((r) => (r[m.b] > r[m.a] ? W++ : r[m.b] === r[m.a] ? T++ : L++));
+  const mean = (i) => (rows.reduce((s, r) => s + r[i], 0) / rows.length).toFixed(1);
+  panel.innerHTML = `<h2>Contrasting a goal-conditioned BC policy with an unconditional one, no value function</h2>
+<p class="sub">${m.bn} vs ${m.an}: <b>${W} better, ${T} tied, ${L} worse</b> across ${rows.length} tasks; task-mean success ${mean(m.a)}% → <b>${mean(m.b)}%</b> (means computed by Claude). Rows sorted by gain; puzzles stay near 0 for everyone.</p>
+<div class="row"><div class="seg" id="sg"></div><div class="legend"><span><i style="background:var(--neutral)"></i>${m.gn}</span><span><i style="background:var(--series-2)"></i>${m.an}</span><span><i style="background:var(--series-1)"></i>${m.bn}</span></div></div>
+<svg id="c"></svg>
+<p class="src">Source: Paper Table 2. Mean over ${m.seeds} seeds (stds omitted here). CFGRL uses one fixed w = 3 on every task. "Flow GCBC corresponds to w = 1" is the paper's framing (Sec. 6.1); whether it is the same checkpoint as CFGRL's conditional branch is not stated.</p>
+${table(rows.map((r) => [r[0], r[m.g], r[m.a], r[m.b], (r[m.b] - r[m.a] >= 0 ? "+" : "") + (r[m.b] - r[m.a])]), ["Task", m.gn, m.an, m.bn, "Δ"])}`;
+  seg(document.getElementById("sg"), Object.keys(MODES), cur, drawGC);
+  const svg = document.getElementById("c");
+  const rh = 19, X0 = 170, X1 = 680, Y0 = 6, Y1 = Y0 + rows.length * rh;
+  svg.setAttribute("viewBox", `0 0 700 ${Y1 + 34}`);
+  const xs = (v) => X0 + (v / 100) * (X1 - X0);
+  axisX(svg, X0, X1, Y0, Y1, xs);
+  rows.forEach((r, i) => {
+    const y = Y0 + i * rh + rh / 2, a = r[m.a], b = r[m.b], gg = r[m.g];
+    txt(svg, X0 - 8, y + 4, r[0], { "text-anchor": "end" });
+    el("line", { x1: xs(a), x2: xs(b), y1: y, y2: y, stroke: b >= a ? "var(--series-1)" : "var(--series-2)", "stroke-width": 2.5, opacity: 0.45 }, svg);
+    const html = `<b>${r[0]}</b>${m.gn}: ${gg}%<br>${m.an}: ${a}%<br>${m.bn}: ${b}%<br>Δ (guided − w=1 analogue): ${b - a >= 0 ? "+" : ""}${b - a}`;
+    hover(el("circle", { cx: xs(gg), cy: y, r: 3.5, fill: "var(--neutral)" }, svg), html);
+    hover(el("circle", { cx: xs(a), cy: y, r: 5, fill: "var(--series-2)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg), html);
+    hover(el("circle", { cx: xs(b), cy: y, r: 5.5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg), html);
+    const d = b - a; if (d !== 0) txt(svg, xs(Math.max(a, b)) + 9, y + 4, (d > 0 ? "+" : "") + d, { fill: d > 0 ? "var(--series-1)" : "var(--series-2)", style: "font-weight:600" });
+  });
+}
+
+function drawRL(cur = "OGBench (9 tasks)") {
+  const rows = T1[cur];
+  const best = rows.map((r) => Math.max(...r.slice(1).filter(Boolean).map((v) => v[0])));
+  const bold = rows.filter((r, i) => r[5][0] >= 0.95 * best[i]).length;
+  const methods = M1.filter((_, k) => rows.some((r) => r[k + 1]));
+  const mean = (k) => (rows.reduce((s, r) => s + r[k + 1][0], 0) / rows.length).toFixed(1);
+  panel.innerHTML = `<h2>Same IQL critic, different policy-extraction step</h2>
+<p class="sub">CFGRL is within 95% of the best method on <b>${bold} of ${rows.length}</b> tasks (the paper's bold rule). Task-mean: ${methods.map((mm) => `${mm} ${mean(M1.indexOf(mm))}%`).join(" · ")} (means computed by Claude). Note the huge seed stds on some OGBench rows.</p>
+<div class="row"><div class="seg" id="sg"></div><div class="legend">${methods.map((mm) => `<span><i style="background:${C1[mm]}"></i>${mm}</span>`).join("")}</div></div>
+<svg id="c"></svg>
+<p class="src">Source: Paper Table 1. 4 seeds, ± std in tooltips. Each method's regularization knob is swept and the best value reported: AWR 1/β ∈ {1,3,10,30}, CFGRL w ∈ {1,1.25,1.5,2,3}, DDPG α ∈ {1,3,10}, FQL α ∈ {0.3,1,3,10,100} (Sec. 5). Robomimic: diffusion-based methods only.</p>
+${table(rows.map((r) => [r[0], ...methods.map((mm) => { const v = r[M1.indexOf(mm) + 1]; return v ? `${v[0]} ± ${v[1]}` : "–"; })]), ["Task", ...methods])}`;
+  seg(document.getElementById("sg"), Object.keys(T1), cur, drawRL);
+  const svg = document.getElementById("c");
+  const rh = 26, X0 = 140, X1 = 680, Y0 = 6, Y1 = Y0 + rows.length * rh;
+  svg.setAttribute("viewBox", `0 0 700 ${Y1 + 34}`);
+  const xs = (v) => X0 + (v / 100) * (X1 - X0);
+  axisX(svg, X0, X1, Y0, Y1, xs);
+  rows.forEach((r, i) => {
+    const y = Y0 + i * rh + rh / 2;
+    txt(svg, X0 - 8, y + 4, r[0], { "text-anchor": "end" });
+    el("line", { x1: X0, x2: X1, y1: y, y2: y, stroke: "var(--grid)", "stroke-dasharray": "2 3" }, svg);
+    const html = `<b>${r[0]}</b>` + M1.map((mm, k) => r[k + 1] ? `${mm}: ${r[k + 1][0]} ± ${r[k + 1][1]}` : null).filter(Boolean).join("<br>");
+    // small vertical offsets so identical values stay visible
+    M1.forEach((mm, k) => {
+      const v = r[k + 1]; if (!v || mm === "CFGRL") return;
+      hover(el("circle", { cx: xs(v[0]), cy: y + (k - 1.5) * 3, r: 4.5, fill: C1[mm], stroke: "var(--surface-1)", "stroke-width": 1.2, opacity: 0.9 }, svg), html);
+    });
+    const c = r[5];
+    el("line", { x1: xs(Math.max(0, c[0] - c[1])), x2: xs(Math.min(100, c[0] + c[1])), y1: y, y2: y, stroke: "var(--series-1)", "stroke-width": 1.5, opacity: 0.5 }, svg);
+    hover(el("circle", { cx: xs(c[0]), cy: y, r: 6.5, fill: "var(--series-1)", stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg), html);
+  });
+}
+drawGC();
+</script>
+</body></html>
