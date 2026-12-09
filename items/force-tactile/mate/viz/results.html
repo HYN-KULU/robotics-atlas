@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MATE · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --seq1: #a9cdf6; --seq2: #5ea3ee;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --seq1: #1b4f8f; --seq2: #2a73c9;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button, .seg button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+.seg { display: flex; gap: 4px; margin: 2px 0 6px; }
+.seg button { border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .lab { fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 9px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const el = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + 90 > innerHeight) y = ev.clientY - 90; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => (tip.hidden = true));
+}
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return ""; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+const tableHTML = (head, rows) => `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
+const legend = (items) => `<div class="legend">${items.map(([c, l]) => `<span><i style="background:var(${c})"></i>${l}</span>`).join("")}</div>`;
+
+function hbars(p, rows, opt = {}) {
+  // rows: {label, v, color, tip, gapBefore}
+  const W = 700, bh = opt.bh || 15, gap = opt.gap || 5, lw = opt.lw || 150, max = opt.max || 100;
+  let H = 22; rows.forEach((r) => (H += bh + gap + (r.gapBefore ? 10 : 0)));
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria || "bar chart" }, p);
+  const x = (v) => lw + (v / max) * (W - lw - 50);
+  const g = el("g", { class: "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach((t) => { el("line", { x1: x(t), x2: x(t), y1: 0, y2: H - 18 }, g); txt(svg, x(t), H - 4, t + (opt.unit ?? "%"), { "text-anchor": "middle" }); });
+  let y = 2;
+  rows.forEach((r) => {
+    if (r.gapBefore) y += 10;
+    txt(svg, lw - 8, y + bh - 3.5, r.label, { "text-anchor": "end", class: "lab" });
+    if (r.v > 0) el("path", { d: hbarPath(x(0), y, x(r.v) - x(0), bh), fill: `var(${r.color})` }, svg);
+    else el("line", { x1: x(0), x2: x(0) + 3, y1: y + bh / 2, y2: y + bh / 2, stroke: `var(${r.color})`, "stroke-width": 3 }, svg);
+    txt(svg, x(r.v) + 5, y + bh - 3.5, r.vl ?? r.v + (opt.unit ?? "%"), { class: "val" });
+    const h = el("rect", { x: 0, y: y - 2, width: W, height: bh + 4, class: "hit" }, svg);
+    hover(h, r.tip);
+    y += bh + gap;
+  });
+  el("line", { x1: x(0), x2: x(0), y1: 0, y2: H - 18, class: "base" }, svg);
+}
+
+
+// Paper Table I (20 trials per policy per task). g: group for color.
+const T1 = [
+  { n: "RISE (vision only)", g: "single", mod: "–", hz: 5, v: [95, 30, 90, 35] },
+  { n: "Force-only", g: "single", mod: "–", hz: 25, v: [5, 5, 25, 6.25] },
+  { n: "Training Noise Fusion", g: "fusion", mod: "✗", hz: 5, v: [30, 17.5, 70, 20] },
+  { n: "Synchronous Composition", g: "fusion", mod: "✓", hz: 5, v: [100, 25, 100, 25] },
+  { n: "Policy Consensus", g: "fusion", mod: "✓†", hz: 5, v: [95, 40, 100, 42.5] },
+  { n: "Absolute Action", g: "ablate", mod: "✓", hz: 25, v: [60, 12.5, 75, 21.25] },
+  { n: "Relative Action w/o Rebasing", g: "ablate", mod: "✓", hz: 25, v: [90, 47.5, 100, 37.5] },
+  { n: "TA-VLA", g: "joint", mod: "✗", hz: 5, v: [80, 30, 100, 47.5] },
+  { n: "RDP", g: "joint", mod: "✗", hz: 24, v: [100, 35, 100, 45] },
+  { n: "MATE", g: "me", mod: "✓", hz: 25, v: [95, 60, 100, 55] },
+];
+const GC = { me: "--c1", single: "--c4", fusion: "--c2", ablate: "--c5", joint: "--c3" };
+const GL = { me: "MATE (this paper)", single: "Single policy", fusion: "Other fusion / composition", ablate: "MATE ablation (async, 25 Hz)", joint: "Jointly trained multimodal policy" };
+const COLS = ["Flip · Push", "Flip · Flip", "Polish · Contact", "Polish · Score"];
+const charts = {
+  main: {
+    tab: "Vision + force (Table I)",
+    state: 1,
+    render(p) {
+      const k = this.state;
+      p.innerHTML = `<h2>Vision–force composition: ${COLS[k]}</h2>
+      <p class="sub">${k === 1 || k === 3 ? "On the final-task metrics MATE leads (Flip 60%, Polish 55%). Most baselines get the contact stage right; the gap is in finishing." : "Pushing / contact is nearly saturated for most methods, so the differences sit in the final-task columns."}</p>
+      <div class="seg" id="seg">${COLS.map((c, i) => `<button class="${i === k ? "on" : ""}" data-i="${i}">${c}</button>`).join("")}</div>` +
+        legend(Object.keys(GL).map((g) => [GC[g], GL[g]]));
+      hbars(p, T1.map((d, i) => ({ label: d.n, v: d.v[k], color: GC[d.g], gapBefore: i > 0 && T1[i - 1].g !== d.g,
+        tip: `<b>${d.n}</b>${GL[d.g]} · modular ${d.mod} · ${d.hz} Hz<br>${COLS.map((c, j) => `${c}: ${d.v[j]}%`).join("<br>")}` })), { lw: 200, aria: "Table I bars" });
+      p.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => { this.state = +b.dataset.i; this.render(p); }));
+      p.insertAdjacentHTML("beforeend", `<p class="note">20 trials per policy and task; partial flips count as half; Polish Score = 1 / 0.75 / 0.25 / 0 for full / &gt;50% / &lt;50% erasure / failure. † Policy Consensus trains a router and fine-tunes the components. TA-VLA ran on a remote 4×A100 node. Source: paper Table I.</p>` +
+        tableHTML(["Policy", "Modular", "Rate", ...COLS], T1.map((d) => [d.n, d.mod, d.hz + " Hz", ...d.v.map((v) => v + "%")])));
+    },
+  },
+  rate: {
+    tab: "Force-policy rate (Fig. 5)",
+    render(p) {
+      p.innerHTML = `<h2>MATE with the force policy at 5, 10 and 25 Hz (vision fixed)</h2>
+      <p class="sub">Faster force inference helps both tasks. Even at 5 Hz, MATE (32.5% / 40%) is above synchronous composition at 5 Hz (25% / 25%).</p>` +
+        legend([["--seq1", "5 Hz"], ["--seq2", "10 Hz"], ["--c1", "25 Hz"], ["--c2", "Synchronous Composition (5 Hz, Table I)"]]);
+      const data = [{ t: "Flip", v: [32.5, 42.5, 60], s: 25 }, { t: "Polish Curve", v: [40, 42.5, 55], s: 25 }];
+      const rows = [];
+      data.forEach((d, i) => {
+        ["5 Hz", "10 Hz", "25 Hz"].forEach((hz, j) => rows.push({ label: `${d.t} · MATE ${hz}`, v: d.v[j], color: ["--seq1", "--seq2", "--c1"][j], gapBefore: i > 0 && j === 0, tip: `<b>${d.t} · MATE, force policy ${hz}</b>Final-task score ${d.v[j]}%` }));
+        rows.push({ label: `${d.t} · Sync. comp. 5 Hz`, v: d.s, color: "--c2", tip: `<b>${d.t} · Synchronous Composition</b>${d.s}% (Table I)` });
+      });
+      hbars(p, rows, { lw: 200, aria: "Rate sweep bars" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Final-task metric = Flip column (Flip) and Score column (Polish Curve). Only three rates were tested; no curve is implied between them. Source: paper Fig. 5 bar labels; synchronous baseline from Table I.</p>` +
+        tableHTML(["Task", "5 Hz", "10 Hz", "25 Hz", "Sync. comp."], data.map((d) => [d.t, ...d.v.map((v) => v + "%"), d.s + "%"])));
+    },
+  },
+  standalone: {
+    tab: "Standalone force policy (Fig. 11)",
+    render(p) {
+      p.innerHTML = `<h2>Force-only policy on the flip stage: input rate × inference rate</h2>
+      <p class="sub">The big inference-rate effect appears only with 10 Hz force input (38% → 89%). At the 100 Hz input MATE actually uses, 2 Hz and 25 Hz inference are within a point (96% vs 97%).</p>` +
+        legend([["--seq1", "Infer 2 Hz"], ["--seq2", "Infer 5 Hz"], ["--c1", "Infer 25 Hz"]]);
+      const F = { "10 Hz": [[40, 75, 80], [60, 90, 100], [45, 70, 100], [5, 60, 90], [40, 90, 75], [38, 77, 89]],
+        "100 Hz": [[85, 95, 100], [95, 100, 100], [100, 95, 100], [100, 90, 85], [100, 80, 100], [96, 92, 97]],
+        "500 Hz": [[100, 90, 100], [100, 100, 100], [100, 90, 100], [65, 90, 100], [70, 100, 100], [87, 94, 100]] };
+      const OBJ = ["Purple Box (seen)", "Orange Vertical Box", "Square Box", "Hardwood Block", "Half-filled bottle", "Average"];
+      const rows = [];
+      Object.entries(F).forEach(([inp, arr], i) => ["2 Hz", "5 Hz", "25 Hz"].forEach((hz, j) => rows.push({ label: `input ${inp} · infer ${hz}`, v: arr[5][j], color: ["--seq1", "--seq2", "--c1"][j], gapBefore: i > 0 && j === 0,
+        tip: `<b>Force input ${inp}, inference ${hz}</b>${OBJ.map((o, q) => `${o}: ${arr[q][j]}%`).join("<br>")}` })));
+      hbars(p, rows, { lw: 200, aria: "Standalone force policy averages" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Bars = average over 5 objects (hover for per-object values). Robot starts in a pre-contact pose, so this isolates the contact stage; 10 trials per object. The Fig. 1 teaser bars (unlabeled, ≈ 95 / 88 / 74) match the mean of these three averages per inference rate (95.3 / 87.7 / 73.7, Claude's calculation). Source: paper Fig. 11 bar labels.</p>` +
+        tableHTML(["Input", "Object", "2 Hz", "5 Hz", "25 Hz"], Object.entries(F).flatMap(([inp, arr]) => arr.map((a, q) => [inp, OBJ[q], ...a.map((v) => v + "%")]))));
+    },
+  },
+  pnp: {
+    tab: "3D + 2D vision (Table II)",
+    render(p) {
+      p.innerHTML = `<h2>Occluded pick-and-place: global 3D policy (2 Hz) + wrist 2D policy (5 Hz)</h2>
+      <p class="sub">Any fusion fixes most of RISE's failures (Place 10% → 75–80%); MATE adds 5 points on Place, i.e. one more success in 20.</p>` +
+        legend([["--c4", "RISE alone"], ["--c2", "Other fusion"], ["--c1", "MATE"]]);
+      const D = [["RISE", "--c4", 2, [60, 15, 10]], ["Training Noise Fusion", "--c2", 2, [95, 85, 80]], ["Sync. Composition", "--c2", 2, [90, 80, 75]], ["Policy Consensus", "--c2", 2, [100, 85, 80]], ["MATE", "--c1", 5, [100, 90, 85]]];
+      const ST = ["Reach", "Pick", "Place"];
+      const rows = [];
+      ST.forEach((s, k) => D.forEach((d, i) => rows.push({ label: `${s} · ${d[0]}`, v: d[3][k], color: d[1], gapBefore: k > 0 && i === 0, tip: `<b>${d[0]} (${d[2]} Hz)</b>${ST.map((x, q) => `${x}: ${d[3][q]}%`).join("<br>")}` })));
+      hbars(p, rows, { lw: 200, bh: 12, gap: 4, aria: "PnP bars" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">20 trials per policy. Source: paper Table II.</p>` + tableHTML(["Policy", "Rate", ...ST], D.map((d) => [d[0], d[2] + " Hz", ...d[3].map((v) => v + "%")])));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab; if (!i) b.className = "on";
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); c.render(panel); };
+  tabs.appendChild(b);
+});
+charts.main.render(panel);
+</script>
+</body></html>

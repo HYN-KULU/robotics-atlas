@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MATE · Rebasing and timing</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 6px; align-items: center; }
+.ctl input { vertical-align: middle; width: 150px; }
+.ctl b { color: var(--text-primary); display: inline-block; min-width: 52px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .lab { fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.stat { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
+.stat b { color: var(--text-primary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 9px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.eq { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; margin-top: 6px; line-height: 1.5; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button class="on" data-t="geo">Why rebase (geometry)</button><button data-t="time">Timeline & weights</button></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const el = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+// ---- Illustrative 2D model (top-down, units = cm). Not paper data. ----
+// Vision chunk: 100 steps at 50 Hz (2 s) relative to pose T1 — horizon from paper appendix; the path shape is made up.
+const visRel = Array.from({ length: 100 }, (_, i) => [i * 0.30, 4 * Math.sin(i / 22)]);
+const wV = (i) => 0.8 + (i / 49) * (0.2 - 0.8); // paper Eq. 13: vision weight 0.8 → 0.2 over the 50-step force horizon
+const rot = (th, [x, y]) => [Math.cos(th) * x - Math.sin(th) * y, Math.sin(th) * x + Math.cos(th) * y];
+const apply = (T, p) => { const r = rot(T.th, p); return [r[0] + T.x, r[1] + T.y]; };
+const inv = (T, p) => rot(-T.th, [p[0] - T.x, p[1] - T.y]);
+
+let S = { dt: 200, deg: 15, abar: 0.5 };
+function geo(p) {
+  p.innerHTML = `<h2>Illustrative · not paper data: fusing a stale vision chunk with a fresh force chunk</h2>
+  <p class="sub">Relative actions are tied to the pose at query time. Averaging them without rebasing bends the fused path; rebasing first keeps the vision guidance where it was meant to be.</p>
+  <div class="ctl"><label>Time since vision query <input type="range" id="dt" min="0" max="500" step="20" value="${S.dt}"> <b id="dtv"></b></label>
+  <label>Robot rotation since then <input type="range" id="deg" min="0" max="25" step="1" value="${S.deg}"> <b id="degv"></b></label></div>
+  <div class="legend"><span><i style="background:var(--text-tertiary)"></i>Vision chunk as intended (frame T1)</span><span><i style="background:var(--c3)"></i>Force chunk (frame T2)</span><span><i style="background:var(--c2)"></i>Fused, no rebasing</span><span><i style="background:var(--c1)"></i>Fused, MATE (rebased)</span></div>
+  <div id="g"></div><div class="stat" id="stat"></div>
+  <div class="ctl" style="margin-top:8px"><label>Noise level ᾱ<sub>k</sub> <input type="range" id="ab" min="0" max="1" step="0.05" value="${S.abar}"> <b id="abv"></b></label></div>
+  <div class="eq" id="eq"></div>
+  <details><summary>Table view (what each variable gets)</summary><table><tr><th>Diffusion variable</th><th>Rebase rule (paper Eq. 5, 8)</th><th>Translation offset added</th></tr>
+  <tr><td>Clean action a<sub>0</sub></td><td>A·a + b</td><td>full p<sub>2←1</sub></td></tr>
+  <tr><td>Noisy sample a<sub>k</sub></td><td>A·a<sub>k</sub> + √ᾱ<sub>k</sub>·b</td><td>√ᾱ<sub>k</sub> · p<sub>2←1</sub></td></tr>
+  <tr><td>Predicted noise ε<sub>k</sub></td><td>A·ε<sub>k</sub></td><td>none (A is orthogonal, so ε stays standard Gaussian)</td></tr></table></details>
+  <p class="note">Drawn by Claude. Real parts: 2 s vision / 1 s force horizons at 50 Hz, vision weight 0.8 → 0.2 along the force horizon, and the rebase rules (paper §III-B, Appendix VI). The paths, motion and the force chunk's 1.5 cm offset are made up. Fusing ε with normalized weights equals fusing the implied clean actions with the same weights, so the plot shows actions.</p>`;
+  const draw = () => {
+    S.dt = +p.querySelector("#dt").value; S.deg = +p.querySelector("#deg").value; S.abar = +p.querySelector("#ab").value;
+    p.querySelector("#dtv").textContent = S.dt + " ms"; p.querySelector("#degv").textContent = S.deg + "°"; p.querySelector("#abv").textContent = S.abar.toFixed(2);
+    const T1 = { x: 0, y: 0, th: 0 };
+    const j = Math.round((S.dt / 1000) * 50); // executed steps since vision query
+    const T2 = { x: visRel[j][0], y: visRel[j][1], th: (S.deg * Math.PI) / 180 };
+    const visWorld = visRel.map((q) => apply(T1, q));
+    // Force policy: predicts 50 steps relative to T2. Illustrative: it follows the intended world path from step j on, pressed 1.5 cm toward -y.
+    const forceRel = Array.from({ length: 50 }, (_, i) => { const w = visWorld[Math.min(j + i, 99)]; return inv(T2, [w[0], w[1] - 1.5 * Math.min(1, i / 15)]); });
+    const visSel = Array.from({ length: 50 }, (_, i) => visRel[Math.min(j + i, 99)]); // temporal selection S(.)
+    const visReb = visSel.map((q) => inv(T2, apply(T1, q))); // rebased into T2
+    const fuse = (V) => V.map((v, i) => [wV(i) * v[0] + (1 - wV(i)) * forceRel[i][0], wV(i) * v[1] + (1 - wV(i)) * forceRel[i][1]]);
+    const naiveW = fuse(visSel).map((q) => apply(T2, q));
+    const mateW = fuse(visReb).map((q) => apply(T2, q));
+    const forceW = forceRel.map((q) => apply(T2, q));
+    const host = p.querySelector("#g"); host.innerHTML = "";
+    const W = 700, H = 270, sx = 30, sy = 165, sc = 19;
+    const X = (q) => sx + q[0] * sc, Y = (q) => sy - q[1] * sc;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Illustrative fused trajectories with and without rebasing" }, host);
+    const g = el("g", { class: "grid" }, svg);
+    for (let gx = 0; gx <= 32; gx += 4) el("line", { x1: X([gx, 0]), x2: X([gx, 0]), y1: 8, y2: H - 8 }, g);
+    for (let gy = -4; gy <= 4; gy += 2) el("line", { x1: sx, x2: W - 10, y1: Y([0, gy]), y2: Y([0, gy]) }, g);
+    const path = (pts, c, wdt, dash) => el("path", { d: "M" + pts.map((q) => `${X(q).toFixed(1)},${Y(q).toFixed(1)}`).join("L"), fill: "none", stroke: `var(${c})`, "stroke-width": wdt, "stroke-dasharray": dash || "", "stroke-linecap": "round" }, svg);
+    path(visWorld, "--text-tertiary", 2, "5 4");
+    path(forceW, "--c3", 2);
+    path(naiveW, "--c2", 2.6);
+    path(mateW, "--c1", 2.6);
+    const frame = (T, lab, c) => {
+      const o = apply(T, [0, 0]), ax = apply(T, [1.6, 0]), ay = apply(T, [0, 1.6]);
+      el("line", { x1: X(o), y1: Y(o), x2: X(ax), y2: Y(ax), stroke: `var(${c})`, "stroke-width": 2 }, svg);
+      el("line", { x1: X(o), y1: Y(o), x2: X(ay), y2: Y(ay), stroke: `var(${c})`, "stroke-width": 2, opacity: 0.6 }, svg);
+      el("circle", { cx: X(o), cy: Y(o), r: 4, fill: `var(${c})` }, svg);
+      txt(svg, X(o) - 4, Y(o) + 18, lab, { class: "lab" });
+    };
+    frame(T1, "T1 (vision query)", "--text-tertiary");
+    frame(T2, "T2 (now)", "--c1");
+    const err = (A) => Math.max(...A.map((q, i) => { const w = visWorld[Math.min(j + i, 99)]; const f = forceW[i]; const tgt = [wV(i) * w[0] + (1 - wV(i)) * f[0], wV(i) * w[1] + (1 - wV(i)) * f[1]]; return Math.hypot(q[0] - tgt[0], q[1] - tgt[1]); }));
+    const eN = err(naiveW), eM = err(mateW);
+    p.querySelector("#stat").innerHTML = `Robot has executed <b>${j}</b> of the vision chunk's 100 steps. Max deviation from the intended fused path: no rebasing <b>${eN.toFixed(1)} cm</b>, MATE <b>${eM.toFixed(1)} cm</b> (zero by construction; illustrative units).`;
+    [["Fused, no rebasing", naiveW, "Vision's relative actions are read as if issued at T2: shifted and rotated by the motion since T1."], ["Fused, MATE", mateW, "Vision chunk is cut to the overlapping 50 steps and rebased into T2 before the weighted average."]].forEach(([n, pts, d]) => {
+      const h = el("path", { d: "M" + pts.map((q) => `${X(q)},${Y(q)}`).join("L"), fill: "none", stroke: "transparent", "stroke-width": 12 }, svg);
+      hover(h, `<b>${n}</b>${d}`);
+    });
+    const b = Math.hypot(T2.x, T2.y);
+    p.querySelector("#eq").innerHTML = `Offset between frames here: |p<sub>2←1</sub>| = ${b.toFixed(1)} cm.<br>Clean action shift: ${b.toFixed(1)} cm · noisy sample shift √ᾱ<sub>k</sub>·|p| = ${(Math.sqrt(S.abar) * b).toFixed(1)} cm · predicted-noise shift: 0 (only rotated).`;
+  };
+  p.querySelectorAll("input").forEach((i) => i.addEventListener("input", draw));
+  draw();
+}
+
+function timeline(p) {
+  p.innerHTML = `<h2>When each policy is queried, and how much each one counts along the horizon</h2>
+  <p class="sub">The force policy runs every 40 ms; the vision chunk it fuses with can be up to 200 ms old. Early steps trust vision (0.8), late steps trust force (0.8).</p>
+  <div class="ctl"><label>Composition time t<sub>c</sub> <input type="range" id="tc" min="200" max="400" step="40" value="320"> <b id="tcv"></b></label></div>
+  <div id="g"></div>
+  <details><summary>Table view</summary><table><tr><th>Setting</th><th>Value</th><th>Source</th></tr>
+  <tr><td>Vision policy (RISE-based, point cloud)</td><td>5 Hz; 100-step chunk at 50 Hz (2 s)</td><td>§IV-A, App. VI-A</td></tr>
+  <tr><td>Force policy (1 s F/T history at 100 Hz)</td><td>25 Hz; 50-step chunk at 50 Hz (1 s)</td><td>§IV-A, App. VI-B</td></tr>
+  <tr><td>Vision weight along force horizon</td><td>0.8 → 0.2 linearly (force weight = 1 − vision)</td><td>App. VI-C, Eq. 13</td></tr>
+  <tr><td>Mean inference time after composition</td><td>≈ 40 ms</td><td>App. VI-C</td></tr>
+  <tr><td>DDIM inference steps</td><td>10</td><td>Table III</td></tr></table></details>
+  <p class="note">Schematic drawn by Claude from the rates, horizons and weights in the paper (vision–force setting); query times are idealized to exact 200 ms / 40 ms grids.</p>`;
+  const draw = () => {
+    const tc = +p.querySelector("#tc").value; p.querySelector("#tcv").textContent = tc + " ms";
+    const host = p.querySelector("#g"); host.innerHTML = "";
+    const W = 700, H = 270, l = 90, r = 12, t0 = 0, t1 = 1600, X = (t) => l + ((t - t0) / (t1 - t0)) * (W - l - r);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Timeline of policy queries and weights" }, host);
+    const g = el("g", { class: "grid" }, svg);
+    for (let t = 0; t <= 1600; t += 200) { el("line", { x1: X(t), x2: X(t), y1: 10, y2: 120 }, g); txt(svg, X(t), 134, t + " ms", { "text-anchor": "middle" }); }
+    txt(svg, l - 8, 34, "Vision 5 Hz", { "text-anchor": "end", class: "lab" });
+    txt(svg, l - 8, 84, "Force 25 Hz", { "text-anchor": "end", class: "lab" });
+    const tv = Math.floor(tc / 200) * 200;
+    for (let t = 0; t <= 1600; t += 200) el("circle", { cx: X(t), cy: 30, r: t === tv ? 6 : 3.5, fill: t <= tc ? "var(--text-tertiary)" : "var(--border)" }, svg);
+    for (let t = 0; t <= 1600; t += 40) el("circle", { cx: X(t), cy: 80, r: t === tc ? 5 : 2.2, fill: t <= tc ? "var(--c3)" : "var(--border)" }, svg);
+    const vb = el("rect", { x: X(tv), y: 40, width: X(tv + 2000 > 1600 ? 1600 : tv + 2000) - X(tv), height: 12, rx: 3, fill: "color-mix(in srgb, var(--text-tertiary) 35%, transparent)" }, svg);
+    hover(vb, `<b>Latest vision chunk</b>Queried at ${tv} ms (frame T(${tv})), covers ${tv}–${tv + 2000} ms. ${tc - tv} ms old at composition.`);
+    const fb = el("rect", { x: X(tc), y: 90, width: X(tc + 1000) - X(tc), height: 12, rx: 3, fill: "color-mix(in srgb, var(--c3) 45%, transparent)" }, svg);
+    hover(fb, `<b>Force chunk</b>Queried at ${tc} ms (frame T(${tc})), covers ${tc}–${tc + 1000} ms.`);
+    el("rect", { x: X(tc), y: 56, width: X(tc + 1000) - X(tc), height: 28, fill: "color-mix(in srgb, var(--c1) 12%, transparent)", stroke: "var(--c1)", "stroke-dasharray": "4 3" }, svg);
+    txt(svg, X(tc) + 6, 73, `overlap S(·): vision steps ${Math.round(((tc - tv) / 1000) * 50)}–${Math.round(((tc - tv) / 1000) * 50) + 49} rebased to T(${tc})`, { class: "lab" });
+    // weights panel
+    const top = 160, h = 80, xw = (i) => X(tc) + (i / 49) * (X(tc + 1000) - X(tc)), yw = (w) => top + h - w * h;
+    el("line", { x1: X(tc), x2: X(tc + 1000), y1: yw(0), y2: yw(0), stroke: "var(--text-tertiary)" }, svg);
+    [0, 0.5, 1].forEach((w) => { el("line", { x1: X(tc), x2: X(tc + 1000), y1: yw(w), y2: yw(w), stroke: "var(--grid)" }, svg); txt(svg, X(tc) - 6, yw(w) + 4, w, { "text-anchor": "end" }); });
+    txt(svg, l - 8, top + 40, "Weight", { "text-anchor": "end", class: "lab" });
+    el("line", { x1: xw(0), y1: yw(0.8), x2: xw(49), y2: yw(0.2), stroke: "var(--text-tertiary)", "stroke-width": 2.5 }, svg);
+    el("line", { x1: xw(0), y1: yw(0.2), x2: xw(49), y2: yw(0.8), stroke: "var(--c3)", "stroke-width": 2.5 }, svg);
+    txt(svg, xw(49) + 4, yw(0.2) + 4, "vision", {}); txt(svg, xw(49) + 4, yw(0.8) + 4, "force", {});
+    txt(svg, xw(0), top + h + 16, "force step 0", { "text-anchor": "start" }); txt(svg, xw(49), top + h + 16, "step 49", { "text-anchor": "end" });
+    for (let i = 0; i < 50; i += 1) { const hh = el("rect", { x: xw(i) - 3, y: top, width: 6, height: h, class: "hit" }, svg); hover(hh, `<b>Force-horizon step ${i}</b>vision weight ${wV(i).toFixed(3)}, force weight ${(1 - wV(i)).toFixed(3)}`); }
+  };
+  p.querySelector("#tc").addEventListener("input", draw);
+  draw();
+}
+const panel = document.getElementById("panel");
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); (b.dataset.t === "geo" ? geo : timeline)(panel); }));
+geo(panel);
+</script>
+</body></html>
