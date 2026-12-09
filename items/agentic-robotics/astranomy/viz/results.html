@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astranomy · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+// Horizontal bar with 4px rounded right end
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+// rows: [{label, v, col, tip, group}] ; opt: {max, ticks, fmt, tickFmt, scale:'lin'|'log', min}
+function hChart(host, rows, opt) {
+  var W = 720, L = 210, R = 70, T = 6, rowH = 20, gapG = 16, axisH = 22;
+  var nG = 0, last = null; rows.forEach(function (r) { if (r.group && r.group !== last) { nG++; last = r.group; } });
+  var H = T + rows.length * rowH + nG * gapG + axisH;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, host);
+  var iw = W - L - R, bottom = H - axisH;
+  function X(v) {
+    if (opt.scale === "log") { var a = Math.log10(opt.min), b = Math.log10(opt.max); return L + (Math.log10(v) - a) / (b - a) * iw; }
+    return L + v / opt.max * iw;
+  }
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var x = X(t); el("line", { x1: x, x2: x, y1: T, y2: bottom }, g); txt(svg, x, bottom + 14, opt.tickFmt ? opt.tickFmt(t) : t, { "text-anchor": "middle" }); });
+  el("line", { x1: L, x2: L, y1: T, y2: bottom, "class": "base" }, svg);
+  var y = T; last = null;
+  rows.forEach(function (r) {
+    if (r.group && r.group !== last) { y += gapG; txt(svg, 0, y - 4, r.group.toUpperCase(), { "class": "grp" }); last = r.group; }
+    var x0 = opt.scale === "log" ? L : L, w = X(r.v) - L;
+    el("path", { d: hbar(x0, y + 4, Math.max(w, 1), rowH - 8, 4), fill: r.col }, svg);
+    txt(svg, L - 8, y + rowH / 2 + 4, r.label, { "text-anchor": "end", "class": "lab" });
+    txt(svg, x0 + w + 5, y + rowH / 2 + 4, opt.fmt(r.v), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + r.label + "</b>" + opt.fmt(r.v) + (r.tip ? "<br>" + r.tip : ""));
+    y += rowH;
+  });
+  return svg;
+}
+
+var tabs = [
+  { id: "lb", name: "RoboLab-120" },
+  { id: "abl", name: "Ablations (30 tasks)" },
+  { id: "cost", name: "Latency & cost" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+function pct(v) { return v.toFixed(1) + "%"; }
+
+// ---------- Leaderboard ----------
+R.lb = function () {
+  var N = "var(--neutral)";
+  var rows = [
+    { label: "Astra · Agentic Policy", v: 74.8, col: "var(--b3)", tip: "Score 83.6. Persistent Codex session, one EEF target per turn, full history, tools off. 13.37 s/call, ~30.9M tokens ($36.40) per successful episode.", group: "GPT-6 Astra (this study)" },
+    { label: "Astra · Orchestrated Policy", v: 66.5, col: "var(--b2)", tip: "Score 79.1. Astra reviews 15-step Cosmos3-Nano-Policy proposals and intervenes (14.5% of steps). ~11.0M tokens ($17.72) per successful episode." },
+    { label: "Astra · Direct Policy, EEF", v: 66.3, col: "var(--b2)", tip: "Score 76.7. Stateless API call per action chunk (3–15 absolute EEF poses), 3 recent observations. 18.56 s/call, ~160k tokens ($1.96) per successful episode." },
+    { label: "Astra · Direct, joint positions", v: 50.2, col: "var(--b1)", tip: "Score 63.7. Same Direct setup with absolute joint-position targets." },
+    { label: "Astra · Direct, joint B-spline", v: 38.8, col: "var(--b1)", tip: "Score 53.7. Astra outputs six 8-D control points of a clamped cubic B-spline in joint space." },
+    { label: "Lakeside (leaderboard best)", v: 51.0, col: N, tip: "Score 65.3. Strongest leaderboard entry shown in the post's Fig. 3.", group: "Leaderboard (as shown in the post)" },
+    { label: "FLUX 3 Action", v: 42.9, col: N, tip: "WAM; score not shown." },
+    { label: "Cosmos3-Nano-Policy", v: 36.8, col: N, tip: "Score 51.9. Same number in PEAR and Fast-RUA." },
+    { label: "π0.5 (DROID)", v: 28.0, col: N, tip: "Score 43.4. Same number in PEAR and Fast-RUA." },
+    { label: "Fast-RUA (Qwen3.8-27B)", v: 50.8, col: "var(--s2)", tip: "From the Fast-RUA paper: 120 tasks × 2 seeds, default layouts, Fast-RUA's own Python tool harness. Not in this post.", group: "Open models in the library (other papers)" },
+    { label: "PEAR (Qwen3.8-27B)", v: 37.3, col: "var(--s3)", tip: "From the PEAR paper: harness-free JSON pose deltas, reasoning model. Not in this post." },
+    { label: "Qwen3.8-27B + Fast-RUA harness", v: 20.0, col: N, tip: "Untrained base model with Fast-RUA's tools (Fast-RUA Fig. 4)." }
+  ];
+  panel.innerHTML = "<h2>RoboLab-120 success rate (%), 120 tasks</h2><p class='sub'>Every GPT-6 Astra configuration with end-effector actions beats every trained policy on the leaderboard, and the agentic one leads the best leaderboard entry by 23.8 points; open RUAs post-trained on Qwen3.8-27B sit around the leaderboard top.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:var(--s1)'></i>GPT-6 Astra (shade = configuration strength)</span><span><i style='background:var(--s2)'></i>Fast-RUA</span><span><i style='background:var(--s3)'></i>PEAR</span><span><i style='background:var(--neutral)'></i>Trained robot policies / base model</span>";
+  panel.appendChild(lg);
+  var host = document.createElement("div"); panel.appendChild(host);
+  hChart(host, rows, { max: 100, ticks: [0, 25, 50, 75, 100], fmt: pct });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Astra and leaderboard rows: Astranomy Fig. 2–3 and Table A1 (5 episodes per task, seeds 0–4, simulation paused during inference). Fast-RUA / PEAR rows: their own papers (2 seeds per task for Fast-RUA), different harnesses; same 120 tasks. The Cosmos3 and π0.5 numbers are identical across all three sources.</p>" +
+    table(rows.map(function (r) { return [r.label, r.v.toFixed(1)]; }), ["Policy", "Success (%)"]);
+  panel.appendChild(d);
+};
+
+// ---------- Ablations ----------
+var ABL = {
+  direct: { name: "Direct Policy", take: "Without a harness, the prompt does the work: geometry text lifts success from 19.3% to 72.7%, three recent frames beat one (72.7 vs 49.3), and other frontier models are far behind Astra.", rows: [
+    ["Geometry in prompt", "Base prompt", 19.3, "Robot, frames, timing, action format only."],
+    ["Geometry in prompt", "+ gripper geometry", 35.3, "Flange-to-finger-pad offsets."],
+    ["Geometry in prompt", "+ camera geometry", 62.7, "Camera extrinsics, intrinsics, wrist tilt."],
+    ["Geometry in prompt", "+ gripper + camera (default)", 72.7, "Default configuration."],
+    ["Action space", "Absolute EEF (default)", 72.7, ""],
+    ["Action space", "Delta EEF", 66.0, ""],
+    ["Action space", "Relative EEF", 64.7, ""],
+    ["Action space", "Absolute joint positions", 48.7, ""],
+    ["Action space", "Joint-space B-spline", 37.3, "Six control points; Astra can produce them natively."],
+    ["Observation history", "Current frame only", 49.3, ""],
+    ["Observation history", "t−14, t−7, t (default)", 72.7, ""],
+    ["Observation history", "t−29, t−14, t", 70.7, ""],
+    ["Observation history", "5 frames over t−29…t", 70.0, ""],
+    ["Model", "GPT-6 Astra (medium)", 72.7, "17.06 s/call, $2.26 per successful episode."],
+    ["Model", "GPT-6 Astra (xhigh)", 74.5, "44.91 s/call, $4.93 per successful episode."],
+    ["Model", "GPT-6 Sol", 33.3, "$0.77 per successful episode."],
+    ["Model", "Claude Opus 5.5", 25.3, "Same configuration; no cost reported."],
+    ["Model", "GPT-6 Luna", 2.0, "$0.03 per successful episode."],
+    ["Instruction", "Vague (\"Put it away.\")", 64.0, "vs 72.7 with the default instruction."],
+    ["Reference", "Cosmos3-Nano-Policy", 30.0, "Same 30 tasks, 10 episodes per task."],
+    ["Reference", "π0.5", 23.0, "Same 30 tasks, 10 episodes per task."]
+  ] },
+  agentic: { name: "Agentic Policy", take: "With a persistent Codex session most knobs barely matter (tools, planning, motion feedback, geometry, action space all within ±5 points); what matters is keeping the text history of its own plans and actions.", rows: [
+    ["Scaffolding", "Default (plan on, tools off)", 86.0, "Expanded interface, 150 episodes."],
+    ["Scaffolding", "Optional tools enabled", 88.0, "19.7 tool calls per episode on average."],
+    ["Scaffolding", "No planning instruction", 90.0, ""],
+    ["Scaffolding", "Planning discouraged", 81.0, "147 episodes."],
+    ["Scaffolding", "Motion-error feedback removed", 85.2, "vs 85.9 with feedback on 149 matched pairs."],
+    ["Prompt / actions", "Base prompt (no geometry)", 83.3, "Uses 14.7% more control steps."],
+    ["Prompt / actions", "Joint-position actions", 84.0, ""],
+    ["Prompt / actions", "Vague instruction", 85.3, ""],
+    ["Prompt / actions", "Original (benchmark) interface", 80.0, "The interface actually used for the 120-task run; McNemar p = 0.108 vs expanded."],
+    ["Context history (23 tasks)", "Full history (default)", 100.0, "23/23; separate 23-task subset, one episode per task."],
+    ["Context history (23 tasks)", "Full text + recent images", 95.7, "22/23"],
+    ["Context history (23 tasks)", "Text history, current images", 87.0, "20/23"],
+    ["Context history (23 tasks)", "Recent text + recent images", 73.9, "17/23"],
+    ["Context history (23 tasks)", "Image history only", 56.5, "13/23"]
+  ] }
+};
+var ablMode = "direct";
+R.abl = function () {
+  var A = ABL[ablMode];
+  panel.innerHTML = "<h2>" + A.name + " ablations: success rate (%) on the 30-task subset</h2><p class='sub'>" + A.take + "</p>";
+  var row = document.createElement("div"); row.className = "row";
+  var seg = document.createElement("div"); seg.className = "seg";
+  [["direct", "Direct Policy"], ["agentic", "Agentic Policy"]].forEach(function (p) {
+    var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === ablMode) b.className = "on";
+    b.addEventListener("click", function () { ablMode = p[0]; R.abl(); }); seg.appendChild(b);
+  });
+  row.appendChild(seg); panel.appendChild(row);
+  var host = document.createElement("div"); panel.appendChild(host);
+  hChart(host, A.rows.map(function (r) {
+    var isDef = /default/i.test(r[1]), isRef = r[0] === "Reference";
+    return { label: r[1], v: r[2], group: r[0], col: isRef ? "var(--neutral)" : (isDef ? "var(--b3)" : "var(--b2)"), tip: r[3] };
+  }), { max: 100, ticks: [0, 25, 50, 75, 100], fmt: pct });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Astranomy Figs. 6, 10, 11, 12, 14–16, 20, 21 and the interface comparison. 30 tasks × 5 episodes unless noted; no significance tests (the authors say smaller gaps should not be read as definitive). Darker bar = default setting.</p>" +
+    table(A.rows.map(function (r) { return [r[0], r[1], r[2].toFixed(1), r[3]]; }), ["Ablation", "Setting", "SR (%)", "Note"]);
+  panel.appendChild(d);
+};
+
+// ---------- Cost ----------
+var costMode = "lat";
+R.cost = function () {
+  var M = {
+    lat: { t: "Inference latency per call (log scale)", take: "Astra takes 11–22 s per decision, roughly 16–460× slower than the robot-policy latencies it is compared with; inference is 95–98% of an episode's estimated duration.",
+      rows: [
+        ["Astra · Direct, B-spline", 21.68, "var(--b1)", "97.0% of episode time is inference."],
+        ["Astra · Direct, joint positions", 20.19, "var(--b1)", "97.4% inference."],
+        ["Astra · Direct, EEF", 18.56, "var(--b2)", "97.0% inference. A YogurtInBowl success: 5.2 s of motion, 232.6 s of inference over 12 calls."],
+        ["Astra · Agentic", 13.37, "var(--b3)", "97.8% inference."],
+        ["Astra · Orchestrated (Astra)", 11.50, "var(--b2)", "Plus 2.74 s per Cosmos request; 94.9% inference."],
+        ["Cosmos3-Nano-Policy", 0.71376, "var(--neutral)", "713.76 ms median per chunk on H200 BF16 (Black Forest Labs report); 25.6%."],
+        ["FLUX 3 Action", 0.39774, "var(--neutral)", "397.74 ms; 16.1%."],
+        ["π0.5", 0.04696, "var(--neutral)", "46.96 ms; 4.6%."]
+      ], fmt: function (v) { return v >= 1 ? v.toFixed(2) + " s" : (v * 1000).toFixed(0) + " ms"; }, scale: "log", min: 0.01, max: 100, ticks: [0.01, 0.1, 1, 10, 100], tf: function (t) { return t < 1 ? (t * 1000) + " ms" : t + " s"; } },
+    usd: { t: "Estimated API cost per successful episode (USD)", take: "The agentic policy's 8.5-point gain over Direct costs about 19× more per success, almost all of it cached-input tokens from the growing session.",
+      rows: [
+        ["Astra · Agentic", 36.40, "var(--b3)", "30.9M tokens: 392k uncached in ($4.90), 30.5M cached in ($30.50), 14k out ($0.72)."],
+        ["Astra · Orchestrated", 17.72, "var(--b2)", "11.0M tokens: 609k uncached ($6.09), 10.4M cached ($10.38), 25k out ($1.24)."],
+        ["Astra · Direct, EEF (120 tasks)", 1.96, "var(--b2)", "~160k tokens: 70k uncached ($0.70), 65k cached ($0.07), 24k out ($1.19)."],
+        ["Astra · Direct, xhigh (30 tasks)", 4.93, "var(--b1)", "Reasoning-effort ablation; 74.5% SR."],
+        ["Astra · Direct, medium (30 tasks)", 2.26, "var(--b1)", "Model ablation; 72.7% SR."],
+        ["GPT-6 Sol · Direct (30 tasks)", 0.77, "var(--neutral)", "33.3% SR."],
+        ["GPT-6 Luna · Direct (30 tasks)", 0.03, "var(--neutral)", "2.0% SR."]
+      ], fmt: function (v) { return "$" + v.toFixed(2); }, scale: "lin", max: 40, ticks: [0, 10, 20, 30, 40], tf: function (t) { return "$" + t; } }
+  }[costMode];
+  panel.innerHTML = "<h2>" + M.t + "</h2><p class='sub'>" + M.take + "</p>";
+  var row = document.createElement("div"); row.className = "row";
+  var seg = document.createElement("div"); seg.className = "seg";
+  [["lat", "Latency per call"], ["usd", "Cost per success"]].forEach(function (p) {
+    var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === costMode) b.className = "on";
+    b.addEventListener("click", function () { costMode = p[0]; R.cost(); }); seg.appendChild(b);
+  });
+  row.appendChild(seg); panel.appendChild(row);
+  var host = document.createElement("div"); panel.appendChild(host);
+  hChart(host, M.rows.map(function (r) { return { label: r[0], v: r[1], col: r[2], tip: r[3] }; }), { max: M.max, min: M.min, scale: M.scale, ticks: M.ticks, tickFmt: M.tf, fmt: M.fmt });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Astranomy Table 3, Figs. 15, 23, 24, Tables 4 and A11 (successful episodes only; OpenAI pricing snapshot of Oct 1, 2026; Astra latency includes network delay). Robot-policy latencies are copied by the post from Black Forest Labs' FLUX 3 Action report, not measured in the same setup.</p>" +
+    table(M.rows.map(function (r) { return [r[0], M.fmt(r[1]), r[3]]; }), ["Configuration", costMode === "lat" ? "Latency / call" : "USD / success", "Note"]);
+  panel.appendChild(d);
+};
+
+show("lb");
+</script>
+</body></html>
