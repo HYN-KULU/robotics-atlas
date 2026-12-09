@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kimi k1.5 · Length reward</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #4f9bed; --b4: #257de0; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #2b76cf; --b4: #338ced; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.row input[type=range] { width: 150px; vertical-align: middle; }
+.row output { display: inline-block; min-width: 52px; color: var(--text-primary); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .axis { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style>
+</head>
+<body><div class="viz-root">
+<h2>Kimi k1.5 length reward within one sampled group · Illustrative · not paper data</h2>
+<p class="sub" id="take"></p>
+<div class="row">
+  <label>Shortest response in group <input type="range" id="mn" min="0" max="6000" step="100" value="1000"> <output id="mnv"></output></label>
+  <label>Longest <input type="range" id="mx" min="100" max="8000" step="100" value="5000"> <output id="mxv"></output></label>
+</div>
+<div class="row">
+  <label>Length-reward weight w <input type="range" id="w" min="0" max="10" step="1" value="5"> <output id="wv"></output></label>
+  <label><input type="checkbox" id="fr" checked> mark Fast-RUA's 400-token threshold</label>
+</div>
+<div class="legend"><span><i style="background:var(--s1)"></i>correct: 1 + w·len_reward</span><span><i style="background:var(--s2)"></i>wrong: 0 + w·min(0, len_reward) (dashed)</span><span><i style="background:var(--text-tertiary)"></i>group min / max length</span></div>
+<div id="chart"></div>
+<div id="tbl"></div>
+<p class="src">Computed from the paper's Sec. 2.3.3: len_reward = λ for correct and min(0, λ) for wrong responses, with λ = 0.5 − (len − min_len)/(max_len − min_len) over the k responses to one problem (0 for all if every length is equal). The paper says it is "added to the original reward with a weighting parameter" but gives no value, so w is an assumption. Lengths outside the group's [min, max] cannot occur, so curves are drawn only inside it.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function tableHTML(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function seg(container, options, current, onPick) {
+  var s = document.createElement("span"); s.className = "seg";
+  options.forEach(function (o) { var b = document.createElement("button"); b.textContent = o[1]; if (o[0] === current) b.className = "on"; b.onclick = function () { onPick(o[0]); }; s.appendChild(b); });
+  container.appendChild(s); return s;
+}
+function tabs(names, render) {
+  var t = document.getElementById("tabs"), cur = 0;
+  function draw() { t.innerHTML = ""; names.forEach(function (n, i) { var b = document.createElement("button"); b.textContent = n; if (i === cur) b.className = "on"; b.onclick = function () { cur = i; draw(); }; t.appendChild(b); }); tip.hidden = true; render(cur); }
+  draw();
+}
+// Generic reward-vs-length line chart. cfg: {xmax, ymin, ymax, series:[{name,color,f,dash}], markers:[{x,label,color}], xlabel, ylabel}
+function curveChart(host, cfg) {
+  var W = 720, H = 300, m = { l: 48, r: 16, t: 14, b: 40 };
+  var iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" }, host);
+  var X = function (v) { return m.l + v / cfg.xmax * iw; };
+  var Y = function (v) { return m.t + (cfg.ymax - v) / (cfg.ymax - cfg.ymin) * ih; };
+  var g = el("g", { "class": "grid" }, svg);
+  cfg.yticks.forEach(function (v) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, (+v.toFixed(2)) + "", { "text-anchor": "end" }); });
+  cfg.xticks.forEach(function (v) { txt(svg, X(v), H - m.b + 16, v >= 1000 ? (v / 1000) + "k" : v + "", { "text-anchor": "middle" }); });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), "class": "axis" }, svg);
+  txt(svg, m.l + iw / 2, H - 4, cfg.xlabel, { "text-anchor": "middle" });
+  txt(svg, 12, m.t + ih / 2, cfg.ylabel, { "text-anchor": "middle", transform: "rotate(-90 12 " + (m.t + ih / 2) + ")" });
+  (cfg.markers || []).forEach(function (mk) {
+    el("line", { x1: X(mk.x), x2: X(mk.x), y1: m.t, y2: m.t + ih, stroke: mk.color || "var(--text-tertiary)", "stroke-dasharray": "4 3" }, svg);
+    txt(svg, X(mk.x) + 4, m.t + 10 + (mk.dy || 0), mk.label, { "class": "val", style: "font-weight:500" });
+  });
+  cfg.series.forEach(function (s) {
+    var d = "", n = 240;
+    for (var i = 0; i <= n; i++) { var x = cfg.xmax * i / n; var y = Math.max(cfg.ymin, Math.min(cfg.ymax, s.f(x))); d += (i ? "L" : "M") + X(x).toFixed(1) + "," + Y(y).toFixed(1); }
+    el("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2.5, "stroke-dasharray": s.dash || "" }, svg);
+    var lx = s.labelAt != null ? s.labelAt : cfg.xmax * 0.97;
+    txt(svg, X(lx), Y(Math.max(cfg.ymin, Math.min(cfg.ymax, s.f(lx)))) + (s.dy || -6), s.name, { "class": "val", "text-anchor": s.anchor || "end", style: "fill:" + s.color });
+  });
+  var cross = el("line", { y1: m.t, y2: m.t + ih, stroke: "var(--text-tertiary)", visibility: "hidden" }, svg);
+  var hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", function (ev) {
+    var r = svg.getBoundingClientRect(); var px = (ev.clientX - r.left) * W / r.width;
+    var x = Math.max(0, Math.min(cfg.xmax, (px - m.l) / iw * cfg.xmax)); x = Math.round(x / 10) * 10;
+    cross.setAttribute("x1", X(x)); cross.setAttribute("x2", X(x)); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = "<b>" + x + " tokens</b>" + cfg.series.map(function (s) { return '<span style="color:' + s.color + '">' + s.name + "</span>: " + (s.f(x) < -50 ? "outside the group's length range" : s.f(x).toFixed(3)); }).join("<br>");
+    tip.hidden = false; moveTip(ev);
+  });
+  hit.addEventListener("mouseleave", function () { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  return svg;
+}
+function cssv(name) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim(); }
+function draw() {
+  var mn = +document.getElementById("mn").value, mx = +document.getElementById("mx").value, w = +document.getElementById("w").value / 10;
+  if (mx <= mn) { mx = mn + 100; document.getElementById("mx").value = mx; }
+  document.getElementById("mnv").textContent = mn; document.getElementById("mxv").textContent = mx; document.getElementById("wv").textContent = w.toFixed(1);
+  var lam = function (n) { return 0.5 - (n - mn) / (mx - mn); };
+  var inG = function (n) { return n >= mn && n <= mx; };
+  var fC = function (n) { return inG(n) ? 1 + w * lam(n) : NaN; };
+  var fW = function (n) { return inG(n) ? w * Math.min(0, lam(n)) : NaN; };
+  document.getElementById("take").textContent = "The reward only sees where a response sits between its group's shortest and longest sample: the midpoint is neutral, the shortest correct one gets +" +
+    (0.5 * w).toFixed(2) + " and the longest −" + (0.5 * w).toFixed(2) + ". A group spanning 100–200 tokens is pushed exactly as hard as one spanning 10k–20k; wrong answers are only punished, never rewarded, for being short.";
+  var xmax = 8000;
+  var mk = [{ x: mn, label: "min " + mn }, { x: mx, label: "max " + mx, dy: 14 }];
+  if (document.getElementById("fr").checked) mk.push({ x: 400, label: "Fast-RUA: > 400 tok", color: "var(--s3)", dy: 28 });
+  var c = document.getElementById("chart"); c.innerHTML = "";
+  var svg = curveChart(c, { xmax: xmax, ymin: -0.6, ymax: 1.6, yticks: [-0.5, 0, 0.5, 1, 1.5], xticks: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000],
+    series: [{ name: "correct", color: "var(--s1)", f: function (n) { var v = fC(n); return isNaN(v) ? -99 : v; }, labelAt: mx, anchor: mx > 6500 ? "end" : "start" },
+             { name: "wrong", color: "var(--s2)", f: function (n) { var v = fW(n); return isNaN(v) ? -99 : v; }, labelAt: mx, anchor: mx > 6500 ? "end" : "start", dash: "6 4", dy: 16 }],
+    markers: mk, xlabel: "Response length within the group (tokens)", ylabel: "Total reward" });
+  // hide the out-of-group parts: clip paths to [mn, mx]
+  var W = 720, m = { l: 48, r: 16 }, iw = W - m.l - m.r;
+  var cp = el("clipPath", { id: "grp" }, svg); el("rect", { x: m.l + mn / xmax * iw, y: 0, width: (mx - mn) / xmax * iw, height: 300 }, cp);
+  Array.prototype.forEach.call(svg.querySelectorAll("path"), function (p) { p.setAttribute("clip-path", "url(#grp)"); });
+  var rows = [0, 0.25, 0.5, 0.75, 1].map(function (q) { var n = Math.round(mn + q * (mx - mn)); return [n + " (" + (q * 100) + "% of range)", lam(n).toFixed(2), fC(n).toFixed(3), fW(n).toFixed(3)]; });
+  document.getElementById("tbl").innerHTML = tableHTML(["Length", "λ", "Total if correct", "Total if wrong"], rows);
+}
+["mn", "mx", "w", "fr"].forEach(function (id) { document.getElementById(id).addEventListener("input", draw); });
+draw();
+</script>
+</body></html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kimi k1.5 · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #4f9bed; --b4: #257de0; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #2b76cf; --b4: #338ced; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.row input[type=range] { width: 150px; vertical-align: middle; }
+.row output { display: inline-block; min-width: 52px; color: var(--text-primary); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .axis { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style>
+</head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function tableHTML(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function seg(container, options, current, onPick) {
+  var s = document.createElement("span"); s.className = "seg";
+  options.forEach(function (o) { var b = document.createElement("button"); b.textContent = o[1]; if (o[0] === current) b.className = "on"; b.onclick = function () { onPick(o[0]); }; s.appendChild(b); });
+  container.appendChild(s); return s;
+}
+function tabs(names, render) {
+  var t = document.getElementById("tabs"), cur = 0;
+  function draw() { t.innerHTML = ""; names.forEach(function (n, i) { var b = document.createElement("button"); b.textContent = n; if (i === cur) b.className = "on"; b.onclick = function () { cur = i; draw(); }; t.appendChild(b); }); tip.hidden = true; render(cur); }
+  draw();
+}
+var panel = document.getElementById("panel");
+function bars(host, groups, series, ymax, unit) {
+  var W = 720, H = 270, m = { l: 40, r: 10, t: 18, b: 46 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var Y = function (v) { return m.t + (ymax - v) / ymax * ih; };
+  var g = el("g", { "class": "grid" }, svg);
+  for (var i = 0; i <= 4; i++) { var v = ymax * i / 4; el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, Math.round(v), { "text-anchor": "end" }); }
+  var gw = iw / groups.length, bw = Math.min(26, (gw - 16) / series.length);
+  groups.forEach(function (gr, gi) {
+    var x0 = m.l + gi * gw + (gw - bw * series.length) / 2;
+    series.forEach(function (s, si) {
+      var v = s.vals[gi]; if (v == null) return;
+      var x = x0 + si * bw, p = el("path", { d: barPath(x + 2, Y(v), bw - 4, Y(0) - Y(v), 4), fill: s.color }, svg);
+      txt(svg, x + bw / 2, Y(v) - 4, v, { "class": "val", "text-anchor": "middle", style: "font-size:10px" });
+      hover(p, "<b>" + s.name + " · " + gr[0] + "</b>" + v + unit + (s.notes && s.notes[gi] ? "<br>" + s.notes[gi] : ""));
+    });
+    txt(svg, m.l + gi * gw + gw / 2, Y(0) + 15, gr[0], { "text-anchor": "middle" });
+    if (gr[1]) txt(svg, m.l + gi * gw + gw / 2, Y(0) + 29, gr[1], { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), "class": "axis" }, svg);
+}
+function legend(series) { return '<div class="legend">' + series.map(function (s) { return '<span><i class="sq" style="background:' + s.color + '"></i>' + s.name + "</span>"; }).join("") + "</div>"; }
+var B = [["MATH-500", "EM"], ["AIME 2024", "Pass@1"], ["LiveCodeBench", "v5 vs v4 ⚠"], ["MathVista", "test"], ["MMMU", "val"], ["MathVision", "full"]];
+var LONG = [96.2, 77.5, 62.5, 74.9, 70.0, 38.6], SHORT = [94.6, 60.8, 47.3, 70.1, 68.0, 31.0];
+function tabLS() {
+  var series = [{ name: "k1.5 long-CoT (Table 2)", color: "var(--s1)", vals: LONG, notes: [0, 0, "LiveCodeBench v5 (24.12–25.02)"] },
+                { name: "k1.5 short-CoT (Table 3)", color: "var(--b2)", vals: SHORT, notes: [0, "3,272 tokens on average (Sec. 3.4)", "LiveCodeBench v4 (24.08–24.11): a different question set"] }];
+  panel.innerHTML = '<h2>Long-CoT vs short-CoT k1.5 on the same benchmarks</h2><p class="sub">The short-CoT model keeps most of the long model\'s score on MATH-500 and the vision sets, but loses 16.7 points on AIME, where long reasoning matters most.</p>' + legend(series) + '<div id="c"></div>';
+  bars(document.getElementById("c"), B, series, 100, "");
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Benchmark", "Long-CoT", "Short-CoT", "Gap"], B.map(function (b, i) { return [b[0] + " (" + b[1] + ")", LONG[i], SHORT[i], (LONG[i] - SHORT[i]).toFixed(1)]; })) +
+    '<p class="src">Paper Tables 2 and 3. LiveCodeBench uses different releases for the two models (App. C.2), so that pair is not a like-for-like gap. Token counts are reported only for AIME (short model, 3,272 tokens).</p>');
+}
+var R = [["AIME 2024", "Pass@1"], ["MATH-500", "EM"], ["LiveCodeBench", "v4"]];
+var SC = [
+  { name: "Kimi k1.5 short-CoT", color: "var(--s1)", vals: [60.8, 94.6, 47.3] },
+  { name: "GPT-4o 0513", color: "var(--s2)", vals: [9.3, 74.6, 33.4] },
+  { name: "Claude 3.5 Sonnet 1022", color: "var(--s3)", vals: [16.0, 78.3, 36.3] },
+  { name: "DeepSeek V3", color: "var(--s4)", vals: [39.2, 90.2, 40.5] },
+  { name: "Qwen2.5 72B-Inst.", color: "var(--s7)", vals: [23.3, 80.0, 31.1] },
+  { name: "LLaMA-3.1 405B-Inst.", color: "var(--s5)", vals: [23.3, 73.8, 28.4] }];
+function tabSC() {
+  panel.innerHTML = '<h2>"Short-CoT" k1.5 vs non-reasoning models (Table 3)</h2><p class="sub">The +550% headline is AIME 60.8 vs GPT-4o\'s 9.3; but k1.5 short-CoT spends 3,272 tokens per AIME answer, several times GPT-4o\'s length as plotted in the paper\'s Fig. 7.</p>' + legend(SC) + '<div id="c"></div>';
+  bars(document.getElementById("c"), R, SC, 100, "");
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Model"].concat(R.map(function (r) { return r[0]; })), SC.map(function (s) { return [s.name].concat(s.vals); })) +
+    '<p class="src">Paper Table 3. Baseline token counts are only plotted in Fig. 7 (not tabulated), so the length comparison is read off that figure, not from a table.</p>');
+}
+tabs(["Long vs short CoT", "Short-CoT vs baselines"], function (i) { [tabLS, tabSC][i](); });
+</script>
+</body></html>
