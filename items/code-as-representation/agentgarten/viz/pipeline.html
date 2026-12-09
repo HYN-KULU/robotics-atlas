@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentGarten: the code-world loop and the renderer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+h3 { font-size: 13px; margin: 14px 0 3px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.tabs { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+.tabs button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 4px 10px; border-radius: 8px; cursor: pointer; }
+.tabs button.on { background: var(--surface-2); border-color: var(--c1); }
+svg { display: block; width: 100%; height: auto; }
+.node rect { fill: var(--surface-2); stroke: var(--border); stroke-width: 1.2; rx: 9; cursor: pointer; transition: stroke .15s; }
+.node:hover rect, .node.sel rect { stroke: var(--c1); stroke-width: 2.2; }
+.node text { fill: var(--text-primary); font-size: 12.5px; pointer-events: none; }
+.node text.s { fill: var(--text-secondary); font-size: 10.5px; }
+.edge { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; }
+.edge.loop { stroke: var(--c7); stroke-dasharray: 5 4; }
+.elab { fill: var(--text-tertiary); font-size: 10.5px; }
+.zone { fill: none; stroke: var(--border); stroke-dasharray: 3 3; rx: 12; }
+.zlab { fill: var(--text-tertiary); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+.panel { margin-top: 8px; padding: 8px 11px; border-radius: 8px; border-left: 4px solid var(--c1); background: var(--surface-2); font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); min-height: 92px; }
+.panel b { color: var(--text-primary); }
+.panel ul { margin: 4px 0 0; padding-left: 18px; }
+.bar-tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; color: var(--text-primary); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.wrap { position: relative; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 4px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>AgentGarten: who holds the state, who draws the pixels</h2>
+<p class="sub"><b>Takeaway:</b> the engine owns all state and rules; the video model only paints geometry. Rendering mistakes can mislead the agent, but never change the world. Click any box for details.</p>
+
+<div class="tabs">
+  <button id="t-loop" class="on">1 · One step in a code world</button>
+  <button id="t-train">2 · How the renderer is trained</button>
+</div>
+
+<div id="v-loop">
+<svg viewBox="0 0 760 300" id="svg-loop" aria-label="Interaction loop diagram"></svg>
+</div>
+<div id="v-train" hidden>
+<svg viewBox="0 0 760 200" id="svg-train" aria-label="Renderer training stages diagram"></svg>
+</div>
+<div class="panel" id="panel"></div>
+
+<h3>Time for one served 16-frame block (one H100, BF16, 480 × 832)</h3>
+<p class="sub" style="margin:0 0 4px">Four denoising steps of the Transformer are 94% of the wall time; the tiny decoder makes decoding nearly free.</p>
+<div class="wrap">
+  <svg viewBox="0 0 760 74" id="svg-lat" aria-label="Latency breakdown bar"></svg>
+  <div class="bar-tip" id="tip" hidden></div>
+</div>
+<div class="legend" id="lat-legend"></div>
+
+<details>
+  <summary>Table view</summary>
+  <table>
+    <tr><th>Stage (one 16-frame block)</th><th>Time</th></tr>
+    <tr><td>Condition encoding</td><td class="n">10.6 ms</td></tr>
+    <tr><td>Transformer: four denoising steps + cache publication</td><td class="n">414.4 ms</td></tr>
+    <tr><td>Tiny decoder + host transfer</td><td class="n">8.8 ms</td></tr>
+    <tr><td>Other (total minus the three stages)</td><td class="n">5.0 ms</td></tr>
+    <tr><td><b>Total wall time</b></td><td class="n"><b>438.8 ms</b></td></tr>
+    <tr><td>Throughput</td><td class="n">36.5 frames/s</td></tr>
+  </table>
+  <table>
+    <tr><th>Training stage</th><th>Updated</th><th>Init</th><th>LR</th></tr>
+    <tr><td>1. Geometry conditioning</td><td>self-attn projections, q/k norms, condition embedding</td><td>Cosmos 3-Nano</td><td class="n">3e-5</td></tr>
+    <tr><td>2. Causal (teacher-forcing) adaptation</td><td>same as stage 1</td><td>stage 1</td><td class="n">3e-5</td></tr>
+    <tr><td>3. Distillation: student</td><td>full video stream</td><td>stage 2</td><td class="n">2e-6</td></tr>
+    <tr><td>3. Distillation: fake score</td><td>full video stream</td><td>stage 1</td><td class="n">4e-7</td></tr>
+    <tr><td>3. Distillation: discriminator</td><td>head only (frozen teacher backbone)</td><td>fresh</td><td class="n">2e-7</td></tr>
+  </table>
+  <p>"Other" is derived: 438.8 − (10.6 + 414.4 + 8.8). The paper says stage times are median GPU times and the total is mean wall time, which "also covers work outside the three stages".</p>
+</details>
+<p class="src">Source: AgentGarten paper, Fig. 2–7, Sec. 2–3, Table 2 (latency), Table 5 (training stages). Cache at steady state: 5 sink + 44 recent latent frames.</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const panel = document.getElementById("panel");
+
+  const info = {
+    agent: "<b>Agent (GPT-6 Astra in hide-and-seek).</b> Sees only rendered RGB frames: no coordinates, no map, no score until the episode ends.<ul><li>Acts by submitting short Python programs (hide-and-seek) or batches of fixed-duration actions (the four other worlds).</li><li>The world pauses while it thinks.</li></ul>",
+    engine: "<b>Engine + scene program.</b> A simulator or game engine runs the scene program <i>p</i>.<ul><li>Transition: (s<sub>t+1</sub>, π<sub>t+1</sub>) = f<sub>p</sub>(s<sub>t</sub>, π<sub>t</sub>, a<sub>t</sub>). It never takes a rendered frame as input.</li><li>So rendering errors cannot accumulate in the state, and a recorded rollout can be re-rendered in another style or camera.</li><li>Scenes are written by a coding agent from an image (SAM 3, Depth Anything 3, WildDet3D, SAM 3D meshes as tools) or from text, then repaired after probe-camera and collision/occlusion checks.</li></ul>",
+    cond: "<b>Structured condition c<sub>t</sub>.</b> Colorized depth or camera-space surface normals.<ul><li>Engines export them from coarse geometry; for real training video they are estimated (ViPE + Depth Anything 3, NormalCrafter).</li><li>Pooled 4× per axis: 28 condition tokens per latent frame vs 390 RGB tokens.</li><li>Training augments them (texture suppression, smooth warp, latent noise, dropping both with p = 0.1) so engine-rendered and estimated maps look alike to the model.</li></ul>",
+    ref: "<b>Appearance reference x<sub>0</sub> + text y.</b> Everything geometry leaves open (color, material, identity) comes from here and from visual history.<ul><li>From an image: the image itself.</li><li>From text: an initial engine render turned into x<sub>0</sub> by an image-editing model.</li></ul>",
+    rend: "<b>Neural renderer R<sub>θ</sub>.</b> Cosmos 3-Nano video stream (36 layers, width 4096), block-causal, 4 latent frames (16 video frames) per block, 4 denoising steps.<ul><li>Geometry and RGB tokens share one Transformer (joint attention, no ControlNet branch).</li><li>Custom Triton kernels + CUDA graphs + a distilled tiny VAE decoder: 36.5 frames/s on one H100.</li></ul>",
+    cache: "<b>Visual history (KV cache).</b> A permanent sink prefix (starting with x<sub>0</sub>) plus a FIFO window of recent frames; served config 5 sink + 44 recent latent frames.<ul><li>Past the training horizon (61 latent frames), positions are re-rotated (top-aligned RoPE) while conditions follow the true simulation clock.</li><li>Attributes not in geometry live only here, so they can be lost after long occlusions (the paper's own limitation).</li></ul>",
+    obs: "<b>Observation x<sub>t</sub>.</b> The only thing the agent sees. Generated frames \"need not perfectly realize the supplied state\" (Sec. 6), which is why the task files tell agents to inspect frames and not assume an action happened.",
+    play: "<b>Playbook (between rounds).</b> After each round, each agent reviews its programs and the frames it was allowed to see and writes Markdown skill files (one lesson per file in hide-and-seek).<ul><li>Next round: fresh conversations that get the task file plus all earlier playbooks.</li><li>No weights are updated anywhere in the agent loop.</li></ul>",
+    s1: "<b>Stage 1 · Geometry conditioning.</b> Start from bidirectional Cosmos 3-Nano; add depth/normal tokens via the pretrained RGB input projection plus a zero-initialized modality embedding. Only self-attention projections, q/k norms and the condition embedding train. Data: DL3DV-10K, OpenDV driving, internet gameplay/navigation/robot video, a few rendered scenes. This model is the frozen teacher later.",
+    s2: "<b>Stage 2 · Teacher-forcing (causal) adaptation.</b> Each block appears twice in one sequence: a clean copy (history) and a noisy copy (target). The mask lets the noisy copy see the reference and earlier clean blocks but never its own clean target, so all blocks train in parallel with a flow-matching loss.",
+    s3a: "<b>Stage 3a · Distribution matching (DMD, Self-Forcing style).</b> The few-step student rolls out on its own outputs; the frozen stage-1 teacher and a learned fake-score model give the DMD gradient. Fake score: 5 updates per student update; teacher CFG 6.",
+    s3b: "<b>Stage 3b · Exact replay.</b> A no-grad rollout records each block's inputs and outputs; a second, differentiable pass recomputes history keys/values so later losses train how history is written into the cache.<ul><li>Replay runs block by block with SDPA in the same shapes and order as the rollout, so it is <b>bitwise identical</b> (vs 3.99% relative L2 error for a full-sequence FlexAttention replay, Table 1).</li><li>Cost: forward −5.4%, peak memory +0.2%.</li></ul>",
+    s3c: "<b>Stage 3c · Real-data adversarial loss.</b> A trainable head on frozen-teacher features (layers 11, 23, 35) is a discriminator with the R3GAN relativistic loss.<ul><li>R1/R2 gradient penalties are computed exactly with one VJP + one JVP through the frozen backbone and an explicit head JVP, so no double backward through FlashAttention is needed.</li><li>Effect shown only qualitatively: Self Forcing alone drifts into repetitive textures over 30 s rollouts (Fig. 8).</li></ul>",
+  };
+
+  function node(svg, id, x, y, w, h, title, sub) {
+    const g = el("g", { class: "node", "data-id": id, tabindex: 0 }, svg);
+    el("rect", { x, y, width: w, height: h }, g);
+    const t = el("text", { x: x + w / 2, y: y + (sub ? h / 2 - 3 : h / 2 + 4), "text-anchor": "middle" }, g); t.textContent = title;
+    if (sub) { const s = el("text", { x: x + w / 2, y: y + h / 2 + 12, "text-anchor": "middle", class: "s" }, g); s.textContent = sub; }
+    g.addEventListener("click", () => select(id));
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter") select(id); });
+    return g;
+  }
+  function select(id) {
+    document.querySelectorAll(".node").forEach((n) => n.classList.toggle("sel", n.dataset.id === id));
+    panel.innerHTML = info[id];
+  }
+  function arrowDefs(svg) {
+    const defs = el("defs", {}, svg);
+    const m = el("marker", { id: svg.id + "-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--text-tertiary") }, m);
+    const m2 = el("marker", { id: svg.id + "-ah2", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--c7") }, m2);
+  }
+  function edge(svg, d, label, lx, ly, loop) {
+    el("path", { d, class: "edge" + (loop ? " loop" : ""), "marker-end": `url(#${svg.id}-${loop ? "ah2" : "ah"})` }, svg);
+    if (label) { const t = el("text", { x: lx, y: ly, class: "elab", "text-anchor": "middle" }, svg); t.textContent = label; }
+  }
+
+  // ---- loop diagram
+  const L = document.getElementById("svg-loop");
+  arrowDefs(L);
+  el("rect", { x: 150, y: 24, width: 590, height: 186, class: "zone" }, L);
+  const z = el("text", { x: 162, y: 40, class: "zlab" }, L); z.textContent = "CODE WORLD";
+  node(L, "agent", 14, 92, 108, 50, "Agent", "frames in, code out");
+  node(L, "engine", 166, 92, 132, 50, "Engine", "scene program, state s");
+  node(L, "cond", 330, 92, 130, 50, "Conditions c", "depth / normals");
+  node(L, "ref", 486, 38, 120, 40, "Reference + text", "");
+  node(L, "rend", 490, 92, 112, 50, "Neural renderer", "Cosmos 3-Nano");
+  node(L, "cache", 486, 158, 120, 40, "Visual history", "");
+  node(L, "obs", 628, 92, 100, 50, "Observation x", "");
+  node(L, "play", 300, 240, 160, 46, "Playbook (skill .md)", "written after each round");
+  edge(L, "M122,117 L164,117", "actions a", 143, 110);
+  edge(L, "M298,117 L328,117", "", 0, 0);
+  edge(L, "M460,117 L488,117", "", 0, 0);
+  edge(L, "M546,78 L546,90", "", 0, 0);
+  edge(L, "M546,158 L546,144", "", 0, 0);
+  edge(L, "M602,117 L626,117", "", 0, 0);
+  edge(L, "M678,142 L678,178 L608,178", "append", 652, 172);
+  edge(L, "M678,92 L678,6 L68,6 L68,90", "observation (the agent's only view of the world)", 380, 17);
+  edge(L, "M68,142 L68,263 L298,263", "review a round", 180, 256, true);
+  edge(L, "M380,240 C 330,215 120,215 100,144", "inherited by next round", 230, 230, true);
+  select("engine");
+
+  // ---- training diagram
+  const T = document.getElementById("svg-train");
+  arrowDefs(T);
+  node(T, "s1", 10, 70, 150, 56, "1 · Geometry cond.", "bidirectional teacher");
+  node(T, "s2", 200, 70, 150, 56, "2 · Teacher forcing", "block-causal");
+  el("rect", { x: 390, y: 10, width: 360, height: 180, class: "zone" }, T);
+  const z2 = el("text", { x: 402, y: 27, class: "zlab" }, T); z2.textContent = "3 · ADVERSARIAL FORCING (few-step student)";
+  node(T, "s3a", 410, 38, 320, 42, "Distribution matching on own rollouts", "");
+  node(T, "s3b", 410, 88, 320, 42, "Exact replay → gradients reach history", "");
+  node(T, "s3c", 410, 138, 320, 42, "Real-data GAN loss + exact R1/R2", "");
+  edge(T, "M160,98 L198,98", "", 0, 0);
+  edge(T, "M350,98 L388,98", "", 0, 0);
+  const tl = el("text", { x: 85, y: 150, class: "elab", "text-anchor": "middle" }, T); tl.textContent = "stays frozen as the teacher";
+
+  const tabs = { loop: document.getElementById("t-loop"), train: document.getElementById("t-train") };
+  tabs.loop.onclick = () => { tabs.loop.classList.add("on"); tabs.train.classList.remove("on"); document.getElementById("v-loop").hidden = false; document.getElementById("v-train").hidden = true; select("engine"); };
+  tabs.train.onclick = () => { tabs.train.classList.add("on"); tabs.loop.classList.remove("on"); document.getElementById("v-loop").hidden = true; document.getElementById("v-train").hidden = false; select("s3b"); };
+
+  // ---- latency bar
+  const S = document.getElementById("svg-lat"), tip = document.getElementById("tip");
+  const parts = [
+    { k: "Condition encoding", v: 10.6, c: "--c3" },
+    { k: "Transformer: 4 denoising steps + cache publication", v: 414.4, c: "--c1" },
+    { k: "Tiny decoder + host transfer", v: 8.8, c: "--c2" },
+    { k: "Other (derived: total − stages)", v: 5.0, c: "--c4" },
+  ];
+  const total = 438.8, X0 = 10, W = 740;
+  let x = X0;
+  for (let ms = 0; ms <= 400; ms += 100) {
+    const gx = X0 + (ms / total) * W;
+    el("line", { x1: gx, x2: gx, y1: 8, y2: 46, stroke: css("--grid") }, S);
+    const t = el("text", { x: gx, y: 60, "font-size": 10.5, fill: css("--text-tertiary"), "text-anchor": "middle" }, S); t.textContent = ms + " ms";
+  }
+  parts.forEach((p) => {
+    const w = (p.v / total) * W;
+    const r = el("rect", { x, y: 14, width: Math.max(w - 1, 1), height: 26, rx: 4, fill: css(p.c) }, S);
+    r.style.cursor = "default";
+    r.addEventListener("mousemove", (e) => {
+      const b = S.parentElement.getBoundingClientRect();
+      tip.hidden = false; tip.textContent = `${p.k}: ${p.v.toFixed(1)} ms (${((p.v / total) * 100).toFixed(1)}%)`;
+      tip.style.left = Math.min(e.clientX - b.left + 10, b.width - 300) + "px"; tip.style.top = (e.clientY - b.top - 30) + "px";
+    });
+    r.addEventListener("mouseleave", () => (tip.hidden = true));
+    x += w;
+  });
+  const lab = el("text", { x: X0 + (414.4 / 2 + 10.6) / total * W, y: 31, "font-size": 11.5, fill: "#fff", "text-anchor": "middle", "pointer-events": "none" }, S);
+  lab.textContent = "Transformer 414.4 ms";
+  const tot = el("text", { x: X0 + W, y: 72, "font-size": 10.5, fill: css("--text-secondary"), "text-anchor": "end" }, S); tot.textContent = "total 438.8 ms → 36.5 frames/s";
+  document.getElementById("lat-legend").innerHTML = parts.map((p) => `<span><i style="background:var(${p.c})"></i>${p.k} · ${p.v} ms</span>`).join("");
+})();
+</script>
+</body></html>

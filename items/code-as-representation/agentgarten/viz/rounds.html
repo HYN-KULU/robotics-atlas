@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentGarten: outcomes round by round</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+h3 { font-size: 13px; margin: 14px 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+.card { background: var(--surface-2); border-radius: 10px; padding: 8px 10px 6px; position: relative; }
+.card h4 { margin: 0; font-size: 12.5px; }
+.card .m { color: var(--text-secondary); font-size: 11px; margin: 1px 0 2px; min-height: 28px; line-height: 1.3; }
+.card svg { width: 100%; height: auto; display: block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; color: var(--text-primary); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); z-index: 2; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 6px 0 2px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.hs { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 0; font-size: 12.5px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.hs div { padding: 5px 9px; border-bottom: 1px solid var(--border); }
+.hs .h { background: var(--surface-2); font-weight: 600; }
+.hs .big { font-size: 16px; font-weight: 600; }
+.hs .us { color: var(--c1); }
+.note { margin-top: 6px; padding: 6px 10px; border-left: 4px solid var(--c2); background: var(--surface-2); border-radius: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Round-by-round outcomes in four code worlds</h2>
+<p class="sub"><b>Takeaway:</b> round 4 beats round 1 in all four worlds, but each bar is a single episode, and two worlds go backwards along the way (quarry 30 → 0, herding 90.1 → 87.6).</p>
+
+<div class="grid" id="grid"></div>
+<div class="legend"><span><i style="background:var(--c1)"></i>AgentGarten agent with inherited playbooks, one episode per round</span><span>▼ lower is better (bridge)</span></div>
+
+<h3>Hide-and-seek milestones: different units, not a ratio</h3>
+<div class="hs">
+  <div class="h">Strategy first seen</div><div class="h">Self-play RL (Baker et al. 2019)</div><div class="h us">This paper (pretrained agent)</div>
+  <div>Hiders build shelters</div><div><span class="big">≈ 25 M</span> training episodes</div><div class="us"><span class="big">4</span> rounds</div>
+  <div style="border-bottom:0">Seekers use ramps</div><div style="border-bottom:0"><span class="big">≈ 100 M</span> training episodes</div><div class="us" style="border-bottom:0"><span class="big">10</span> rounds</div>
+</div>
+<div class="note">A round is five games. The RL agents started from random weights and saw object state; this agent (GPT-6 Astra) starts pretrained and sees only rendered frames. The paper itself says these numbers "reflect two fundamentally different learning paradigms rather than a direct sample-efficiency ratio", although the abstract frames them as a learning-efficiency gain.</div>
+
+<details>
+  <summary>Table view</summary>
+  <table id="tbl"></table>
+  <p>Herding also reports sheep penned (of four): 3, 4, 4, 4. Quarry scoring per its task file: clearing 30, delivery 35, parking 25, plus up to 10 for finishing early; round 4 finished in 329 of 360 s.</p>
+</details>
+<p class="src">Source: AgentGarten paper, Table 4 (four worlds), Table 3 and Sec. 5.2 (hide-and-seek), Appendix D (task files).</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+  const worlds = [
+    { name: "Companion dog", m: "Engagement score (60 s session)", v: [13, 14, 19, 19], max: 20, step: 5, unit: "" },
+    { name: "One-lane bridge", m: "Seconds until both cars arrive ▼", v: [71, 68, 45, 41], max: 80, step: 20, unit: " s", lower: true },
+    { name: "Herding", m: "Score out of 100 (sheep penned: 3, 4, 4, 4)", v: [60, 90.1, 87.6, 88.3], max: 100, step: 25, unit: "", extra: ["3 of 4 penned", "4 of 4 penned", "4 of 4 penned", "4 of 4 penned"] },
+    { name: "Quarry loader", m: "Score out of 100 (clear 30, deliver 35, park 25, +≤10 time)", v: [30, 0, 30, 90.9], max: 100, step: 25, unit: "", extra: ["rocks cleared, got no further", "scored nothing", "30 = the clearing milestone", "cleared, delivered, parked (329 of 360 s)"] },
+  ];
+
+  const grid = document.getElementById("grid");
+  worlds.forEach((w) => {
+    const card = document.createElement("div"); card.className = "card";
+    card.innerHTML = `<h4>${w.name}</h4><div class="m">${w.m}</div>`;
+    const W = 180, H = 130, L = 26, R = 6, T = 14, B = 20;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, card);
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; card.appendChild(tip);
+    const y = (v) => T + (H - T - B) * (1 - v / w.max);
+    for (let g = 0; g <= w.max; g += w.step) {
+      el("line", { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: css("--grid") }, svg);
+      const t = el("text", { x: L - 4, y: y(g) + 3, "font-size": 9.5, fill: css("--text-tertiary"), "text-anchor": "end" }, svg); t.textContent = g;
+    }
+    const bw = 14, slot = (W - L - R) / 4;
+    w.v.forEach((v, i) => {
+      const cx = L + slot * (i + 0.5), top = y(v), base = y(0), h = Math.max(base - top, 0);
+      // thin bar with 4px rounded top
+      const r = 4, x0 = cx - bw / 2;
+      let d;
+      if (h >= r) d = `M${x0},${base} L${x0},${top + r} Q${x0},${top} ${x0 + r},${top} L${x0 + bw - r},${top} Q${x0 + bw},${top} ${x0 + bw},${top + r} L${x0 + bw},${base} Z`;
+      else d = `M${x0},${base} L${x0 + bw},${base}`;
+      const p = el("path", { d, fill: css("--c1"), stroke: h < r ? css("--c1") : "none", "stroke-width": 2 }, svg);
+      const lab = el("text", { x: cx, y: top - 3, "font-size": 10, fill: css("--text-primary"), "text-anchor": "middle" }, svg); lab.textContent = v;
+      const rl = el("text", { x: cx, y: H - 6, "font-size": 9.5, fill: css("--text-secondary"), "text-anchor": "middle" }, svg); rl.textContent = "R" + (i + 1);
+      const hit = el("rect", { x: cx - slot / 2, y: T - 10, width: slot, height: H - T - B + 10, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", (e) => {
+        const b = card.getBoundingClientRect();
+        tip.hidden = false;
+        tip.textContent = `Round ${i + 1}: ${v}${w.unit}` + (w.extra ? ` · ${w.extra[i]}` : "") + (i > 0 ? ` (${v - w.v[i - 1] >= 0 ? "+" : ""}${(v - w.v[i - 1]).toFixed(1).replace(/\.0$/, "")} vs R${i})` : "");
+        const left = Math.min(e.clientX - b.left + 8, b.width - tip.offsetWidth - 4);
+        tip.style.left = Math.max(left, 0) + "px"; tip.style.top = (e.clientY - b.top - 28) + "px";
+      });
+      hit.addEventListener("mouseleave", () => (tip.hidden = true));
+    });
+    grid.appendChild(card);
+  });
+
+  const tbl = document.getElementById("tbl");
+  tbl.innerHTML = "<tr><th>World</th><th>Measure</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th></tr>" +
+    worlds.map((w) => `<tr><td>${w.name}</td><td>${w.m.replace(" ▼", " (lower is better)")}</td>${w.v.map((v) => `<td class="n">${v}</td>`).join("")}</tr>`).join("") +
+    `<tr><td>Herding</td><td>Sheep penned, of four</td><td class="n">3</td><td class="n">4</td><td class="n">4</td><td class="n">4</td></tr>`;
+})();
+</script>
+</body></html>
