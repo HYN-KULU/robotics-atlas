@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T2-z · Pipeline and what gets updated</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e3;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f0;
+  --s7: #6a4ce2; --s7-soft: #ece8fc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2d2c2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #2a2545;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+h3.t { font-size: 13.5px; margin: 16px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 8px 9px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 7px 8px; }
+.card h3 { margin: 0 0 3px; font-size: 12.5px; color: var(--c); }
+.card p { margin: 0; font-size: 11px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 5px; font-size: 10.5px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 4px; }
+.loop { font-size: 10.5px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 4px; }
+table.m { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 760px; }
+table.m th, table.m td { border-bottom: 1px solid var(--border); padding: 4px 6px; text-align: left; }
+table.m th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; }
+.pill { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+.p-train { background: var(--s2-soft); color: var(--s2); }
+.p-fast { background: var(--s1-soft); color: var(--s1); }
+.p-frozen { background: var(--surface-2); color: var(--text-tertiary); }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+.toy { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.ctrl input[type=range] { width: 120px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 240px; z-index: 9; }
+.hit { fill: transparent; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+details table { border-collapse: collapse; font-size: 12px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+@media (max-width: 640px) {
+  .flow, .toy { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 18px; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>T2-z: learn a world model plus one small latent per environment, then fit only the latent at test time</h2>
+<p class="sub">The hidden factor (friction, mass, a light-switch rule) is never labelled; it lives in a 32-D vector that is found by minimizing the world model's own flow-matching loss. Click a stage.</p>
+
+<div class="flow">
+  <div class="card on" tabindex="0" data-k="s1" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>Stage I · world-model step</h3>
+    <p>Freeze every environment latent z<sub>e</sub>. Update the video world model on trajectories from all training environments.</p>
+    <div class="io">moves: DiT, action encoder, 2 latent projectors · LR 1e-5</div>
+  </div>
+  <div class="arrow">⇄</div>
+  <div class="card" tabindex="0" data-k="s2" style="--c:var(--s7);--soft:var(--s7-soft)">
+    <h3>Stage II · latent step</h3>
+    <p>Freeze the world model. Update each z<sub>e</sub> so the model predicts that environment's videos better.</p>
+    <div class="io">moves: the table of 32-D latents · LR 0.03</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="card" tabindex="0" data-k="tt" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>Test time · fit a new latent</h3>
+    <p>New environment: record 1–2 random-action trajectories, run 40 gradient steps on a fresh z, then predict other actions and pick the best.</p>
+    <div class="io">moves: one 32-D z only · LR 3.0 → 1.5 → 0.5 → 0.15</div>
+  </div>
+</div>
+<div class="loop">Training: 300 world-model updates, then alternate 200 latent / 200 world-model updates until convergence</div>
+
+<div class="detail" id="detail"></div>
+
+<div class="tag">Which parameters move in each phase</div>
+<table class="m">
+  <tr><th>Component</th><th>Stage I</th><th>Stage II</th><th>Test time</th></tr>
+  <tr><td>Video DiT (Wan2.2-TI2V-5B via BWM) + action encoder</td><td><span class="pill p-train">trained</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+  <tr><td>Two latent projectors (32 → 128 → 3072)</td><td><span class="pill p-train">trained</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+  <tr><td>Environment latents z<sub>e</sub> (32-D, one per environment)</td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-fast">optimized</span></td><td><span class="pill p-fast">new z only</span></td></tr>
+  <tr><td>Video VAE</td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td><td><span class="pill p-frozen">frozen</span></td></tr>
+</table>
+<p class="src">Source: Paper Sec. 3, Algorithm 1, Sec. 4.1 implementation details, Appendix A (Table 4). Diagram drawn by Claude.</p>
+
+<h3 class="t">Toy: test-time latent fitting on a 1-D push (Illustrative · not paper data)</h3>
+<p class="sub">A frozen "world model" predicts how far a block slides for push strength a, given latent z (think: slipperiness). One observed push is enough to fit z; the fitted z then predicts unseen pushes. Same 40-step coarse-to-fine LR schedule shape as the paper, on a made-up model.</p>
+<div class="ctrl">Hidden true z: <input type="range" id="zt" min="0.15" max="0.95" step="0.01" value="0.30"><b id="ztv"></b>
+  <button id="go">▶ Optimize z (40 steps)</button><button id="reset">Reset</button><span id="stat"></span></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>Prediction with current z</span><span><i style="background:var(--s2)"></i>Prediction with no adaptation (z = 0.5)</span><span><i style="background:var(--text-primary)"></i>True outcome</span></div>
+<div class="toy"><div id="pl1"></div><div id="pl2"></div></div>
+<details><summary>Table view (current toy state)</summary><div id="tb"></div></details>
+<p class="src">Toy model: displacement = 10·a² · z (arbitrary units); loss = squared error on the observed push a = 0.6; LR schedule 3.0/1.5/0.5/0.15 × 10 steps scaled for this toy. Not the paper's model or data.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var D = {
+  s1: '<b class="h">Stage I: learn dynamics shared across environments</b><ul><li>All z<sub>e</sub> are held fixed; the model sees trajectories from every training environment, conditioned on (first frame, 14-D actions, z<sub>e</sub>).</li><li>Low LR (1e-5, AdamW) so the model learns slow, general structure. The paper frames this as slow/fast learning (cites SlowFast-VGen).</li><li>z enters twice: as an extra cross-attention token next to the action tokens, and added to the timestep embedding that drives adaptive-norm modulation.</li></ul>',
+  s2: '<b class="h">Stage II: push each latent to explain its own environment</b><ul><li>θ is frozen, so the only way to lower the flow-matching loss on environment e is to move z<sub>e</sub>.</li><li>Environments with systematically different outcomes are pushed to different regions; PCA later shows 1-D structure for one factor and 2-D for mass × friction.</li><li>Latents start from U(0,1), use LR 0.03, and are clipped to [0,1] after each update. No encoder, no factor labels.</li></ul>',
+  tt: '<b class="h">Test time: inference as optimization</b><ul><li>Initialize a new z, collect K random-action trajectories (K = 1 for 7 tasks, K = 2 for 4), and run 40 updates of the same loss with LR 3.0/1.5/0.5/0.15 for 10 steps each.</li><li>Query outcomes never enter the update. The fitted z is reused for every candidate action in that environment.</li><li>Action selection: predict each candidate action\'s video, pick the one that meets the goal, execute it on the robot.</li></ul>'
+};
+var det = document.getElementById("detail");
+function sel(k) { document.querySelectorAll(".card").forEach(function (c) { c.classList.toggle("on", c.dataset.k === k); }); det.innerHTML = D[k]; }
+document.querySelectorAll(".card").forEach(function (c) { c.onclick = function () { sel(c.dataset.k); }; c.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel(c.dataset.k); } }; });
+sel("s1");
+
+// ---------- toy (illustrative) ----------
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function hov(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function mv(e) { var x = e.clientX + 12, y = e.clientY + 12; if (x + 250 > innerWidth) x = e.clientX - 250; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+var A_OBS = 0.6, Z0 = 0.5, LRS = [3.0, 1.5, 0.5, 0.15];
+function f(a, z) { return 10 * a * a * z; }
+var zt = 0.30, z = Z0, hist = [], timer = null;
+function loss(zz) { var d = f(A_OBS, zz) - f(A_OBS, zt); return d * d; }
+function step(s) { var g = 2 * (f(A_OBS, z) - f(A_OBS, zt)) * 10 * A_OBS * A_OBS; var lr = LRS[Math.floor(s / 10)] * 0.02; z = Math.min(1, Math.max(0, z - lr * g)); hist.push([s + 1, loss(z), z]); }
+function draw() {
+  document.getElementById("ztv").textContent = zt.toFixed(2);
+  var h1 = document.getElementById("pl1"); h1.innerHTML = "";
+  var W = 330, H = 200, L = 40, B = 30, T = 14, R = 10;
+  var s1 = el("svg", { viewBox: "0 0 " + W + " " + H }, h1);
+  tx(s1, L, 10, "Loss on the observed push vs step", { "class": "val" });
+  var mxL = Math.max(loss(Z0), 1e-3);
+  var sx = function (s) { return L + (W - L - R) * s / 40; }, sy = function (v) { return T + 6 + (H - B - T - 6) * (1 - v / mxL); };
+  var g = el("g", { "class": "grid" }, s1);
+  [0, 10, 20, 30, 40].forEach(function (s) { el("line", { x1: sx(s), x2: sx(s), y1: T + 6, y2: H - B }, g); tx(s1, sx(s), H - B + 14, s, { "text-anchor": "middle" }); });
+  [3.0, 1.5, 0.5, 0.15].forEach(function (lr, i) { tx(s1, sx(i * 10 + 5), H - 4, "LR×" + lr, { "text-anchor": "middle", style: "font-size:9.5px" }); });
+  var pts = [[0, loss(Z0)]].concat(hist.map(function (h) { return [h[0], h[1]]; }));
+  el("polyline", { points: pts.map(function (p) { return sx(p[0]) + "," + sy(p[1]); }).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2 }, s1);
+  pts.forEach(function (p, i) { var c = el("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 2.5, fill: "var(--s1)" }, s1); var hz = i ? hist[i - 1][2] : Z0; var hit = el("circle", { cx: sx(p[0]), cy: sy(p[1]), r: 6, "class": "hit" }, s1); hov(hit, "<b>Step " + p[0] + "</b>loss " + p[1].toFixed(4) + "<br>z = " + hz.toFixed(3)); });
+  var h2 = document.getElementById("pl2"); h2.innerHTML = "";
+  var s2 = el("svg", { viewBox: "0 0 " + W + " " + H }, h2);
+  tx(s2, L, 10, "Predicted slide distance for unseen pushes", { "class": "val" });
+  var acts = [0.3, 0.6, 0.8, 1.0], mxD = 10 * Math.max(zt, Z0, z, 0.5) * 1.1;
+  var bw = 9, gx = (W - L - R) / acts.length, sy2 = function (v) { return H - B - (H - B - T - 6) * v / mxD; };
+  var g2 = el("g", { "class": "grid" }, s2);
+  [0, mxD / 2, mxD].forEach(function (v) { el("line", { x1: L, x2: W - R, y1: sy2(v), y2: sy2(v) }, g2); tx(s2, L - 4, sy2(v) + 4, v.toFixed(1), { "text-anchor": "end" }); });
+  acts.forEach(function (a, i) {
+    var cx = L + gx * i + gx / 2, vals = [[f(a, Z0), "var(--s2)", "no adaptation"], [f(a, z), "var(--s1)", "fitted z"], [f(a, zt), "var(--text-primary)", "true"]];
+    vals.forEach(function (v, j) { var x = cx - 1.5 * bw + j * bw, y = sy2(v[0]); el("path", { d: "M" + x + "," + (H - B) + "V" + (y + 4) + "Q" + x + "," + y + " " + (x + 4) + "," + y + "H" + (x + bw - 5) + "Q" + (x + bw - 1) + "," + y + " " + (x + bw - 1) + "," + (y + 4) + "V" + (H - B) + "Z", fill: v[1] }, s2); });
+    tx(s2, cx, H - B + 14, "a = " + a + (a === A_OBS ? " (seen)" : ""), { "text-anchor": "middle", style: "font-size:10px" });
+    var hit = el("rect", { x: cx - gx / 2, y: T, width: gx, height: H - B - T, "class": "hit" }, s2);
+    hov(hit, "<b>Push a = " + a + (a === A_OBS ? " (the observed one)" : " (unseen)") + "</b>No adaptation: " + f(a, Z0).toFixed(2) + "<br>Fitted z: " + f(a, z).toFixed(2) + "<br>True: " + f(a, zt).toFixed(2));
+  });
+  document.getElementById("stat").textContent = "step " + hist.length + "/40 · z = " + z.toFixed(3) + " (true " + zt.toFixed(2) + ")";
+  var rows = acts.map(function (a) { return "<tr><td>" + a + "</td><td>" + f(a, Z0).toFixed(2) + "</td><td>" + f(a, z).toFixed(2) + "</td><td>" + f(a, zt).toFixed(2) + "</td></tr>"; }).join("");
+  document.getElementById("tb").innerHTML = "<table><tr><th>Push a</th><th>No adaptation</th><th>Fitted z</th><th>True</th></tr>" + rows + "</table>";
+}
+function reset() { if (timer) clearInterval(timer); timer = null; z = Z0; hist = []; draw(); }
+document.getElementById("zt").oninput = function () { zt = +this.value; reset(); };
+document.getElementById("reset").onclick = reset;
+document.getElementById("go").onclick = function () { reset(); var s = 0; timer = setInterval(function () { step(s); s++; draw(); if (s >= 40) { clearInterval(timer); timer = null; } }, 60); };
+draw();
+</script>
+</body></html>

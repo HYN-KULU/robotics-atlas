@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T2-z · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --h0: #eef5fd; --h1: #cfe2f8; --h2: #9cc4f2; --h3: #5c9fe8; --h4: #257de0; --h5: #1857a3; --lite-text: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --h0: #1f2834; --h1: #1d3550; --h2: #1f4a78; --h3: #2a64a3; --h4: #338ced; --h5: #7db6f4; --lite-text: #10141a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.hollow { background: var(--surface-1) !important; border: 2px solid var(--text-secondary); width: 7px; height: 7px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+svg .hd { font-size: 10.5px; }
+svg .cell { fill: var(--text-primary); font-size: 11px; }
+svg .cell.lite { fill: var(--lite-text); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 700px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 700px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbarPath(x, y, w, h, r) { r = Math.min(r === undefined ? 4 : r, w, h / 2); if (w <= 0) return ""; return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function tableHTML(head, rows) {
+  var h = "<details><summary>Table view</summary><table><tr>";
+  head.forEach(function (c) { h += "<th>" + c + "</th>"; });
+  h += "</tr>";
+  rows.forEach(function (r) { h += "<tr>"; r.forEach(function (c) { h += "<td>" + c + "</td>"; }); h += "</tr>"; });
+  return h + "</table></details>";
+}
+
+// ---------- Data: Paper Table 1 (simulation), Table 2 (real world) ----------
+// Each row: [PhysErrMean, PhysErrFinal, LPIPS, PSNR, ActionSuccess%]
+var METHODS = [
+  { name: "T2-z (ours)", col: "var(--s1)", ours: true },
+  { name: "Standard WM", col: "var(--s2)" },
+  { name: "LoRA TTA", col: "var(--s3)" },
+  { name: "DINOv2 Context", col: "var(--s4)" },
+  { name: "TTT-KQV", col: "var(--s5)" }
+];
+// order of values below: Standard, LoRA, DINOv2, TTT-KQV, T2-z  -> remapped to METHODS order in get()
+var SIM = [
+  { t: "Mass Balance", u: "° (bar tilt)", v: [[1.1844,4.5571,0.0244,32.969,40.0],[1.7975,7.3105,0.0631,24.895,50.0],[1.2636,4.9480,0.0239,33.263,30.0],[2.5075,10.1759,0.0312,32.114,30.0],[0.6403,2.0842,0.0240,32.814,80.0]] },
+  { t: "Friction", u: "px", v: [[11.0626,24.4116,0.0667,31.113,32.0],[8.1902,19.1902,0.0582,32.031,48.0],[11.8142,26.1703,0.0681,30.697,48.0],[10.8137,23.8675,0.0649,30.779,32.0],[3.8540,7.5931,0.0495,31.976,72.0]] },
+  { t: "Gravity", u: "px", v: [[21.4246,34.8779,0.0345,32.509,23.5],[7.9005,13.7137,0.0231,33.328,47.1],[5.9300,8.8290,0.0195,34.095,76.5],[18.9572,30.9355,0.0291,33.308,35.3],[7.3408,11.0653,0.0202,33.389,82.4]] },
+  { t: "Mass Collision", u: "px", v: [[21.9329,25.7364,0.0904,29.805,38.9],[15.8704,24.5877,0.0691,30.049,33.3],[8.5264,10.2101,0.0540,31.039,38.9],[20.9753,29.2930,0.0842,29.385,55.6],[6.4522,8.1321,0.0538,31.150,61.1]] },
+  { t: "Light Switch", u: "pp (lamp score)", v: [[10.35,18.82,0.0187,32.619,50.0],[8.28,14.77,0.0175,33.123,50.0],[10.00,18.37,0.0160,33.074,50.0],[10.48,18.87,0.0161,32.692,50.0],[3.43,4.74,0.0150,33.517,87.5]] },
+  { t: "Mass × Friction", u: "px", v: [[16.0219,29.2454,0.0610,31.077,35.0],[16.8282,26.9302,0.0701,29.865,26.7],[11.8116,19.0756,0.0565,31.367,60.8],[18.9511,29.1411,0.0726,29.739,33.3],[8.1481,13.7222,0.0500,30.673,69.7]] },
+  { t: "Diverse Backgrounds", u: "px", v: [[8.0260,16.1831,0.1059,28.201,45.8],[6.5805,16.2328,0.1074,27.986,58.3],[7.7367,16.0065,0.1064,28.000,58.3],[7.7783,15.5869,0.1116,27.691,58.3],[3.7145,6.3403,0.0888,28.804,66.7]] },
+  { t: "Average (7 tasks)", u: "mixed units", avg: true, v: [[12.8575,21.9759,0.0574,31.185,37.9],[9.3496,17.5336,0.0584,30.182,44.8],[8.1546,14.8014,0.0492,31.648,51.8],[12.9233,22.5528,0.0585,30.815,42.1],[4.7971,7.6682,0.0430,31.760,74.2]] }
+];
+var REAL = [
+  { t: "Door Close", u: "px", v: [[21.82,41.22,0.05700,29.96,22.22],[17.35,32.14,0.04946,30.24,22.22],[21.12,38.90,0.05490,30.28,22.22],[19.87,35.93,0.05164,30.95,22.22],[7.95,13.47,0.03208,32.15,55.56]] },
+  { t: "Ball Friction", u: "px", v: [[28.36,64.42,0.03153,36.04,0.00],[37.48,72.09,0.03805,35.44,50.00],[24.90,52.54,0.02934,36.32,12.50],[29.80,67.37,0.03224,36.29,25.00],[14.47,24.57,0.02401,36.23,62.50]] },
+  { t: "Stick Balance", u: "px", v: [[5.29,11.40,0.04716,31.87,20.00],[3.63,7.24,0.04111,32.40,40.00],[2.80,7.54,0.03640,33.58,20.00],[4.49,10.40,0.03948,33.38,25.00],[2.27,5.01,0.04175,32.05,83.33]] },
+  { t: "Soft Pull", u: "px", v: [[21.71,35.90,0.07207,33.32,63.64],[18.63,26.20,0.06862,33.63,63.64],[21.19,29.17,0.07087,33.47,72.73],[18.23,29.69,0.06439,34.03,72.73],[18.71,23.59,0.07580,32.52,81.82]] },
+  { t: "Average (4 tasks)", u: "px", avg: true, v: [[19.30,38.24,0.05194,32.80,26.47],[19.27,34.42,0.04931,32.93,43.97],[17.50,32.04,0.04788,33.41,31.86],[18.10,35.85,0.04694,33.66,36.24],[10.85,16.66,0.04341,33.24,70.80]] }
+];
+var ORDER = [4, 0, 1, 2, 3]; // METHODS index -> source row
+var METRICS = [
+  { k: 4, name: "Action success", unit: "%", hi: true, fmt: function (v) { return v.toFixed(1) + "%"; } },
+  { k: 0, name: "Physical error (mean)", unit: "task unit", hi: false, fmt: function (v) { return v.toFixed(2); } },
+  { k: 1, name: "Physical error (final)", unit: "task unit", hi: false, fmt: function (v) { return v.toFixed(2); } },
+  { k: 2, name: "LPIPS", unit: "", hi: false, fmt: function (v) { return v.toFixed(4); } }
+];
+
+function tabMain(p) {
+  p.innerHTML = '<h2>Per-task results: T2-z vs four baselines on the same backbone</h2>' +
+    '<p class="sub" id="s"></p>' +
+    '<div class="seg" id="set"><button class="on" data-k="sim">Simulation (7)</button><button data-k="real">Real world (4)</button></div> ' +
+    '<div class="seg" id="met"></div>' +
+    '<div class="legend" id="lg"></div><div id="c"></div>' +
+    '<p class="note" id="nt"></p><div id="tb"></div><p class="src" id="src"></p>';
+  var lg = p.querySelector("#lg");
+  METHODS.forEach(function (m) { lg.innerHTML += '<span><i style="background:' + m.col + '"></i>' + m.name + '</span>'; });
+  var met = p.querySelector("#met");
+  METRICS.forEach(function (m, i) { var b = document.createElement("button"); b.textContent = m.name; b.dataset.i = i; if (!i) b.className = "on"; met.appendChild(b); });
+  var setK = "sim", mi = 0;
+  var SUBS = {
+    sim: { 4: "T2-z has the top action success on all 7 simulated tasks; DINOv2 Context comes closest on Gravity (76.5 vs 82.4).",
+           0: "T2-z has the lowest mean physical error on 6 of 7 tasks; on Gravity DINOv2 Context is lower (5.93 vs 7.34). Each panel has its own scale and unit.",
+           1: "Final-frame error tells the same story: T2-z lowest on 6 of 7, DINOv2 Context lower on Gravity (8.83 vs 11.07).",
+           2: "Perceptual gaps are small: T2-z has the best LPIPS on 5 of 7 tasks; DINOv2 Context edges it on Mass Balance and Gravity." },
+    real: { 4: "Real world: T2-z wins action success on all 4 tasks; the gap is widest on Stick Balance (83.3 vs at most 40.0).",
+            0: "Real world: T2-z cuts tracked-state error most on Door Close and Ball Friction; on Soft Pull its mean error (18.71) is not the lowest (TTT-KQV 18.23).",
+            1: "Final-frame error: T2-z is lowest on all 4 real tasks, including Soft Pull (23.59).",
+            2: "LPIPS is mixed in the real world: T2-z is best on Door Close and Ball Friction but worst of all five on Soft Pull." }
+  };
+  function draw() {
+    var data = setK === "sim" ? SIM : REAL, M = METRICS[mi];
+    p.querySelector("#s").textContent = SUBS[setK][M.k];
+    var host = p.querySelector("#c"); host.innerHTML = "";
+    var cols = 2, PW = 330, PH = 112, gx = 20, W = cols * PW + (cols - 1) * gx;
+    var rows = Math.ceil(data.length / cols), H = rows * PH;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+    data.forEach(function (d, i) {
+      var ox = (i % cols) * (PW + gx), oy = Math.floor(i / cols) * PH;
+      var vals = ORDER.map(function (r) { return d.v[r][M.k]; });
+      var mx = M.k === 4 ? 100 : Math.max.apply(null, vals) * 1.12;
+      var L = 100, R = 46, bh = 11, gap = 4, top = 18;
+      txt(svg, ox, oy + 12, d.t + (M.k === 4 || M.k === 2 ? "" : "  [" + d.u + "]"), { "class": "ours" });
+      var best = M.hi ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+      vals.forEach(function (v, j) {
+        var m = METHODS[j], y = oy + top + j * (bh + gap);
+        txt(svg, ox + L - 6, y + bh - 2, m.name, { "text-anchor": "end", "class": m.ours ? "ours" : "", style: "font-size:10.5px" });
+        var w = (PW - L - R) * v / mx;
+        el("path", { d: hbarPath(ox + L, y, Math.max(w, 1.5), bh), fill: m.col }, svg);
+        txt(svg, ox + L + w + 4, y + bh - 2, M.fmt(v) + (v === best ? " ★" : ""), { "class": "val", style: "font-size:10.5px" });
+        var hit = el("rect", { x: ox, y: y - gap / 2, width: PW, height: bh + gap, "class": "hit" }, svg);
+        var r = d.v[ORDER[j]];
+        hover(hit, "<b>" + m.name + " · " + d.t + "</b>Action success: " + r[4].toFixed(1) + "%<br>Phys. err mean / final: " + r[0] + " / " + r[1] + " (" + d.u + ")<br>LPIPS: " + r[2] + " · PSNR: " + r[3]);
+      });
+    });
+    p.querySelector("#nt").textContent = "★ = best in panel (" + (M.hi ? "higher" : "lower") + " is better). Physical error units: px for object position, ° for Mass Balance tilt, percentage points for the Light Switch lamp score." + (setK === "sim" && M.k !== 4 && M.k !== 2 ? " The 7-task simulation average mixes these units." : "");
+    p.querySelector("#tb").innerHTML = tableHTML(["Task", "Method", "Phys. err mean", "Phys. err final", "LPIPS", "PSNR", "Action success %"],
+      [].concat.apply([], data.map(function (d) { return ORDER.map(function (r, j) { var v = d.v[r]; return [d.t, METHODS[j].name, v[0], v[1], v[2], v[3], v[4]]; }); })));
+    p.querySelector("#src").textContent = "Source: Paper Table 1 (simulation) and Table 2 (real world). Same Wan2.2-based BWM backbone for all methods; same test-time trajectories for all adaptive methods.";
+  }
+  p.querySelectorAll("#set button").forEach(function (b) { b.onclick = function () { p.querySelectorAll("#set button").forEach(function (x) { x.classList.toggle("on", x === b); }); setK = b.dataset.k; tip.hidden = true; draw(); }; });
+  met.querySelectorAll("button").forEach(function (b) { b.onclick = function () { met.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); mi = +b.dataset.i; tip.hidden = true; draw(); }; });
+  draw();
+}
+
+// ---------- Ablations: Table 11 (K), Table 12 (latent dim), Table 3 (design) ----------
+var KTAB = [
+  { t: "Mass Collision", e: [6.452, 6.534, 5.946], s: [61.1, 66.7, 72.2], sel: 1, col: "var(--s1)" },
+  { t: "Light Switch", e: [8.26, 3.43, 3.41], s: [50.0, 87.5, 87.5], sel: 2, col: "var(--s2)" },
+  { t: "Door Close", e: [11.337, 7.954, 6.889], s: [22.2, 55.6, 55.6], sel: 2, col: "var(--s3)" },
+  { t: "Soft Pull", e: [18.710, 18.363, 18.060], s: [81.8, 81.8, 81.8], sel: 1, col: "var(--s7)" }
+];
+var DIM = [[8, 8.92, 19.26, 0.0646, 44], [16, 7.63, 15.90, 0.0614, 64], [32, 3.85, 7.59, 0.0495, 72], [64, 6.86, 13.98, 0.0551, 64], [128, 7.08, 14.51, 0.0581, 64]];
+var DES = [
+  ["T2-z (default: 32-D latent, U(0,1) init, 200/200 alternation)", 3.85, 7.59, 0.0495, 72, true],
+  ["Alternating 400/400", 4.31, 8.80, 0.0507, 68],
+  ["32-D init U(−0.05, 0.05)", 4.81, 9.73, 0.0495, 60],
+  ["Alternating 100/100", 5.41, 11.50, 0.0484, 56],
+  ["Joint model–latent training", 7.03, 15.66, 0.0657, 68],
+  ["Direct 3072-D token (no 32-D latent)", 94.50, 80.49, 0.7626, 24]
+];
+function tabAbl(p) {
+  p.innerHTML = '<h2>Ablations: how many trajectories, how big a latent, which training schedule</h2>' +
+    '<p class="sub" id="s"></p><div class="seg" id="sw"><button class="on" data-k="k">Test-time trajectories K</button><button data-k="d">Latent dimension</button><button data-k="x">Design choices</button></div>' +
+    '<div class="legend" id="lg"></div><div id="c"></div><p class="note" id="nt"></p><div id="tb"></div><p class="src" id="src"></p>';
+  var key = "k";
+  function draw() {
+    var host = p.querySelector("#c"); host.innerHTML = ""; var lg = p.querySelector("#lg"); lg.innerHTML = "";
+    if (key === "k") {
+      p.querySelector("#s").textContent = "Action success mostly saturates at the K the paper uses (ringed): Light Switch and Door Close need 2 trajectories, Soft Pull is flat from 1.";
+      KTAB.forEach(function (r) { lg.innerHTML += '<span><i style="background:' + r.col + '"></i>' + r.t + '</span>'; });
+      var W = 680, PW = 320, H = 230, gx = 40;
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+      [["Action success (%)", "s", 100], ["Physical error, mean (px; Light Switch in pp)", "e", 20]].forEach(function (cfg, pi) {
+        var ox = pi * (PW + gx), L = 34, top = 22, bot = 30, ph = H - top - bot;
+        txt(svg, ox, 12, cfg[0], { "class": "ours" });
+        var sx = function (i) { return ox + L + 20 + i * (PW - L - 50) / 2; }, sy = function (v) { return top + ph - ph * v / cfg[2]; };
+        var g = el("g", { "class": "grid" }, svg);
+        for (var t = 0; t <= cfg[2]; t += cfg[2] / 4) { el("line", { x1: ox + L, x2: ox + PW, y1: sy(t), y2: sy(t) }, g); txt(svg, ox + L - 5, sy(t) + 4, t, { "text-anchor": "end" }); }
+        ["K = 1", "K = 2", "K = 4"].forEach(function (s, i) { txt(svg, sx(i), H - 10, s, { "text-anchor": "middle" }); });
+        KTAB.forEach(function (r) {
+          var vs = r[cfg[1]];
+          el("polyline", { points: vs.map(function (v, i) { return sx(i) + "," + sy(v); }).join(" "), fill: "none", stroke: r.col, "stroke-width": 2 }, svg);
+          vs.forEach(function (v, i) {
+            el("circle", { cx: sx(i), cy: sy(v), r: i === r.sel ? 6 : 4, fill: i === r.sel ? "var(--surface-1)" : r.col, stroke: r.col, "stroke-width": i === r.sel ? 3 : 0 }, svg);
+            var hit = el("circle", { cx: sx(i), cy: sy(v), r: 9, "class": "hit" }, svg);
+            hover(hit, "<b>" + r.t + " · K = " + [1, 2, 4][i] + "</b>" + cfg[0] + ": " + v + (i === r.sel ? "<br>(K used in main results)" : ""));
+          });
+          txt(svg, sx(2) + 9, sy(vs[2]) + 4, r.t.split(" ")[0], { style: "font-size:10px" });
+        });
+      });
+      p.querySelector("#nt").textContent = "Only K = 1, 2, 4 were measured; lines just connect the three points. Ringed point = K used in the main tables.";
+      p.querySelector("#tb").innerHTML = tableHTML(["Task", "Err K=1", "Err K=2", "Err K=4", "Succ K=1", "Succ K=2", "Succ K=4"], KTAB.map(function (r) { return [r.t].concat(r.e, r.s); }));
+      p.querySelector("#src").textContent = "Source: Paper Table 11 (numbers behind Fig. 5c,d).";
+    } else if (key === "d") {
+      p.querySelector("#s").textContent = "On Friction, 32-D is clearly best: every other size gives roughly double the object error (6.9–8.9 px vs 3.85) and lower success.";
+      var W2 = 680, L = 70, R = 60, bh = 14, gap = 8, top = 20;
+      var H2 = top + DIM.length * (bh + gap) * 2 + 40;
+      var svg2 = el("svg", { viewBox: "0 0 " + W2 + " " + H2 }, host);
+      [["Action success (%)", 4, 100, function (v) { return v + "%"; }], ["ADE, mean object error (px)", 1, 10, function (v) { return v.toFixed(2); }]].forEach(function (cfg, pi) {
+        var oy = pi * (DIM.length * (bh + gap) + 28);
+        txt(svg2, 0, oy + 12, cfg[0], { "class": "ours" });
+        DIM.forEach(function (r, i) {
+          var y = oy + top + i * (bh + gap), ours = r[0] === 32, w = (W2 - L - R) * r[cfg[1]] / cfg[2];
+          txt(svg2, L - 8, y + bh - 3, r[0] + "-D", { "text-anchor": "end", "class": ours ? "ours" : "" });
+          el("path", { d: hbarPath(L, y, w, bh), fill: ours ? "var(--s1)" : "var(--h2)" }, svg2);
+          txt(svg2, L + w + 5, y + bh - 3, cfg[3](r[cfg[1]]), { "class": "val" });
+          var hit = el("rect", { x: 0, y: y - gap / 2, width: W2, height: bh + gap, "class": "hit" }, svg2);
+          hover(hit, "<b>" + r[0] + "-D latent (Friction, K = 1)</b>ADE " + r[1] + " px · FDE " + r[2] + " px<br>LPIPS " + r[3] + " · success " + r[4] + "%");
+        });
+      });
+      p.querySelector("#nt").textContent = "Friction task only, 10 held-out environments, 90 query videos; success over 25 target decisions. Blue = the 32-D default.";
+      p.querySelector("#tb").innerHTML = tableHTML(["Latent dim", "ADE px", "FDE px", "LPIPS", "Success %"], DIM);
+      p.querySelector("#src").textContent = "Source: Paper Table 12.";
+    } else {
+      p.querySelector("#s").textContent = "Optimizing the full 3072-D token directly collapses (24% success); the small 32-D latent plus alternating training is what makes it work.";
+      var W3 = 680, L3 = 300, R3 = 50, bh3 = 14, gap3 = 8, top3 = 20;
+      var H3 = top3 + DES.length * (bh3 + gap3) + 22;
+      var svg3 = el("svg", { viewBox: "0 0 " + W3 + " " + H3 }, host);
+      txt(svg3, L3, 12, "Action success (%) on Friction", { "class": "ours" });
+      var g3 = el("g", { "class": "grid" }, svg3);
+      [0, 25, 50, 75, 100].forEach(function (t) { var x = L3 + (W3 - L3 - R3) * t / 100; el("line", { x1: x, x2: x, y1: top3 - 4, y2: H3 - 18 }, g3); txt(svg3, x, H3 - 5, t + "%", { "text-anchor": "middle" }); });
+      DES.forEach(function (r, i) {
+        var y = top3 + i * (bh3 + gap3), w = (W3 - L3 - R3) * r[4] / 100;
+        txt(svg3, L3 - 8, y + bh3 - 3, r[0], { "text-anchor": "end", "class": r[5] ? "ours" : "", style: "font-size:10.5px" });
+        el("path", { d: hbarPath(L3, y, w, bh3), fill: r[5] ? "var(--s1)" : "var(--s2)" }, svg3);
+        txt(svg3, L3 + w + 5, y + bh3 - 3, r[4] + "%", { "class": "val" });
+        var hit = el("rect", { x: 0, y: y - gap3 / 2, width: W3, height: bh3 + gap3, "class": "hit" }, svg3);
+        hover(hit, "<b>" + r[0] + "</b>Phys. err mean / final: " + r[1] + " / " + r[2] + " px<br>LPIPS " + r[3] + " · success " + r[4] + "%");
+      });
+      p.querySelector("#nt").textContent = "The T2-z row equals the Friction row of Table 1, so this table is a Friction-task ablation (the caption does not name the task).";
+      p.querySelector("#tb").innerHTML = tableHTML(["Variant", "Phys. err mean", "Phys. err final", "LPIPS", "Success %"], DES.map(function (r) { return r.slice(0, 5); }));
+      p.querySelector("#src").textContent = "Source: Paper Table 3.";
+    }
+  }
+  p.querySelectorAll("#sw button").forEach(function (b) { b.onclick = function () { p.querySelectorAll("#sw button").forEach(function (x) { x.classList.toggle("on", x === b); }); key = b.dataset.k; tip.hidden = true; draw(); }; });
+  draw();
+}
+
+// ---------- Compute: Fig. 10 / Fig. 11 ----------
+var INF = [["Standard WM", 6.17, "var(--s2)"], ["DINOv2 Context", 6.08, "var(--s4)"], ["T2-z (ours)", 18.09, "var(--s1)", true], ["LoRA TTA", 32.73, "var(--s3)"], ["TTT-KQV (cached)", 37.57, "var(--s5)"]];
+var TRN = [["Standard WM", 1.89, 48.6, "var(--s2)"], ["DINOv2 Context", 2.02, 48.7, "var(--s4)"], ["T2-z: world-model step", 4.17, 54.3, "var(--s1)", true], ["T2-z: latent step", 1.60, 30.4, "var(--s1)", true], ["TTT-KQV", 9.08, 125.3, "var(--s5)"]];
+function tabCost(p) {
+  p.innerHTML = '<h2>Compute on one H200 (Friction setting)</h2>' +
+    '<p class="sub">Test-time adaptation (40 latent steps) plus five query videos takes 18.1 s, about half of LoRA TTA or TTT-KQV, but 3× a model that does not adapt.</p>' +
+    '<div class="seg" id="sw"><button class="on" data-k="i">Inference, K = 1</button><button data-k="t">Training per update</button></div><div id="c"></div><div id="tb"></div>' +
+    '<p class="src">Source: Paper Fig. 10 (training: median compute-only seconds per update, peak GiB) and Fig. 11a (inference: one interaction trajectory + five query videos, 25 denoising steps).</p>';
+  var key = "i";
+  function draw() {
+    var host = p.querySelector("#c"); host.innerHTML = "";
+    var rows = key === "i" ? INF.map(function (r) { return [r[0], r[1], r[2], r[3]]; }) : TRN.map(function (r) { return [r[0], r[1], r[3], r[4], r[2]]; });
+    var mx = key === "i" ? 40 : 10, unit = " s";
+    var W = 680, L = 170, R = 60, bh = 14, gap = 9, top = 8, H = top + rows.length * (bh + gap) + 22;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+    var sx = function (v) { return L + (W - L - R) * v / mx; };
+    var g = el("g", { "class": "grid" }, svg);
+    for (var t = 0; t <= mx; t += mx / 4) { el("line", { x1: sx(t), x2: sx(t), y1: top - 4, y2: H - 18 }, g); txt(svg, sx(t), H - 5, t + " s", { "text-anchor": "middle" }); }
+    rows.forEach(function (r, i) {
+      var y = top + i * (bh + gap);
+      txt(svg, L - 8, y + bh - 3, r[0], { "text-anchor": "end", "class": r[3] ? "ours" : "" });
+      el("path", { d: hbarPath(L, y, sx(r[1]) - L, bh), fill: r[2] }, svg);
+      txt(svg, sx(r[1]) + 5, y + bh - 3, r[1].toFixed(2) + unit, { "class": "val" });
+      var hit = el("rect", { x: 0, y: y - gap / 2, width: W, height: bh + gap, "class": "hit" }, svg);
+      hover(hit, "<b>" + r[0] + "</b>" + (key === "i" ? "Total for 1 interaction + 5 query videos: " + r[1] + " s" : r[1] + " s per update · peak " + r[4] + " GiB"));
+    });
+    p.querySelector("#tb").innerHTML = key === "i" ? tableHTML(["Method", "Seconds (K = 1, 5 queries)"], INF.map(function (r) { return [r[0], r[1]]; }))
+      : tableHTML(["Method", "Seconds / update", "Peak GiB"], TRN.map(function (r) { return [r[0], r[1], r[2]]; }));
+  }
+  p.querySelectorAll("#sw button").forEach(function (b) { b.onclick = function () { p.querySelectorAll("#sw button").forEach(function (x) { x.classList.toggle("on", x === b); }); key = b.dataset.k; tip.hidden = true; draw(); }; });
+  draw();
+}
+
+var TABS = [["Main results", tabMain], ["Ablations", tabAbl], ["Compute", tabCost]];
+var tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(function (t, i) {
+  var b = document.createElement("button"); b.textContent = t[0]; if (i === 0) b.className = "on";
+  b.onclick = function () { tabs.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); tip.hidden = true; t[1](panel); };
+  tabs.appendChild(b);
+});
+TABS[0][1](panel);
+</script>
+</body></html>
