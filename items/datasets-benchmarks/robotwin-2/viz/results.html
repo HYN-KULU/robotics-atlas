@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboTwin 2.0 · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 690px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o[1];
+    if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); };
+    container.appendChild(b);
+  });
+}
+// thin vertical bar with 4px rounded top
+function vbar(svg, x, y0, y1, w, fill) {
+  const h = y0 - y1; if (h <= 0) return null;
+  const r = Math.min(4, h, w / 2);
+  return el("path", { d: `M${x},${y0} v${-(h - r)} a${r},${r} 0 0 1 ${r},${-r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${h - r} z`, fill: fill }, svg);
+}
+// grouped vertical bars. groups: [{name, vals:[...]}], series: [{n, c}]
+function gbars(host, groups, series, opts) {
+  host.innerHTML = "";
+  const W = 690, m = { l: 40, r: 10, t: 14, b: opts.mb || 34 }, H = opts.H || 260, max = opts.max || 100;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, host);
+  const y = (v) => H - m.b - v / max * (H - m.t - m.b);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += opts.step || 20) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, gg); txt(svg, m.l - 6, y(v) + 4, v + (opts.unit || ""), { "text-anchor": "end" }); }
+  const gw = (W - m.l - m.r) / groups.length, bw = Math.min(18, (gw - 16) / series.length);
+  groups.forEach((g, i) => {
+    const x0 = m.l + i * gw + (gw - bw * series.length - 3 * (series.length - 1)) / 2;
+    const hit = el("rect", { x: m.l + i * gw, y: m.t, width: gw, height: H - m.t - m.b, class: "hit" }, svg);
+    hover(hit, `<b>${g.name}</b>` + series.map((s, j) => `${s.n}: ${g.vals[j] == null ? "–" : g.vals[j] + (opts.unit || "")}`).join("<br>") + (g.note ? `<br><i>${g.note}</i>` : ""));
+    series.forEach((s, j) => {
+      const v = g.vals[j]; const bx = x0 + j * (bw + 3);
+      if (v == null) { txt(svg, bx + bw / 2, y(0) - 3, "–", { "text-anchor": "middle" }); return; }
+      vbar(svg, bx, y(0), y(v), bw, s.c);
+      if (opts.labels !== false) txt(svg, bx + bw / 2, y(v) - 4, String(v), { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-primary)" });
+    });
+    const lines = g.name.split("\n");
+    lines.forEach((ln, k) => txt(svg, m.l + i * gw + gw / 2, H - m.b + 14 + k * 12, ln, { "text-anchor": "middle" }));
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: "var(--text-tertiary)" }, svg);
+}
+
+// ---------- Data ----------
+// Paper Table 10: [task, RDT E, RDT H, Pi0 E, Pi0 H, ACT E, ACT H, DP E, DP H, DP3 E, DP3 H]
+const T10 = [["Adjust Bottle", 81, 75, 90, 56, 97, 23, 97, 0, 99, 3], ["Beat Block Hammer", 77, 37, 43, 21, 56, 3, 42, 0, 72, 8], ["Blocks Ranking RGB", 3, 0, 19, 5, 1, 0, 0, 0, 3, 0], ["Blocks Ranking Size", 0, 0, 7, 1, 0, 0, 1, 0, 2, 0], ["Click Alarmclock", 61, 12, 63, 11, 32, 4, 61, 5, 77, 14], ["Click Bell", 80, 9, 44, 3, 58, 3, 54, 0, 90, 0], ["Dump Bin Bigbin", 64, 32, 83, 24, 68, 1, 49, 0, 85, 53], ["Grab Roller", 74, 43, 96, 80, 94, 25, 98, 0, 98, 2], ["Handover Block", 45, 14, 45, 8, 42, 0, 10, 0, 70, 0], ["Handover Mic", 90, 31, 98, 13, 85, 0, 53, 0, 100, 3], ["Hanging Mug", 23, 16, 11, 3, 7, 0, 8, 0, 17, 1], ["Lift Pot", 72, 9, 84, 36, 88, 0, 39, 0, 97, 0], ["Move Can Pot", 25, 12, 58, 21, 22, 4, 39, 0, 70, 6], ["Move Pillbottle Pad", 8, 0, 21, 1, 0, 0, 1, 0, 41, 0], ["Move Playingcard Away", 43, 11, 53, 22, 36, 0, 47, 0, 68, 3], ["Move Stapler Pad", 2, 0, 0, 2, 0, 0, 1, 0, 12, 0], ["Open Laptop", 59, 32, 85, 46, 56, 0, 49, 0, 82, 7], ["Open Microwave", 37, 20, 80, 50, 86, 0, 5, 0, 61, 22], ["Pick Diverse Bottles", 2, 0, 27, 6, 7, 0, 6, 0, 52, 1], ["Pick Dual Bottles", 42, 13, 57, 12, 31, 0, 24, 0, 60, 1], ["Place A2B Left", 3, 1, 31, 1, 1, 0, 2, 0, 46, 2], ["Place A2B Right", 1, 1, 27, 6, 0, 0, 13, 0, 49, 0], ["Place Bread Basket", 10, 2, 17, 4, 6, 0, 14, 0, 26, 1], ["Place Bread Skillet", 5, 1, 23, 1, 7, 0, 11, 0, 19, 0], ["Place Burger Fries", 50, 27, 80, 4, 49, 0, 72, 0, 72, 18], ["Place Can Basket", 19, 6, 41, 5, 1, 0, 18, 0, 67, 2], ["Place Cans Plasticbox", 6, 5, 34, 2, 16, 0, 40, 0, 48, 3], ["Place Container Plate", 78, 17, 88, 45, 72, 1, 41, 0, 86, 1], ["Place Dual Shoes", 4, 4, 15, 0, 9, 0, 8, 0, 13, 0], ["Place Empty Cup", 56, 7, 37, 11, 61, 0, 37, 0, 65, 1], ["Place Fan", 12, 2, 20, 10, 1, 0, 3, 0, 36, 1], ["Place Mouse Pad", 1, 0, 7, 1, 0, 0, 0, 0, 4, 1], ["Place Object Basket", 33, 17, 16, 2, 15, 0, 15, 0, 65, 0], ["Place Object Scale", 1, 0, 10, 0, 0, 0, 1, 0, 15, 0], ["Place Object Stand", 15, 5, 36, 11, 1, 0, 22, 0, 60, 0], ["Place Phone Stand", 15, 6, 35, 7, 2, 0, 13, 0, 44, 2], ["Place Shoe", 35, 7, 28, 6, 5, 0, 23, 0, 58, 2], ["Press Stapler", 41, 24, 62, 29, 31, 6, 6, 0, 69, 3], ["Put Bottles Dustbin", 21, 4, 54, 13, 27, 1, 22, 0, 60, 21], ["Put Object Cabinet", 33, 18, 68, 18, 15, 0, 42, 0, 72, 1], ["Rotate QRcode", 50, 5, 68, 15, 1, 0, 13, 0, 74, 1], ["Scan Object", 4, 1, 18, 1, 2, 0, 9, 0, 31, 1], ["Shake Bottle Horizontally", 84, 51, 99, 51, 63, 4, 59, 18, 100, 25], ["Shake Bottle", 74, 45, 97, 60, 74, 10, 65, 8, 98, 19], ["Stack Blocks Three", 2, 0, 17, 0, 0, 0, 0, 0, 1, 0], ["Stack Blocks Two", 21, 2, 42, 1, 25, 0, 7, 0, 24, 0], ["Stack Bowls Three", 51, 17, 66, 24, 48, 0, 63, 0, 57, 5], ["Stack Bowls Two", 76, 30, 91, 41, 82, 0, 61, 0, 83, 6], ["Stamp Seal", 1, 0, 3, 4, 2, 0, 2, 0, 18, 0], ["Turn Switch", 35, 15, 27, 23, 5, 2, 36, 1, 46, 8]];
+const POL = ["RDT", "Pi0", "ACT", "DP", "DP3"];
+const AVG = { RDT: [34.5, 13.7], Pi0: [46.4, 16.3], ACT: [29.7, 1.7], DP: [28.0, 0.6], DP3: [55.2, 5.0] }; // Table 10 "Average"
+// Table 1 (10 tasks): ASR, Top5-ASR
+const T1 = [["R1.0 Vanilla", 47.4, 57.6], ["R1.0 + FB", 60.4, 71.4], ["R1.0 + MM FB", 63.9, 74.2], ["R2.0 Vanilla", 62.1, 68.0], ["R2.0 + FB", 66.7, 73.6], ["R2.0 + MM FB", 71.3, 78.6]];
+// Table 2: data-collection success by embodiment, RoboTwin 1.0 vs 2.0
+const T2 = [["Aloha-AgileX", 65.1, 78.8], ["Piper", 2.4, 25.1], ["Franka", 67.3, 67.2], ["UR5", 57.6, 57.1], ["ARX-X5", 68.6, 74.2], ["Average", 52.2, 60.5]];
+// Table 3 averages (8 tasks, evaluated under domain randomization)
+const T3 = [["ACT", 2.0], ["DP", 0.0], ["RDT\n(released)", 18.8], ["Pi0\n(released)", 22.5], ["RDT\n+Clean", 14.6], ["Pi0\n+Clean", 24.9], ["RDT\n+Rand.", 24.8], ["Pi0\n+Rand.", 29.1]];
+// Table 4 averages: config, 10 real, 10 real + 1k sim, 1k sim zero-shot
+const T4 = [["Seen bg\nclean table", 29.5, 43.0, null], ["Seen bg\ncluttered", 14.0, 41.5, null], ["Unseen bg\nclean table", 15.5, 39.0, 36.5], ["Unseen bg\ncluttered", 9.0, 42.0, 29.5]];
+const T4TASK = { "Stack Bowls": [[22, 64, null], [12, 58, null], [10, 50, 60], [12, 56, 52]], "Handover Block": [[40, 48, null], [16, 12, null], [36, 56, 56], [0, 36, 20]], "Pick Bottle": [[20, 36, null], [8, 40, null], [4, 26, 10], [8, 28, 32]], "Click Bell": [[36, 24, null], [20, 56, null], [12, 24, 20], [16, 48, 14]] };
+
+let tab = "bench", pol = "Pi0", gen = "code", r2 = "avg";
+const TABS = { bench: "Benchmark: Easy vs Hard", gen: "Data generator", real: "Sim-to-real" };
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k) => { const b = document.createElement("button"); b.textContent = TABS[k]; b.onclick = () => { tab = k; render(); }; tabsEl.appendChild(b); });
+function render() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", Object.keys(TABS)[i] === tab)); tip.hidden = true; ({ bench: renderBench, gen: renderGen, real: renderReal })[tab](); }
+
+function renderBench() {
+  panel.innerHTML = `<h2>50 tasks, 50 clean demos each: clean (Easy) vs domain-randomized (Hard) evaluation</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Policy</span><span class="seg" id="ps"></span></div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Easy (clean)</span><span><i style="background:var(--s2)"></i>Hard (randomized)</span><span style="color:var(--text-tertiary)">right: each dot is one task for the selected policy</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><div id="avg" style="flex:1 1 330px;max-width:350px"></div><div id="sc" style="flex:1 1 300px;max-width:330px"></div></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Paper Table 10 (Aloha-AgileX, single-task, 100 rollouts per setting). All policies are trained on clean demos only; Hard differs only at evaluation.</p>`;
+  seg(document.getElementById("ps"), POL.map((p) => [p, p]), pol, (p) => { pol = p; drawSc(); });
+  // averages
+  (function () {
+    const host = document.getElementById("avg");
+    const W = 350, H = 250, m = { l: 34, r: 6, t: 14, b: 26 }, max = 60;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Average success Easy vs Hard per policy" }, host);
+    const y = (v) => H - m.b - v / max * (H - m.t - m.b);
+    const gg = el("g", { class: "grid" }, svg);
+    for (let v = 0; v <= max; v += 20) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, gg); txt(svg, m.l - 5, y(v) + 4, v + "%", { "text-anchor": "end" }); }
+    const gw = (W - m.l - m.r) / POL.length;
+    POL.forEach((p, i) => {
+      const x0 = m.l + i * gw + gw / 2 - 16;
+      const hit = el("rect", { x: m.l + i * gw, y: m.t, width: gw, height: H - m.t - m.b, class: "hit" }, svg);
+      hover(hit, `<b>${p}</b>Easy ${AVG[p][0]}% · Hard ${AVG[p][1]}%<br>Drop ${(AVG[p][0] - AVG[p][1]).toFixed(1)} points`);
+      vbar(svg, x0, y(0), y(AVG[p][0]), 14, "var(--s1)");
+      vbar(svg, x0 + 17, y(0), y(AVG[p][1]), 14, "var(--s2)");
+      txt(svg, x0 + 7, y(AVG[p][0]) - 4, AVG[p][0], { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-primary)" });
+      txt(svg, x0 + 24, y(AVG[p][1]) - 4, AVG[p][1], { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-primary)" });
+      txt(svg, m.l + i * gw + gw / 2, H - m.b + 15, p, { "text-anchor": "middle" });
+    });
+    el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: "var(--text-tertiary)" }, svg);
+  })();
+  function drawSc() {
+    const host = document.getElementById("sc"); host.innerHTML = "";
+    const j = POL.indexOf(pol), W = 330, H = 250, m = { l: 40, r: 10, t: 14, b: 30 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Per-task Easy vs Hard for ${pol}` }, host);
+    const x = (v) => m.l + v / 100 * (W - m.l - m.r), y = (v) => H - m.b - v / 100 * (H - m.t - m.b);
+    const gg = el("g", { class: "grid" }, svg);
+    for (let v = 0; v <= 100; v += 25) { el("line", { x1: x(v), x2: x(v), y1: y(0), y2: y(100) }, gg); el("line", { x1: x(0), x2: x(100), y1: y(v), y2: y(v) }, gg); txt(svg, x(v), H - m.b + 13, v, { "text-anchor": "middle" }); txt(svg, m.l - 5, y(v) + 4, v, { "text-anchor": "end" }); }
+    el("line", { x1: x(0), y1: y(0), x2: x(100), y2: y(100), stroke: "var(--neutral)", "stroke-dasharray": "4 3" }, svg);
+    txt(svg, x(97), y(100) + 12, "Hard = Easy", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+    txt(svg, (m.l + W - m.r) / 2, H - 3, "Easy success (%)", { "text-anchor": "middle", style: "fill:var(--text-tertiary)" });
+    txt(svg, 10, m.t + 4, "Hard (%)", { style: "fill:var(--text-tertiary)" });
+    T10.forEach((r) => {
+      const e = r[1 + 2 * j], h = r[2 + 2 * j];
+      const c = el("circle", { cx: x(e), cy: y(h), r: 4, fill: "var(--s1)", "fill-opacity": 0.75, stroke: "var(--surface-1)", "stroke-width": 0.8 }, svg);
+      c.style.pointerEvents = "all";
+      hover(c, `<b>${r[0]}</b>${pol}: Easy ${e}% → Hard ${h}%`);
+    });
+    const zeroHard = T10.filter((r) => r[2 + 2 * j] === 0).length;
+    const best = T10.reduce((a, r) => (r[2 + 2 * j] > a[2 + 2 * j] ? r : a));
+    document.getElementById("take").textContent = `Every policy loses most of its success under randomization (Pi0 46.4 → 16.3, DP3 55.2 → 5.0). ${pol}: ${zeroHard} of 50 tasks at 0% on Hard; best Hard task is ${best[0]} (${best[2 + 2 * j]}%).`;
+  }
+  drawSc();
+  document.getElementById("tb").innerHTML = `<tr><th>Task</th>${POL.map((p) => `<th>${p} E</th><th>${p} H</th>`).join("")}</tr>` + T10.map((r) => `<tr><td>${r[0]}</td>${r.slice(1).map((v) => `<td>${v}</td>`).join("")}</tr>`).join("") + `<tr><td><b>Average</b></td>${POL.map((p) => `<td>${AVG[p][0]}</td><td>${AVG[p][1]}</td>`).join("")}</tr>`;
+}
+
+function renderGen() {
+  panel.innerHTML = `<h2>The data generator: expert-code success and embodiment coverage</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">View</span><span class="seg" id="vs"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src" id="src"></p>`;
+  seg(document.getElementById("vs"), [["code", "MLLM code generation (10 tasks)"], ["emb", "Data collection by embodiment (50 tasks)"], ["rob", "Pretraining on randomized data (8 tasks)"]], gen, (g) => { gen = g; draw(); });
+  function draw() {
+    const tb = document.getElementById("tb");
+    if (gen === "code") {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s1)"></i>ASR (all candidate programs)</span><span><i style="background:var(--s3)"></i>Top5-ASR</span>`;
+      gbars(document.getElementById("plot"), T1.map((r) => ({ name: r[0].replace(" + ", "\n+ "), vals: [r[1], r[2]] })), [{ n: "ASR", c: "var(--s1)" }, { n: "Top5-ASR", c: "var(--s3)" }], { max: 100, unit: "%", H: 250, mb: 38, aria: "Code generation success" });
+      document.getElementById("take").textContent = "Multimodal feedback adds 9.2 points over one-shot generation on RoboTwin 2.0 (62.1 → 71.3) on 10 tasks. Across all 50 tasks the same pipeline averages 43.34%, with 18 tasks at 0% (Table 9).";
+      tb.innerHTML = `<tr><th>Variant</th><th>ASR</th><th>Top5-ASR</th></tr>` + T1.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}%</td><td>${r[2]}%</td></tr>`).join("");
+      document.getElementById("src").textContent = "Paper Table 1 (10 tasks supported by both versions; DeepSeek-V3 writes code, a Kimi vision model observes). FB = execution-log feedback, MM FB = + VLM observer. Table 9 for the 50-task numbers.";
+    } else if (gen === "emb") {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--neutral)"></i>RoboTwin 1.0 pipeline</span><span><i style="background:var(--s1)"></i>RoboTwin 2.0 (embodiment-aware grasps)</span>`;
+      gbars(document.getElementById("plot"), T2.map((r) => ({ name: r[0], vals: [r[1], r[2]] })), [{ n: "RoboTwin 1.0", c: "var(--neutral)" }, { n: "RoboTwin 2.0", c: "var(--s1)" }], { max: 100, unit: "%", H: 250, aria: "Data collection success by embodiment" });
+      document.getElementById("take").textContent = "Grasp-candidate augmentation helps the 6-DoF arms (Piper 2.4 → 25.1%) and does nothing for 7-DoF Franka/UR5; average 52.2 → 60.5%.";
+      tb.innerHTML = `<tr><th>Embodiment</th><th>RoboTwin 1.0</th><th>RoboTwin 2.0</th></tr>` + T2.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}%</td><td>${r[2]}%</td></tr>`).join("");
+      document.getElementById("src").textContent = "Paper Table 2: success of scripted expert data collection over 50 tasks. Appendix Table 11 gives slightly different averages (e.g. Aloha 65.3 / 78.8).";
+    } else {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s1)"></i>Average success over 8 tasks, evaluated in randomized scenes</span>`;
+      gbars(document.getElementById("plot"), T3.map((r) => ({ name: r[0], vals: [r[1]] })), [{ n: "Average success", c: "var(--s1)" }], { max: 40, step: 10, unit: "%", H: 250, mb: 38, aria: "Effect of pretraining on randomized data" });
+      document.getElementById("take").textContent = "Pretraining on 9,600 randomized trajectories gives RDT 18.8 → 24.8 and Pi0 22.5 → 29.1 (the paper's +31.9% / +29.3% are relative). Pretraining on the same amount of clean data does not help (RDT 14.6, Pi0 24.9).";
+      tb.innerHTML = `<tr><th>Setting</th><th>Avg success</th></tr>` + T3.map((r) => `<tr><td>${r[0].replace("\n", " ")}</td><td>${r[1]}%</td></tr>`).join("");
+      document.getElementById("src").textContent = "Paper Table 3 (pretrain on 32 tasks × 300 trajectories, clean or randomized; fine-tune per task on 50 clean demos; evaluate with domain randomization).";
+    }
+  }
+  draw();
+}
+
+function renderReal() {
+  panel.innerHTML = `<h2>Real COBOT-Magic, RDT: does randomized sim data help with 10 real demos?</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Task</span><span class="seg" id="ts"></span></div>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>10 clean real demos</span><span><i style="background:var(--s1)"></i>10 real + 1k RoboTwin 2.0</span><span><i style="background:var(--s3)"></i>1k RoboTwin 2.0 only (zero-shot)</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Paper Table 4 (4 tasks × 4 test configurations; “–”: zero-shot not run on seen backgrounds). Trials per cell are not stated.</p>`;
+  seg(document.getElementById("ts"), [["avg", "Average"]].concat(Object.keys(T4TASK).map((k) => [k, k])), r2, (k) => { r2 = k; draw(); });
+  function draw() {
+    const rows = r2 === "avg" ? T4.map((r) => ({ name: r[0], vals: [r[1], r[2], r[3]] })) : T4.map((r, i) => ({ name: r[0], vals: T4TASK[r2][i] }));
+    gbars(document.getElementById("plot"), rows, [{ n: "10 real", c: "var(--neutral)" }, { n: "10 real + 1k sim", c: "var(--s1)" }, { n: "1k sim only", c: "var(--s3)" }], { max: 70, step: 10, unit: "%", H: 260, mb: 38, aria: "Real-world success" });
+    document.getElementById("take").textContent = r2 === "avg"
+      ? "Adding 1k randomized sim trajectories lifts every configuration to ~40%. The abstract's “367%” and “228%” are the hardest cell only (unseen background + clutter: 9.0 → 42.0 and → 29.5)."
+      : `${r2}: per-configuration success. Single-task numbers swing a lot (e.g. Handover Block seen + cluttered drops 16 → 12 with sim data).`;
+    document.getElementById("tb").innerHTML = `<tr><th>Configuration</th><th>10 real</th><th>+1k sim</th><th>1k sim only</th></tr>` + rows.map((r) => `<tr><td>${r.name.replace("\n", ", ")}</td>${r.vals.map((v) => `<td>${v == null ? "–" : v + "%"}</td>`).join("")}</tr>`).join("");
+  }
+  draw();
+}
+render();
+</script>
+</body></html>
