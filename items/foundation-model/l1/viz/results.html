@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>L1 · Key results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #4f9bed; --b4: #257de0; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #2b76cf; --b4: #338ced; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.row input[type=range] { width: 150px; vertical-align: middle; }
+.row output { display: inline-block; min-width: 52px; color: var(--text-primary); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.legend i.sq { width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .axis { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style>
+</head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function tableHTML(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function seg(container, options, current, onPick) {
+  var s = document.createElement("span"); s.className = "seg";
+  options.forEach(function (o) { var b = document.createElement("button"); b.textContent = o[1]; if (o[0] === current) b.className = "on"; b.onclick = function () { onPick(o[0]); }; s.appendChild(b); });
+  container.appendChild(s); return s;
+}
+function tabs(names, render) {
+  var t = document.getElementById("tabs"), cur = 0;
+  function draw() { t.innerHTML = ""; names.forEach(function (n, i) { var b = document.createElement("button"); b.textContent = n; if (i === cur) b.className = "on"; b.onclick = function () { cur = i; draw(); }; t.appendChild(b); }); tip.hidden = true; render(cur); }
+  draw();
+}
+var panel = document.getElementById("panel");
+// ---------- Tab 1: length following ----------
+var REQ = [512, 1024, 2048, 3600];
+var DS = ["MATH", "Olympiad-Bench", "AIME", "AMC"];
+// Fig. 4 labels: [99th, 1st] percentile of L1-Exact output length; AIME at 3600 has no readable 99th label
+var P = { "MATH": [[907, 241], [1607, 574], [2458, 1597], [4106, 3184]],
+  "Olympiad-Bench": [[992, 249], [1653, 518], [2564, 1561], [4633, 3261]],
+  "AIME": [[1025, 281], [1976, 555], [2762, 1616], [null, 3155]],
+  "AMC": [[952, 321], [1747, 499], [2640, 1638], [4648, 3209]] };
+var PROMPTED = [5491, 6072, 5846, 6421];      // Table 5, DeepScaleR-24K
+var SFT = [21388, 22749, 21426, 20903];       // Table 6, requested 512/1024/2048/4096
+function tabLength() {
+  panel.innerHTML = '<h2>Requested vs generated length (log scale)</h2><p class="sub">Only LCPO-trained L1 tracks the request: prompting the base reasoning model or SFT on length-relabelled data leaves outputs at ~6k and ~21k tokens whatever length is asked for.</p>' +
+    '<div class="legend"><span><i class="sq" style="background:var(--s1)"></i>L1-Exact, 1st–99th percentile per math dataset (bars: MATH, Olympiad, AIME, AMC)</span><span><i class="sq" style="background:var(--s2)"></i>DeepScaleR-24K prompted "Think for exactly N tokens"</span><span><i class="sq" style="background:var(--s3)"></i>SFT on relabelled data</span><span><i style="background:var(--text-tertiary)"></i>target</span></div><div id="c"></div>';
+  var W = 720, H = 330, m = { l: 58, r: 16, t: 12, b: 40 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, document.getElementById("c"));
+  var lo = Math.log10(150), hi = Math.log10(30000);
+  var Y = function (v) { return m.t + (hi - Math.log10(v)) / (hi - lo) * ih; };
+  var cw = iw / 4, X = function (i) { return m.l + cw * (i + 0.5); };
+  var g = el("g", { "class": "grid" }, svg);
+  [200, 500, 1000, 2000, 5000, 10000, 20000].forEach(function (v) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, v >= 1000 ? v / 1000 + "k" : v, { "text-anchor": "end" }); });
+  REQ.forEach(function (r, i) {
+    txt(svg, X(i), H - m.b + 16, i === 3 ? "3600 (SFT: 4096)" : r, { "text-anchor": "middle" });
+    el("line", { x1: X(i) - cw * 0.42, x2: X(i) + cw * 0.42, y1: Y(r), y2: Y(r), stroke: "var(--text-tertiary)", "stroke-dasharray": "4 3" }, svg);
+    DS.forEach(function (d, j) {
+      var p = P[d][i], x = X(i) - cw * 0.36 + j * 11, top = p[0] || 4800;
+      var shade = ["var(--b1)", "var(--b2)", "var(--b3)", "var(--b4)"][j];
+      var rect = el("rect", { x: x, y: Y(top), width: 8, height: Y(p[1]) - Y(top), rx: 3, fill: shade, stroke: "var(--s1)", "stroke-width": p[0] ? 0 : 1, "stroke-dasharray": p[0] ? "" : "2 2" }, svg);
+      hover(rect, "<b>L1-Exact · " + d + " · request " + r + "</b>1st percentile: " + p[1] + "<br>99th percentile: " + (p[0] || "label not readable in Fig. 4"));
+    });
+    [[PROMPTED[i], "var(--s2)", "DeepScaleR-24K prompted", "Table 5", r], [SFT[i], "var(--s3)", "SFT model", "Table 6", i === 3 ? 4096 : r]].forEach(function (q, k) {
+      var x = X(i) + cw * 0.14 + k * 26;
+      var c = el("circle", { cx: x, cy: Y(q[0]), r: 6, fill: q[1] }, svg);
+      txt(svg, x, Y(q[0]) - 9, (q[0] / 1000).toFixed(1) + "k", { "class": "val", "text-anchor": "middle" });
+      hover(c, "<b>" + q[2] + "</b>Requested " + q[4] + " → generated " + q[0] + " tokens (" + q[3] + ")");
+    });
+  });
+  txt(svg, 14, m.t + ih / 2, "Generated tokens", { "text-anchor": "middle", transform: "rotate(-90 14 " + (m.t + ih / 2) + ")" });
+  txt(svg, m.l + iw / 2, H - 4, "Requested length (tokens)", { "text-anchor": "middle" });
+  var rows = [];
+  REQ.forEach(function (r, i) { rows.push([i === 3 ? "3600 / 4096 (SFT)" : r, DS.map(function (d) { return P[d][i][1] + "–" + (P[d][i][0] || "?"); }).join(" · "), PROMPTED[i], SFT[i]]); });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Requested", "L1-Exact 1st–99th pct (MATH · Olympiad · AIME · AMC)", "DeepScaleR-24K prompted", "SFT"], rows) +
+    '<p class="src">Paper Fig. 4 (percentile labels), Table 5 and Table 6 (App. A.5–A.6). The SFT model was asked for 4096, not 3600, tokens in the last column. AIME\'s 99th percentile at 3600 runs off the figure (dashed bar capped for display).</p>');
+}
+// ---------- Tab 2: short CoT ----------
+var T1 = [
+  { blk: "~385 tokens", rows: [["L1-Max", 385, 39.1], ["L1-Short", 382, 42.6]] },
+  { blk: "~750 tokens", rows: [["Qwen-1.5", 752, 41.0], ["L1-Exact", 758, 41.2], ["L1-Max", 720, 46.2]] },
+  { blk: "~820–870 tokens", rows: [["Llama-3.3-70B", 824, 41.2], ["L1-Exact", 820, 41.9], ["L1-Max", 866, 48.5]] },
+  { blk: "~820–860 tokens", rows: [["GPT-4o", 840, 45.6], ["L1-Exact", 859, 42.2], ["L1-Max", 816, 47.8]] }
+];
+var COL = { "L1-Max": "var(--s1)", "L1-Exact": "var(--b2)", "L1-Short": "var(--b3)", "Qwen-1.5": "var(--s2)", "Llama-3.3-70B": "var(--s4)", "GPT-4o": "var(--s7)" };
+function tabShort() {
+  panel.innerHTML = '<h2>Short CoT: average accuracy over four math sets at matched length</h2><p class="sub">At ~800 tokens L1-Max beats GPT-4o (47.8 vs 45.6), but L1-Exact does not (42.2); the "1.5B beats GPT-4o" headline is the Max variant.</p><div id="c"></div>';
+  var W = 720, H = 290, m = { l: 40, r: 10, t: 16, b: 56 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, document.getElementById("c"));
+  var Y = function (v) { return m.t + (55 - v) / 55 * ih; };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 10, 20, 30, 40, 50].forEach(function (v) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, v, { "text-anchor": "end" }); });
+  var n = 11, gap = 30, bw = (iw - gap * 3) / n, x = m.l;
+  T1.forEach(function (b) {
+    var x0 = x;
+    b.rows.forEach(function (r) {
+      var p = el("path", { d: barPath(x + bw * 0.2, Y(r[2]), bw * 0.6, Y(0) - Y(r[2]), 4), fill: COL[r[0]] }, svg);
+      txt(svg, x + bw / 2, Y(r[2]) - 4, r[2].toFixed(1), { "class": "val", "text-anchor": "middle" });
+      txt(svg, x + bw / 2, Y(0) + 13, r[0].replace("Llama-3.3-70B", "Llama-70B"), { "text-anchor": "middle", style: "font-size:10.5px" });
+      hover(p, "<b>" + r[0] + "</b>Average accuracy " + r[2] + "%<br>Average tokens " + r[1]);
+      x += bw;
+    });
+    txt(svg, (x0 + x) / 2, Y(0) + 32, b.blk, { "text-anchor": "middle", style: "font-weight:600" });
+    x += gap;
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), "class": "axis" }, svg);
+  var rows = []; T1.forEach(function (b) { b.rows.forEach(function (r) { rows.push([b.blk, r[0], r[1], r[2]]); }); });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Length block", "Model", "Avg tokens", "Avg accuracy (%)"], rows) +
+    '<p class="src">Paper Table 1 (average over AIME, MATH, AMC, Olympiad-Bench). Block labels are Claude\'s; each L1 row is matched to the baseline above it by the authors. "L1-Short" is not defined in the paper text.</p>');
+}
+// ---------- Tab 3: violations ----------
+var BUD = ["512", "1.0K", "2.0K", "3.6K"], SOFT = [1.42, 2.27, 0.27, 0.92], HARD = [13.52, 16.34, 2.69, 2.96];
+function tabViol() {
+  panel.innerHTML = '<h2>L1-Max budget violations by token budget</h2><p class="sub">Exceeding the budget by more than 500 tokens is rare (≤ 2.3%), but any overshoot ("hard" violation) happens in 13–16% of outputs at the 512 and 1K budgets.</p><div class="legend"><span><i class="sq" style="background:var(--b2)"></i>soft violation (|n − n_gold| > 500)</span><span><i class="sq" style="background:var(--s1)"></i>hard violation</span></div><div id="c"></div>';
+  var W = 720, H = 250, m = { l: 40, r: 10, t: 16, b: 34 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, document.getElementById("c"));
+  var Y = function (v) { return m.t + (18 - v) / 18 * ih; };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 5, 10, 15].forEach(function (v) { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  var cw = iw / 4;
+  BUD.forEach(function (b, i) {
+    [[SOFT[i], "var(--b2)", "Soft"], [HARD[i], "var(--s1)", "Hard"]].forEach(function (q, k) {
+      var x = m.l + cw * i + cw / 2 - 26 + k * 28;
+      var p = el("path", { d: barPath(x, Y(q[0]), 22, Y(0) - Y(q[0]), 4), fill: q[1] }, svg);
+      txt(svg, x + 11, Y(q[0]) - 4, q[0] + "%", { "class": "val", "text-anchor": "middle" });
+      hover(p, "<b>" + q[2] + " violation · budget " + b + "</b>" + q[0] + "% of outputs");
+    });
+    txt(svg, m.l + cw * i + cw / 2, H - m.b + 16, b, { "text-anchor": "middle" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), "class": "axis" }, svg);
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Budget", "Soft violation (%)", "Hard violation (%)"], BUD.map(function (b, i) { return [b, SOFT[i], HARD[i]]; })) +
+    '<p class="src">Paper Figs. 12–13 (App. A.2), averaged over datasets. The paper defines soft violation as |n_generated − n_gold| > 500; it does not spell out the hard-violation threshold (presumably any n > n_gold).</p>');
+}
+tabs(["Length following", "Short CoT vs GPT-4o", "Budget violations"], function (i) { [tabLength, tabShort, tabViol][i](); });
+</script>
+</body></html>
