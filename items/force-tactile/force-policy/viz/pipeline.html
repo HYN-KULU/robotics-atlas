@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Force Policy · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+.box { cursor: pointer; }
+.box rect { stroke-width: 1.5; transition: stroke-width .1s; }
+.box:hover rect, .box.on rect { stroke-width: 3; }
+.box .t { fill: var(--text-primary); font-weight: 600; font-size: 12.5px; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; background: var(--surface-2); min-height: 92px; }
+.detail b { font-size: 13px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.seg { margin: 2px 0 8px; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 10px; cursor: pointer; margin-right: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+// ---------- Tab 1: architecture ----------
+const BOX = {
+  demo: { x: 10, y: 20, w: 170, h: 54, c: "--s4", t: "Demos → labels", s: "offline, per patch",
+    d: ["50 demos per task via Flexiv arm-to-arm teleop with force feedback; RGB-D at 15 Hz, robot state and F/T at 1000 Hz.",
+        "Gemini 3 Pro sees the first image + task text and says which power term dominates: dissipative (friction) or structural (stiffness).",
+        "Dissipative → keep the twist, orthogonalize the wrench against it (Eq. 4). Structural → keep the wrench, orthogonalize the twist (Eq. 3).",
+        "IF-aligned twist/wrench then pick a task mode (Free / Surface / Insertion / Rotation) → selection mask S and reference wrench (Table I).",
+        "Semantic classification accuracy: 100.0%, 92.0%, 98.0% on the three tasks."] },
+  global: { x: 10, y: 110, w: 170, h: 64, c: "--s2", t: "Global vision policy", s: "RISE-2 · 5 Hz · global RGB-D",
+    d: ["RISE-2 on the global camera's point cloud. Trained first with its official recipe, then frozen.",
+        "In free space it issues actions directly.",
+        "Always exports a global feature φ(I_t′): the latent action embedding that conditions RISE-2's diffusion head (512-d).",
+        "Swappable: the paper says any visuomotor policy or VLA could sit here without modification."] },
+  local: { x: 290, y: 110, w: 200, h: 64, c: "--s1", t: "Local force policy", s: "50 Hz · wrist img + pose/wrench",
+    d: ["Wrist image → ResNet-18; pose + wrench history → GRU. Both FiLM-conditioned on φ(I_t′).",
+        "Softmax gate mixes wrist-vision, proprio/force and global embeddings.",
+        "MIP head → action chunk (relative EE actions at 50 Hz; first action executed).",
+        "MLP head [128, 64, D] → interaction frame (6D rotation relative to the EE), reference wrench W_ref, selection mask S.",
+        "Loss weights: action = frame = wrench = 1.0, mask = 0.1. AdamW, lr 1e-4, cosine."] },
+  router: { x: 290, y: 214, w: 200, h: 50, c: "--s7", t: "Router", s: "reuses predicted mask S",
+    d: ["No separate routing module: if the local policy's S has any non-zero entry, it takes control.",
+        "Unintended contacts do not set S, so control stays with the global policy.",
+        "Hysteresis suppresses switching jitter."] },
+  sched: { x: 530, y: 214, w: 170, h: 50, c: "--s3", t: "Async scheduler", s: "50 Hz · DTW chunk alignment",
+    d: ["Both policies run asynchronously in separate threads; inference is launched at fixed intervals.",
+        "Outputs are interpolated to 50 Hz, then DTW aligns a new chunk to the executed history and drops the waypoints before the best entry index.",
+        "DTW itself takes ~20 ms, so 1–2 extra steps are dropped at 50 Hz.",
+        "Acceleration-continuous planning smooths the result (less jerk → cleaner force readings)."] },
+  ctrl: { x: 530, y: 110, w: 170, h: 64, c: "--s1", t: "Hybrid F/P controller", s: "in the interaction frame",
+    d: ["Axes with S_i = 1 track the reference wrench; axes with S_i = 0 track the position chunk.",
+        "Implemented with Flexiv's non-real-time controller [79] (partially decoupled impedance motion-force control).",
+        "Hardware: Flexiv Rizon 4, GN-02 gripper, 6-DoF F/T at the flange, two D415 cameras (global + wrist)."] },
+};
+const LINKS = [["demo", "local", "labels: IF, S, W_ref"], ["global", "local", "φ(I_t′)"], ["global", "router", "global chunk"], ["local", "router", "IF, S, W_ref, chunk"], ["router", "sched", ""], ["sched", "ctrl", "Cmd 50 Hz"]];
+function renderArch(p) {
+  p.innerHTML = `<h2>Force Policy: who controls the robot, and when</h2>
+  <p class="sub">Vision drives free-space motion at 5 Hz; once the local policy predicts a non-zero force mask, it takes over at 50 Hz and commands force along the axes of a predicted interaction frame. Click a block.</p>
+  <div id="svg"></div><div class="detail" id="det"></div>
+  <p class="note">Source: Paper §IV, Fig. 3, Supp. III–IV. Schematic drawn by Claude.</p>`;
+  const W = 710, H = 280;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Force Policy pipeline" }, p.querySelector("#svg"));
+  const defs = el("defs", {}, svg); const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+  const ctr = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+  function edge(a, b) { // point on a's border toward b
+    const [ax, ay] = ctr(a), [bx, by] = ctr(b), dx = bx - ax, dy = by - ay;
+    const s = Math.min(Math.abs((a.w / 2) / (dx || 1e-9)), Math.abs((a.h / 2) / (dy || 1e-9)));
+    return [ax + dx * s, ay + dy * s];
+  }
+  LINKS.forEach(([a, b, lab]) => {
+    const A = BOX[a], B = BOX[b], [x1, y1] = edge(A, B), [x2, y2] = edge(B, A);
+    el("line", { x1, y1, x2, y2, class: "arrow" }, svg);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    if (lab) txt(svg, mx + 4, my - 4, lab, { "font-size": "10.5", style: "fill:var(--text-tertiary)" });
+  });
+  const det = p.querySelector("#det");
+  let on = null;
+  Object.entries(BOX).forEach(([k, b]) => {
+    const g = el("g", { class: "box" }, svg);
+    el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: "var(--surface-2)", stroke: `var(${b.c})` }, g);
+    txt(g, b.x + 10, b.y + 22, b.t, { class: "t" });
+    txt(g, b.x + 10, b.y + 40, b.s, { "font-size": "10.5" });
+    g.addEventListener("click", () => show(k, g));
+    hover(g, `<b>${b.t}</b>click for details`);
+    if (k === "local") on = g;
+  });
+  function show(k, g) {
+    svg.querySelectorAll(".box").forEach((n) => n.classList.remove("on")); g.classList.add("on");
+    const b = BOX[k]; det.innerHTML = `<b>${b.t}</b> <span style="color:var(--text-tertiary)">· ${b.s}</span><ul>${b.d.map((s) => `<li>${s}</li>`).join("")}</ul>`;
+  }
+  show("local", on);
+}
+
+// ---------- Tab 2: task modes (Paper Table I) ----------
+const AX = ["Tx", "Ty", "Tz", "Rx", "Ry", "Rz"];
+const MODES = {
+  Free: { S: [0, 0, 0, 0, 0, 0], W: ["–", "–", "–", "–", "–", "–"], cond: "‖W‖ ≈ 0: no sustained contact", ex: "Reaching, transport. The global vision policy keeps control.", take: "No force axes: the router leaves the global vision policy in charge." },
+  Surface: { S: [0, 0, 1, 0, 0, 0], W: ["–", "–", "f_z", "–", "–", "–"], cond: "‖f_z‖ ≫ ‖f_xy‖: one dominant normal constraint", ex: "Scrape off Sticker; polishing (Fig. 2A).", take: "Press along the IF normal (z) with a reference force; move freely along the surface." },
+  Insertion: { S: [0, 1, 1, 0, 1, 1], W: ["–", "0", "0", "–", "0", "0"], cond: "‖f_x‖ ≫ ‖f_yz‖: strong friction anisotropy", ex: "Plug in EV Charger (peg-in-hole).", take: "Position along and about the insertion axis x; zero-force compliance on the lateral axes to avoid jamming." },
+  Rotation: { S: [0, 0, 1, 0, 0, 0], W: ["–", "–", "f_z", "–", "–", "–"], cond: "‖ω_z‖ ≫ 0 and ‖f_z‖ ≫ 0", ex: "Tighten Screw (Fig. 2 example; not among the evaluated tasks).", take: "Push down along z with a reference force while the rotation about z is position-controlled." },
+};
+let curMode = "Surface";
+function renderModes(p) {
+  p.innerHTML = `<h2>Task mode → which IF axes are force-controlled (Paper Table I)</h2><div class="seg" id="seg"></div>
+  <p class="sub" id="take"></p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>force control (S<sub>i</sub> = 1), tracks reference wrench</span><span><i style="background:var(--surface-2);border:1px solid var(--border)"></i>position control (S<sub>i</sub> = 0)</span></div>
+  <div id="chart"></div><div class="detail" id="det"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table I and §IV-A. IF x = primary motion/insertion direction, z = dominant normal. *Insertion and rotation: some force-controlled DoFs are in the motion subspace in theory; the paper force-controls them anyway "to cope with high friction and prevent jamming."</p>`;
+  const seg = p.querySelector("#seg");
+  Object.keys(MODES).forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.onclick = () => { curMode = k; draw(); }; seg.appendChild(b); });
+  function draw() {
+    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === curMode));
+    const M = MODES[curMode]; p.querySelector("#take").textContent = M.take;
+    const box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, H = 110, cw = 92, x0 = 40;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Selection mask for ${curMode}` }, box);
+    txt(svg, x0, 14, "translation", { style: "fill:var(--text-tertiary)" }); txt(svg, x0 + 3 * cw + 8, 14, "rotation", { style: "fill:var(--text-tertiary)" });
+    AX.forEach((a, i) => {
+      const x = x0 + i * cw + (i >= 3 ? 8 : 0), f = M.S[i] === 1;
+      const r = el("rect", { x, y: 22, width: cw - 8, height: 54, rx: 6, fill: f ? "var(--s1)" : "var(--surface-2)", stroke: "var(--border)" }, svg);
+      txt(svg, x + (cw - 8) / 2, 46, a, { "text-anchor": "middle", style: `fill:${f ? "#fff" : "var(--text-primary)"};font-weight:600;font-size:14px` });
+      txt(svg, x + (cw - 8) / 2, 66, f ? `W_ref = ${M.W[i]}` : "position", { "text-anchor": "middle", style: `fill:${f ? "#fff" : "var(--text-secondary)"};font-size:11px` });
+      hover(r, `<b>${curMode} · ${a}</b>S = ${M.S[i]} → ${f ? "force control, reference " + M.W[i] : "position control (follows the action chunk)"}`);
+      txt(svg, x + (cw - 8) / 2, 96, `S=${M.S[i]}`, { "text-anchor": "middle" });
+    });
+    p.querySelector("#det").innerHTML = `<b>Condition</b>: ${M.cond}<br><b>Example</b>: ${M.ex}<br><b>Mask</b>: [${M.S.join(", ")}] · <b>Reference wrench</b>: [${M.W.join(", ")}]`;
+  }
+  draw();
+  p.querySelector("#tbl").innerHTML = `<details><summary>Table view</summary><table><tr><th>Mode</th><th>Condition (IF-aligned)</th><th>S</th><th>W_ref</th></tr>${Object.entries(MODES).map(([k, m]) => `<tr><td>${k}</td><td>${m.cond}</td><td>[${m.S.join(",")}]</td><td>[${m.W.join(",")}]</td></tr>`).join("")}</table></details>`;
+}
+
+const TABS = [["Architecture", renderArch], ["Task modes → control", renderModes]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([n, f], i) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); f(panel); }; tabs.appendChild(b); if (i === 0) { b.classList.add("on"); f(panel); } });
+</script>
+</body></html>

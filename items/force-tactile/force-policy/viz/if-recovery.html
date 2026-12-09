@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Force Policy · IF recovery (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctl { display: flex; gap: 22px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; align-items: center; }
+.ctl label { display: flex; gap: 8px; align-items: center; }
+.ctl input[type=range] { width: 150px; }
+.ctl b { color: var(--text-primary); min-width: 34px; display: inline-block; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 10px; cursor: pointer; margin-right: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.row { display: flex; gap: 16px; flex-wrap: wrap; }
+.row > div { flex: 1 1 300px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Why a friction-heavy scrape fools the wrench-only frame (Illustrative · not paper data)</h2>
+<p class="sub" id="take"></p>
+<div class="ctl">
+  <label>friction μ <input type="range" id="mu" min="0" max="1" step="0.05" value="0.5"><b id="muv"></b></label>
+  <label>normal deflection (twist tilt) <input type="range" id="def" min="0" max="0.4" step="0.02" value="0.08"><b id="defv"></b></label>
+  <span class="seg" id="seg"><button data-k="dis">VLM says: dissipative</button><button data-k="str">VLM says: structural</button></span>
+</div>
+<div class="legend"><span><i style="background:var(--text-tertiary)"></i>true force axis (dashed)</span><span><i style="background:var(--s3)"></i>measured twist ξ</span><span><i style="background:var(--s2)"></i>wrench-only z</span><span><i style="background:var(--s1)"></i>twist-orthogonalized z (Eq. 4)</span></div>
+<div class="row"><div id="scene"></div><div id="bars"></div></div>
+<div id="tbl"></div>
+<p class="note">A 2-D toy of Paper §III-B. The tool slides along the surface (intended twist ξ* = x) and presses into it (intended wrench W* = z). Measured force = W* plus a friction component μ·F<sub>n</sub> along the motion; measured twist = ξ* plus a small normal deflection. Wrench-only = z along the measured force [25, 53]. Twist-only = Eq. 4 (orthogonalize the wrench against the measured twist). Structural branch = Eq. 3 (keep the wrench). The 20° failure line is the paper's Fig. 6 criterion; all numbers here come from this toy, not the paper.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+const deg = (r) => (r * 180) / Math.PI;
+let cls = "dis";
+const mu = document.getElementById("mu"), def = document.getElementById("def");
+document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { cls = b.dataset.k; draw(); }));
+mu.oninput = def.oninput = draw;
+
+function draw() {
+  document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.k === cls));
+  const m = +mu.value, d = +def.value;
+  document.getElementById("muv").textContent = m.toFixed(2); document.getElementById("defv").textContent = d.toFixed(2);
+  // coordinates: x along surface (motion), z into surface (true constraint normal). Fn = 1, v = 1.
+  const f = [m, 1];          // measured force: friction along x + normal press
+  const xi = [1, d];         // measured twist: slide + small normal deflection
+  const unit = (a) => { const n = Math.hypot(a[0], a[1]); return [a[0] / n, a[1] / n]; };
+  // wrench-only: z = f
+  const zW = unit(f);
+  // twist-only / Eq.4: W* = f - proj_xi f
+  const xu = unit(xi), dot = f[0] * xu[0] + f[1] * xu[1];
+  const zT = unit([f[0] - dot * xu[0], f[1] - dot * xu[1]]);
+  // structural / Eq.3: W* ≈ f  -> z same as wrench-only
+  const zS = zW;
+  const err = (z) => deg(Math.acos(Math.min(1, Math.abs(z[1]))));
+  const eW = err(zW), eT = err(zT), eS = err(zS), eO = cls === "dis" ? eT : eS;
+  document.getElementById("take").textContent = `With μ = ${m.toFixed(2)}, the wrench-only z-axis tilts ${eW.toFixed(1)}° toward the motion; orthogonalizing against the twist leaves ${eT.toFixed(1)}° (set by the deflection). The adaptive method is only as good as the VLM's dissipative/structural call.`;
+
+  // scene
+  const S = document.getElementById("scene"); S.innerHTML = "";
+  const W = 330, H = 250, ox = 150, oy = 110, L = 95;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Recovered frames in a scraping toy" }, S);
+  el("rect", { x: 10, y: oy, width: W - 20, height: 70, fill: "var(--surface-2)", stroke: "var(--border)" }, svg);
+  txt(svg, 18, oy + 62, "surface (true normal = down)", { "font-size": "10.5" });
+  // scraper
+  el("line", { x1: ox - 40, y1: oy - 70, x2: ox, y2: oy, stroke: "var(--text-tertiary)", "stroke-width": 6, "stroke-linecap": "round" }, svg);
+  const arrow = (v, col, w, dash, label, tipHtml) => {
+    const x2 = ox + v[0] * L, y2 = oy + v[1] * L;
+    const g = el("g", {}, svg);
+    el("line", { x1: ox, y1: oy, x2, y2, stroke: `var(${col})`, "stroke-width": w, "stroke-dasharray": dash || "" }, g);
+    const a = Math.atan2(v[1], v[0]), s = 8;
+    el("path", { d: `M${x2},${y2}L${x2 - s * Math.cos(a - 0.4)},${y2 - s * Math.sin(a - 0.4)}L${x2 - s * Math.cos(a + 0.4)},${y2 - s * Math.sin(a + 0.4)}Z`, fill: `var(${col})` }, g);
+    if (label === "ξ measured") txt(svg, x2 + 4, y2 + 14, "ξ", { style: `fill:var(${col});font-weight:600`, "font-size": "12" });
+    const h = el("line", { x1: ox, y1: oy, x2, y2, stroke: "transparent", "stroke-width": 12 }, g); hover(h, tipHtml);
+  };
+  arrow([0, 1], "--text-tertiary", 1.5, "4 3", "true z", "<b>Ground-truth force axis</b>Surface normal");
+  arrow(unit(xi), "--s3", 2, "", "ξ measured", `<b>Measured twist</b>slide + deflection, tilt ${deg(Math.atan(d)).toFixed(1)}°`);
+  arrow(zW, "--s2", 2.5, "", "wrench-only z", `<b>Wrench-only z</b>error ${eW.toFixed(1)}°`);
+  arrow(zT, "--s1", 2.5, "", "twist-orth. z", `<b>Twist-only / Eq. 4 z</b>error ${eT.toFixed(1)}°`);
+  el("circle", { cx: ox, cy: oy, r: 4, fill: "var(--text-primary)" }, svg);
+  txt(svg, ox + 8, oy - 6, "p_I", { "font-size": "11" });
+  el("line", { x1: ox, y1: oy - 2, x2: ox + 70, y2: oy - 2, stroke: "var(--s4)", "stroke-width": 2 }, svg);
+  txt(svg, ox + 74, oy - 4, "motion →", { style: "fill:var(--s4)", "font-size": "10.5" });
+
+  // bars
+  const B = document.getElementById("bars"); B.innerHTML = "";
+  const rows = [["Wrench-only", eW, "--s2"], ["Structural (Eq. 3)", eS, "--s4"], ["Twist-only (Eq. 4)", eT, "--s3"], [`Adaptive (→ ${cls === "dis" ? "Eq. 4" : "Eq. 3"})`, eO, "--s1"]];
+  B.insertAdjacentHTML("beforeend", `<div style="font-size:13px;font-weight:600;margin-bottom:2px">Angle between recovered and true force axis</div>`);
+  const BW = 340, rh = 30, ml = 120, mr = 50, BH = rows.length * rh + 30, max = 50;
+  const sv = el("svg", { viewBox: `0 0 ${BW} ${BH}`, role: "img", "aria-label": "Angular errors" }, B);
+  const x = (v) => ml + (Math.min(v, max) / max) * (BW - ml - mr);
+  const g = el("g", { class: "grid" }, sv);
+  [0, 10, 20, 30, 40, 50].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: BH - 20 }, g); txt(sv, x(v), BH - 6, v + "°", { "text-anchor": "middle", "font-size": "10.5" }); });
+  el("line", { x1: x(20), x2: x(20), y1: 0, y2: BH - 20, stroke: "var(--s8)", "stroke-dasharray": "4 3" }, sv);
+  txt(sv, x(20) + 3, 10, "fail > 20°", { style: "fill:var(--s8)", "font-size": "10.5" });
+  rows.forEach(([n, v, c], i) => {
+    const cy = i * rh + 4;
+    txt(sv, ml - 6, cy + rh / 2 + 2, n, { "text-anchor": "end", "font-size": "11" });
+    el("path", { d: hbarPath(ml, cy + 6, Math.max(1, x(v) - ml), rh - 14), fill: `var(${c})` }, sv);
+    txt(sv, x(v) + 5, cy + rh / 2 + 2, v.toFixed(1) + "°", { class: "val", "font-size": "11" });
+    hover(el("rect", { x: 0, y: cy, width: BW, height: rh, fill: "transparent" }, sv), `<b>${n}</b>${v.toFixed(1)}° from the true normal${v > 20 ? " (counts as failure)" : ""}`);
+  });
+  document.getElementById("tbl").innerHTML = `<details><summary>Table view</summary><table><tr><th>Method</th><th>Angular error (toy)</th></tr>${rows.map(([n, v]) => `<tr><td>${n}</td><td>${v.toFixed(1)}°</td></tr>`).join("")}</table></details>`;
+}
+draw();
+</script>
+</body></html>

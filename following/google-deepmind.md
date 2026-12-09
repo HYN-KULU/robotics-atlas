@@ -13,6 +13,8 @@ models_in:
   note: Gemini 4 Neon and Carbon evaluated
 - id: spatialtom
   note: Gemini4-Argon evaluated
+- id: force-policy
+  note: Gemini 3 Pro labels the interaction-frame type from the first image
 added: '2026-12-09'
 ---
 

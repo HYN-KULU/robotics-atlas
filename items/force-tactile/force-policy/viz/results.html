@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Force Policy · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --seq0: #eaf2fc; --seq1: #b9d5f5; --seq2: #7fb0ec; --seq3: #4a90e2; --seq4: #257de0; --seq5: #1a5ca8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --seq0: #23272d; --seq1: #1f3a5a; --seq2: #22507f; --seq3: #2a68a8; --seq4: #338ced; --seq5: #7ab4f5;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { margin: 2px 0 8px; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 3px 10px; cursor: pointer; margin-right: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// method, colour, kind
+const M = [["Force Policy", "--s1", "ours"], ["RISE-2", "--s2", "vision"], ["π0.5", "--s3", "vision"], ["RDP", "--s4", "force"], ["FoAR", "--s5", "force"], ["ForceVLA", "--s6", "force"], ["TA-VLA", "--s7", "force"]];
+const legend = () => `<div class="legend">${M.map(([n, c, k]) => `<span><i style="background:var(${c})"></i>${n}${k === "vision" ? " (vision only)" : ""}</span>`).join("")}</div>`;
+
+// ---------- Table II (stage-wise) + Table VI (final, 95% CI) ----------
+const T2 = {
+  "Push and Flip": { st: ["push", "flip"], n: 20, take: "Everyone pushes; the flip is where force matters. Force Policy 95.0% vs best baseline 62.5% (TA-VLA).", v: {
+    "Force Policy": [100, 95], "RISE-2": [100, 42.5], "π0.5": [80, 52.5], RDP: [100, 57.5], FoAR: [100, 60], ForceVLA: [50, 30], "TA-VLA": [85, 62.5] } },
+  "Plug in EV Charger": { st: ["contact", "match", "plug in"], n: 10, take: "~160 N insertion: matching the socket is easy for vision policies, but only Force Policy plugs in often (65% vs ≤10%).", v: {
+    "Force Policy": [100, 90, 65], "RISE-2": [100, 90, 0], "π0.5": [100, 30, 0], RDP: [100, 70, 5], FoAR: [100, 80, 10], ForceVLA: [20, 0, 0], "TA-VLA": [80, 10, 0] } },
+  "Scrape off Sticker (Easy)": { st: ["contact", "one-side", "full off"], n: 10, take: "Contact alone suffices; vision-only RISE-2 already gets 80%. Force Policy 100%.", v: {
+    "Force Policy": [100, 100, 100], "RISE-2": [100, 80, 80], "π0.5": [70, 70, 70], RDP: [100, 90, 70], FoAR: [100, 70, 40], ForceVLA: [10, 0, 0], "TA-VLA": [50, 50, 50] } },
+  "Scrape off Sticker (Hard)": { st: ["contact", "one-side", "full off"], n: 10, take: "Needs ~35 N of pressing: every baseline reaches contact, then collapses to ≤20%; Force Policy 90%.", v: {
+    "Force Policy": [100, 90, 90], "RISE-2": [100, 20, 10], "π0.5": [100, 40, 20], RDP: [100, 30, 20], FoAR: [100, 60, 20], ForceVLA: [10, 0, 0], "TA-VLA": [40, 20, 10] } },
+};
+const CI = { // Table VI: final stage mean ± 95% CI
+  "Push and Flip": { "Force Policy": 7.2, "RISE-2": 21.8, "π0.5": 17.8, RDP: 19.0, FoAR: 23.5, ForceVLA: 19.2, "TA-VLA": 22.6 },
+  "Plug in EV Charger": { "Force Policy": 24.1, "RISE-2": 0, "π0.5": 0, RDP: 11.3, FoAR: 15.1, ForceVLA: 0, "TA-VLA": 0 },
+  "Scrape off Sticker (Easy)": { "Force Policy": 0, "RISE-2": 30.2, "π0.5": 34.6, RDP: 34.6, FoAR: 36.9, ForceVLA: 0, "TA-VLA": 37.7 },
+  "Scrape off Sticker (Hard)": { "Force Policy": 22.6, "RISE-2": 22.6, "π0.5": 30.2, RDP: 30.2, FoAR: 30.2, ForceVLA: 0, "TA-VLA": 22.6 },
+};
+let curTask = "Scrape off Sticker (Hard)";
+function renderStages(p) {
+  p.innerHTML = `<h2>Stage-wise success: where each policy drops out (Paper Table II)</h2><div class="seg" id="seg"></div><p class="sub" id="take"></p>${legend()}
+  <div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table II (accumulative, stage-wise success; partial "flip"/"plug in" counted as 0.5). 20 trials for Push and Flip, 10 for the others. Lines connect stages of one policy; they are not interpolated data.</p>`;
+  const seg = p.querySelector("#seg");
+  Object.keys(T2).forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.onclick = () => { curTask = k; draw(); }; seg.appendChild(b); });
+  function draw() {
+    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === curTask));
+    const T = T2[curTask]; p.querySelector("#take").textContent = T.take;
+    const box = p.querySelector("#chart"); box.innerHTML = "";
+    const W = 640, H = 270, m = { l: 44, r: 120, t: 14, b: 30 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Stage-wise success for ${curTask}` }, box);
+    const y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+    const ns = T.st.length, x = (i) => m.l + 30 + i * ((W - m.l - m.r - 60) / (ns - 1));
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+    T.st.forEach((s, i) => txt(svg, x(i), H - 8, s, { "text-anchor": "middle", style: "fill:var(--text-primary);font-weight:600" }));
+    const order = M.slice(1).concat([M[0]]); // ours on top
+    const ends = [];
+    order.forEach(([n, c]) => {
+      const v = T.v[n], ours = n === "Force Policy";
+      el("polyline", { points: v.map((vv, i) => `${x(i)},${y(vv)}`).join(" "), fill: "none", stroke: `var(${c})`, "stroke-width": ours ? 3 : 1.6, "stroke-opacity": ours ? 1 : 0.85 }, svg);
+      v.forEach((vv, i) => {
+        const dot = el("circle", { cx: x(i), cy: y(vv), r: ours ? 5 : 3.5, fill: `var(${c})`, stroke: "var(--surface-1)", "stroke-width": 1 }, svg);
+        const h = el("circle", { cx: x(i), cy: y(vv), r: 8, class: "hit" }, svg);
+        hover(h, `<b>${n} · ${T.st[i]}</b>${vv}% success`);
+      });
+      ends.push([n, c, v[ns - 1]]);
+    });
+    // direct labels at line ends, de-overlapped
+    ends.sort((a, b) => a[2] - b[2]); // bottom first, stack upward
+    let last = 1e9;
+    ends.forEach(([n, c, v]) => { let yy = Math.min(y(v) + 4, last - 12); last = yy; txt(svg, x(ns - 1) + 10, yy, `${n} ${v}%`, { style: `fill:var(${c});font-weight:${n === "Force Policy" ? 700 : 500}`, "font-size": "11" }); });
+    el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+    p.querySelector("#tbl").innerHTML = table(M.map(([n]) => [n, ...T.v[n].map((v) => v + "%"), `${T.v[n][ns - 1]} ± ${CI[curTask][n]}`]), ["Policy", ...T.st, "Final ± 95% CI (Table VI)"]);
+  }
+  draw();
+}
+
+// ---------- Force regulation (Table III) ----------
+function renderForce(p) {
+  const D = [["Force Policy", 0.00], ["RISE-2", 0.86], ["π0.5", 0.00], ["RDP", 1.13], ["FoAR", 0.25], ["ForceVLA", 0.50], ["TA-VLA", 1.25]];
+  p.innerHTML = `<h2>Did the policy shove the 20 kg block? (Paper Table III)</h2>
+  <p class="sub">Flipping needs ~15 N; moving the heavy "wall" needs ~45 N. Any displacement means the policy pushed far too hard. Force Policy and π0.5 never moved it, but π0.5 also flips only 52.5% of the time.</p>
+  <div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table III (Push and Flip task; average pushed distance d of the heavy object, cm, lower is better). Trial count per Table II: 20.</p>`;
+  const W = 620, rowH = 26, m = { l: 100, r: 60, t: 6 }, H = m.t + D.length * rowH + 20, max = 1.4;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Pushed distance of heavy object" }, p.querySelector("#chart"));
+  const x = (v) => m.l + (v / max) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 0.5, 1.0].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - 18 }, g); txt(svg, x(v), H - 4, v + " cm", { "text-anchor": "middle" }); });
+  D.forEach(([n, v], i) => {
+    const c = M.find((q) => q[0] === n)[1], cy = m.t + i * rowH;
+    txt(svg, m.l - 8, cy + rowH / 2 + 4, n, { "text-anchor": "end", style: n === "Force Policy" ? "fill:var(--text-primary);font-weight:700" : "" });
+    if (v > 0) el("path", { d: hbarPath(m.l, cy + 6, x(v) - m.l, rowH - 12), fill: `var(${c})` }, svg);
+    else el("line", { x1: m.l, x2: m.l, y1: cy + 5, y2: cy + rowH - 5, stroke: `var(${c})`, "stroke-width": 3 }, svg);
+    txt(svg, x(v) + 6, cy + rowH / 2 + 4, v.toFixed(2) + " cm", { class: "val" });
+    hover(el("rect", { x: 0, y: cy, width: W, height: rowH, class: "hit" }, svg), `<b>${n}</b>Average pushed distance: ${v.toFixed(2)} cm`);
+  });
+  el("line", { x1: m.l, x2: m.l, y1: m.t, y2: H - 18, class: "base" }, svg);
+  p.querySelector("#tbl").innerHTML = table(D.map(([n, v]) => [n, v.toFixed(2)]), ["Policy", "Avg. d (cm) ↓"]);
+}
+
+// ---------- Generalization (Table IV) ----------
+function renderGen(p) {
+  const OBJ = ["Purple Box", "Vertical Box", "Hard Wooden Block", "Soft Sponge", "Square Box", "Cylindrical Cup"];
+  const D = { "Force Policy": [5, 5, 4, 4, 3, 2], "RISE-2": [3, 0, 0, 3, 0, 0], "π0.5": [2, 2, 1, 3, 3, 1], RDP: [2, 0, 0, 0, 0, 0], FoAR: [1, 0, 0, 0, 0, 0], ForceVLA: [2, 0, 0, 1, 0, 0], "TA-VLA": [3, 2, 1, 1, 3, 1] };
+  p.innerHTML = `<h2>Push and Flip on six unseen objects (Paper Table IV)</h2>
+  <p class="sub">Force Policy: 23/30 successes in total; next best are π0.5 (12/30) and TA-VLA (11/30). The cylindrical cup is Force Policy's weakest object (2/5).</p>
+  <div class="legend"><span>cell = successes out of 5 · darker = more</span></div><div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Table IV (5 trials per object). Column names are matched by Claude from the table thumbnails to the object catalog in Supp. Fig. 17, so the order is an inference. Totals computed by Claude.</p>`;
+  const W = 680, cw = 74, ch = 28, m = { l: 100, t: 40 }, H = m.t + 7 * ch + 6;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Unseen object success matrix" }, p.querySelector("#chart"));
+  OBJ.forEach((o, j) => { const t = txt(svg, m.l + j * cw + cw / 2, m.t - 8, o.replace("Hard ", "").replace("Cylindrical ", ""), { "text-anchor": "middle", "font-size": "10.5" }); });
+  txt(svg, m.l + 6 * cw + 30, m.t - 8, "total", { "text-anchor": "middle", "font-size": "10.5" });
+  M.forEach(([n], i) => {
+    const cy = m.t + i * ch, row = D[n], tot = row.reduce((a, b) => a + b, 0);
+    txt(svg, m.l - 8, cy + ch / 2 + 4, n, { "text-anchor": "end", style: n === "Force Policy" ? "fill:var(--text-primary);font-weight:700" : "" });
+    row.forEach((v, j) => {
+      const r = el("rect", { x: m.l + j * cw + 1, y: cy + 1, width: cw - 2, height: ch - 2, rx: 3, fill: `var(--seq${v})` }, svg);
+      txt(svg, m.l + j * cw + cw / 2, cy + ch / 2 + 4, `${v}/5`, { "text-anchor": "middle", style: `fill:${v >= 4 ? "#fff" : "var(--text-primary)"};font-weight:600` });
+      hover(r, `<b>${n} · ${OBJ[j]}</b>${v}/5 successes`);
+    });
+    txt(svg, m.l + 6 * cw + 30, cy + ch / 2 + 4, `${tot}/30`, { "text-anchor": "middle", class: "val" });
+  });
+  p.querySelector("#tbl").innerHTML = table(M.map(([n]) => [n, ...D[n].map((v) => v + "/5")]), ["Policy", ...OBJ]);
+}
+
+// ---------- IF recovery (Fig. 6) ----------
+function renderIF(p) {
+  const D = [["Analytic [58]", 37.6, "--s2"], ["Power-based [63]", 61.2, "--s3"], ["Wrench-only [25,53]", 4.9, "--s4"], ["Twist-only", 4.0, "--s7"], ["Ours (adaptive)", 3.6, "--s1"]];
+  p.innerHTML = `<h2>Recovering the interaction frame from demos (Paper Fig. 6)</h2>
+  <p class="sub">On Scrape off Sticker, frames from the two prior fitting methods fail 38–61% of the time; the adaptive method is best at 3.6%, but only 0.4 points ahead of twist-only.</p>
+  <div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Paper Fig. 6 (right panel, bar labels). Failure = angle between recovered and ground-truth force axis (world z) above 20°. The angular-error box plots in Fig. 6 (left) have no printed values and are not redrawn. Downstream: Force Policy trained on wrench-only labels gets 50% vs 90% with the adaptive labels (§V-C).</p>`;
+  const W = 560, H = 230, m = { l: 40, r: 10, t: 16, b: 40 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "IF recovery failure rates" }, p.querySelector("#chart"));
+  const y = (v) => m.t + (1 - v / 70) * (H - m.t - m.b);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - m.l - m.r) / D.length, bw = 30;
+  D.forEach(([n, v, c], i) => {
+    const xx = m.l + gw * i + gw / 2 - bw / 2;
+    el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: `var(${c})` }, svg);
+    txt(svg, xx + bw / 2, y(v) - 5, v + "%", { class: "val", "text-anchor": "middle" });
+    txt(svg, xx + bw / 2, H - m.b + 16, n.split(" [")[0], { "text-anchor": "middle", "font-size": "10.5" });
+    hover(el("rect", { x: xx - 10, y: m.t, width: bw + 20, height: H - m.t - m.b, class: "hit" }, svg), `<b>${n}</b>Failure rate: ${v}% (error > 20°)`);
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  p.querySelector("#tbl").innerHTML = table(D.map(([n, v]) => [n, v + "%"]), ["IF recovery method", "Failure rate (> 20°)"]);
+}
+
+// ---------- Scheduler (Table V + Fig. 7) ----------
+function renderSched(p) {
+  const D = [["RISE-2", [100, 42.5, 0.86], [100, 62.5, 0.00]], ["π0.5", [80, 52.5, 0.00], [95, 77.5, 0.00]]];
+  p.innerHTML = `<h2>The async scheduler also helps vision-only policies (Supp. Table V)</h2>
+  <p class="sub">Swapping temporal ensembling for the DTW scheduler raises flip success by 20–25 points for RISE-2 and π0.5 on Push and Flip, with no retraining.</p>
+  <div class="legend"><span><i style="background:var(--s2);opacity:.45"></i>sequential + temporal ensemble</span><span><i style="background:var(--s1)"></i>with the async DTW scheduler</span></div>
+  <div id="chart"></div><div id="tbl"></div>
+  <p class="note">Source: Supp. Table V (push / flip success, %, and avg. pushed distance d) and Fig. 7 (SPARC smoothness, higher = smoother): linear −4.515 → −2.640, angular −3.935 → −2.967 without → with scheduler.</p>`;
+  const W = 560, H = 230, m = { l: 40, r: 10, t: 16, b: 40 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Scheduler effect on vision-only policies" }, p.querySelector("#chart"));
+  const y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const groups = []; D.forEach(([n, a, b]) => { groups.push([n, "push", a[0], b[0]]); groups.push([n, "flip", a[1], b[1]]); });
+  const gw = (W - m.l - m.r) / groups.length, bw = 28;
+  groups.forEach(([n, st, a, b], i) => {
+    const cx = m.l + gw * i + gw / 2;
+    [[a, 0.45, "without scheduler"], [b, 1, "with scheduler"]].forEach(([v, op, lab], j) => {
+      const xx = cx - bw - 1 + j * (bw + 2);
+      el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: j ? "var(--s1)" : "var(--s2)", "fill-opacity": op }, svg);
+      txt(svg, xx + bw / 2, y(v) - 5, v, { class: "val", "text-anchor": "middle", "font-size": "10.5" });
+      hover(el("rect", { x: xx, y: m.t, width: bw, height: H - m.t - m.b, class: "hit" }, svg), `<b>${n} · ${st}</b>${lab}: ${v}%`);
+    });
+    txt(svg, cx, H - m.b + 15, st, { "text-anchor": "middle" });
+    if (st === "push") txt(svg, cx + gw / 2, H - m.b + 32, n, { "text-anchor": "middle", style: "fill:var(--text-primary);font-weight:600" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  p.querySelector("#tbl").innerHTML = table(D.flatMap(([n, a, b]) => [[n, "no", a[0] + "%", a[1] + "%", a[2].toFixed(2)], [n, "yes", b[0] + "%", b[1] + "%", b[2].toFixed(2)]]), ["Policy", "Scheduler", "push", "flip", "Avg. d (cm)"]);
+}
+
+const TABS = [["Stage-wise success", renderStages], ["Force regulation", renderForce], ["Unseen objects", renderGen], ["IF recovery", renderIF], ["Scheduler", renderSched]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([n, f], i) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); f(panel); }; tabs.appendChild(b); if (i === 0) { b.classList.add("on"); f(panel); } });
+</script>
+</body></html>
