@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDP · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.box { cursor: pointer; }
+.box rect { stroke-width: 1.5; }
+.box:hover rect, .box.sel rect { stroke-width: 3; }
+.box text { fill: var(--text-primary); font-size: 12px; }
+.box .small { font-size: 10.5px; fill: var(--text-secondary); }
+.detail { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; line-height: 1.45; min-height: 70px; max-width: 736px; }
+.detail b { color: var(--text-primary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.stat { border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--text-secondary); }
+.stat b { font-size: 15px; color: var(--text-primary); display: block; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+input[type=range] { vertical-align: middle; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 90 > innerHeight) y = ev.clientY - 80; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { if (h <= 0) return ""; r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(items) { return `<div class="legend">${items.map(([n, c]) => `<span><i style="background:${c};height:10px;width:10px;border-radius:2px"></i>${n}</span>`).join("")}</div>`; }
+
+// grouped vertical bars: groups = x labels, series = [{n, c, v:[...] }]
+function grouped(host, groups, series, opt = {}) {
+  const W = 760, H = opt.h || 250, m = { l: 40, r: 8, t: 18, b: 34 };
+  const max = opt.max || 1, ticks = opt.ticks || [0, 0.25, 0.5, 0.75, 1], fmt = opt.fmt || ((v) => v.toFixed(2));
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria || "bar chart" }, host);
+  const ih = H - m.t - m.b, Y = (v) => m.t + ih - (v / max) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  ticks.forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, opt.tickFmt ? opt.tickFmt(v) : v, { "text-anchor": "end" }); });
+  const gw = (W - m.l - m.r) / groups.length, n = series.length, bw = Math.min(22, (gw - 16) / n - 3);
+  groups.forEach((gl, i) => {
+    const x0 = m.l + gw * i + (gw - n * (bw + 3)) / 2;
+    series.forEach((s, j) => {
+      const v = s.v[i]; if (v == null) return;
+      const x = x0 + j * (bw + 3);
+      const node = v > 0 ? el("path", { d: barPath(x, Y(v), bw, Y(0) - Y(v)), fill: s.c }, svg) : el("rect", { x, y: Y(0) - 2, width: bw, height: 2, fill: s.c }, svg);
+      txt(svg, x + bw / 2, Y(v) - 4, fmt(v), { "text-anchor": "middle", style: "font-size:9.5px;fill:var(--text-primary);font-weight:600" });
+      const hit = el("rect", { x, y: m.t, width: bw, height: ih, fill: "transparent" }, svg);
+      hover(hit, `<b>${s.n}</b>${gl}: ${fmt(v)}${s.d ? "<br>" + s.d : ""}`);
+    });
+    txt(svg, m.l + gw * i + gw / 2, H - m.b + 16, gl, { "text-anchor": "middle", style: i === groups.length - 1 && opt.boldLast ? "font-weight:700;fill:var(--text-primary)" : "" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: "var(--text-tertiary)" }, svg);
+  if (opt.ylab) txt(svg, 2, 10, opt.ylab, { style: "font-size:10.5px" });
+  return svg;
+}
+
+const BL = ["var(--s2)", "var(--s4)", "var(--s3)"];
+const RD = ["var(--s1)", "color-mix(in srgb, var(--s1) 65%, var(--surface-1))", "color-mix(in srgb, var(--s1) 40%, var(--surface-1))"];
+const TASKS = {
+  Peeling: { src: "Paper Table II", groups: ["No perturb.", "Perturb. before contact", "Perturb. after contact", "All"], series: [
+    { n: "DP", c: BL[0], v: [0.56, 0.58, 0.19, 0.44], d: "vision only" },
+    { n: "DP w. tactile img.", c: BL[1], v: [0.60, 0.49, 0.16, 0.41] },
+    { n: "DP w. tactile emb.", c: BL[2], v: [0.48, 0.55, 0.15, 0.39], d: "PCA tactile feature in the observation" },
+    { n: "RDP (Force)", c: RD[0], v: [0.99, 0.98, 0.88, 0.95], d: "6-D wrench from joint torques" },
+    { n: "RDP (GelSight)", c: RD[1], v: [0.98, 0.93, 0.80, 0.90] },
+    { n: "RDP (MCTac)", c: RD[2], v: [1.00, 0.84, 0.79, 0.88] } ],
+    take: "Every RDP variant roughly doubles DP's overall score; the gap is largest when the cucumber is moved after contact (0.15–0.19 → 0.79–0.88)." },
+  Wiping: { src: "Paper Table III", groups: ["No perturb.", "Perturb. before contact", "Perturb. after contact", "All"], series: [
+    { n: "DP", c: BL[0], v: [0.75, 0.70, 0.25, 0.57], d: "vision only" },
+    { n: "DP w. tactile emb.", c: BL[2], v: [0.60, 0.75, 0.15, 0.50] },
+    { n: "RDP (Force)", c: RD[0], v: [0.95, 0.85, 0.80, 0.87] },
+    { n: "RDP (GelSight)", c: RD[1], v: [0.85, 0.95, 0.50, 0.77] } ],
+    take: "Smallest margin of the three tasks: DP already scores 0.75 unperturbed; RDP's gain is almost all in 'perturb. after contact'." },
+  "Bimanual Lifting": { src: "Paper Table IV (score columns)", groups: ["Soft cup", "Hard cup", "All"], series: [
+    { n: "DP", c: BL[0], v: [0.00, 0.00, 0.00], d: "clamp 0% / lift 0% on both cups" },
+    { n: "DP w. tactile emb.", c: BL[2], v: [0.10, 0.05, 0.08], d: "clamp 10%/20%, lift 10%/10%" },
+    { n: "RDP (Force)", c: RD[0], v: [0.80, 0.60, 0.70], d: "clamp 100%/90%, lift 90%/90%" },
+    { n: "RDP (GelSight + MCTac)", c: RD[1], v: [0.55, 0.40, 0.48], d: "MCTac on the left gripper, GelSight on the right; clamp 100%/90%, lift 100%/80%" } ],
+    take: "DP never clamps the cup; RDP clamps ≥90% of the time but often squeezes it (score 0.5 = partly compressed), so scores stay at 0.40–0.80." },
+};
+
+function renderMain(p) {
+  let task = "Peeling";
+  p.innerHTML = `<h2 id="ttl"></h2><p class="sub" id="tk"></p><div class="ctrl" id="ctl">Task: </div><div id="lg"></div><div id="ch"></div><div id="tb"></div>`;
+  const ctl = p.querySelector("#ctl");
+  Object.keys(TASKS).forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.dataset.k = k; b.onclick = () => { task = k; draw(); }; ctl.appendChild(b); });
+  function draw() {
+    const T = TASKS[task];
+    ctl.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === task));
+    p.querySelector("#ttl").textContent = `${task}: score per test condition (10 trials each)`;
+    p.querySelector("#tk").textContent = T.take;
+    p.querySelector("#lg").innerHTML = legend(T.series.map((s) => [s.n, s.c]));
+    const host = p.querySelector("#ch"); host.innerHTML = "";
+    grouped(host, T.groups, T.series, { boldLast: true, ylab: "score (0–1)" });
+    p.querySelector("#tb").innerHTML = `<p class="note">Source: ${T.src}. Scores are task rubrics normalized to the demos (Peeling: peeled length; Wiping and Lifting: 1 / 0.5 / 0). Single-blind evaluation, 10 trials per condition. RDP in blue shades, baselines in other hues.</p>` +
+      table(T.series.map((s) => [s.n, ...s.v.map((v) => v.toFixed(2))]), ["Method", ...T.groups]);
+  }
+  draw();
+}
+
+function renderAbl(p) {
+  p.innerHTML = `<h2>What matters: Peeling and Wiping ablations</h2>
+  <p class="sub">Cheaper ways to get more closed-loop control (smaller chunks, temporal ensembling) break grasping; removing shear or the asymmetry roughly halves RDP's score.</p>
+  <h2 style="font-size:13px">A · Wiping, perturb. after contact (Table V)</h2><div id="a"></div>
+  <h2 style="font-size:13px">B · Peeling, RDP (Force) component ablations (Table VI, "All")</h2><div id="b"></div>
+  <h2 style="font-size:13px">C · Peeling, perturb. after contact, RDP w. MCTac (Fig. 10)</h2><div id="c"></div>`;
+  const A = [
+    ["DP w. tactile emb., chunk 8", 100, 0.15, "--s3"], ["DP w. tactile emb., chunk 2", 20, 0.10, "--s3"],
+    ["DP + temporal ens. τ=0.2", 30, 0.05, "--s4"], ["DP + temporal ens. τ=0.5", 0, 0.00, "--s4"], ["DP + temporal ens. τ=0.8", 100, 0.15, "--s4"],
+    ["RDP (GelSight), chunk 8", 100, 0.50, "--s1"] ];
+  p.querySelector("#a").innerHTML = legend([["grasp success (%)", "var(--s7)"], ["score ×100", "var(--s1)"]]);
+  grouped(p.querySelector("#a"), A.map((r) => r[0].replace("DP w. tactile emb., ", "DP, ").replace("DP + temporal ens. ", "TE ").replace("RDP (GelSight), ", "RDP, ")),
+    [{ n: "Grasp success (%)", c: "var(--s7)", v: A.map((r) => r[1]) }, { n: "Score ×100", c: "var(--s1)", v: A.map((r) => r[2] * 100) }],
+    { max: 100, ticks: [0, 50, 100], fmt: (v) => v.toFixed(0), h: 170 });
+  p.querySelector("#a").insertAdjacentHTML("beforeend", table(A.map((r) => [r[0], r[1] + "%", r[2].toFixed(2)]), ["Variant", "Grasp", "Score"]));
+  const B = [["DP", 0.44, "--s2"], ["RDP w. only normal force", 0.48, "--s1"], ["RDP w. symmetric tokenizer", 0.58, "--s1"], ["RDP (default)", 0.95, "--s1"]];
+  grouped(p.querySelector("#b"), B.map((r) => r[0]), [{ n: "Overall score", c: "var(--s1)", v: B.map((r) => r[1]) }], { h: 150, ticks: [0, 0.5, 1] });
+  p.querySelector("#b").insertAdjacentHTML("beforeend", table([["DP", "0.56", "0.58", "0.19", "0.44"], ["RDP w. only normal force", "0.47", "0.62", "0.36", "0.48"], ["RDP w. symmetric tokenizer", "0.75", "0.62", "0.36", "0.58"], ["RDP (default)", "0.99", "0.98", "0.88", "0.95"]], ["Variant", "No perturb.", "Before contact", "After contact", "All"]));
+  const C = [["Absolute action", 0.79 * (1 - 0.595)], ["No latency matching", 0.79 * (1 - 0.506)], ["Ours (RDP w. MCTac)", 0.79]];
+  grouped(p.querySelector("#c"), C.map((r) => r[0]), [{ n: "Score", c: "var(--s1)", v: C.map((r) => r[1]), d: "Ablation bars derived from Fig. 10's drop labels" }], { h: 150, ticks: [0, 0.5, 1], fmt: (v) => "≈" + v.toFixed(2) });
+  p.querySelector("#c").insertAdjacentHTML("beforeend", `<p class="note">Fig. 10 prints only the drops (−59.5%, −50.6%) and no bar values. Using the paper's label convention (drop ÷ the higher bar, checked on Fig. 12) and RDP w. MCTac's 0.79 from Table II, Claude back-computes ≈0.32 and ≈0.39, which match the bar heights by eye. Table V and VI values are exact.</p>` +
+    table([["Absolute action", "−59.5% (≈0.32)"], ["No latency matching", "−50.6% (≈0.39)"], ["Ours (RDP w. MCTac)", "0.79 (Table II)"]], ["Variant", "Fig. 10 label (derived score)"]));
+}
+
+function renderData(p) {
+  p.innerHTML = `<h2>TactAR: does seeing touch in AR make better demos?</h2>
+  <p class="sub">With AR touch feedback, demos peel more and hold force steadier, and RDP (Force) trained on 60 feedback-free VR demos scores 30–44% lower than on 60 TactAR demos.</p>
+  <h2 style="font-size:13px">A · Teleoperation quality, 10 users × 10 peels per setting (Fig. 12)</h2><div id="a"></div>
+  <h2 style="font-size:13px">B · Policy score drop when trained on VR-without-feedback demos (Fig. 14)</h2><div id="b"></div>`;
+  p.querySelector("#a").innerHTML = legend([["VR w.o. feedback", "var(--s2)"], ["TactAR", "var(--s1)"]]);
+  grouped(p.querySelector("#a"), ["Normalized peel length", "Ratio of stable force"], [{ n: "VR w.o. feedback", c: "var(--s2)", v: [0.72, 0.58] }, { n: "TactAR", c: "var(--s1)", v: [0.91, 0.87] }], { h: 170, ticks: [0, 0.5, 1] });
+  p.querySelector("#a").insertAdjacentHTML("beforeend", table([["Normalized peel length", "0.72", "0.91", "+20.9%"], ["Ratio of stable force", "0.58", "0.87", "+33.3%"]], ["Metric", "VR", "TactAR", "Fig. 12 label"]));
+  grouped(p.querySelector("#b"), ["No perturb.", "Perturb. before contact", "Perturb. after contact"], [{ n: "Relative drop (%)", c: "var(--s2)", v: [30.3, 43.9, 33.0], d: "Same 60-demo budget, RDP (Force), Peeling" }], { max: 50, ticks: [0, 25, 50], fmt: (v) => "−" + v.toFixed(1) + "%", h: 160 });
+  p.querySelector("#b").insertAdjacentHTML("beforeend", `<p class="note">Sources: paper Figs. 11, 12 and 14, Sec. V-B (Q6–Q7). Fig. 14 prints only drop labels, so absolute scores are not shown. The paper's labels are (TactAR − VR) / TactAR, which Claude checked on Fig. 12: (0.91 − 0.72) / 0.91 = 20.9% and (0.87 − 0.58) / 0.87 = 33.3%. User study: ≥70% of users rated the AR feedback "very helpful" (80% as teleoperator, 70% as cucumber holder).</p>` +
+    table([["No perturb.", "−30.3%"], ["Perturb. before contact", "−43.9%"], ["Perturb. after contact", "−33.0%"]], ["Condition", "Drop vs TactAR data"]));
+}
+
+// RDP as a baseline in later library items
+const LATER = [
+  { p: "T-Rex", t: "12 dexterous tasks, avg", r: 6, o: 65, on: "T-Rex", s: "T-Rex Table 1 (rubric %, 16 rollouts/task)" },
+  { p: "Force Policy", t: "Push and Flip", r: 57.5, o: 95, on: "Force Policy", s: "Force Policy Tables II/VI (%)" },
+  { p: "Force Policy", t: "Plug in EV charger", r: 5, o: 65, on: "Force Policy", s: "Force Policy Tables II/VI (%)" },
+  { p: "Force Policy", t: "Sticker (Hard)", r: 20, o: 90, on: "Force Policy", s: "Force Policy Tables II/VI (%)" },
+  { p: "MATE", t: "Flip (final stage)", r: 35, o: 60, on: "MATE", s: "MATE main table, 20 trials" },
+  { p: "MATE", t: "Polish Curve (score)", r: 45, o: 55, on: "MATE", s: "MATE main table, 20 trials" },
+  { p: "OmniTacTune", t: "Peg-in-Hole", r: 65, o: 90, on: "OmniTacTune (DP backbone)", s: "OmniTacTune Table 2 (%); RDP got 40 extra demos, OmniTacTune 50 min of real RL" },
+  { p: "OmniVTA", t: "15 task × setting cells, mean", r: 50.0, o: 64.1, on: "OmniVTA", s: "OmniVTA Table IV; mean over 15 cells computed by Claude, ×100" },
+];
+function renderLater(p) {
+  p.innerHTML = `<h2>RDP as a baseline in later library papers</h2>
+  <p class="sub">Everyone beats RDP on their own tasks, but on force-dominated tasks (EV charger, hard sticker, T-Rex's dexterous hands) it collapses to 5–20%, while in OmniVTA it is the strongest older baseline.</p>
+  ${legend([["RDP", "var(--s1)"], ["that paper's method", "var(--s2)"]])}<div id="ch"></div>`;
+  const W = 760, rowH = 26, m = { l: 230, r: 30, t: 14 }, H = m.t + LATER.length * rowH + 24;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "RDP vs later methods" }, p.querySelector("#ch"));
+  const X = (v) => m.l + (v / 100) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: X(v), x2: X(v), y1: m.t - 6, y2: H - 20 }, g); txt(svg, X(v), H - 6, v, { "text-anchor": "middle" }); });
+  LATER.forEach((d, i) => {
+    const y = m.t + i * rowH + 8;
+    txt(svg, m.l - 10, y + 4, `${d.p} · ${d.t}`, { "text-anchor": "end" });
+    el("line", { x1: X(d.r), x2: X(d.o), y1: y, y2: y, stroke: "var(--text-tertiary)", "stroke-width": 2 }, svg);
+    const a = el("circle", { cx: X(d.r), cy: y, r: 6, fill: "var(--s1)" }, svg);
+    const b = el("circle", { cx: X(d.o), cy: y, r: 6, fill: "var(--s2)" }, svg);
+    txt(svg, X(d.r) - 9, y + 4, d.r, { "text-anchor": "end", style: "font-size:10px;fill:var(--text-primary)" });
+    txt(svg, X(d.o) + 9, y + 4, d.o, { style: "font-size:10px;fill:var(--text-primary)" });
+    const h = `<b>${d.p}: ${d.t}</b>RDP ${d.r} · ${d.on} ${d.o}<br>${d.s}`; hover(a, h); hover(b, h);
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Numbers copied from the papers T-Rex, Force Policy, MATE, OmniTacTune and OmniVTA; each re-implemented RDP on its own hardware and tasks, so rows are not comparable with each other. All on a 0–100 scale.</p>` +
+    table(LATER.map((d) => [d.p, d.t, d.r, d.o, d.s]), ["Paper", "Task / metric", "RDP", "Their method", "Source"]));
+}
+
+const TABS = [["Main results", renderMain], ["Ablations", renderAbl], ["TactAR data quality", renderData], ["RDP in later papers", renderLater]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([n, f], i) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); f(panel); }; tabs.appendChild(b); if (i === 0) { b.classList.add("on"); f(panel); } });
+</script>
+</body></html>

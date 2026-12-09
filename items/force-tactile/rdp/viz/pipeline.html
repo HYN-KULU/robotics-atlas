@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDP · Pipeline and slow-fast timing</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.box { cursor: pointer; }
+.box rect { stroke-width: 1.5; }
+.box:hover rect, .box.sel rect { stroke-width: 3; }
+.box text { fill: var(--text-primary); font-size: 12px; }
+.box .small { font-size: 10.5px; fill: var(--text-secondary); }
+.detail { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; line-height: 1.45; min-height: 70px; max-width: 736px; }
+.detail b { color: var(--text-primary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.stat { border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--text-secondary); }
+.stat b { font-size: 15px; color: var(--text-primary); display: block; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+input[type=range] { vertical-align: middle; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 90 > innerHeight) y = ev.clientY - 80; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", (e) => { if (typeof html === "function") tip.innerHTML = html(e); moveTip(e); }); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+// ---------------- Tab 1: pipeline ----------------
+const BLOCKS = [
+  { id: "obs", x: 10, y: 40, w: 160, h: 58, c: "--s4", t: "Low-freq. observation O", s: "RGB + touch/force + proprio",
+    d: "<b>Slow-policy input.</b> 2 frames at 12 Hz (observation horizon 2). Images 240×320. Single-arm tasks use one wrist D435; Bimanual Lifting adds a second wrist camera and a fixed D415. Tactile/force also enters here at low rate (Sec. V-A5, Tab. VII)." },
+  { id: "ldp", x: 200, y: 40, w: 170, h: 58, c: "--s1", t: "Slow: Latent Diffusion Policy", s: "1D U-Net, FiLM · 1–2 Hz",
+    d: "<b>LDP.</b> A CNN Diffusion Policy that denoises a <i>latent</i> action chunk Z instead of raw actions. 100 diffusion steps in training, 8 at inference; ~100 ms per call on an RTX 4090 (DP: ~120 ms). Trained second (stage 2), with the AT encoder frozen as the latent target (Eq. 3)." },
+  { id: "z", x: 410, y: 40, w: 120, h: 58, c: "--s7", t: "Latent chunk Z", s: "T/4 steps × 4 or 8 dims",
+    d: "<b>Latent action chunk.</b> The AT encoder downsamples a 32-step (24 Hz) relative-EE-pose chunk by 4×; latent dim is 4 (Peeling) or 8 (Wiping, Lifting). Because touch only enters the decoder, Z is meant to carry the 'plan', not the reactive fine-tuning." },
+  { id: "tac", x: 410, y: 170, w: 130, h: 54, c: "--s5", t: "Tactile / force F", s: "24 Hz · PCA-15 or 6-D wrench",
+    d: "<b>Fast-policy input.</b> GelSight/MCTac: marker flow (7×9 or 5×7 dots) → 15-dim PCA feature, fit on 30–40 min of random poking (App. C–D). Force: the 6-D TCP wrench estimated from Flexiv joint torques, streamed at 120 Hz, downsampled to 24 Hz." },
+  { id: "dec", x: 570, y: 90, w: 170, h: 66, c: "--s2", t: "Fast: AT decoder (GRU)", s: "Z + latest F → next action · <1 ms",
+    d: "<b>Asymmetric Tokenizer decoder.</b> A GRU that decodes the latent chunk step by step, each step conditioned on the newest tactile/force reading. Runs in under 1 ms, so it updates actions at the sensor's 24 Hz (GelSight caps at 25 FPS). Trained first (stage 1): L1 reconstruction + tiny KL (10⁻⁶)." },
+  { id: "robot", x: 570, y: 200, w: 170, h: 50, c: "--s3", t: "Robot (Flexiv Rizon 4)", s: "interpolated to >500 Hz",
+    d: "<b>Execution.</b> Relative EE trajectory (relative to the last observed frame), with latency matching: the first few predicted steps that are already 'in the past' are dropped. Actions are interpolated and sent at >500 Hz via Flexiv RDK." },
+  { id: "enc", x: 200, y: 140, w: 170, h: 50, c: "--s7", t: "AT encoder (1D CNN)", s: "training only: A → Z",
+    d: "<b>Encoder.</b> 1D CNN over the action chunk; it sees <i>no</i> touch. That is the 'asymmetric' part. Ablation (Tab. VI): feeding touch into the encoder too (symmetric tokenizer) drops Peeling 0.95 → 0.58." },
+];
+const ARROWS = [["obs", "ldp"], ["ldp", "z"], ["z", "dec"], ["tac", "dec"], ["dec", "robot"], ["enc", "z", true]];
+
+function renderPipeline(p) {
+  p.innerHTML = `<h2>RDP: a slow latent planner plus a fast touch-conditioned decoder</h2>
+  <p class="sub">Only the decoder sees fresh touch, so reactions happen every sensor frame while the diffusion model still plans whole chunks. Click a block.</p>
+  <div id="ch"></div><div class="detail" id="det">Click a block for details.</div>
+  <p class="note">Drawn by Claude from paper Sec. IV, Fig. 6, Tables I and VII, Appendix C–F. Rates and sizes are the paper's; layout is schematic.</p>`;
+  const svg = el("svg", { viewBox: "0 0 760 265", role: "img", "aria-label": "RDP pipeline" }, p.querySelector("#ch"));
+  const defs = el("defs", {}, svg);
+  const mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+  el("rect", { x: 190, y: 28, width: 360, height: 206, rx: 10, fill: "none", stroke: "var(--border)", "stroke-dasharray": "4 4" }, svg);
+  txt(svg, 196, 20, "trained in 2 stages: AT first (encoder + decoder), then LDP on Z", { style: "font-size:10.5px" });
+  const B = Object.fromEntries(BLOCKS.map((b) => [b.id, b]));
+  ARROWS.forEach(([a, b, dash]) => {
+    const A = B[a], C = B[b];
+    let x1 = A.x + A.w, y1 = A.y + A.h / 2, x2 = C.x, y2 = C.y + C.h / 2;
+    if (a === "enc") { x1 = A.x + A.w; y1 = A.y + A.h / 2; x2 = C.x + 25; y2 = C.y + C.h; }
+    if (a === "dec" && b === "robot") { x1 = A.x + A.w / 2; y1 = A.y + A.h; x2 = C.x + C.w / 2; y2 = C.y; }
+    const d = a === "enc" ? `M${x1},${y1} C${x1 + 40},${y1} ${x2},${y1 - 10} ${x2},${y2 + 3}` : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2 - 2},${y2}`;
+    el("path", { d, fill: "none", stroke: "var(--text-tertiary)", "stroke-width": 1.5, "marker-end": "url(#ah)", "stroke-dasharray": dash ? "4 3" : "" }, svg);
+  });
+    txt(svg, 382, 128, "training only", { style: "font-size:10px" });
+  txt(svg, 390, 60, "1–2 Hz", { style: "font-size:10px", "text-anchor": "middle" });
+  const det = p.querySelector("#det");
+  BLOCKS.forEach((b) => {
+    const g = el("g", { class: "box", tabindex: 0 }, svg);
+    el("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: "var(--surface-2)", stroke: `var(${b.c})` }, g);
+    txt(g, b.x + b.w / 2, b.y + b.h / 2 - 3, b.t, { "text-anchor": "middle", style: "font-weight:600" });
+    txt(g, b.x + b.w / 2, b.y + b.h / 2 + 13, b.s, { "text-anchor": "middle", class: "small" });
+    const pick = () => { svg.querySelectorAll(".box").forEach((n) => n.classList.remove("sel")); g.classList.add("sel"); det.innerHTML = b.d; };
+    g.addEventListener("click", pick); g.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(); });
+  });
+}
+
+// ---------------- Tab 2: illustrative sim ----------------
+function simulate(mode, tau, pert) {
+  // Illustrative 1-D model: tool height y (mm) vs object surface s(t). Desired: press 0.5 mm into the surface.
+  const dt = 1 / 480, T = 2.4, chunk = 0.5, lat = 0.1, kEnv = 2.0, press = 0.5, tp = 0.6;
+  const surf = (t) => (t < tp ? 0 : pert === "away" ? -3 : 1.5);
+  let y = 2, cmd = 2, slowTarget = surf(0) - press, pending = [], te = surf(0) - press, sensed = surf(0);
+  const out = [];
+  for (let i = 0; i <= T / dt; i++) {
+    const t = i * dt;
+    // slow replanning: obs at chunk boundary, plan arrives after latency
+    if (Math.abs((t % chunk)) < dt / 2 && t > 0) pending.push({ at: t + lat, v: surf(t) - press });
+    if (mode === "te" && Math.abs((t % (1 / 12))) < dt / 2 && t > 0) pending.push({ at: t + lat, v: surf(t) - press, te: true });
+    pending = pending.filter((q) => {
+      if (t >= q.at) {
+        if (mode === "te") { if (q.te) te = tau * te + (1 - tau) * q.v; }
+        else slowTarget = q.v;
+        return false;
+      }
+      return true;
+    });
+    if (mode === "te") cmd = te;
+    else if (mode === "chunk") cmd = slowTarget;
+    else {
+      // fast policy at 24 Hz: correct toward desired press from the latest touch reading (one frame old)
+      if (Math.abs((t % (1 / 24))) < dt / 2) sensed = surf(Math.max(0, t - 1 / 24));
+      cmd = sensed - press; // fast decoder: re-anchor the chunk on the latest touch reading
+    }
+    if (t < 0.25) cmd = Math.max(cmd, 2 - t * 10); // approach phase
+    y += (cmd - y) * Math.min(1, dt / 0.03);
+    const s = surf(t);
+    out.push({ t, y, s, F: Math.max(0, (s - y) * kEnv) });
+  }
+  return { out, tp };
+}
+
+const MODES = [
+  { id: "chunk", n: "Vanilla action chunking (open loop in chunk)", c: "--s2" },
+  { id: "te", n: "Temporal ensembling", c: "--s4" },
+  { id: "rdp", n: "RDP slow-fast", c: "--s1" },
+];
+
+function renderSim(p) {
+  let pert = "away", tau = 0.5;
+  p.innerHTML = `<h2>Illustrative · not paper data: what happens when the object moves mid-chunk</h2>
+  <p class="sub">With open-loop chunks, contact is lost until the next replan; RDP's fast decoder closes the loop at sensor rate.</p>
+  <div class="ctrl" id="pc">Perturbation at 0.6 s: </div>
+  <div class="ctrl">Temporal-ensemble factor τ (weight on older predictions): <input type="range" id="tau" min="0.1" max="0.9" step="0.1" value="0.5"> <span id="tv">0.5</span></div>
+  <div class="legend" id="lg"></div><div id="ch"></div><div class="stats" id="st"></div>
+  <p class="note">Toy 1-D model by Claude, not from the paper: chunk 0.5 s with 0.1 s inference latency (the paper's slow policy runs at 1–2 Hz, ~100 ms per call); temporal ensembling replans at 12 Hz; RDP's correction uses a touch reading one 24 Hz frame old. Contact is a linear spring (2 N/mm). It ignores what the paper says hurts temporal ensembling most (multi-modality, getting stuck), which a 1-D toy cannot show.</p>`;
+  const pc = p.querySelector("#pc");
+  [["away", "object pulled away 3 mm"], ["toward", "object pushed 1.5 mm into the tool"]].forEach(([k, n]) => {
+    const b = document.createElement("button"); b.textContent = n; b.onclick = () => { pert = k; draw(); }; b.dataset.k = k; pc.appendChild(b);
+  });
+  p.querySelector("#lg").innerHTML = MODES.map((m) => `<span><i style="background:var(${m.c})"></i>${m.n}</span>`).join("") + `<span><i style="background:var(--text-primary)"></i>object surface</span>`;
+  const tauEl = p.querySelector("#tau");
+  tauEl.oninput = () => { tau = +tauEl.value; p.querySelector("#tv").textContent = tau.toFixed(1); draw(); };
+  function draw() {
+    pc.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === pert));
+    const host = p.querySelector("#ch"); host.innerHTML = "";
+    const W = 760, H = 250, m = { l: 44, r: 10, t: 10, b: 30 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Tool height over time" }, host);
+    const sims = MODES.map((md) => ({ md, r: simulate(md.id, tau, pert) }));
+    const T = 2.4, ymin = -4.5, ymax = 2.5;
+    const X = (t) => m.l + (t / T) * (W - m.l - m.r), Y = (v) => m.t + (ymax - v) / (ymax - ymin) * (H - m.t - m.b);
+    const g = el("g", { class: "grid" }, svg);
+    [-4, -2, 0, 2].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, g); txt(svg, m.l - 6, Y(v) + 4, v, { "text-anchor": "end" }); });
+    [0, 0.5, 1, 1.5, 2].forEach((v) => txt(svg, X(v), H - 10, v + " s", { "text-anchor": "middle" }));
+    txt(svg, 4, m.t + 8, "mm", {});
+    [0.5, 1, 1.5, 2].forEach((v) => el("line", { x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, stroke: "var(--grid)", "stroke-dasharray": "2 3" }, svg));
+    txt(svg, X(1) + 3, H - m.b - 4, "replan", { style: "font-size:10px" });
+    el("line", { x1: X(0.6), x2: X(0.6), y1: m.t, y2: H - m.b, stroke: "var(--s8)", "stroke-dasharray": "4 3" }, svg);
+    txt(svg, X(0.6) + 4, m.t + 12, "perturbation", { style: "font-size:10.5px;fill:var(--s8)" });
+    const surfPts = sims[0].r.out.filter((_, i) => i % 4 === 0).map((o) => `${X(o.t)},${Y(o.s)}`).join(" ");
+    el("polyline", { points: surfPts, fill: "none", stroke: "var(--text-primary)", "stroke-width": 2 }, svg);
+    const stats = [];
+    sims.forEach(({ md, r }) => {
+      const pts = r.out.filter((_, i) => i % 4 === 0).map((o) => `${X(o.t)},${Y(o.y)}`).join(" ");
+      el("polyline", { points: pts, fill: "none", stroke: `var(${md.c})`, "stroke-width": md.id === "rdp" ? 2.6 : 1.8 }, svg);
+      const after = r.out.filter((o) => o.t > r.tp && o.t < r.tp + 1);
+      const lost = after.filter((o) => o.F <= 0.05).length / 480;
+      const peak = Math.max(...after.map((o) => o.F));
+      stats.push(`<div class="stat"><span style="color:var(${md.c})">■</span> ${md.n.split(" (")[0]}<b>${(lost * 1000).toFixed(0)} ms</b>no contact in the 1 s after · peak ${peak.toFixed(1)} N</div>`);
+    });
+    p.querySelector("#st").innerHTML = stats.join("");
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hover(hit, (e) => {
+      if (!e) return "Move along the time axis";
+      const bb = svg.getBoundingClientRect(); const t = ((e.clientX - bb.left) / bb.width * W - m.l) / (W - m.l - m.r) * T;
+      const i = Math.max(0, Math.min(sims[0].r.out.length - 1, Math.round(t * 480)));
+      return `<b>t = ${t.toFixed(2)} s (toy model)</b>surface ${sims[0].r.out[i].s.toFixed(1)} mm<br>` + sims.map(({ md, r }) => `${md.n.split(" (")[0]}: y ${r.out[i].y.toFixed(2)} mm, F ${r.out[i].F.toFixed(1)} N`).join("<br>");
+    });
+  }
+  draw();
+}
+
+// ---------------- Tab 3: timing (paper data) ----------------
+function renderTiming(p) {
+  const rows = [
+    ["Slow policy (LDP) call", "~100 ms", "1–2 Hz (one call per chunk)", "Tab. I, App. F"],
+    ["Diffusion Policy call (baseline)", "~120 ms", "per chunk", "Tab. I"],
+    ["Fast policy (AT decoder) step", "< 1 ms", "24 Hz (sensor-limited; 'could support >300 Hz')", "Tab. I, Sec. IV-B1"],
+    ["Slow-policy action rate", "—", "12 FPS actions, chunk ≈ 0.67 s", "App. F"],
+    ["AT prediction horizon", "—", "32 steps @ 24 Hz, 4× downsampled", "Tab. VII"],
+    ["Robot command", "—", "> 500 Hz (interpolated)", "App. F"],
+    ["GelSight Mini / MCTac", "10–60 ms internal latency", "25 / 30 FPS", "Sec. V-A1, App. B"],
+    ["Joint-torque F/T estimate", "< 1 ms internal latency", "120 Hz → 24 Hz", "Sec. V-A1, App. B"],
+  ];
+  const bars = [["DP call", 120, "--s2"], ["LDP call (slow)", 100, "--s1"], ["AT step (fast)", 1, "--s1"], ["Fast period at 24 Hz", 1000 / 24, "--s3"]];
+  p.innerHTML = `<h2>Where the time goes</h2><p class="sub">The fast decoder is ~100× cheaper than a diffusion call, so the 24 Hz rate is set by the tactile sensor, not the network.</p><div id="ch"></div>`;
+  const W = 760, H = 150, m = { l: 150, r: 60, t: 6 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Latency bars" }, p.querySelector("#ch"));
+  const X = (v) => m.l + (v / 130) * (W - m.l - m.r);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100, 125].forEach((v) => { el("line", { x1: X(v), x2: X(v), y1: m.t, y2: H - 20 }, g); txt(svg, X(v), H - 6, v + " ms", { "text-anchor": "middle" }); });
+  bars.forEach(([n, v, c], i) => {
+    const y = m.t + i * 30 + 4;
+    txt(svg, m.l - 8, y + 13, n, { "text-anchor": "end" });
+    const w = Math.max(2, X(v) - m.l);
+    const r = el("path", { d: `M${m.l},${y}H${m.l + w - 4}Q${m.l + w},${y} ${m.l + w},${y + 4}V${y + 14}Q${m.l + w},${y + 18} ${m.l + w - 4},${y + 18}H${m.l}Z`, fill: `var(${c})` }, svg);
+    txt(svg, m.l + w + 6, y + 13, v === 1 ? "< 1 ms" : v.toFixed(v < 50 ? 1 : 0) + " ms", { style: "fill:var(--text-primary);font-weight:600" });
+    hover(r, `<b>${n}</b>${v === 1 ? "< 1 ms" : v.toFixed(1) + " ms"}${i === 3 ? "<br>1/24 s: the fast loop's period" : "<br>RTX 4090 (Tab. I)"}`);
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table I (inference times on RTX 4090), Appendix B and F, Table VII. "< 1 ms" is drawn as 1 ms.</p><details open><summary>Table view</summary><table><tr><th>Component</th><th>Latency</th><th>Rate</th><th>Source</th></tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`);
+}
+
+const TABS = [["Pipeline", renderPipeline], ["Why slow-fast (toy sim)", renderSim], ["Timing", renderTiming]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([n, f], i) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); f(panel); }; tabs.appendChild(b); if (i === 0) { b.classList.add("on"); f(panel); } });
+</script>
+</body></html>
