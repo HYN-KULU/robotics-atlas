@@ -1,9 +1,13 @@
 ---
+type: primer
 title: "Primer: SFT and GRPO, the two halves of LLM post-training"
 short: SFT & GRPO primer
 keywords: [supervised fine-tuning, reinforcement learning, GRPO, PPO, RLVR, post-training, teacher-student distillation, robot-use agent]
 tldr: A from-scratch explainer of supervised fine-tuning (next-token loss on masked, curated targets) and GRPO (policy gradient with a group-mean baseline instead of a critic), written to read the Qwen3.8-27B post-training in Fast-RUA (SFT → GRPO) and PEAR (GRPO-style RL only). Includes the common GRPO variants and a knob-by-knob comparison of the two recipes.
+categories: [agentic-robotics, foundation-model]
+status: to-read
 added: 2026-12-09
+reviewed:
 related:
   - id: fast-rua
     note: "The SFT → GRPO recipe this primer is built to read (Sections 3.2–3.3, Eqs. 2–3)"
@@ -63,7 +67,7 @@ A training example is a full conversation rendered through the model's **chat te
 
 In multi-turn agent data there is one more choice: train on all assistant turns at once, or turn each turn $k$ into its own pair (history $H_k$, reply $a_k$). Fast-RUA does the latter: "Each turn of a retained trajectory gives one training pair $(H_k, a_k)$".
 
-{{viz: ../assets/sft-grpo-primer/sft-loss.html height=600 caption="Illustrative: which tokens are in the SFT loss under three masking schemes, and how Fast-RUA's Eq. 2 balances two data sources (interactive)"}}
+{{viz: viz/sft-loss.html height=600 caption="Illustrative: which tokens are in the SFT loss under three masking schemes, and how Fast-RUA's Eq. 2 balances two data sources (interactive)"}}
 
 ### 2.3 Where SFT data comes from
 
@@ -160,7 +164,7 @@ Why it works: the group mean is an estimate of "how well the model usually does 
 - **Credit assignment is crude.** Every token of a successful episode, the good and the useless alike, gets the same push. Over many samples the noise averages out, but it costs rollouts. In an agent, observations and tool outputs are masked out, exactly as in SFT.
 - **Compute is dominated by generation**, not by the backward pass: G full rollouts per prompt, each possibly many turns and many thousands of tokens. That is why response length (106 vs 4,670 tokens in [[fast-rua]]) directly sets RL cost.
 
-{{viz: ../assets/sft-grpo-primer/grpo-playground.html height=600 caption="Illustrative: GRPO advantages for a group you can edit, which tasks produce signal, and what PPO clipping does (interactive)"}}
+{{viz: viz/grpo-playground.html height=600 caption="Illustrative: GRPO advantages for a group you can edit, which tasks produce signal, and what PPO clipping does (interactive)"}}
 
 ### 4.3 The variants you will see named
 
@@ -186,7 +190,7 @@ Why it works: the group mean is an estimate of "how well the model usually does 
 
 ## 6. Reading Fast-RUA and PEAR with this lens
 
-{{viz: ../assets/sft-grpo-primer/recipes.html height=1080 caption="What SFT and RL each buy on held-out RoboLab-120, response length and RL cost, plus the two recipes knob by knob (Fast-RUA and PEAR data; click rows)"}}
+{{viz: viz/recipes.html height=1080 caption="What SFT and RL each buy on held-out RoboLab-120, response length and RL cost, plus the two recipes knob by knob (Fast-RUA and PEAR data; click rows)"}}
 
 Equation map:
 

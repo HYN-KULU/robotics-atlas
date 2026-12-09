@@ -36,6 +36,7 @@ types:
   news: News
   tweet: Tweet
   video: Video
+  primer: Primer
 
 statuses:
   to-read: To read

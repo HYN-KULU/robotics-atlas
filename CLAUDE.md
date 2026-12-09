@@ -34,6 +34,7 @@ I usually give you a link (arXiv, blog, X/Twitter, YouTube, news site) or a PDF 
    - youtube.com / youtu.be → `video`
    - known news sites (The Verge, TechCrunch, Reuters, IEEE Spectrum, etc.) → `news`
    - anything else (company/lab/personal blogs, Substack, Medium) → `blog`
+   - explainers I ask you to write yourself (e.g. a topic primer) → `primer`: they go in the library like any item (with a category), not in `thoughts/`; body sections are free-form, ending with `## My Notes` and `## TODO`
    - If unsure, ask me.
 
 2. **Get the content**. If it can't be fetched (X/Twitter usually needs login; some sites block bots), **ask me to paste the text or a screenshot** rather than guessing. Never invent quotes or numbers.
