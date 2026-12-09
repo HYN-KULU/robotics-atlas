@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO-PRO · Perturbations and paper results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.ptypes { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.ptypes button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 14px; padding: 3px 10px; cursor: pointer; }
+.ptypes button.on { border-color: var(--series-1); color: var(--text-primary); font-weight: 600; box-shadow: inset 0 0 0 1px var(--series-1); }
+.detail { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-width: 700px; box-sizing: border-box; font-size: 12.5px; background: var(--surface-2); }
+.pair { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 6px; align-items: center; margin-bottom: 8px; }
+.pair .arrow { text-align: center; color: var(--text-tertiary); font-size: 16px; }
+.tag { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.tag.on { color: var(--series-1); font-weight: 600; }
+.q { font-size: 13px; color: var(--text-primary); }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; }
+.kv span:nth-child(odd) { color: var(--text-tertiary); }
+.ramp { display: inline-block; width: 120px; height: 10px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--series-1) 6%, transparent), var(--series-1)); vertical-align: -1px; }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// ---------- Tab 1: perturbation types (paper Sec. 4, Fig. 6; README dimension table) ----------
+const PT = [
+  { k: "obj", name: "Object attribute", short: "Obj", changes: "O → O⁽ᴼ⁾: colour, texture or scale of objects", keeps: "Instruction, layout, goal, background", readme: "“red cup” → “yellow cup”" },
+  { k: "pos", name: "Initial position", short: "Pos", changes: "R₀ → R₀⁽ᴿ⁾: object placements (the examples swap two objects)", keeps: "Instruction, objects, goal, background", readme: "Change the position of “cup” and “bowl”" },
+  { k: "sem", name: "Semantic (instruction paraphrase)", short: "Sem", changes: "l → l⁽ᴸ⁾: same intent, different wording", keeps: "Scene and goal", readme: "“Grasp the mug” → “Pick up the cup”" },
+  { k: "task", name: "Task", short: "Task", changes: "G → G⁽ᵀ⁾: a different target object or action in the same scene (“new object sets and goals”)", keeps: "Scene; never combined with other perturbations", readme: "“Pick up the mug” → “Pick up the butter”" },
+  { k: "env", name: "Environment", short: "Env", changes: "W → W⁽ᴱ⁾: background / table / lighting", keeps: "Objects, layout, instruction, goal", readme: "“Main table” → “Kitchen table”" }
+];
+// Fig. 6 captions, verbatim (typos included)
+const EX = {
+  "LIBERO-Object": ["Pick up the tomato sauce and place it in the basket.", "Replace ood tomato sauce.", "Exchange the position of tomato sauce and basket.", "Pick tomato sauce and put it in basket .", "Change the tomato sauce to the bbq sauce.", "Replace env to “living room table”."],
+  "LIBERO-Goal": ["Put the bowl on the plate.", "Replace an ood bowl.", "Exchange the position of bowl and plate.", "Place the bowl on top of the plate.", "Change the bowl to the cream cheese.", "Replace env from to “living room table”."],
+  "LIBERO-Spatial": ["Pick up the black bowl between the plate and the ramekin and place it on the plate.", "Replace an ood black bowl.", "Exchange the position of black bowl and plate.", "Pick the black bowl between plate and ramekin and put it on plate.", "Change the black bowl to the other one.", "Replace env to “living room table”."],
+  "LIBERO-10": ["Turn on the stove and put the moka pot on it.", "Replace an ood moka pot.", "Exchange the position of stove and moka pot.", "Turn stove on and place moka pot.", "Change the moka pot to the frypan.", "Replace env to “living room table”."]
+};
+let suite = "LIBERO-Object", pk = "pos";
+function tabTypes(panel) {
+  panel.innerHTML = `<h2>Five perturbations, each changing one part of the task tuple (l, e = (W, O, R₀), G)</h2>
+  <p class="sub">Standard LIBERO tests on the same instruction, objects, background and goal as training, with only small changes to initial positions. LIBERO-PRO changes one component at a time. Pick a suite and a perturbation.</p>
+  <div class="row"><span class="lbl">Suite</span><span class="seg" id="ss"></span></div>
+  <div class="ptypes" id="pt"></div>
+  <div class="detail" id="det"></div>
+  <p class="src">Paper Sec. 4.1–4.3 and Fig. 6 (example captions quoted verbatim, typos included); README “Five Core Generalization Dimensions” table for the generic examples. Object, position, semantic and environment perturbations can be combined; task perturbations cannot.</p>`;
+  seg(document.getElementById("ss"), Object.keys(EX).map((s) => [s, s]), suite, (v) => { suite = v; draw(); });
+  const host = document.getElementById("pt");
+  PT.forEach((p) => { const b = document.createElement("button"); b.textContent = p.name; b.dataset.k = p.k; b.onclick = () => { pk = p.k; draw(); }; host.appendChild(b); });
+  draw();
+  function draw() {
+    [...host.children].forEach((b) => b.classList.toggle("on", b.dataset.k === pk));
+    const p = PT.find((x) => x.k === pk), i = PT.indexOf(p) + 1;
+    document.getElementById("det").innerHTML = `<div class="pair"><div><div class="tag">Original task</div><div class="q">“${EX[suite][0]}”</div></div><div class="arrow">→</div><div><div class="tag on">${p.name}</div><div class="q">“${EX[suite][i]}”</div></div></div>
+      <div class="kv"><span>Changes</span><span>${p.changes}</span><span>Keeps</span><span>${p.keeps}</span><span>README example</span><span>${p.readme}</span></div>`;
+  }
+}
+
+// ---------- Tab 2: paper results heatmap (README leaderboard = paper Fig. 7) ----------
+const SUI = ["LIBERO-Goal", "LIBERO-Spatial", "LIBERO-10", "LIBERO-Object"];
+const DIM = ["Obj", "Pos", "Sem", "Task", "Env"];
+// [model, LIBERO avg (Fig. 1/7), [[Goal 5], [Spatial 5], [10 5], [Object 5]], total]  values 0–1, null = not evaluated
+const LB = [
+  ["OpenVLA", 93.0, [[.96, 0, .98, 0, .98], [.97, 0, .97, 0, .89], [.81, 0, .96, 0, .85], [.98, 0, .98, 0, 0]], .52],
+  ["π0", 94.1, [[.94, 0, .93, 0, .39], [.95, 0, .97, 0, .60], [.79, 0, .82, 0, .27], [.94, 0, .90, 0, .29]], .44],
+  ["π0.5", 96.9, [[.97, .38, .97, 0, .46], [.97, .20, .97, .01, .46], [.92, .08, .93, .01, .46], [.98, .17, .96, .01, .73]], .53],
+  ["MolmoAct", 86.8, [[.68, 0, .85, 0, null], [.90, 0, .88, 0, null], [.54, 0, .74, .06, null], [.92, .06, .96, 0, null]], .41],
+  ["NORA", 87.9, [[.58, 0, .88, 0, null], [.92, 0, .91, 0, null], [.46, 0, .74, 0, null], [.86, 0, .92, 0, null]], .40],
+  ["X-VLA", 98.0, [[.68, .01, .98, .09, null], [.97, 0, .96, 0, null], [.62, 0, .95, .10, null], [.89, .02, .98, .08, null]], .46]
+];
+function tabHeat(panel) {
+  panel.innerHTML = `<h2>Six VLAs: 87–98% on LIBERO, ~0% once objects swap places or the task changes</h2>
+  <p class="sub">Paraphrases barely hurt (74–98%); object-attribute changes hurt mainly on Goal and LIBERO-10 (down to 46%). Position and task perturbations zero out almost everything. The “Total” (40–53%) averages these together and hides the split. π0.5 is the only model with non-trivial position success (0.38 on Goal).</p>
+  <div id="plot"></div>
+  <div class="legend"><span>success 0</span><span class="ramp"></span><span>1.0</span><span style="color:var(--text-tertiary)">hatched = not evaluated</span></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">LIBERO-PRO README leaderboard (normalised 0–1). These match paper Fig. 7, where some bars are printed as fractions (e.g. 0.73) and others as percentages (46.0). LIBERO averages from paper Figs. 1 and 7. 50 episodes per task. OpenVLA uses four per-suite checkpoints; π0 and π0.5 use one checkpoint for all suites. Total = mean over evaluated cells (my check reproduces 0.52 / 0.44 / 0.53 / 0.41 / 0.46; NORA gives 0.39 vs 0.40 listed).</p>`;
+  const W = 680, cw = 21.5, ch = 22, L = 72, T = 34, gap = 8, Rm = 70;
+  const H = T + LB.length * ch + 8;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Heatmap of LIBERO-PRO success" }, document.getElementById("plot"));
+  const sx = (si, di) => L + si * (5 * cw + gap) + di * cw;
+  SUI.forEach((s, si) => { txt(svg, sx(si, 2.5), 11, s, { "text-anchor": "middle", style: "fill:var(--text-primary);font-weight:600" }); DIM.forEach((d, di) => txt(svg, sx(si, di) + cw / 2, T - 6, d, { "text-anchor": "middle", style: "font-size:9.5px" })); });
+  const tx = sx(3, 5) + gap + 4;
+  txt(svg, tx + 14, 11, "LIBERO", { "text-anchor": "middle", style: "font-weight:600;fill:var(--text-primary)" }); txt(svg, tx + 14, T - 6, "orig.", { "text-anchor": "middle", style: "font-size:9.5px" });
+  txt(svg, tx + 48, 11, "Total", { "text-anchor": "middle", style: "font-weight:600;fill:var(--text-primary)" }); txt(svg, tx + 48, T - 6, "PRO", { "text-anchor": "middle", style: "font-size:9.5px" });
+  const defs = el("defs", {}, svg); const pat = el("pattern", { id: "hatch", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs); el("line", { x1: 0, y1: 0, x2: 0, y2: 5, stroke: "var(--neutral)", "stroke-width": 1.5 }, pat);
+  LB.forEach((m, mi) => {
+    const y = T + mi * ch;
+    txt(svg, L - 6, y + ch / 2 + 4, m[0], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    m[2].forEach((row, si) => row.forEach((v, di) => {
+      const x = sx(si, di);
+      const r = el("rect", { x: x + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 2, fill: v == null ? "url(#hatch)" : "var(--series-1)", "fill-opacity": v == null ? 1 : 0.06 + 0.94 * v }, svg);
+      if (v != null && (di === 1 || di === 3)) txt(svg, x + cw / 2, y + ch / 2 + 3.5, v === 0 ? "0" : String(Math.round(v * 100)), { "text-anchor": "middle", style: "font-size:9px;fill:" + (v > 0.55 ? "#fff" : "var(--text-primary)") });
+      hover(r, `<b>${m[0]} · ${SUI[si]} · ${DIM[di]}</b>${v == null ? "not evaluated" : "success " + v.toFixed(2)}<br>LIBERO (unperturbed) avg ${m[1]}%`);
+    }));
+    txt(svg, tx + 14, y + ch / 2 + 4, m[1].toFixed(1), { "text-anchor": "middle", class: "val" });
+    txt(svg, tx + 48, y + ch / 2 + 4, m[3].toFixed(2), { "text-anchor": "middle", class: "val" });
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Model", "LIBERO"].concat(SUI.flatMap((s) => DIM.map((d) => s.replace("LIBERO-", "") + " " + d))).concat(["Total"]),
+    LB.map((m) => [m[0], m[1]].concat(m[2].flatMap((r) => r.map((v) => v == null ? null : v.toFixed(2)))).concat([m[3].toFixed(2)])));
+}
+tabs({ types: ["Perturbation types", tabTypes], heat: ["Paper results (6 VLAs)", tabHeat] });
+</script>
+</body></html>

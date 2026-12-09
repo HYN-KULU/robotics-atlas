@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO-PRO · Numbers in the library</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// LIBERO-PRO numbers in this library. Per-suite order: Spatial, Object, Goal, Long. Values in %.
+const FAM = {
+  vla: { name: "Demo-trained VLA", col: "var(--neutral)" },
+  wam: { name: "World action model (VPP2)", col: "var(--series-3)" },
+  rua: { name: "Robot-use VLM, RL in sim (PEAR)", col: "var(--series-7)" },
+  cod: { name: "Coding agent (ASPIRE / RAX)", col: "var(--series-5)" }
+};
+const SUI = ["Spatial", "Object", "Goal", "Long"];
+// [name, family, avg, per-suite|null, source, protocol note]
+const DATA = {
+  pos: [
+    ["OpenVLA", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "Official per-suite checkpoints; 50 episodes per task"],
+    ["π0", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "50 episodes per task. VPP2's Table 2 lists 0.5"],
+    ["NORA", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "50 episodes per task"],
+    ["X-VLA", "vla", 0.75, [0, 2, 1, 0], "LIBERO-PRO README", "VPP2 Table 2 lists 0.8"],
+    ["MolmoAct", "vla", 1.5, [0, 6, 0, 0], "LIBERO-PRO README", "VPP2 Table 2 lists 1.5"],
+    ["AtomVLA", "vla", 7.3, null, "VPP2 Table 2", "Copied by VPP2 from prior work"],
+    ["π0.5", "vla", 20.75, [20, 17, 38, 8], "LIBERO-PRO README", "PEAR, VPP2 and RAX all quote 20.8"],
+    ["VPP2", "wam", 42.3, [54, 58, 37, 20], "VPP2 Table 2 (per suite: RAX Table 6)", "Trained on the 4 LIBERO suites; 100 episodes per suite × perturbation"],
+    ["PEAR 27B (LIBERO-only)", "rua", 57.5, null, "PEAR Table 3", "No demos; RL on unperturbed LIBERO; 2,000 episodes per perturbation type"],
+    ["ASPIRE (as composed by RAX)", "cod", 63.2, [51, 98, 81, 22.6], "RAX Table 6", "Spatial/Object/Goal developed on the perturbed split (debug seeds + evo search); Long zero-shot from a LIBERO-90 skill library"],
+    ["ASPIRE (own, Opus 4.6)", "cod", 77, null, "ASPIRE Table 5", "Overall position score under ASPIRE's own protocol (debug seeds 51–65, eval 1–50)"],
+    ["RAX, no adaptation", "cod", 76.0, [79.2, 100, 73.4, 51.2], "RAX Table 6", "Program compiled on unperturbed LIBERO, run as-is; 50 perturbed states per task"],
+    ["RAX, ≤5 adaptation episodes", "cod", 84.4, [79.2, 100, 87.0, 71.4], "RAX Table 6", "Agent may explore ≤5 episodes on the perturbed layout before compiling"]
+  ],
+  task: [
+    ["OpenVLA", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "50 episodes per task"],
+    ["π0", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "VPP2 Table 2 also lists 0.0"],
+    ["NORA", "vla", 0, [0, 0, 0, 0], "LIBERO-PRO README", "50 episodes per task"],
+    ["π0.5", "vla", 0.75, [1, 1, 0, 1], "LIBERO-PRO README", "PEAR quotes 0.75; VPP2 Table 2 lists 1.3"],
+    ["MolmoAct", "vla", 1.5, [0, 0, 0, 6], "LIBERO-PRO README", "VPP2 Table 2 lists 1.5"],
+    ["AtomVLA", "vla", 5.3, null, "VPP2 Table 2", "Copied by VPP2 from prior work"],
+    ["X-VLA", "vla", 6.75, [0, 8, 9, 10], "LIBERO-PRO README", "VPP2 Table 2 lists 6.8"],
+    ["VPP2", "wam", 47.8, null, "VPP2 Table 2", "100 episodes per suite × perturbation"],
+    ["PEAR 27B (LIBERO-only)", "rua", 57.4, null, "PEAR Table 3", "No demos; 2,000 episodes per perturbation type"]
+  ]
+};
+function render(panel, key) {
+  const rows = DATA[key];
+  panel.innerHTML = `<h2>${key === "pos" ? "Position perturbation (objects swap places)" : "Task perturbation (new target object or goal in the same scene)"}: every LIBERO-PRO number in the library</h2>
+  <p class="sub">${key === "pos"
+    ? "Demo-trained VLAs sit at 0–21%. The methods that re-perceive objects (VPP2's video prediction, PEAR's reasoning, ASPIRE/RAX programs) reach 42–84%, ASPIRE was developed on the perturbed split itself, and RAX's 84.4 uses ≤5 episodes on it (76.0 without)."
+    : "Without demonstrations of the new task, imitation policies score 0–7%. VPP2 (47.8) and PEAR (57.4) are the only library items that report this column; coding agents don't report it separately."}</p>
+  <div class="legend">${Object.values(FAM).map((f) => `<span><i style="background:${f.col}"></i>${f.name}</span>`).join("")}<span><i style="background:none;border:1.5px solid var(--text-secondary);width:7px;height:7px"></i>per-suite value</span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">LIBERO-PRO README leaderboard (normalised, ×100); library notes for VPP2 (Table 2), PEAR (Table 3), RAX (Table 6) and ASPIRE (Table 5). Averages are the unweighted mean of the four suites unless noted. Evaluation sizes differ (50 episodes/task, 100 per suite, 2,000 per type), and baselines are often copied between papers rather than re-run.</p>`;
+  const W = 680, rowH = 19, m = { l: 200, r: 44, t: 20, b: 6 }, H = m.t + m.b + rows.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "LIBERO-PRO " + key + " results" }, document.getElementById("plot"));
+  const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 8, v, { "text-anchor": "middle" }); }
+  txt(svg, m.l - 8, m.t - 8, "success (%)", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + rowH / 2, col = FAM[r[1]].col;
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    txt(svg, m.l - 8, cy + 4, r[0], { "text-anchor": "end", style: r[1] === "vla" ? "" : "fill:var(--text-primary);font-weight:600" });
+    const x0 = x(0), x1 = x(r[2]), h = 8, rr = Math.min(4, x1 - x0);
+    if (x1 - x0 > 0.5) el("path", { d: `M${x0},${cy - h / 2}H${x1 - rr}Q${x1},${cy - h / 2} ${x1},${cy - h / 2 + rr}V${cy + h / 2 - rr}Q${x1},${cy + h / 2} ${x1 - rr},${cy + h / 2}H${x0}Z`, fill: col }, svg);
+    else el("line", { x1: x0, x2: x0, y1: cy - h / 2, y2: cy + h / 2, stroke: col, "stroke-width": 2 }, svg);
+    if (r[3]) r[3].forEach((v) => el("circle", { cx: x(v), cy: cy, r: 2.6, fill: "var(--surface-1)", stroke: "var(--text-secondary)", "stroke-width": 1.2 }, svg));
+    txt(svg, W - m.r + 6, cy + 4, String(r[2]), { class: "val" });
+    hover(hit, `<b>${r[0]}: ${r[2]}%</b>${r[3] ? SUI.map((s, j) => s + " " + r[3][j]).join(" · ") + "<br>" : ""}${r[5]}<br><span style="color:var(--text-tertiary)">Source: ${r[4]}</span>`);
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Method", "Family", "Avg", "Spatial", "Object", "Goal", "Long", "Source", "Protocol"], rows.map((r) => [r[0], FAM[r[1]].name, r[2]].concat(r[3] || [null, null, null, null]).concat([r[4], r[5]])));
+}
+tabs({ pos: ["Position perturbation", (p) => render(p, "pos")], task: ["Task perturbation", (p) => render(p, "task")] });
+</script>
+</body></html>
