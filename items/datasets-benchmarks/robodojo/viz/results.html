@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboDojo · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 690px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o[1];
+    if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); };
+    container.appendChild(b);
+  });
+}
+const f2 = (v) => (v == null ? "–" : v.toFixed(2));
+
+// ---------- Data ----------
+// RoboDojo paper Table 1 (frozen 3 Jul 2026). [name, [score Gen, Prec, LH, Mem, Open, Avg], [success % same order]]
+const DIMK = ["Gen", "Prec", "LH", "Mem", "Open", "Avg"];
+const DIMN = { Gen: "Generalization", Prec: "Precision", LH: "Long-Horizon", Mem: "Memory", Open: "Open", Avg: "Average (mean of 5 dims)" };
+const T1 = [
+  ["Hy-Embodied-0.5-VLA", [11.77, 13.81, 25.74, 13.37, 0.65, 13.07], [8.39, 8.00, 14.92, 12.11, 0.58, 8.80]],
+  ["Spatial Forcing", [14.12, 17.33, 23.26, 5.43, 1.78, 12.38], [9.33, 10.58, 14.58, 4.11, 1.58, 8.04]],
+  ["π0.5", [13.37, 12.40, 23.54, 5.78, 1.98, 11.41], [8.17, 5.50, 14.67, 4.56, 1.67, 6.91]],
+  ["X-VLA", [10.48, 18.32, 16.53, 4.76, 0.55, 10.13], [6.78, 12.00, 9.75, 3.56, 0.50, 6.52]],
+  ["X-WAM", [7.39, 6.72, 17.47, 6.32, 0.57, 7.69], [3.33, 1.83, 9.08, 4.67, 0.25, 3.83]],
+  ["Xiaomi-Robotics-0", [7.43, 8.42, 13.51, 5.07, 0.22, 6.93], [5.56, 4.58, 6.92, 3.67, 0.17, 4.18]],
+  ["StarVLA-α", [3.93, 9.90, 14.15, 3.34, 0.68, 6.40], [2.33, 4.33, 6.50, 2.44, 0.58, 3.24]],
+  ["GigaWorld-Policy", [5.34, 6.15, 15.51, 3.46, 0.54, 6.20], [2.89, 1.83, 8.92, 2.22, 0.50, 3.27]],
+  ["GalaxeaVLA (G0)", [4.53, 8.10, 12.60, 3.17, 0.70, 5.82], [2.83, 3.83, 5.58, 1.89, 0.67, 2.96]],
+  ["LingBot-VLA", [6.71, 5.33, 10.89, 3.82, 0.72, 5.50], [4.28, 1.83, 5.25, 2.78, 0.67, 2.96]],
+  ["EventVLA", [3.94, 10.13, 5.05, 4.92, 0.80, 4.97], [1.94, 5.75, 0.83, 4.78, 0.75, 2.81]],
+  ["AHA-WAM", [5.79, 5.86, 8.61, 2.97, 0.88, 4.82], [3.28, 2.42, 2.67, 2.78, 0.83, 2.39]],
+  ["ABot-M0", [5.73, 5.50, 3.96, 2.44, 0.72, 3.67], [3.50, 1.75, 0.50, 2.22, 0.67, 1.73]],
+  ["Fast-WAM", [2.34, 1.96, 9.14, 3.55, 0.42, 3.48], [1.11, 0.00, 5.17, 3.44, 0.42, 2.03]],
+  ["π0", [3.94, 3.56, 6.19, 3.47, 0.25, 3.48], [2.56, 0.75, 2.00, 2.11, 0.25, 1.53]],
+  ["GR00T-N1.7", [2.16, 2.54, 8.30, 1.06, 0.18, 2.85], [1.22, 0.67, 3.58, 0.89, 0.17, 1.31]],
+  ["InternVLA-A1", [2.87, 3.00, 4.79, 1.58, 0.17, 2.48], [1.83, 0.92, 1.17, 1.33, 0.17, 1.08]],
+  ["SmolVLA (single task)", [1.69, 2.87, 1.22, 3.35, 0.00, 1.83], [1.22, 0.33, 0.25, 2.44, 0.00, 0.85]],
+  ["LDA-1B", [0.71, 3.21, 1.92, 2.08, 0.00, 1.58], [0.17, 0.50, 0.08, 1.78, 0.00, 0.51]],
+  ["MolmoAct2", [0.39, 0.45, 2.32, 1.02, 0.91, 1.02], [0.06, 0.00, 0.00, 1.00, 0.83, 0.38]],
+  ["GO-1", [1.58, 1.45, 1.13, 0.70, 0.08, 0.99], [1.22, 0.42, 0.25, 0.67, 0.08, 0.53]],
+  ["ACT (single task)", [0.69, 0.85, 1.73, 1.65, 0.00, 0.98], [0.56, 0.00, 0.92, 0.13, 0.00, 0.32]],
+  ["H-RDT", [0.49, 0.41, 2.23, 0.12, 0.08, 0.67], [0.22, 0.00, 0.17, 0.11, 0.08, 0.12]],
+  ["RDT-1B", [0.56, 0.38, 1.13, 0.49, 0.00, 0.51], [0.33, 0.00, 0.00, 0.33, 0.00, 0.13]],
+  ["DM0", [0.49, 0.61, 0.97, 0.20, 0.00, 0.45], [0.06, 0.00, 0.08, 0.11, 0.00, 0.05]],
+  ["Dexora-1B", [0.49, 0.49, 0.82, 0.12, 0.01, 0.38], [0.11, 0.00, 0.00, 0.00, 0.00, 0.02]],
+  ["A1", [0.16, 0.09, 1.07, 0.00, 0.08, 0.28], [0.00, 0.00, 0.00, 0.00, 0.08, 0.02]],
+  ["Spirit v1.5", [0.80, 0.03, 0.11, 0.22, 0.00, 0.23], [0.50, 0.00, 0.00, 0.22, 0.00, 0.14]],
+  ["TinyVLA", [0.03, 0.05, 0.67, 0.11, 0.25, 0.22], [0.00, 0.00, 0.00, 0.11, 0.25, 0.07]],
+  ["OpenVLA-OFT", [0.04, 0.20, 0.70, 0.00, 0.08, 0.21], [0.00, 0.00, 0.00, 0.00, 0.08, 0.02]],
+];
+const HUMAN = { score: [90.05, 68.06, 83.63, 75.25, 85.13, 80.42], sr: [87.83, 64.00, 74.25, 74.33, 79.75, 76.03] };
+
+// Overall success rate on the full benchmark, as reported in library items. kind: policy | frontier | pear
+const LIB = [
+  { n: "VPP2", v: 32.26, kind: "policy", src: "VPP2 Table 3/7 (leaderboard, accessed 12 Oct 2026)", proto: "Official protocol; post-trained on RoboDojo data, + history frames" },
+  { n: "GPT-6-Astra", v: 22.48, kind: "frontier", src: "VPP2 Table 3/7 (leaderboard)", proto: "Frontier model as policy; protocol not stated in VPP2" },
+  { n: "Xiaomi-Robotics-1", v: 13.93, kind: "policy", src: "VPP2 Table 3/7 (leaderboard)", proto: "Leaderboard entry" },
+  { n: "OpenWAM-α", v: 11.92, kind: "policy", src: "VPP2 Table 3/7 (leaderboard)", proto: "Leaderboard entry" },
+  { n: "Hy-Embodied-0.5-VLA", v: 8.80, kind: "policy", src: "RoboDojo paper Table 1 (3 Jul 2026)", proto: "Paper leaderboard top; 3 seeds × 50 episodes per task" },
+  { n: "π0.5", v: 6.93, kind: "policy", src: "VPP2 Table 3/7 (paper Table 1: 6.91)", proto: "Fine-tuned on RoboDojo data" },
+  { n: "PEAR (Qwen3.8-27B)", v: 5.50, kind: "pear", src: "PEAR Fig. 11 / App. E", proto: "10 episodes per task setting (540 total); RL-trained on 2 Open tasks" },
+  { n: "DeepSeek-Flash", v: 1.92, kind: "frontier", src: "PEAR Fig. 11 (leaderboard agent track)", proto: "Language model as policy; 10 episodes per task" },
+  { n: "GPT-5.5", v: 0.88, kind: "frontier", src: "PEAR Fig. 11 (leaderboard agent track)", proto: "Language model as policy; 50 episodes per task" },
+  { n: "Qwen3.8-27B base", v: 0.08, kind: "pear", src: "PEAR Fig. 11", proto: "1 success in 540 episodes" },
+];
+const KIND = { policy: ["var(--s1)", "Learned policy (trained on RoboDojo demos)"], frontier: ["var(--s2)", "Frontier / language model as policy"], pear: ["var(--s3)", "PEAR (RL-trained reasoning VLM)"] };
+// VPP2 Table 7 per-dimension success (%): Gen Std, Gen Rand, Prec, LH, Mem, Open
+const PD_K = ["Gen. standard", "Gen. random", "Precision", "Long-Horizon", "Memory", "Open"];
+const PD = [
+  { n: "VPP2", c: "var(--s1)", v: [46.44, 12.56, 35.17, 37.00, 55.56, 4.08] },
+  { n: "GPT-6-Astra", c: "var(--s2)", v: [32.67, 28.33, 4.00, 8.25, 38.67, 31.00] },
+  { n: "Xiaomi-Robotics-1", c: "var(--s7)", v: [28.00, 6.00, 18.83, 23.67, 6.56, 3.58] },
+  { n: "π0.5", c: "var(--s4)", v: [14.89, 1.44, 5.50, 14.67, 4.67, 1.67] },
+];
+// RAX Table 2: per-task score (%) with partial credit; RAX = its largest-budget run (budget in brackets)
+const RAX = [
+  ["make_toast (random)", 38.0, 47.2, 64], ["hang_mugs (random)", 13.5, 39.2, 64], ["sweep_blocks (random)", 1.3, 71.7, 64],
+  ["plug_in_charger", 16.7, 94.0, 8], ["swap_blocks", 26.0, 100.0, 16], ["make_kong", 78.7, 96.0, 32], ["pour_by_language", 0.0, 100.0, 8],
+];
+// Single-task success numbers on Open tasks
+const SINGLE = [
+  { n: "Fast-RUA · general_pickup", v: 90.0, c: "var(--s1)", note: "45/50 layouts after SFT only (SFT data included RoboDojo GPT-6 Astra traces); Fast-RUA Sec. 4.1" },
+  { n: "PEAR · general_pickup", v: 71.2, c: "var(--s3)", note: "After RL on this task; 163–200 episodes; PEAR Sec. 4.4" },
+  { n: "PEAR · align_blocks", v: 78.8, c: "var(--s3)", note: "After RL on this task; PEAR Sec. 4.4" },
+  { n: "PEAR LIBERO-only · general_pickup", v: 39.9, c: "var(--s3)", note: "Zero-shot (RL on LIBERO only); PEAR Fig. 5b" },
+  { n: "PEAR LIBERO-only · align_blocks", v: 17.0, c: "var(--s3)", note: "Zero-shot; PEAR Fig. 5b" },
+  { n: "Qwen3.8-27B base · general_pickup", v: 10.7, c: "var(--neutral)", note: "PEAR Fig. 5b" },
+  { n: "Qwen3.8-27B base · align_blocks", v: 13.0, c: "var(--neutral)", note: "PEAR Fig. 5b" },
+];
+
+// ---------- Generic horizontal bars ----------
+function hbars(host, rows, opts) {
+  host.innerHTML = "";
+  const W = 690, rowH = opts.rowH || 17, m = { l: opts.ml || 170, r: 70, t: 20, b: 6 }, H = m.t + m.b + rows.length * rowH;
+  const max = opts.max;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, host);
+  const x = (v) => m.l + Math.min(v, max) / max * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  const step = opts.step || 5;
+  for (let v = 0; v <= max + 1e-9; v += step) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 8, String(Math.round(v * 10) / 10), { "text-anchor": "middle" }); }
+  rows.forEach((r, i) => {
+    const yc = m.t + i * rowH + rowH / 2;
+    const h = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    hover(h, r.tip);
+    txt(svg, m.l - 8, yc + 4, r.n, { "text-anchor": "end", style: r.bold ? "fill:var(--text-primary);font-weight:600" : "" });
+    const w = Math.max(x(r.v) - x(0), r.v > 0 ? 1.5 : 0);
+    if (w > 0) {
+      const bh = Math.min(10, rowH - 6);
+      // thin bar with 4px rounded end (right side)
+      el("path", { d: `M${x(0)},${yc - bh / 2} h${Math.max(w - 4, 0)} a4,4 0 0 1 4,4 v${bh - 8 > 0 ? bh - 8 : 0} a4,4 0 0 1 -4,4 h${-Math.max(w - 4, 0)} z`, fill: r.c }, svg);
+    }
+    txt(svg, x(r.v) + 5, yc + 4, r.label || r.v.toFixed(2), { style: "fill:var(--text-primary)" });
+  });
+}
+
+let tab = "lb", dim = "Avg", met = "sr";
+const TABS = { lb: "Paper leaderboard (3 Jul)", lib: "Numbers in library items", sub: "Task-subset numbers (not comparable)" };
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k) => { const b = document.createElement("button"); b.textContent = TABS[k]; b.onclick = () => { tab = k; render(); }; tabsEl.appendChild(b); });
+function render() {
+  [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", Object.keys(TABS)[i] === tab));
+  tip.hidden = true;
+  ({ lb: renderLB, lib: renderLib, sub: renderSub })[tab]();
+}
+
+function renderLB() {
+  panel.innerHTML = `<h2>30 fine-tuned policies vs expert teleoperation, RoboDojo-Sim</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Dimension</span><span class="seg" id="ds"></span><span class="lbl">Metric</span><span class="seg" id="ms"></span></div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Policy (trained on the 3,500 RoboDojo demos)</span><span id="hum"></span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">RoboDojo paper Table 1, frozen 3 Jul 2026 (mean over 3 seeds × 50 episodes per task for most policies). Human = three expert VR teleoperators who also built the dataset; excluded from the ranking and off the axis here.</p>`;
+  seg(document.getElementById("ds"), DIMK.map((k) => [k, k]), dim, (k) => { dim = k; draw(); });
+  seg(document.getElementById("ms"), [["sr", "Success %"], ["score", "Score"]], met, (k) => { met = k; draw(); });
+  function draw() {
+    const j = DIMK.indexOf(dim), mi = met === "sr" ? 2 : 1;
+    const rows = T1.map((r) => ({ n: r[0], v: r[mi][j], c: "var(--s1)",
+      tip: `<b>${r[0]}</b>${DIMN[dim]}: ${met === "sr" ? "success" : "score"} ${f2(r[mi][j])}<br>Success: ${r[2].map((v, i) => DIMK[i] + " " + f2(v)).join(" · ")}<br>Score: ${r[1].map((v, i) => DIMK[i] + " " + f2(v)).join(" · ")}` }))
+      .sort((a, b) => b.v - a.v);
+    const max = Math.ceil(rows[0].v / 5) * 5 || 5;
+    hbars(document.getElementById("plot"), rows, { max: max, step: max > 20 ? 5 : (max > 10 ? 2 : 1), rowH: 15, aria: `Bar chart of ${DIMN[dim]} on RoboDojo` });
+    const h = (met === "sr" ? HUMAN.sr : HUMAN.score)[j];
+    document.getElementById("hum").innerHTML = `<b style="color:var(--text-primary)">Human expert: ${f2(h)}${met === "sr" ? "%" : ""}</b> (off-scale)`;
+    const top = rows[0];
+    document.getElementById("take").textContent = dim === "Open"
+      ? `Open (no training demos) is near zero for every policy: the best is ${top.n} at ${f2(top.v)}, against ${f2(h)} for humans.`
+      : `Best ${DIMN[dim]} ${met === "sr" ? "success rate" : "score"}: ${top.n} at ${f2(top.v)}, against ${f2(h)} for human teleoperators. The leader changes from dimension to dimension.`;
+  }
+  draw();
+  document.getElementById("tb").innerHTML = `<tr><th>Policy</th>${DIMK.map((k) => `<th>${k} score / SR</th>`).join("")}</tr>` +
+    T1.map((r) => `<tr><td>${r[0]}</td>${r[1].map((v, i) => `<td>${f2(v)} / ${f2(r[2][i])}%</td>`).join("")}</tr>`).join("") +
+    `<tr><td>Human expert (teleop)</td>${HUMAN.score.map((v, i) => `<td>${f2(v)} / ${f2(HUMAN.sr[i])}%</td>`).join("")}</tr>`;
+}
+
+let libView = "overall";
+function renderLib() {
+  panel.innerHTML = `<h2>Full-benchmark success rates cited across the library</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">View</span><span class="seg" id="vs"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src" id="src"></p>`;
+  seg(document.getElementById("vs"), [["overall", "Overall (mean of 5 dims)"], ["dims", "Per dimension (VPP2 Table 7)"]], libView, (k) => { libView = k; draw(); });
+  function draw() {
+    const lg = document.getElementById("lg"), tb = document.getElementById("tb");
+    if (libView === "overall") {
+      lg.innerHTML = Object.values(KIND).map((k) => `<span><i style="background:${k[0]}"></i>${k[1]}</span>`).join("");
+      hbars(document.getElementById("plot"), LIB.map((r) => ({ n: r.n, v: r.v, c: KIND[r.kind][0], bold: r.n === "VPP2" || r.n.startsWith("PEAR"),
+        tip: `<b>${r.n}</b>Overall success ${f2(r.v)}%<br>${r.proto}<br><i>${r.src}</i>` })), { max: 35, step: 5, rowH: 19, ml: 150, aria: "Overall RoboDojo success rates cited in library items" });
+      document.getElementById("take").textContent = "All use RoboDojo's official rule (mean of the five dimension success rates), but trial counts, training access and leaderboard dates differ. VPP2 leads the October leaderboard; PEAR's 5.50 comes mostly from the Open tasks it was RL-trained on.";
+      tb.innerHTML = `<tr><th>Entry</th><th>Overall SR</th><th>Protocol notes</th><th>Source</th></tr>` + LIB.map((r) => `<tr><td>${r.n}</td><td>${f2(r.v)}%</td><td>${r.proto}</td><td>${r.src}</td></tr>`).join("");
+      document.getElementById("src").textContent = "VPP2 Tables 3 and 7 (leaderboard accessed 12 Oct 2026); PEAR Appendix E, Fig. 11; RoboDojo paper Table 1 (Hy-Embodied, 3 Jul 2026). π0.5 moved from 6.91 (paper) to 6.93 (VPP2's leaderboard snapshot).";
+    } else {
+      lg.innerHTML = PD.map((p) => `<span><i class="dot" style="background:${p.c}"></i>${p.n}</span>`).join("");
+      const host = document.getElementById("plot"); host.innerHTML = "";
+      const W = 690, m = { l: 110, r: 20, t: 22, b: 8 }, rowH = 30, H = m.t + m.b + PD_K.length * rowH, max = 60;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Per-dimension success rates" }, host);
+      const x = (v) => m.l + v / max * (W - m.l - m.r);
+      const gg = el("g", { class: "grid" }, svg);
+      for (let v = 0; v <= max; v += 10) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 9, v + "%", { "text-anchor": "middle" }); }
+      PD_K.forEach((k, i) => {
+        const yc = m.t + i * rowH + rowH / 2;
+        const h = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+        hover(h, `<b>${k}</b>` + PD.map((p) => `${p.n}: ${f2(p.v[i])}%`).join("<br>"));
+        txt(svg, m.l - 8, yc + 4, k, { "text-anchor": "end" });
+        const vals = PD.map((p) => p.v[i]);
+        el("line", { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: yc, y2: yc, stroke: "var(--neutral)", "stroke-width": 1.5 }, svg);
+        PD.forEach((p, j) => el("circle", { cx: x(p.v[i]), cy: yc + (j - 1.5) * 2.5, r: 5, fill: p.c, stroke: "var(--surface-1)", "stroke-width": 1 }, svg));
+      });
+      document.getElementById("take").textContent = "VPP2 and GPT-6-Astra have opposite profiles: VPP2 wins the trained dimensions (Precision 35.17 vs 4.00), Astra wins randomized scenes and Open (31.00 vs 4.08).";
+      tb.innerHTML = `<tr><th>Model</th>${PD_K.map((k) => `<th>${k}</th>`).join("")}</tr>` + PD.map((p) => `<tr><td>${p.n}</td>${p.v.map((v) => `<td>${f2(v)}</td>`).join("")}</tr>`).join("");
+      document.getElementById("src").textContent = "VPP2 Appendix C.4, Table 7 (success %, leaderboard accessed 12 Oct 2026). Overall = mean of 5 dims with Generalization = mean of standard and random.";
+    }
+  }
+  draw();
+}
+
+let subView = "rax";
+function renderSub() {
+  panel.innerHTML = `<h2>Numbers on hand-picked RoboDojo tasks</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">View</span><span class="seg" id="vs"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src" id="src"></p>`;
+  seg(document.getElementById("vs"), [["rax", "RAX: 7 tasks, score"], ["single", "Open tasks: PEAR / Fast-RUA"]], subView, (k) => { subView = k; draw(); });
+  function draw() {
+    const tb = document.getElementById("tb");
+    if (subView === "rax") {
+      document.getElementById("lg").innerHTML = `<span><i class="dot" style="background:var(--s1)"></i>RAX program (largest budget)</span><span><i style="background:var(--s2)"></i>VPP2 leaderboard entry</span>`;
+      const host = document.getElementById("plot"); host.innerHTML = "";
+      const W = 690, m = { l: 160, r: 60, t: 22, b: 8 }, rowH = 22, H = m.t + m.b + RAX.length * rowH, max = 100;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "RAX vs VPP2 per task" }, host);
+      const x = (v) => m.l + v / max * (W - m.l - m.r);
+      const gg = el("g", { class: "grid" }, svg);
+      for (let v = 0; v <= max; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 9, v, { "text-anchor": "middle" }); }
+      RAX.forEach((r, i) => {
+        const yc = m.t + i * rowH + rowH / 2;
+        const h = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+        hover(h, `<b>${r[0]}</b>RAX ${r[2].toFixed(1)} (budget ${r[3]} episodes)<br>VPP2 ${r[1].toFixed(1)}`);
+        txt(svg, m.l - 8, yc + 4, r[0], { "text-anchor": "end" });
+        el("line", { x1: x(r[1]), x2: x(r[2]), y1: yc, y2: yc, stroke: "var(--neutral)", "stroke-width": 2 }, svg);
+        el("rect", { x: x(r[1]) - 4, y: yc - 4, width: 8, height: 8, rx: 1.5, fill: "var(--s2)" }, svg);
+        el("circle", { cx: x(r[2]), cy: yc, r: 4.5, fill: "var(--s1)" }, svg);
+        txt(svg, W - m.r + 8, yc + 4, "+" + (r[2] - r[1]).toFixed(1), { style: "fill:var(--text-tertiary)" });
+      });
+      document.getElementById("take").textContent = "RAX averages 78.3 vs 24.9 for VPP2 on its seven tasks. This is a score with partial credit, on 30–50 layouts, with depth, IK and the rubric, so it cannot be compared with any leaderboard average.";
+      tb.innerHTML = `<tr><th>Task</th><th>VPP2</th><th>RAX</th><th>RAX budget</th></tr>` + RAX.map((r) => `<tr><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td>${r[2].toFixed(1)}</td><td>${r[3]}</td></tr>`).join("") + `<tr><td><b>Mean</b></td><td>24.9</td><td>78.3</td><td></td></tr>`;
+      document.getElementById("src").textContent = "RAX Table 2 and Appendix C.3 (native score with partial credit; VPP2 values from the leaderboard).";
+    } else {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s1)"></i>Fast-RUA</span><span><i style="background:var(--s3)"></i>PEAR</span><span><i style="background:var(--neutral)"></i>Base model</span>`;
+      hbars(document.getElementById("plot"), SINGLE.map((r) => ({ n: r.n, v: r.v, c: r.c, label: r.v.toFixed(1) + "%", tip: `<b>${r.n}</b>${r.v.toFixed(1)}% success<br>${r.note}` })), { max: 100, step: 20, rowH: 20, ml: 230, aria: "Single-task success on RoboDojo Open tasks" });
+      document.getElementById("take").textContent = "Both tasks belong to the Open dimension, which RoboDojo keeps free of training demos. Here they are training tasks (PEAR RL) or SFT domains (Fast-RUA), so these are in-domain numbers.";
+      tb.innerHTML = `<tr><th>Entry</th><th>Success</th><th>Notes</th></tr>` + SINGLE.map((r) => `<tr><td>${r.n}</td><td>${r.v.toFixed(1)}%</td><td>${r.note}</td></tr>`).join("");
+      document.getElementById("src").textContent = "PEAR Section 4.4 and Fig. 5b; Fast-RUA Section 4.1 and Fig. 4a.";
+    }
+  }
+  draw();
+}
+render();
+</script>
+</body></html>

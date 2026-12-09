@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboDojo · Benchmark anatomy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 720px; }
+.dims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 720px; }
+.dim { border: 1px solid var(--border); border-radius: 8px; padding: 7px 8px; cursor: pointer; background: var(--surface-1); }
+.dim:hover { background: var(--surface-2); }
+.dim.on { background: var(--surface-2); border-width: 2px; padding: 6px 7px; }
+.dim .n { font-size: 20px; font-weight: 600; line-height: 1.1; }
+.dim .t { font-size: 12.5px; font-weight: 600; }
+.dim .d { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+.dim .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; max-width: 696px; min-height: 150px; }
+.detail p { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.tasks { display: flex; flex-wrap: wrap; gap: 5px; }
+.task { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; padding: 2px 7px; border-radius: 5px; background: var(--surface-2); color: var(--text-secondary); border: 1px solid transparent; }
+.task.used { color: var(--text-primary); border-color: var(--text-tertiary); }
+.task sup { font-family: -apple-system, sans-serif; font-size: 9.5px; color: var(--text-tertiary); margin-left: 3px; }
+.legend { font-size: 11.5px; color: var(--text-tertiary); margin-top: 8px; }
+h3 { font-size: 13.5px; margin: 14px 0 4px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+</style></head>
+<body><div class="viz-root">
+<h2>RoboDojo-Sim: 42 bimanual tasks in five capability dimensions</h2>
+<p class="sub">The overall number is the mean of five dimension means, so each Open task weighs 1/40 of the total while each Generalization task setting weighs 1/120. Click a dimension to see its tasks and which library items touched them.</p>
+<div class="dims" id="dims"></div>
+<div class="detail" id="detail"></div>
+
+<h3>Worked example: how PEAR's 21 successes in 540 episodes become 5.50%</h3>
+<p class="sub" id="take2" style="margin-bottom:4px"></p>
+<div id="plot"></div>
+<details><summary>Table view</summary><table id="tb"></table></details>
+<p class="src">Task lists: RoboDojo paper Fig. 2 and Appendix I. Training data: Section 3.1.2 and Table 10 (100 trajectories per training task; Open has none). Worked example: PEAR Appendix E (10 episodes per task setting; Generalization tasks in a standard and a randomized setting, 54 settings). Per-dimension values are my arithmetic from PEAR's listed successes; PEAR reports only the 5.50 total.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+
+// Library usage markers: P = PEAR, F = Fast-RUA, V = VPP2 (Fig. 9 planner study), R = RAX
+const USE = {
+  general_pickup: "P F", align_blocks: "P", solve_equation: "F", stack_blocks_by_language: "V", pour_by_language: "R",
+  swap_blocks: "V R", match_and_pick_from_conveyor: "", plug_in_charger: "R", make_kong: "V R", classify_objects: "V",
+  play_tic_tac_toe: "V", make_toast: "R", hang_mugs: "R", sweep_blocks: "R",
+};
+const USE_NOTE = {
+  P: "PEAR: RL-trained on general_pickup and align_blocks",
+  F: "Fast-RUA: SFT data includes GPT-6 Astra traces here (general_pickup evaluated; solve_equation shown in Fig. 3)",
+  V: "VPP2: one of the five task groups in the subtask-planner study (Fig. 9)",
+  R: "RAX: one of its seven agent-explored tasks (randomized variant for Generalization tasks)",
+};
+const DIMS = [
+  { k: "Generalization", c: "var(--s1)", n: 12, train: "100 demos per task, collected in the standard scene only (+100 domain-randomized DLC trajectories of an unrelated letter-arranging task)",
+    eval: "50 episodes per task: 25 standard + 25 randomized (background, lighting, up to 25 clutter objects, object instances)",
+    tasks: ["stack_blocks", "arrange_largest_number", "hang_mugs", "pack_objects_into_box", "make_toast", "pour_liquid_into_cup", "push_T", "sort_nesting_dolls_by_size", "fold_clothes", "stack_bowls", "store_laptop_and_headphones", "sweep_blocks"] },
+  { k: "Memory", c: "var(--s4)", n: 6, train: "100 demos per task", eval: "50 episodes per task; the correct action depends on something seen earlier (e.g. an object that left the conveyor, a demonstrated order)",
+    tasks: ["cover_blocks", "imitate_sorting_sequence", "swap_T", "press_by_number", "match_and_pick_from_conveyor", "swap_blocks"] },
+  { k: "Precision", c: "var(--s2)", n: 8, train: "100 demos per task", eval: "50 episodes per task; tight spatial tolerances and contact-rich steps",
+    tasks: ["build_tower", "deposit_coin", "fasten_screws", "insert_key", "insert_tubes", "play_Xylophone", "plug_in_charger", "pour_balls_into_vase"] },
+  { k: "Long-Horizon", c: "var(--s3)", n: 8, train: "100 demos per task", eval: "50 episodes per task; many dependent sub-steps, sometimes with handovers",
+    tasks: ["classify_objects", "fill_egg_holder", "fill_pen_holder", "put_bottles_into_dustbin", "make_kong", "organize_table", "play_stacking_toy", "play_tic_tac_toe"] },
+  { k: "Open", c: "var(--s5)", n: 8, train: "None: eval-only by design. The skills appear in other training tasks, but the task specification is new",
+    eval: "50 episodes per task; novel instructions, image goals, arithmetic, language-specified orders",
+    tasks: ["align_blocks", "classify_objects_by_language", "general_pickup", "store_tools_into_toolbox", "pick_from_conveyor_by_image", "solve_equation", "stack_blocks_by_language", "pour_by_language"] },
+];
+let cur = 4;
+const dimsEl = document.getElementById("dims"), det = document.getElementById("detail");
+function renderDims() {
+  dimsEl.innerHTML = "";
+  DIMS.forEach((d, i) => {
+    const b = document.createElement("div");
+    b.className = "dim" + (i === cur ? " on" : "");
+    if (i === cur) b.style.borderColor = d.c;
+    b.innerHTML = `<div class="n">${d.n}</div><div class="t"><span class="sw" style="background:${d.c}"></span>${d.k}</div><div class="d">weight per task: 1/${d.n * 5}${d.k === "Generalization" ? " (1/120 per setting)" : ""}</div>`;
+    b.onclick = () => { cur = i; renderDims(); };
+    dimsEl.appendChild(b);
+  });
+  const d = DIMS[cur];
+  det.innerHTML = `<p><b style="color:var(--text-primary)">${d.k}</b> · <b>Training data:</b> ${d.train}.<br><b>Evaluation:</b> ${d.eval}.</p>
+    <div class="tasks">${d.tasks.map((t) => { const u = (USE[t] || "").trim(); return `<span class="task${u ? " used" : ""}" data-u="${u}">${t}${u ? `<sup>${u}</sup>` : ""}</span>`; }).join("")}</div>
+    <div class="legend">Superscripts: P = PEAR · F = Fast-RUA · V = VPP2 planner study · R = RAX. Hover a marked task for details.</div>`;
+  det.querySelectorAll(".task.used").forEach((n) => hover(n, `<b>${n.firstChild.textContent}</b>${n.dataset.u.split(" ").map((x) => USE_NOTE[x]).join("<br>")}`));
+}
+renderDims();
+
+// Worked example from PEAR App. E: successes out of 10 per task setting
+const EX = [
+  { k: "Generalization", c: "var(--s1)", settings: 24, succ: 0, note: "0 of 240 episodes" },
+  { k: "Precision", c: "var(--s2)", settings: 8, succ: 0, note: "0 of 80 episodes" },
+  { k: "Long-Horizon", c: "var(--s3)", settings: 8, succ: 0, note: "0 of 80 episodes" },
+  { k: "Memory", c: "var(--s4)", settings: 6, succ: 3, note: "3/10 on match_and_pick_from_conveyor; 3 of 60 episodes" },
+  { k: "Open", c: "var(--s5)", settings: 8, succ: 18, note: "8/10 general_pickup, 7/10 align_blocks (both RL-trained), 3/10 solve_equation; 18 of 80 episodes" },
+];
+EX.forEach((e) => { e.rate = e.succ / (e.settings * 10) * 100; e.contrib = e.rate / 5; });
+const total = EX.reduce((a, e) => a + e.contrib, 0);
+document.getElementById("take2").textContent = `Dimension averaging makes the Open dimension, with only 8 tasks, worth a fifth of the score: 18 Open successes give ${EX[4].contrib.toFixed(2)} of the ${total.toFixed(2)} points, and the two tasks PEAR was RL-trained on alone give ${((150 / 8) / 5).toFixed(2)}.`;
+(function draw() {
+  const host = document.getElementById("plot");
+  const W = 720, m = { l: 112, r: 150, t: 20, b: 22 }, rowH = 22, H = m.t + m.b + EX.length * rowH;
+  const max = 25;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Per-dimension success rate for PEAR on RoboDojo" }, host);
+  const x = (v) => m.l + v / max * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += 5) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), H - m.b + 14, v + "%", { "text-anchor": "middle" }); }
+  txt(svg, W - m.r + 8, m.t - 8, "÷5 → points of overall", { style: "fill:var(--text-tertiary)" });
+  EX.forEach((e, i) => {
+    const yc = m.t + i * rowH + rowH / 2;
+    const h = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+    hover(h, `<b>${e.k}</b>${e.note}<br>Dimension success ${e.rate.toFixed(2)}% → ${e.contrib.toFixed(2)} points of the overall ${total.toFixed(2)}`);
+    txt(svg, m.l - 8, yc + 4, e.k, { "text-anchor": "end" });
+    if (e.rate > 0) el("rect", { x: x(0), y: yc - 5, width: x(e.rate) - x(0), height: 10, rx: 3, fill: e.c }, svg);
+    txt(svg, x(e.rate) + 5, yc + 4, e.rate.toFixed(1) + "%", { style: "fill:var(--text-primary)" });
+    txt(svg, W - m.r + 8, yc + 4, "+" + e.contrib.toFixed(2), { style: "fill:var(--text-tertiary)" });
+  });
+})();
+document.getElementById("tb").innerHTML = `<tr><th>Dimension</th><th>Task settings</th><th>Successes / episodes</th><th>Dimension SR</th><th>Points of overall</th></tr>` +
+  EX.map((e) => `<tr><td>${e.k}</td><td>${e.settings}</td><td>${e.succ} / ${e.settings * 10}</td><td>${e.rate.toFixed(2)}%</td><td>${e.contrib.toFixed(2)}</td></tr>`).join("") +
+  `<tr><td><b>Overall</b></td><td>54</td><td>21 / 540</td><td></td><td><b>${total.toFixed(2)}</b> (PEAR reports 5.50)</td></tr>`;
+</script>
+</body></html>
