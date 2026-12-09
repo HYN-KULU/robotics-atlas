@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SFT: which tokens the loss sees (Illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6;
+  --s3: #00b894; --s3-soft: #e2f6f1; --s7: #6a4ce2; --s7-soft: #eeeafc; --off: #ece9e3;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518;
+    --s3: #00a888; --s3-soft: #15302a; --s7: #9887ef; --s7-soft: #27223f; --off: #2c2b28;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 5px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.btns button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.btns button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.seq { display: flex; flex-direction: column; gap: 4px; }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; }
+.role { font-size: 10.5px; width: 92px; flex: none; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.tok { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; padding: 1px 4px; border-radius: 4px; background: var(--off); color: var(--text-tertiary); border: 1px solid transparent; cursor: default; }
+.tok.on { background: var(--s1-soft); color: var(--text-primary); border-color: var(--s1); }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-secondary); margin: 6px 0 0; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.legend .l-on::before { background: var(--s1-soft); border: 1px solid var(--s1); }
+.legend .l-off::before { background: var(--off); }
+.explain { background: var(--surface-2); border-radius: 8px; padding: 7px 11px; font-size: 12.3px; line-height: 1.5; margin-top: 7px; min-height: 54px; }
+.sliders { display: grid; grid-template-columns: 210px 1fr 60px; gap: 4px 10px; align-items: center; font-size: 12px; max-width: 640px; }
+.sliders input { width: 100%; }
+.bars { margin-top: 8px; display: grid; grid-template-columns: 180px 1fr; gap: 7px 10px; align-items: center; font-size: 12px; max-width: 700px; }
+.stack { display: flex; height: 20px; border-radius: 4px; overflow: hidden; background: var(--grid); }
+.stack div { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; white-space: nowrap; overflow: hidden; }
+.stack .r { background: var(--s1); } .stack .v { background: var(--s2); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 280px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 10px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 8px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2>SFT: which tokens the loss is computed on · Illustrative · not paper data</h2>
+<p class="sub">Takeaway: SFT uses the same next-token loss as pretraining. What changes is the <b>mask</b> (which tokens count) and the <b>weighting</b> (how sources are balanced).</p>
+
+<div class="tag">1 · Loss masking on one multi-turn robot-use sample (hover a token)</div>
+<div class="btns" id="modes">
+  <button data-m="pre">Pretraining: every token</button>
+  <button data-m="chat">Chat SFT: all assistant turns</button>
+  <button data-m="rua" class="on">Fast-RUA pair (H₂, a₂)</button>
+</div>
+<div class="seq" id="seq"></div>
+<div class="legend"><span class="l-on">in the loss (−log p of this token)</span><span class="l-off">context only (seen, not trained on)</span><span id="count"></span></div>
+<div class="explain" id="explain"></div>
+
+<div class="tag">2 · Balancing two data sources (Fast-RUA Eq. 2): drag the response lengths</div>
+<div class="sliders">
+  <label for="lr">Robot-use response length (tokens)</label><input id="lr" type="range" min="50" max="600" step="10" value="150"><b id="lrv"></b>
+  <label for="lv">VQA response length (tokens)</label><input id="lv" type="range" min="50" max="3000" step="50" value="1200"><b id="lvv"></b>
+</div>
+<div class="bars">
+  <div>Pooled token mean<br><span style="color:var(--text-tertiary);font-size:11px">every token weighs the same</span></div><div class="stack" id="b1"></div>
+  <div>Per-source mean (Eq. 2)<br><span style="color:var(--text-tertiary);font-size:11px">each source averaged separately, then ½ each</span></div><div class="stack" id="b2"></div>
+</div>
+<div class="legend"><span style="--c:var(--s1)"><b style="color:var(--s1)">■</b> robot-use tokens' share of the gradient</span><span><b style="color:var(--s2)">■</b> VQA tokens' share</span></div>
+
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src">The sample sequence and lengths are made up for illustration; the tool names (find, goto) and the rules (loss only on tokens after the empty thinking block; one training pair per turn; equal numbers of robot and VQA examples; per-source normalization) are from Fast-RUA Sections 3.2 and 4.1, Eq. 2.</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+// Each line: role, list of [text, kind]. kinds: sys, user, think, resp1, resp2, tool
+const SEQ = [
+  ["system", [["You control a Franka arm through Python.", "sys"], ["Tools: robot.find, robot.goto, robot.gripper, …", "sys"]]],
+  ["user", [["Put the bowl on the plate.", "user"], ["[front camera image]", "user"]]],
+  ["assistant · turn 1", [["<think></think>", "think1"], ["Locate the bowl first.", "resp1"], ["b = robot.find('bowl')", "resp1"]]],
+  ["tool output", [["→ found 'bowl', pose stored in b", "tool"]]],
+  ["assistant · turn 2", [["<think></think>", "think2"], ["Grasp it from above.", "resp2"], ["robot.goto(b); robot.gripper('close')", "resp2"]]],
+];
+const WHY = {
+  sys: "System prompt: written by us, not by the model. Training on it would teach the model to predict prompts.",
+  user: "User turn: the task and camera view. Input, not something the model should generate.",
+  tool: "Tool output / observation: produced by the harness or simulator. The model must read it, but it never generates it.",
+  think1: "Empty thinking block. Fast-RUA trains in non-thinking mode, so it is part of the fixed format; supervision starts after it.",
+  think2: "Empty thinking block. Fast-RUA trains in non-thinking mode, so it is part of the fixed format; supervision starts after it.",
+  resp1: "Turn-1 reply (short plan + Python call).",
+  resp2: "Turn-2 reply (short plan + Python call): the target a₂ of this training pair.",
+};
+const MODES = {
+  pre: { on: k => true, text: "<b>Pretraining-style:</b> every token is a target, including the system prompt and tool outputs. Fine for raw web text; wrong for chat data, because the model would also learn to <i>write</i> prompts and fake tool outputs." },
+  chat: { on: k => k.startsWith("resp") || k.startsWith("think"), text: "<b>Standard chat SFT:</b> loss on every assistant token (all turns), nothing else. Prompt, system and tool tokens are context only. This is the default in most SFT trainers (\"assistant-only loss\")." },
+  rua: { on: k => k === "resp2", text: "<b>Fast-RUA:</b> each turn k of a successful GPT-6 Astra trajectory becomes its own pair (H<sub>k</sub>, a<sub>k</sub>): the whole history is context and only the reply a<sub>k</sub>, after the empty thinking block, is trained. Turn 1 is trained in a <i>different</i> pair, (H₁, a₁)." },
+};
+let mode = "rua";
+const seqEl = document.getElementById("seq"), tip = document.getElementById("tip");
+function draw() {
+  seqEl.innerHTML = ""; let n = 0, m = 0;
+  for (const [role, toks] of SEQ) {
+    const line = document.createElement("div"); line.className = "line";
+    line.innerHTML = `<span class="role">${role}</span>`;
+    for (const [t, k] of toks) {
+      const s = document.createElement("span"); s.className = "tok"; s.textContent = t;
+      const on = MODES[mode].on(k); if (on) { s.classList.add("on"); m++; } n++;
+      s.addEventListener("mousemove", e => { tip.style.display = "block"; tip.innerHTML = `<b>${on ? "In the loss" : "Context only"}</b><br>${WHY[k]}`; tip.style.left = Math.min(e.clientX + 12, innerWidth - 290) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+      s.addEventListener("mouseleave", () => tip.style.display = "none");
+      line.appendChild(s);
+    }
+    seqEl.appendChild(line);
+  }
+  document.getElementById("count").textContent = `${m} of ${n} segments trained`;
+  document.getElementById("explain").innerHTML = MODES[mode].text;
+  table();
+}
+document.querySelectorAll("#modes button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#modes button").forEach(x => x.classList.remove("on")); b.classList.add("on"); mode = b.dataset.m; draw();
+}));
+const lr = document.getElementById("lr"), lv = document.getElementById("lv");
+function shares() {
+  const a = +lr.value, b = +lv.value;
+  return { a, b, pooled: a / (a + b), eq2: 0.5 };
+}
+function bar(el, r) {
+  const pr = (r * 100).toFixed(0), pv = (100 - r * 100).toFixed(0);
+  el.innerHTML = `<div class="r" style="width:${r * 100}%" title="robot-use: ${pr}%">${r > 0.08 ? pr + "%" : ""}</div><div class="v" style="width:${(1 - r) * 100}%" title="VQA: ${pv}%">${1 - r > 0.08 ? pv + "%" : ""}</div>`;
+}
+function upd() {
+  const s = shares();
+  document.getElementById("lrv").textContent = s.a; document.getElementById("lvv").textContent = s.b;
+  bar(document.getElementById("b1"), s.pooled); bar(document.getElementById("b2"), s.eq2); table();
+}
+function table() {
+  const s = shares();
+  document.getElementById("tbl").innerHTML =
+    `<tr><th>Segment</th><th>Role</th><th>In loss (${mode})</th></tr>` +
+    SEQ.flatMap(([role, toks]) => toks.map(([t, k]) => `<tr><td><code>${t.replace(/</g, "&lt;")}</code></td><td>${role}</td><td>${MODES[mode].on(k) ? "yes" : "no"}</td></tr>`)).join("") +
+    `<tr><th colspan="3" style="padding-top:8px">Source weighting (robot ${s.a} tok, VQA ${s.b} tok, equal example counts)</th></tr>` +
+    `<tr><td>Pooled token mean</td><td>robot ${(s.pooled * 100).toFixed(1)}%</td><td>VQA ${(100 - s.pooled * 100).toFixed(1)}%</td></tr>` +
+    `<tr><td>Per-source mean (Eq. 2)</td><td>robot 50.0%</td><td>VQA 50.0%</td></tr>`;
+}
+lr.addEventListener("input", upd); lv.addEventListener("input", upd);
+draw(); upd();
+</script>
+</body></html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRPO playground (Illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5; --axis: #c9c4ba;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6;
+  --b1: #9cc3f0; --b2: #5b9fe8; --b3: #1b5fae; --shade: rgba(139,135,127,.12);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a; --axis: #4a4844;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518;
+    --b1: #2b5a8c; --b2: #338ced; --b3: #9cc8f7; --shade: rgba(170,167,159,.10);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; padding: 5px 12px; border: none; background: none; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--s1); border-bottom-color: var(--s1); font-weight: 600; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; margin-bottom: 6px; }
+.ctrl button { font: inherit; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.chip { width: 34px; height: 26px; border-radius: 6px; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; user-select: none; background: var(--surface-2); color: var(--text-secondary); }
+.chip.ok { border-color: var(--s1); background: var(--s1-soft); color: var(--s1); font-weight: 600; }
+.stats { font-size: 12px; color: var(--text-secondary); margin: 4px 0; min-height: 18px; }
+.stats b { color: var(--text-primary); }
+.banner { color: var(--s2); font-weight: 600; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.gridl { stroke: var(--grid); }
+.axisl { stroke: var(--axis); }
+.explain { background: var(--surface-2); border-radius: 8px; padding: 7px 11px; font-size: 12.3px; line-height: 1.5; margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 260px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+input[type=range] { vertical-align: middle; width: 120px; }
+</style></head>
+<body><div class="viz-root">
+<h2>GRPO playground · Illustrative · not paper data</h2>
+<p class="sub" id="takeaway"></p>
+<div class="tabs" id="tabs">
+  <button data-t="adv" class="on">1 · Group → advantages</button>
+  <button data-t="mix">2 · Which tasks give signal</button>
+  <button data-t="clip">3 · PPO clipping</button>
+</div>
+
+<section id="t-adv">
+  <div class="ctrl">
+    <span>Group size G <input id="g" type="range" min="2" max="16" value="8"> <b id="gv"></b></span>
+    <span>Presets:</span>
+    <button data-k="1">1 success</button><button data-k="half">half</button><button data-k="Gm1">G−1 successes</button><button data-k="0">all fail</button><button data-k="G">all succeed</button>
+  </div>
+  <div class="ctrl" id="norm">
+    <span>Advantage:</span>
+    <button data-n="grpo" class="on">GRPO: (R − mean) / std</button>
+    <button data-n="dr">Dr. GRPO: R − mean</button>
+    <button data-n="raw">No baseline: R</button>
+  </div>
+  <div style="font-size:11.5px;color:var(--text-tertiary)">Click a rollout to flip it between success (reward 1) and failure (reward 0):</div>
+  <div class="chips" id="chips"></div>
+  <div class="stats" id="stats"></div>
+  <svg id="advsvg" viewBox="0 0 640 200"></svg>
+  <div class="explain" id="advx"></div>
+</section>
+
+<section id="t-mix" hidden>
+  <div class="stats">Chance that a group of G rollouts is <b>mixed</b> (at least one success and one failure) if the policy's true success rate on that task/initial state is p: &nbsp;<b>1 − pᴳ − (1 − p)ᴳ</b>. Hover the chart.</div>
+  <svg id="mixsvg" viewBox="0 0 640 230"></svg>
+  <div class="explain">Only mixed groups produce a gradient. A task at <b>p ≈ 0</b> almost never yields one, so it teaches nothing. That is why PEAR runs a curriculum, starting from the LIBERO suites where the base model already succeeds in ~2% of episodes. A task at <b>p ≈ 1</b> is also wasted compute, which is why Fast-RUA samples initial states that went 8/8 less often. Larger G widens the useful band but costs proportionally more rollouts.</div>
+</section>
+
+<section id="t-clip" hidden>
+  <div class="ctrl">
+    <span>ε<sub>low</sub> <input id="el" type="range" min="0.05" max="0.5" step="0.01" value="0.2"> <b id="elv"></b></span>
+    <span>ε<sub>high</sub> <input id="eh" type="range" min="0.05" max="0.5" step="0.01" value="0.2"> <b id="ehv"></b></span>
+    <button id="noclip">Show unclipped (REINFORCE-like)</button>
+  </div>
+  <svg id="clipsvg" viewBox="0 0 640 230"></svg>
+  <div class="explain">x is the importance ratio ρ = π<sub>θ</sub>(token) / π<sub>old</sub>(token), i.e. how much this update has already changed the token's probability. Inside the clip range the objective is ρ·A and pushes the token up (A &gt; 0) or down (A &lt; 0). Once it has moved more than ε in the <i>helpful</i> direction, the line goes flat: <b>zero gradient</b>, so one batch can't move the policy too far. Shaded = clipped zone. Raising ε<sub>high</sub> alone (DAPO's "clip-higher") lets rare, low-probability good tokens grow faster, which helps against entropy collapse. PEAR drops clipping entirely (plain REINFORCE loss), which behaves like the dashed line.</div>
+</section>
+
+<details><summary>Table view (current tab)</summary><table id="tbl"></table></details>
+<p class="src">All values are computed from the formulas, not taken from a paper. Formulas: GRPO advantage as in DeepSeekMath and Fast-RUA Eq. 3 (sample std, ε = 10⁻⁶); Dr. GRPO drops the std division; PPO clipped surrogate (Schulman et al., 2017). The ~2% LIBERO base rate is from PEAR Section 3.3.</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const tip = $("tip");
+function showTip(e, html) { tip.style.display = "block"; tip.innerHTML = html; tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+const TAKE = {
+  adv: "Takeaway: GRPO scores each rollout against its own group; a rare success gets a big push up, and a group where everyone ties gives no gradient at all.",
+  mix: "Takeaway: with binary rewards, only tasks the model sometimes solves produce learning signal; the curriculum is part of the algorithm.",
+  clip: "Takeaway: PPO-style clipping stops the gradient once a token's probability has moved more than ε, which keeps each update small.",
+};
+let tab = "adv";
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+  tab = b.dataset.t; ["adv", "mix", "clip"].forEach(t => $("t-" + t).hidden = t !== tab); render();
+}));
+
+// ---------- Tab 1: advantages
+let G = 8, R = [1, 0, 0, 0, 0, 0, 0, 0], norm = "grpo";
+function setPreset(k) {
+  const n = k === "half" ? Math.floor(G / 2) : k === "Gm1" ? G - 1 : k === "G" ? G : +k;
+  R = Array.from({ length: G }, (_, i) => i < n ? 1 : 0);
+}
+document.querySelectorAll("#t-adv .ctrl button[data-k]").forEach(b => b.addEventListener("click", () => { setPreset(b.dataset.k); render(); }));
+document.querySelectorAll("#norm button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#norm button").forEach(x => x.classList.remove("on")); b.classList.add("on"); norm = b.dataset.n; render();
+}));
+$("g").addEventListener("input", e => { G = +e.target.value; const k = R.filter(x => x).length; R = Array.from({ length: G }, (_, i) => i < Math.min(k, G) ? 1 : 0); render(); });
+function advantages() {
+  const mean = R.reduce((a, b) => a + b, 0) / G;
+  const sd = Math.sqrt(R.reduce((a, r) => a + (r - mean) ** 2, 0) / (G - 1));
+  const A = R.map(r => norm === "grpo" ? (r - mean) / (sd + 1e-6) : norm === "dr" ? r - mean : r);
+  return { mean, sd, A };
+}
+function drawAdv() {
+  $("gv").textContent = G;
+  const chips = $("chips"); chips.innerHTML = "";
+  R.forEach((r, i) => { const c = document.createElement("div"); c.className = "chip" + (r ? " ok" : ""); c.textContent = r ? "✓" : "✗"; c.title = `rollout ${i + 1}: ${r ? "success" : "failure"}`; c.onclick = () => { R[i] = 1 - R[i]; render(); }; chips.appendChild(c); });
+  const { mean, sd, A } = advantages();
+  const k = R.filter(x => x).length, uniform = k === 0 || k === G;
+  $("stats").innerHTML = `successes <b>${k}/${G}</b> · mean <b>${mean.toFixed(3)}</b> · sample std <b>${sd.toFixed(3)}</b>` +
+    (uniform && norm !== "raw" ? ` · <span class="banner">all advantages = 0 → no gradient; DAPO-style filter drops this group</span>` : "");
+  const svg = $("advsvg"); svg.innerHTML = "";
+  const W = 640, H = 200, L = 44, Rm = 10, T = 12, B = 22;
+  const lim = Math.max(1, Math.ceil(Math.max(...A.map(Math.abs)))), step = lim <= 2 ? 0.5 : 1;
+  const y = v => T + (lim - v) / (2 * lim) * (H - T - B);
+  for (let v = -lim; v <= lim + 1e-9; v += step) { el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v), class: "gridl" }, svg); el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg, Number.isInteger(v) ? v : v.toFixed(1)); }
+  el("line", { x1: L, x2: W - Rm, y1: y(0), y2: y(0), class: "axisl" }, svg);
+  el("text", { x: 4, y: T - 2, "font-size": 10 }, svg, "advantage");
+  const slot = (W - L - Rm) / G, bw = Math.min(22, slot * 0.45);
+  A.forEach((a, i) => {
+    const cx = L + slot * (i + 0.5), x0 = cx - bw / 2, y0 = y(0), y1 = y(a), r = Math.min(4, Math.abs(y1 - y0));
+    const col = a > 0 ? "var(--s1)" : "var(--s2)";
+    let d;
+    if (a >= 0) d = `M${x0},${y0} V${y1 + r} Q${x0},${y1} ${x0 + r},${y1} H${x0 + bw - r} Q${x0 + bw},${y1} ${x0 + bw},${y1 + r} V${y0} Z`;
+    else d = `M${x0},${y0} V${y1 - r} Q${x0},${y1} ${x0 + r},${y1} H${x0 + bw - r} Q${x0 + bw},${y1} ${x0 + bw},${y1 - r} V${y0} Z`;
+    const p = el("path", { d, fill: col }, svg);
+    const hit = el("rect", { x: cx - slot / 2, y: T, width: slot, height: H - T - B, fill: "transparent" }, svg);
+    const msg = `<b>Rollout ${i + 1}</b> · ${R[i] ? "success (R=1)" : "failure (R=0)"}<br>advantage <b>${a.toFixed(3)}</b><br>Every policy token of this episode gets this value: ${a > 0 ? "pushed up" : a < 0 ? "pushed down" : "no change"}.`;
+    hit.addEventListener("mousemove", e => showTip(e, msg)); hit.addEventListener("mouseleave", hideTip);
+    if (Math.abs(a) > 1e-9) el("text", { x: cx, y: a > 0 ? y1 - 4 : y1 + 12, "text-anchor": "middle", "font-size": 10.5 }, svg, (a > 0 ? "+" : "") + a.toFixed(2));
+    el("text", { x: cx, y: H - 6, "text-anchor": "middle", "font-size": 10 }, svg, (R[i] ? "✓" : "✗") + (i + 1));
+  });
+  const X = {
+    grpo: `With one success in a group of ${G}, that success gets a large positive advantage and each failure a small negative one: the rare good behaviour is strongly reinforced. With ${G - 1} successes it is the reverse: the lone failure is pushed down hard. Dividing by std means a group with a small reward spread still produces unit-scale updates. Dr. GRPO argues this over-weights very easy or very hard prompts.`,
+    dr: "Dr. GRPO keeps the group-mean baseline but drops the division by std (and the per-response length normalisation). Every group's advantages now live on the reward scale: a 1-of-8 group gives the success +0.875, not ≈ +2.5, so near-solved and near-impossible prompts no longer get amplified.",
+    raw: "Without a baseline (vanilla REINFORCE) failures get advantage 0 and are never pushed down, and every success is pushed up equally even when the task is trivially easy. Unbiased, but the gradient is much noisier. A baseline (group mean in GRPO, learned value function in PPO) is the main variance-reduction trick.",
+  };
+  $("advx").innerHTML = X[norm];
+  $("tbl").innerHTML = `<tr><th>Rollout</th><th>Reward</th><th>Advantage (${norm})</th></tr>` + A.map((a, i) => `<tr><td>${i + 1}</td><td>${R[i]}</td><td>${a.toFixed(4)}</td></tr>`).join("") + `<tr><td>mean / std</td><td colspan="2">${mean.toFixed(4)} / ${sd.toFixed(4)}</td></tr>`;
+}
+
+// ---------- Tab 2: mixed-group probability
+const GS = [4, 8, 16], GCOL = { 4: "var(--b1)", 8: "var(--b2)", 16: "var(--b3)" };
+const pmix = (p, g) => 1 - Math.pow(p, g) - Math.pow(1 - p, g);
+function drawMix() {
+  const svg = $("mixsvg"); svg.innerHTML = "";
+  const W = 640, H = 230, L = 44, Rm = 50, T = 10, B = 32;
+  const x = p => L + p * (W - L - Rm), y = v => T + (1 - v) * (H - T - B);
+  for (let v = 0; v <= 1.001; v += 0.25) { el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v), class: "gridl" }, svg); el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg, (v * 100).toFixed(0) + "%"); }
+  for (let p = 0; p <= 1.001; p += 0.1) el("text", { x: x(p), y: H - 16, "text-anchor": "middle" }, svg, (p * 100).toFixed(0) + "%");
+  el("text", { x: (L + W - Rm) / 2, y: H - 2, "text-anchor": "middle", "font-size": 10.5 }, svg, "true success rate p on this task / initial state");
+  el("line", { x1: L, x2: W - Rm, y1: y(0), y2: y(0), class: "axisl" }, svg);
+  GS.forEach(g => {
+    let d = ""; for (let i = 0; i <= 200; i++) { const p = i / 200; d += (i ? "L" : "M") + x(p).toFixed(1) + "," + y(pmix(p, g)).toFixed(1); }
+    el("path", { d, fill: "none", stroke: GCOL[g], "stroke-width": g === 8 ? 2.5 : 1.8 }, svg);
+    el("text", { x: W - Rm + 4, y: y(pmix(0.95, g)) + 4, fill: GCOL[g], "font-weight": 600 }, svg, "G=" + g).style.fill = GCOL[g];
+  });
+  const p0 = 0.02, v0 = pmix(p0, 8);
+  el("circle", { cx: x(p0), cy: y(v0), r: 4, fill: "var(--s2)" }, svg);
+  el("text", { x: x(p0) + 7, y: y(v0) - 6, "font-size": 10.5 }, svg, `p≈2% (PEAR's base model on 3 LIBERO suites), G=8 → ${(v0 * 100).toFixed(1)}% of groups mixed`);
+  const guide = el("line", { x1: 0, x2: 0, y1: T, y2: H - B, stroke: "var(--axis)", "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+  const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+    const p = Math.max(0, Math.min(1, (px - L) / (W - L - Rm)));
+    guide.setAttribute("x1", x(p)); guide.setAttribute("x2", x(p)); guide.setAttribute("visibility", "visible");
+    showTip(e, `<b>p = ${(p * 100).toFixed(1)}%</b><br>` + GS.map(g => `G=${g}: ${(pmix(p, g) * 100).toFixed(1)}% mixed`).join("<br>"));
+  });
+  hit.addEventListener("mouseleave", () => { hideTip(); guide.setAttribute("visibility", "hidden"); });
+  const ps = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99];
+  $("tbl").innerHTML = `<tr><th>p</th>${GS.map(g => `<th>G=${g}</th>`).join("")}</tr>` + ps.map(p => `<tr><td>${(p * 100).toFixed(0)}%</td>${GS.map(g => `<td>${(pmix(p, g) * 100).toFixed(1)}%</td>`).join("")}</tr>`).join("");
+}
+
+// ---------- Tab 3: clipping
+let showRaw = false;
+$("noclip").addEventListener("click", () => { showRaw = !showRaw; $("noclip").classList.toggle("on", showRaw); render(); });
+$("el").addEventListener("input", render); $("eh").addEventListener("input", render);
+const surr = (rho, A, el_, eh) => Math.min(rho * A, Math.max(1 - el_, Math.min(1 + eh, rho)) * A);
+function drawClip() {
+  const el_ = +$("el").value, eh = +$("eh").value;
+  $("elv").textContent = el_.toFixed(2); $("ehv").textContent = eh.toFixed(2);
+  const svg = $("clipsvg"); svg.innerHTML = "";
+  const W = 640, H = 230, L = 44, Rm = 70, T = 10, B = 32;
+  const x = r => L + r / 2 * (W - L - Rm), y = v => T + (2 - v) / 4 * (H - T - B);
+  // shaded clipped zones: A>0 above 1+eh, A<0 below 1-el
+  el("rect", { x: x(1 + eh), y: T, width: x(2) - x(1 + eh), height: y(0) - T, fill: "var(--shade)" }, svg);
+  el("rect", { x: x(0), y: y(0), width: x(1 - el_) - x(0), height: H - B - y(0), fill: "var(--shade)" }, svg);
+  for (let v = -2; v <= 2; v += 1) { el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v), class: "gridl" }, svg); el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg, v); }
+  for (let r = 0; r <= 2.001; r += 0.25) el("text", { x: x(r), y: H - 16, "text-anchor": "middle" }, svg, r.toFixed(2).replace(/0$/, ""));
+  el("text", { x: (L + W - Rm) / 2, y: H - 2, "text-anchor": "middle", "font-size": 10.5 }, svg, "ratio ρ = π_new / π_old for one token");
+  el("line", { x1: L, x2: W - Rm, y1: y(0), y2: y(0), class: "axisl" }, svg);
+  el("line", { x1: x(1), x2: x(1), y1: T, y2: H - B, class: "axisl", "stroke-dasharray": "3 3" }, svg);
+  [[1, "var(--s1)", "A = +1"], [-1, "var(--s2)", "A = −1"]].forEach(([A, col, lab]) => {
+    if (showRaw) { let d = ""; for (let i = 0; i <= 100; i++) { const r = i / 50; d += (i ? "L" : "M") + x(r) + "," + y(r * A); } el("path", { d, fill: "none", stroke: col, "stroke-width": 1.4, "stroke-dasharray": "5 4", opacity: .8 }, svg); }
+    let d = ""; for (let i = 0; i <= 400; i++) { const r = i / 200; d += (i ? "L" : "M") + x(r).toFixed(1) + "," + y(surr(r, A, el_, eh)).toFixed(1); }
+    el("path", { d, fill: "none", stroke: col, "stroke-width": 2.5 }, svg);
+    el("text", { x: W - Rm + 4, y: y(surr(2, A, el_, eh)) + 4, "font-weight": 600 }, svg, lab).style.fill = col;
+  });
+  el("text", { x: x(1 + eh) + 4, y: T + 12, "font-size": 10 }, svg, "A>0: clipped, no gradient");
+  el("text", { x: x(0) + 4, y: H - B - 6, "font-size": 10 }, svg, "A<0: clipped");
+  const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const rr = svg.getBoundingClientRect(), px = (e.clientX - rr.left) * (W / rr.width);
+    const r = Math.max(0, Math.min(2, (px - L) / (W - L - Rm) * 2));
+    const gp = r < 1 + eh ? 1 : 0, gn = r > 1 - el_ ? -1 : 0;
+    showTip(e, `<b>ρ = ${r.toFixed(2)}</b><br>A=+1: objective ${surr(r, 1, el_, eh).toFixed(2)}, gradient ${gp ? "active (push up)" : "0 (clipped)"}<br>A=−1: objective ${surr(r, -1, el_, eh).toFixed(2)}, gradient ${gn ? "active (push down)" : "0 (clipped)"}`);
+  });
+  hit.addEventListener("mouseleave", hideTip);
+  const rs = [0.5, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 2];
+  $("tbl").innerHTML = `<tr><th>ρ</th><th>A=+1 clipped obj.</th><th>A=−1 clipped obj.</th><th>unclipped ρ·A (±)</th></tr>` + rs.map(r => `<tr><td>${r}</td><td>${surr(r, 1, el_, eh).toFixed(2)}</td><td>${surr(r, -1, el_, eh).toFixed(2)}</td><td>±${r.toFixed(2)}</td></tr>`).join("");
+}
+function render() { $("takeaway").textContent = TAKE[tab]; if (tab === "adv") drawAdv(); else if (tab === "mix") drawMix(); else drawClip(); }
+render();
+</script>
+</body></html>

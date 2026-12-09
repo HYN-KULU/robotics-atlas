@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fast-RUA vs PEAR: two post-training recipes for Qwen3.8-27B</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5; --axis: #c9c4ba;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s3: #00b894; --s3-soft: #e2f6f1;
+  --b1: #a9cbf2; --b2: #5b9fe8; --b3: #257de0; --gray: #b5b0a6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a; --axis: #4a4844;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s3: #00a888; --s3-soft: #15302a;
+    --b1: #24486f; --b2: #2f6fb4; --b3: #338ced; --gray: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 5px; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.ctrl button { font: inherit; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.note { font-size: 11.5px; color: var(--text-secondary); min-height: 16px; margin: 2px 0 4px; }
+svg { width: 100%; height: auto; display: block; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.grid { display: grid; grid-template-columns: 150px 1fr 1fr; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 11.8px; }
+.grid > div { padding: 4px 8px; border-bottom: 1px solid var(--border); line-height: 1.38; }
+.grid .h { font-weight: 600; background: var(--surface-2); }
+.grid .k { color: var(--text-tertiary); cursor: pointer; }
+.grid .row-on { background: var(--s1-soft); }
+.grid .ns { color: var(--text-tertiary); font-style: italic; }
+.detail { margin-top: 8px; background: var(--surface-2); border-radius: 8px; padding: 7px 11px; font-size: 12.3px; line-height: 1.5; min-height: 58px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 260px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .grid { grid-template-columns: 100px 1fr 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Same base model (Qwen3.8-27B), two post-training recipes: Fast-RUA (SFT → GRPO) vs PEAR (RL only)</h2>
+<p class="sub">Takeaway: on held-out RoboLab-120, SFT gives the biggest single jump (20.0 → 42.1%), RL adds another +8.7 points, and SFT is what makes the RL cheap and the responses short.</p>
+
+<div class="tag">1 · What each stage buys</div>
+<div class="ctrl" id="metric">
+  <button data-m="robolab" class="on">RoboLab-120 zero-shot success</button>
+  <button data-m="tokens">Mean tokens per response (LIBERO RL)</button>
+  <button data-m="gpuh">RL GPU-hours on LIBERO</button>
+</div>
+<div class="note" id="mnote"></div>
+<svg id="bars" viewBox="0 0 640 220"></svg>
+
+<div class="tag">2 · The recipes knob by knob (click a row)</div>
+<div class="grid" id="grid"></div>
+<div class="detail" id="detail"></div>
+
+<details><summary>Table view (chart)</summary><table id="tbl"></table></details>
+<p class="src">Sources: Fast-RUA Figs. 1, 4, 5 and Sections 3.2–3.3, 4.1–4.3; PEAR Section 3.2–3.3, Table 1 (training setup) and Appendix A. Values marked ≈ are read from figure labels. "Not stated" = the Fast-RUA paper does not say.</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id), tip = $("tip");
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, a, p, t) { const n = document.createElementNS(NS, tag); for (const k in a) n.setAttribute(k, a[k]); if (t !== undefined) n.textContent = t; if (p) p.appendChild(n); return n; }
+// group: fr = Fast-RUA pipeline stage (blue shades, ordered), abl = ablation (orange), pear = PEAR (teal), ext = other external (gray)
+const DATA = {
+  robolab: { unit: "%", max: 60, note: "Held-out benchmark: not in Fast-RUA's SFT data or RL environment. π0.5 and Cosmos numbers are from the RoboLab leaderboard; PEAR's from its paper.",
+    rows: [
+      ["Qwen3.8-27B + harness (no training)", 20.0, "fr1", "Base model with Fast-RUA's tool harness"],
+      ["+ SFT (Fast-RUA-SFT)", 42.1, "fr2", "After SFT on 2,793 GPT-6 Astra trajectories + VQA"],
+      ["+ SFT + GRPO (Fast-RUA)", 50.8, "fr3", "After 30 GRPO updates on LIBERO"],
+      ["Direct RL, no SFT (ablation)", 45.0, "abl", "RL from the base model with the harness; which length setting is unclear (see note)"],
+      ["PEAR (RL only, no harness)", 37.3, "pear", "PEAR's reported RoboLab-120 number"],
+      ["Cosmos3-Policy", 36.8, "ext", "From the RoboLab leaderboard"],
+      ["π0.5", 28.0, "ext", "From the RoboLab leaderboard"],
+    ] },
+  tokens: { unit: " tok", max: 5000, note: "Mean response length per decision during LIBERO RL (Fast-RUA Fig. 5b). Long chains of thought make every rollout, and every real-robot decision, slower.",
+    rows: [
+      ["Fast-RUA (SFT → RL, thinking off)", 106, "fr3", "Concise SFT taught short replies before RL"],
+      ["PEAR + harness + CoT length penalty", 164, "abl", "Penalty on responses over 400 tokens; no SFT"],
+      ["PEAR + harness (xhigh)", 4574, "abl", "Harness alone does not shorten reasoning"],
+      ["PEAR (xhigh)", 4670, "pear", "Original PEAR interface"],
+    ] },
+  gpuh: { unit: " GPU-h", max: 21000, note: "Estimated RL GPU-hours on LIBERO (Fast-RUA Fig. 5c, figure labels, ≈). Excludes SFT and teacher-data collection. PEAR itself reports ~50,000 H100-eq GPU-h for its full run (~30,000 estimated with current infra).",
+    rows: [
+      ["Fast-RUA (30 updates)", 650, "fr3", "≈650 GPU-h, after SFT"],
+      ["PEAR + harness + CoT length penalty", 1700, "abl", "≈1,700"],
+      ["PEAR + harness (xhigh)", 3200, "abl", "≈3,200"],
+      ["PEAR (xhigh)", 20000, "pear", "≈20k as drawn in Fast-RUA's figure"],
+    ] },
+};
+const COL = { fr1: "var(--b1)", fr2: "var(--b2)", fr3: "var(--b3)", abl: "var(--s2)", pear: "var(--s3)", ext: "var(--gray)" };
+let metric = "robolab";
+function fmt(v, u) { return (v >= 1000 ? v.toLocaleString("en-US") : v.toFixed(u === "%" ? 1 : 0)) + u; }
+function drawBars() {
+  const D = DATA[metric], svg = $("bars"); svg.innerHTML = "";
+  $("mnote").textContent = D.note;
+  const W = 640, L = 238, Rm = 70, T = 6, rowH = 28, H = T + rowH * D.rows.length + 20;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const x = v => L + v / D.max * (W - L - Rm);
+  const ticks = 5;
+  for (let i = 0; i <= ticks; i++) { const v = D.max / ticks * i; el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 18, stroke: "var(--grid)" }, svg); el("text", { x: x(v), y: H - 4, "text-anchor": "middle", "font-size": 10 }, svg, v >= 1000 ? (v / 1000) + "k" : v); }
+  D.rows.forEach(([lab, v, g, desc], i) => {
+    const yc = T + rowH * i + rowH / 2, bh = 12, x0 = L, x1 = x(v), r = Math.min(4, x1 - x0);
+    el("text", { x: L - 8, y: yc + 4, "text-anchor": "end", "font-size": 11.2 }, svg, lab).style.fill = g.startsWith("fr") ? "var(--text-primary)" : "var(--text-secondary)";
+    el("path", { d: `M${x0},${yc - bh / 2} H${x1 - r} Q${x1},${yc - bh / 2} ${x1},${yc - bh / 2 + r} V${yc + bh / 2 - r} Q${x1},${yc + bh / 2} ${x1 - r},${yc + bh / 2} H${x0} Z`, fill: COL[g] }, svg);
+    el("text", { x: x1 + 5, y: yc + 4, "font-size": 11, "font-weight": 600 }, svg, (metric === "gpuh" ? "≈" : "") + fmt(v, D.unit));
+    const hit = el("rect", { x: 0, y: yc - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => { tip.style.display = "block"; tip.innerHTML = `<b>${lab}</b><br>${fmt(v, D.unit)}<br>${desc}`; tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + "px"; tip.style.top = e.clientY + 12 + "px"; });
+    hit.addEventListener("mouseleave", () => tip.style.display = "none");
+  });
+  $("tbl").innerHTML = `<tr><th>Setting</th><th>Value</th><th>Note</th></tr>` + D.rows.map(([l, v, g, d]) => `<tr><td>${l}</td><td>${fmt(v, D.unit)}</td><td>${d}</td></tr>`).join("");
+}
+document.querySelectorAll("#metric button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#metric button").forEach(x => x.classList.remove("on")); b.classList.add("on"); metric = b.dataset.m; drawBars();
+}));
+
+const NS_ = '<span class="ns">not stated</span>';
+const KNOBS = [
+  ["Stage 1: SFT data", "2,793 successful GPT-6 Astra trajectories (306 task settings, 33,932 decision steps) from RoboDojo, LIBERO-PRO, RoboTwin 2.0, RoboCasa", "None. Lacked in-distribution data; worried SFT hurts general skills; believes robot data belongs in pre/mid-training",
+    "<b>SFT data = what the model will imitate.</b> Fast-RUA uses <i>rejection-sampled distillation</i>: a stronger teacher runs the same harness, and only trajectories the simulator marks successful are kept. Each turn becomes one (history, reply) pair. PEAR skips SFT entirely, the \"R1-Zero\" style: pure RL from the base model."],
+  ["SFT loss mask", "Only tokens after the empty thinking block (non-thinking mode)", "—",
+    "<b>Loss masking:</b> prompts, images and tool outputs are context; only the reply is a target. Fast-RUA trains in non-thinking mode because Astra's concise reasoning looks nothing like Qwen's own long thinking traces."],
+  ["Forgetting guard", "1:1 robot-use / VQA mix; VQA targets = the base model's own thinking-mode answers; per-source loss normalisation (Eq. 2)", "RL only (on-policy RL tends to forget less)",
+    "<b>Catastrophic forgetting:</b> SFT pulls the model toward a narrow distribution. Replaying the model's <i>own</i> outputs on general VQA is a cheap anchor. RL samples from the model itself, so it moves less far from it."],
+  ["RL environment", "4 LIBERO suites", "LIBERO (curriculum: Goal/Spatial/Object first, then all 4), then 2 RoboDojo tasks; 340 steps", "<b>Environment = data distribution for RL.</b> PEAR needs a curriculum because the base model almost never succeeds at first (see the playground, tab 2). Fast-RUA's SFT checkpoint already succeeds often, so no curriculum is needed."],
+  ["Thinking during RL", "Off (short plan + Python)", "xhigh reasoning effort throughout", "Rollout cost scales with tokens generated. This one knob is most of the 106-vs-4,670-token difference."],
+  ["Reward", "1 if the simulator reports task completion, else 0 (terminal)", "1 if the simulator reports success, else 0", "<b>Verifiable, sparse, binary reward.</b> No reward model, so no reward hacking of a learned judge. But no partial credit either."],
+  ["Group size G", "8 rollouts per task + initial state", "8 per task + initial state; 128 groups per step", "A group must share the task <i>and</i> the initial state so the group mean is a fair baseline for that exact situation."],
+  ["Group filter", "Keep only mixed groups; sample initial states solved 8/8 less often", "DAPO filter: discard all-success / all-fail groups and replace them", "Uniform groups have zero advantage, so they cost compute and give no gradient."],
+  ["Advantage", "(R − mean) / (sample std + 10⁻⁶), times a mask that is 1 on policy tokens", "(R − mean) / (std + ε) on every generated token, reasoning and action alike", "Both broadcast one episode-level advantage to every token the model wrote, in every turn. Tool outputs and observations are masked out, just as in SFT."],
+  ["Policy loss", NS_ + " beyond \"GRPO\" (clipping, KL not described)", "Plain REINFORCE with group-mean baseline, no PPO clipping; token-mean over batch; no KL penalty, no entropy bonus", "\"GRPO\" in recent papers often means just the group-normalised advantage, with the rest of the loss varying. Check clipping, KL and loss aggregation every time."],
+  ["Off-policy handling", NS_, "Fully asynchronous (rollout policy lags 1–2 versions); score-centering correction, no importance sampling", "In async RL the rollouts were produced by a slightly older policy. PPO corrects this with the importance ratio ρ and clipping; PEAR instead uses score centering."],
+  ["Optimiser", NS_, "AdamW, lr 10⁻⁶, one update per step, sampling temperature 1.0", "RL learning rates for LLMs are tiny compared with SFT; temperature 1.0 keeps sampling faithful to the policy."],
+  ["RL budget", "30 updates, ≈650 GPU-h", "~50,000 H100-eq GPU-h for the full run (~30,000 estimated with current infra)", "The two budgets are not like for like: Fast-RUA's excludes SFT and the cost of collecting teacher traces."],
+];
+let sel = 0;
+function drawGrid() {
+  const g = $("grid");
+  g.innerHTML = `<div class="h">Knob</div><div class="h" style="color:var(--s1)">Fast-RUA</div><div class="h" style="color:var(--s3)">PEAR</div>`;
+  KNOBS.forEach(([k, a, b], i) => {
+    const cls = i === sel ? " row-on" : "";
+    [k, a, b].forEach((t, j) => { const d = document.createElement("div"); d.className = (j === 0 ? "k" : "") + cls; d.innerHTML = t; d.onclick = () => { sel = i; drawGrid(); }; g.appendChild(d); });
+  });
+  $("detail").innerHTML = KNOBS[sel][3];
+}
+drawBars(); drawGrid();
+</script>
+</body></html>
