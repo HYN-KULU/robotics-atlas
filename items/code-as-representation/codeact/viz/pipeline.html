@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeAct · The loop, action counts and training data</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc; --s5: #ee7fac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12; --s5: #e24d8b;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.loopnote b { color: var(--s1); }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 170px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; overflow-x: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.illus { display: inline-block; font-size: 10.5px; border: 1px solid var(--s2); color: var(--s2); border-radius: 9px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; font-weight: 600; }
+.ctl { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 8px; }
+.ctl input { vertical-align: middle; }
+.lanes { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: center; }
+.lane-label { font-size: 12px; font-weight: 600; }
+.lane { display: flex; flex-wrap: wrap; gap: 3px; min-height: 22px; }
+.chip { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: var(--soft); color: var(--c); border: 1px solid var(--c); white-space: nowrap; cursor: default; }
+.count { font-size: 12px; margin-top: 8px; }
+.count b { color: var(--s1); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+@media (max-width: 640px) { .row { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 16px; } .lanes { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-id="loop" class="on">The loop</button>
+  <button data-id="count">Why fewer turns</button>
+  <button data-id="data">CodeActInstruct</button>
+</div>
+
+<section id="p-loop">
+<h2>CodeAct: every action is a block of Python; every observation is what it printed</h2>
+<p class="sub">The contrast with Code as Policies is the loop: code is not written once and run, it is one turn in a multi-turn conversation with an interpreter. Hover or click any box.</p>
+<div class="tag">One turn (repeats until the agent answers or the turn budget runs out)</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="ctx" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Context</b><span>Instruction, tool docs, all previous code blocks and their outputs</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="think" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Think (optional)</b><span>Chain-of-thought, reflection on the last observation</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="act" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Action = &lt;execute&gt; code</b><span>Loops, variables, tool calls, any pip package</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="obs" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Observation</b><span>stdout, return values, tracebacks from a Jupyter kernel</span></div>
+</div>
+<div class="loopnote">↺ appended to context · or the agent replies to the <b>user</b> in natural language and the user can follow up</div>
+<div class="tag">Compared with</div>
+<div class="row" style="grid-template-columns:1fr 1fr 1fr">
+  <div class="box" tabindex="0" data-k="json" style="--c:var(--s4);--soft:var(--s4-soft)"><b>JSON / text actions</b><span>One tool call per turn, no variables, no control flow</span></div>
+  <div class="box" tabindex="0" data-k="cap" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Code as Policies, Voyager</b><span>Code, but one complete program per task</span></div>
+  <div class="box" tabindex="0" data-k="desc" style="--c:var(--s1);--soft:var(--s1-soft)"><b>2026 robot harnesses</b><span>Fast-RUA, RAX, ASPIRE (in this library)</span></div>
+</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box. From Paper Sections 2.1, 2.4, Appendices A, E; the robot row from this library's notes.</span></div>
+<p class="src">Drawn by Claude from Paper Fig. 2, Sections 2–3 and Appendices A, E, F.</p>
+</section>
+
+<section id="p-count" hidden>
+<h2>Why code needs fewer turns: one block can loop over every input <span class="illus">Illustrative · not paper data</span></h2>
+<p class="sub">The paper's Fig. 1 task: find the cheapest country to buy a phone, using 5 tools per country. With one tool call per turn, the turn count grows with the number of countries; one code block handles all of them. M3ToolEval caps episodes at 10 turns, which is why this matters.</p>
+<div class="ctl"><label>Countries <input type="range" id="nc" min="1" max="8" value="4"> <b id="ncv">4</b></label><label><input type="checkbox" id="err"> CodeAct's first block raises an error</label></div>
+<div class="lanes">
+  <div class="lane-label" style="color:var(--s4)">JSON / text</div><div class="lane" id="lj"></div>
+  <div class="lane-label" style="color:var(--s1)">CodeAct</div><div class="lane" id="lc"></div>
+</div>
+<div class="count" id="cnt"></div>
+<p class="src">Tool names from Paper Fig. 1. Counting assumes one tool call per JSON/text turn plus one answer turn, and that the code is correct on the first or second try; real agents may batch differently. The measured effect on M3ToolEval is in Key Results (e.g. gpt-4-1106-preview: 5.5 vs 7.7 average turns).</p>
+</section>
+
+<section id="p-data" hidden>
+<h2>CodeActInstruct: 7,139 multi-turn trajectories, filtered for self-correction</h2>
+<p class="sub">Generated by gpt-3.5 / Claude (gpt-4 only on problems none of them solved) and kept only if the agent hit an error and then recovered. Mixed with 69,230 general-conversation examples to fine-tune Llama-2-7B and Mistral-7B. ALFWorld (text-only household tasks) is the only "robot" data.</p>
+<div class="legend"><span><i style="background:var(--s1)"></i>trajectories</span></div>
+<div id="dc"></div>
+<p class="src">Source: Paper Table 4 (instances and Llama-2 token counts) and Section 3.1. 411 trajectories from gpt-4-0613, 6,728 from gpt-3.5 and Claude.</p>
+</section>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var tabsEl = document.getElementById("tabs");
+Array.prototype.forEach.call(tabsEl.children, function (b) {
+  b.addEventListener("click", function () {
+    Array.prototype.forEach.call(tabsEl.children, function (x) { x.classList.toggle("on", x === b); });
+    ["loop", "count", "data"].forEach(function (id) { document.getElementById("p-" + id).hidden = id !== b.getAttribute("data-id"); });
+    tip.hidden = true;
+  });
+});
+var tip = document.getElementById("tip");
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+
+// ---------- tab 1 ----------
+var D = {
+  ctx: "<b class='h'>Context</b>Only past actions and observations; the authors stress that no human filtering of \"relevant information\" is needed, unlike Voyager-style prompting (Appendix A). The deployed system prompt (Appendix E) tells the model to enclose code in <code>&lt;execute&gt;</code> tags, \"attempt fewer things at a time instead of putting too much code in one &lt;execute&gt; block\", and that it may <code>!pip install</code> packages.",
+  think: "<b class='h'>Planning</b>Fig. 2 lists chain-of-thought, self-reflection and \"improving action from prior observation\" under planning. CodeActInstruct trajectories put thoughts in <code>&lt;thought&gt;</code> tags before each action (MINT-style prompt, Appendix G.3).",
+  act: "<b class='h'>Action</b>Any Python: control flow (for/if), variables that persist across turns, composition of several tools in one block, and existing libraries (Pandas, scikit-learn, Matplotlib in Fig. 3; sympy for math). From Fig. 2:<pre>import sympy\nx = sympy.Symbol('x')\nroots = sympy.solve(x**2 - 13*x + 4)\nprint(1/roots[0] + 1/roots[1])</pre>",
+  obs: "<b class='h'>Observation</b>Execution results and automated error feedback. In the Fig. 2 example the symbolic output is hard to evaluate, so the agent's next turn switches strategy. In Fig. 3, a <code>ValueError: could not convert string to float: '?'</code> leads CodeActAgent to drop rows containing '?' and retry.<div class='note'>Deployment runs one Docker-hosted Jupyter kernel per chat session (repo README). The paper's impact statement flags sandbox escape as a risk.</div>",
+  json: "<b class='h'>JSON / text baselines</b>One atomic tool call per turn, e.g. <code>{\"tool\": \"lookup_rates\", \"country\": \"Germany\"}</code> or <code>Action: lookup_rates, Germany</code>. No variables: intermediate results must be re-typed from the observation into the next call. Prompts for all three formats are identical except the formatting instruction (Appendix F).",
+  cap: "<b class='h'>Code-generation prior work</b>Appendix A: most prior work, including code-as-policy (Liang et al.), \"generates code (i.e., a static sequence of actions) in a single-turn setting and cannot dynamically readjust action on new observation\", and relies on heavy prompt engineering and few-shot examples. Voyager iterates, but on whole function definitions per skill, not atomic actions.",
+  desc: "<b class='h'>Where this shows up in the library</b>[fast-rua] describes its harness as CodeAct-style: a persistent Python session per episode, one short code block (find / measure / goto / gripper) per turn, outputs and camera views returned. [rax] and [aspire] use coding agents (Claude Code, Codex) whose tool loop is the same idea at a larger scale, writing whole programs and debugging them from execution traces.<div class='note'>Summary from this library's notes, not from the CodeAct paper.</div>"
+};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+
+// ---------- tab 2 (illustrative) ----------
+var TOOLS = ["lookup_rates", "lookup_phone_price", "convert_and_tax", "estimate_shipping_cost", "estimate_final_price"];
+var CN = ["USA", "Japan", "Germany", "India", "Brazil", "France", "Korea", "Mexico"];
+function chip(lane, label, col, soft, t) { var c = document.createElement("span"); c.className = "chip"; c.textContent = label; c.style.setProperty("--c", col); c.style.setProperty("--soft", soft); lane.appendChild(c); hover(c, t); }
+function drawCount() {
+  var n = +document.getElementById("nc").value, err = document.getElementById("err").checked;
+  document.getElementById("ncv").textContent = n;
+  var lj = document.getElementById("lj"), lc = document.getElementById("lc"); lj.innerHTML = ""; lc.innerHTML = "";
+  var k = 0;
+  for (var i = 0; i < n; i++) TOOLS.forEach(function (t, j) { k++; chip(lj, k + "", "var(--s4)", "var(--s4-soft)", "<b>Turn " + k + "</b>" + t + "(" + CN[i] + ")"); });
+  k++; chip(lj, k + " answer", "var(--s3)", "var(--s3-soft)", "<b>Turn " + k + "</b>Compare the " + n + " final prices and answer");
+  var c = 0;
+  if (err) { c++; chip(lc, c + " ✗", "var(--s2)", "var(--s2-soft)", "<b>Turn " + c + "</b>Code block raises an exception; the traceback comes back as the observation"); }
+  c++; chip(lc, c + " for-loop", "var(--s1)", "var(--s1-soft)", "<b>Turn " + c + "</b>for country in [" + CN.slice(0, n).join(", ") + "]: all 5 tools, then min(final_prices, key=final_prices.get)");
+  c++; chip(lc, c + " answer", "var(--s3)", "var(--s3-soft)", "<b>Turn " + c + "</b>Answer from the printed result");
+  var over = k > 10 ? " With a 10-turn cap like M3ToolEval's, the JSON agent runs out of turns before answering." : "";
+  document.getElementById("cnt").innerHTML = "JSON/text: <b style='color:var(--s4)'>" + k + " turns</b> · CodeAct: <b>" + c + " turns</b>." + over;
+}
+document.getElementById("nc").addEventListener("input", drawCount);
+document.getElementById("err").addEventListener("change", drawCount);
+drawCount();
+
+// ---------- tab 3: Table 4 ----------
+var NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+var T4 = [["Robot planning", "ALFWorld", 2031, "3,838,269", "1,889.84"], ["Software packages", "MATH", 1732, "1,719,467", "992.76"], ["Information seeking", "HotpotQA", 1664, "2,472,227", "1,485.71"], ["External memory", "WikiTableQuestion", 1065, "1,316,246", "1,235.91"], ["Software packages", "APPS (code)", 647, "1,235,472", "1,909.54"]];
+(function () {
+  var host = document.getElementById("dc"), W = 720, rowH = 30, L = 250, R = 60, H = T4.length * rowH + 24;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "CodeActInstruct composition" }, host);
+  var max = 2500, iw = W - L - R, g = el("g", { "class": "grid" }, svg);
+  [0, 500, 1000, 1500, 2000, 2500].forEach(function (t) { var x = L + t / max * iw; el("line", { x1: x, x2: x, y1: 0, y2: H - 18 }, g); txt(svg, x, H - 4, t.toLocaleString("en-US"), { "text-anchor": "middle", style: "font-size:10.5px" }); });
+  T4.forEach(function (r, i) {
+    var y = i * rowH + 6, w = r[2] / max * iw;
+    txt(svg, L - 8, y + 14, r[1] + " · " + r[0], { "text-anchor": "end" });
+    el("rect", { x: L, y: y + 4, width: w, height: 14, rx: 4, fill: "var(--s1)" }, svg);
+    txt(svg, L + w + 6, y + 15, r[2].toLocaleString("en-US"), { "class": "val" });
+    var hit = el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg);
+    hover(hit, "<b>" + r[1] + "</b>" + r[0] + "<br>" + r[2].toLocaleString("en-US") + " trajectories · " + r[3] + " tokens · " + r[4] + " tokens/instance");
+  });
+  host.insertAdjacentHTML("beforeend", "<details><summary>Table view</summary><table><tr><th>Domain</th><th>Dataset</th><th>Instances</th><th>Tokens</th><th>Avg tokens</th></tr>" +
+    T4.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2].toLocaleString("en-US") + "</td><td>" + r[3] + "</td><td>" + r[4] + "</td></tr>"; }).join("") +
+    "<tr><td><b>Total</b></td><td></td><td>7,139</td><td>10,581,681</td><td>1,482.24</td></tr><tr><td>General conversation</td><td>OpenOrca, ShareGPT ×2, CapyBara</td><td>69,230</td><td>55,146,326</td><td>796.57</td></tr></table></details>");
+})();
+</script>
+</body></html>
