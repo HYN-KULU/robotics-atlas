@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VLM Scaffolding · Pipeline and reward</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e3;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e0f6f1;
+  --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2d2c2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #13302a;
+    --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 24px 1fr 24px 0.85fr; align-items: stretch; }
+.stage { border: 1.5px solid var(--c); background: var(--soft); border-radius: 12px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; }
+.stage h3 { margin: 0; font-size: 13.5px; color: var(--c); }
+.stage .what { font-size: 11.5px; color: var(--text-secondary); margin: 0 0 2px; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 18px; }
+.item { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; cursor: pointer; transition: border-color .1s, transform .1s; }
+.item:hover, .item.on { border-color: var(--c); transform: translateX(2px); }
+.item b { font-size: 12px; }
+.item span { display: block; color: var(--text-secondary); font-size: 11px; }
+.loop { text-align: center; font-size: 11.5px; color: var(--s2); margin: 8px 0 0; cursor: pointer; }
+.loop:hover { text-decoration: underline; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; min-height: 64px; font-size: 12.5px; line-height: 1.55; }
+.detail b { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail .src { display: block; color: var(--text-tertiary); font-size: 11px; margin-top: 3px; }
+/* explorer */
+.ctl { display: grid; grid-template-columns: 210px 1fr 64px; gap: 6px 10px; align-items: center; font-size: 12.5px; max-width: 640px; }
+.ctl label { color: var(--text-secondary); }
+.ctl output { font-variant-numeric: tabular-nums; text-align: right; }
+.ctl select { font: inherit; font-size: 12.5px; }
+svg { display: block; width: 100%; max-width: 640px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.status { font-size: 12.5px; margin: 4px 0; }
+.status .bad { color: var(--bad); font-weight: 600; }
+.status .ok { color: var(--s3); font-weight: 600; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { font-size: 12.5px; margin-top: 6px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 240px; z-index: 9; display: none; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 22px; } .ctl { grid-template-columns: 1fr 1fr 50px; } }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs"><button data-t="p" class="on">Pipeline</button><button data-t="r">Reward &amp; termination explorer</button></div>
+
+<section id="tab-p">
+<h2>From a sentence to a tracked hand motion</h2>
+<p class="sub">The VLM only draws a coarse path; residual RL does the contact-level work. Click any box for details.</p>
+<div class="flow">
+  <div class="stage" style="--c:var(--s2);--soft:var(--s2-soft)">
+    <h3>① High-level: VLM plan π<sup>h</sup></h3><p class="what">Gemini 2.5 Flash Thinking, queried per scene</p>
+    <div class="item" data-k="kp"><b>Keypoint detection</b><span>Name + point task keypoints in the image</span></div>
+    <div class="item" data-k="lift"><b>2D → 3D lift</b><span>Depth + camera intrinsics/extrinsics</span></div>
+    <div class="item" data-k="traj"><b>Trajectory generation</b><span>n = 20 waypoints for each keypoint + wrist</span></div>
+    <div class="item" data-k="interp"><b>Linear interpolation</b><span>n waypoints → T-step plan τ</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="stage" style="--c:var(--s1);--soft:var(--s1-soft)">
+    <h3>② Low-level: residual RL π<sup>l</sup></h3><p class="what">PPO in ManiSkill3, one policy per task</p>
+    <div class="item" data-k="obs"><b>Observation</b><span>Proprio + keypoints + next 15 plan steps</span></div>
+    <div class="item" data-k="act"><b>Residual action</b><span>Wrist = plan + Δw; fingers absolute</span></div>
+    <div class="item" data-k="rew"><b>Reward</b><span>Keypoint tracking + fingertip contact</span></div>
+    <div class="item" data-k="term"><b>Early termination</b><span>Stop if tracking error &gt; δ; δ anneals to δ/2</span></div>
+    <div class="item" data-k="train"><b>Training data</b><span>100 initial states × sampled VLM plans</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="stage" style="--c:var(--s3);--soft:var(--s3-soft)">
+    <h3>③ Deploy</h3><p class="what">New scene → new plan → frozen π<sup>l</sup></p>
+    <div class="item" data-k="sim"><b>Sim evaluation</b><span>8 tasks, Allegro hand, 2000 episodes each</span></div>
+    <div class="item" data-k="real"><b>Real robot</b><span>Allegro + KUKA iiwa 14, ZED stereo</span></div>
+    <div class="item" data-k="fp"><b>Keypoint tracking</b><span>FoundationPose on scanned objects</span></div>
+  </div>
+</div>
+<p class="loop" data-k="fs">↺ Optional few-shot feedback: plans the trained policy executed successfully go back into the VLM prompt (click)</p>
+<div class="detail" id="detail"><span class="hint">Click any box to see what the paper says about it.</span></div>
+</section>
+
+<section id="tab-r" hidden>
+<h2>The whole reward, and when an episode is cut (Illustrative · not paper data)</h2>
+<p class="sub">Takeaway: the reward is two generic terms, so the task lives entirely in the plan; the termination threshold does most of the shaping.</p>
+<div class="ctl">
+  <label for="d">Mean keypoint error ‖x̂ − x̃‖ (cm)</label><input id="d" type="range" min="0" max="25" step="0.5" value="4"><output id="dO"></output>
+  <label for="b">β (value not given in the paper)</label><input id="b" type="range" min="1" max="50" step="1" value="10"><output id="bO"></output>
+  <label for="n">Fingertips in contact N</label><input id="n" type="range" min="0" max="4" step="1" value="2"><output id="nO"></output>
+  <label for="task">Task (sets δ<sub>init</sub>, Table 5)</label><select id="task"></select><output id="tO"></output>
+  <label for="p">Training progress</label><input id="p" type="range" min="0" max="100" step="1" value="0"><output id="pO"></output>
+</div>
+<svg id="rsvg" viewBox="0 0 640 132"></svg>
+<p class="status" id="status"></p>
+<p class="note">Reward (Eq. 3): r = exp(−β · mean_i ‖x̂ᵢ − x̃ᵢ‖) + exp(−1 / (N + ε)). I use metres inside the exponent and ε → 0 (so N = 0 gives ≈ 0); the paper gives neither β nor ε nor the units. Threshold schedule (Sec. 3.3, App. B.3): δ goes linearly from δ<sub>init</sub> to δ<sub>init</sub>/2 over training. Wrist tracking is deliberately not rewarded.</p>
+<details><summary>Table view: initial termination thresholds (Paper Table 5)</summary>
+<table id="ttab"><thead><tr><th>Task</th><th>δ<sub>init</sub> (cm)</th><th>δ at end of training (cm)</th></tr></thead><tbody></tbody></table>
+</details>
+</section>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const D = {
+  kp: ["Keypoint detection", "A preamble asks the VLM for a minimal set of named keypoints (large, stable regions, not corners). Then a per-task prompt asks it to point to them, e.g. the hammer's handle and head, as [y, x] normalized to 0–1000. Keypoint errors cause 5% of rollouts to fail.", "Sec. 3.2, App. H, Fig. 6"],
+  lift: ["2D → 3D lift", "2D points are back-projected with the depth image and camera intrinsics, then moved to the world frame with the extrinsics. On the real robot this uses a single ZED 1 RGB-D image.", "Sec. 3.1, App. C.1"],
+  traj: ["Trajectory generation", "A second prompt gives the initial 3D positions (object-relative, in metres, with axis conventions) and a step-by-step description (approach, grasp, lift, place). It asks for exactly 20 waypoints as JSON and says 'Use code to generate the output'; code execution is enabled with a 1000-token thinking budget. Waypoints matter more than count: 10 waypoints saturate 3 of 4 tasks; hammering needs 20.", "Sec. 3.2, App. A.3, App. H, Fig. 7"],
+  interp: ["Interpolation", "The n waypoints are linearly interpolated to the full horizon T. Using raw waypoints as targets gives jerky or too-fast motion. For the real robot, trajectories were also made twice as long to slow the motion.", "Sec. 3.2, App. C.5"],
+  obs: ["Observation (no images)", "Joint positions/velocities, smoothed previous action, fingertip poses, initial/current keypoints, the next 15 planned keypoint positions and wrist poses. Total 130 + 6k + 45k dims for k keypoints. No contact forces or other privileged signals. Being state-based is what makes the policy robust to visual distractors.", "App. B.1, Table 4, Sec. 4.3"],
+  act: ["Residual wrist, direct fingers", "The wrist target is the VLM's planned pose plus a clipped offset Δw; a zero action means 'follow the plan with an open hand'. Fingers: one open/close action for the whole hand on 6 tasks; one action per finger (4-D) only for scissors and pliers. The policy is a 3×512 MLP with ELU.", "Sec. 3.3, App. B.2, Sec. 4.1"],
+  rew: ["Two-term reward", "exp(−β · mean keypoint distance to the plan) plus exp(−1/(N_contact + ε)) for fingertip contact. No task-specific terms, no success signal. See the 'Reward & termination explorer' tab.", "Eq. 3"],
+  term: ["Early termination curriculum", "Episodes end when mean keypoint error exceeds δ. δ starts at a task-specific value (3 cm for scissors up to 20 cm for the fridge) and is linearly annealed to half that. Loose early for exploration, tight late for precision.", "Sec. 3.3, Table 5"],
+  train: ["Training on many plans", "100 initial states, each with a sampled VLM plan. PPO with 2048 environments, 24 steps per env, up to 2000 iterations; 1.5–6 hours per task on NVIDIA A5000 to L40 GPUs. Training across randomized plans is what lets the frozen policy follow new plans at test time.", "Sec. 3.4, Sec. 4.1, App. A, App. G"],
+  sim: ["Simulation evaluation", "8 tasks in 4 groups: semantic (apple, bottle), unstructured motion (hammer, sponge), articulated (drawer, fridge), precise (scissors, pliers). 100 new initial states × 20 trials, 3 seeds. Mean success: 72% zero-shot, 81% few-shot, 98% with oracle plans.", "Sec. 4.1, Fig. 4"],
+  real: ["Real robot", "16-DoF Allegro on a 7-DoF KUKA LBR iiwa 14. Wrist residuals become joint targets via damped least-squares IK (λ = 0.5), 200 Hz PD. Policy trained in a digital twin (tape-measured table, objects scanned with the Kiri Engine LiDAR app), with stiffness/damping and noise randomization. 3 tasks × 20 trials: 90%, 85%, 65%.", "Sec. 4.3, App. C"],
+  fp: ["Keypoint tracking in the real world", "FoundationPose tracks the scanned objects; keypoints are assumed fixed in the object frame. The authors name tracking under occlusion as the most common real-world failure mode.", "App. C.1, C.8"],
+  fs: ["Few-shot feedback loop", "Plans that the trained low-level policy executed successfully become in-context examples (3 in the few-shot variant). Biggest effect: Fridge 12% → 64%, where zero-shot plans often flip the world axes. Iterating up to 3 times: every task improves after the first round, with diminishing returns after the second.", "Sec. 3.2, Sec. 4.1, Fig. 4–5"],
+};
+const det = document.getElementById("detail");
+document.querySelectorAll(".item, .loop").forEach((it) => it.addEventListener("click", () => {
+  document.querySelectorAll(".item").forEach((x) => x.classList.toggle("on", x === it));
+  const [t, b, s] = D[it.dataset.k];
+  det.innerHTML = `<b>${t}</b>${b}<span class="src">Source: ${s}</span>`;
+}));
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.getElementById("tab-p").hidden = b.dataset.t !== "p";
+  document.getElementById("tab-r").hidden = b.dataset.t !== "r";
+}));
+
+// Explorer
+const TH = [["Apple",10],["Bottle",10],["Hammer",8],["Drawer",15],["Sponge",8],["Pliers",5],["Scissors",3],["Fridge",20]];
+const sel = document.getElementById("task"), tb = document.querySelector("#ttab tbody");
+TH.forEach(([n, v], i) => { sel.add(new Option(n, i)); tb.insertAdjacentHTML("beforeend", `<tr><td>${n}</td><td>${v}</td><td>${v / 2}</td></tr>`); });
+const $ = (id) => document.getElementById(id);
+const tip = $("tip");
+function bar(svg, y, label, v, max, color, tipText) {
+  const x0 = 150, w = 400, bw = Math.max(0, v / max * w);
+  svg.insertAdjacentHTML("beforeend",
+    `<text x="0" y="${y + 13}">${label}</text>` +
+    `<rect x="${x0}" y="${y}" width="${w}" height="18" fill="var(--grid)" rx="4"/>` +
+    `<rect class="b" x="${x0}" y="${y}" width="${bw}" height="18" fill="${color}" rx="4" data-tip="${tipText}"/>` +
+    `<text class="val" x="${x0 + w + 8}" y="${y + 13}">${v.toFixed(2)}</text>`);
+}
+function draw() {
+  const d = +$("d").value, b = +$("b").value, n = +$("n").value, t = TH[+sel.value], p = +$("p").value;
+  $("dO").textContent = d.toFixed(1); $("bO").textContent = b; $("nO").textContent = n; $("tO").textContent = t[1] + " cm"; $("pO").textContent = p + "%";
+  const track = Math.exp(-b * d / 100), contact = n === 0 ? 0 : Math.exp(-1 / n);
+  const delta = t[1] * (1 - 0.5 * p / 100);
+  const svg = $("rsvg"); svg.innerHTML = "";
+  bar(svg, 6, "Tracking term", track, 2, "var(--s1)", `exp(−${b} × ${(d / 100).toFixed(3)} m) = ${track.toFixed(3)}`);
+  bar(svg, 32, "Contact term", contact, 2, "var(--s3)", `exp(−1/${n}) = ${contact.toFixed(3)}`);
+  bar(svg, 58, "Total reward / step", track + contact, 2, "var(--s2)", `${track.toFixed(3)} + ${contact.toFixed(3)}`);
+  // threshold strip
+  const x0 = 150, w = 400, max = 25, y = 92;
+  svg.insertAdjacentHTML("beforeend",
+    `<text x="0" y="${y + 12}">Error vs threshold δ</text>` +
+    `<rect x="${x0}" y="${y}" width="${delta / max * w}" height="16" fill="var(--s3-soft)" stroke="var(--s3)" rx="4" class="b" data-tip="Allowed zone: error ≤ δ = ${delta.toFixed(1)} cm"/>` +
+    `<rect x="${x0 + delta / max * w}" y="${y}" width="${w - delta / max * w}" height="16" fill="none" stroke="var(--grid)" rx="4"/>` +
+    `<line x1="${x0 + d / max * w}" x2="${x0 + d / max * w}" y1="${y - 4}" y2="${y + 20}" stroke="var(--text-primary)" stroke-width="2"/>` +
+    `<text x="${x0}" y="${y + 30}">0</text><text x="${x0 + w}" y="${y + 30}" text-anchor="end">25 cm</text>` +
+    `<text class="val" x="${x0 + w + 8}" y="${y + 12}">δ ${delta.toFixed(1)}</text>`);
+  $("status").innerHTML = d > delta
+    ? `<span class="bad">Episode terminated</span>: error ${d.toFixed(1)} cm &gt; δ = ${delta.toFixed(1)} cm (${t[0]}, ${p}% through training).`
+    : `<span class="ok">Episode continues</span>: error ${d.toFixed(1)} cm ≤ δ = ${delta.toFixed(1)} cm (${t[0]}, ${p}% through training).`;
+  svg.querySelectorAll(".b").forEach((r) => {
+    r.addEventListener("mousemove", (e) => { tip.style.display = "block"; tip.textContent = r.dataset.tip; tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+    r.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+  });
+}
+["d", "b", "n", "task", "p"].forEach((id) => $(id).addEventListener("input", draw));
+draw();
+</script></body></html>

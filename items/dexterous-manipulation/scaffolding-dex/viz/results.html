@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VLM Scaffolding · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3; --band: #f6f4ef;
+  --c1: #257de0; --c1l: #93c0f2; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c8: #ec4647; --ref: #8b877f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a; --band: #242422;
+    --c1: #338ced; --c1l: #1f5a99; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c8: #eb6263; --ref: #8f8c85;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 10px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 9px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend svg { width: 12px; height: 12px; display: inline; }
+svg.chart { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .lbl { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--band); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+details { font-size: 12.5px; margin-top: 6px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; display: none; line-height: 1.45; }
+.tip b { display: block; margin-bottom: 2px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<h2 id="title"></h2>
+<p class="sub" id="sub"></p>
+<div class="legend" id="legend"></div>
+<svg class="chart" id="chart"></svg>
+<p class="note" id="src"></p>
+<details><summary>Table view</summary><table id="tab"></table></details>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const TASKS = ["Apple", "Bottle", "Drawer", "Fridge", "Sponge", "Hammer", "Scissors", "Pliers", "Mean"];
+const SHAPES = ["circle", "square", "diamond", "triangle", "ring"];
+const VIEWS = [
+  { key: "main", tab: "Sim suite",
+    title: "Simulation: VLM plans get within reach of oracle plans, except on Fridge",
+    sub: "Mean success 72% zero-shot and 81% few-shot vs 98% with scripted oracle plans. Reusing old plans (19%) fails, so plans must be regenerated per scene.",
+    src: "Source: Paper Fig. 4 (success %, mean of 3 seeds, 100 initial states × 20 trials).",
+    rows: TASKS,
+    series: [
+      ["Ours (few-shot)", "var(--c1)", [87, 86, 92, 64, 84, 75, 76, 86, 81]],
+      ["Ours (zero-shot)", "var(--c1l)", [84, 88, 87, 12, 87, 67, 67, 80, 72]],
+      ["Pre-recorded plans", "var(--c2)", [13, 25, 49, 5, 27, 7, 9, 20, 19]],
+      ["IKER (zero-shot)", "var(--c3)", [45, 63, 23, 19, 6, 53, 21, 29, 32]],
+      ["Oracle plans", "var(--ref)", [95, 96, 100, 100, 100, 96, 99, 99, 98]],
+    ] },
+  { key: "rl", tab: "vs RL rewards",
+    title: "Hand-crafted rewards fail where the scaffold succeeds",
+    sub: "With oracle keypoints for all three, the complex task-specific reward gets 0% on Fridge, Sponge and Hammer; the VLM trajectory scaffold gets 26%, 96% and 81%.",
+    src: "Source: Paper Fig. 9 (App. E.1). All three use oracle keypoints; 'Ours' still uses VLM-generated trajectories.",
+    rows: TASKS,
+    series: [
+      ["Ours + keypoint oracle", "var(--c1)", [90, 86, 82, 26, 96, 81, 91, 85, 80]],
+      ["RL, simple reward", "var(--c2)", [0, 99, 0, 0, 0, 0, 100, 65, 33]],
+      ["RL, complex reward", "var(--c3)", [98, 99, 100, 0, 0, 0, 100, 99, 62]],
+    ] },
+  { key: "il", tab: "vs Diffusion Policy",
+    title: "50 perfect demos still beat the scaffold on average (85% vs 81%)",
+    sub: "Diffusion Policy is trained on successful oracle-RL rollouts, a best case for imitation. The scaffold needs no demos and wins with 10–20 of them.",
+    src: "Source: Paper Fig. 10 (App. E.2). Demos come from the oracle RL policy, not from humans.",
+    rows: TASKS,
+    series: [
+      ["Ours (few-shot)", "var(--c1)", [87, 86, 92, 64, 84, 75, 76, 86, 81]],
+      ["Ours (zero-shot)", "var(--c1l)", [84, 88, 87, 12, 87, 67, 67, 80, 72]],
+      ["DP, 10 demos", "var(--c2)", [26, 7, 47, 36, 94, 45, 52, 45, 44]],
+      ["DP, 20 demos", "var(--c3)", [52, 17, 74, 60, 99, 45, 70, 60, 60]],
+      ["DP, 50 demos", "var(--c4)", [84, 80, 85, 96, 99, 65, 89, 79, 85]],
+    ] },
+  { key: "abl", tab: "Which VLM part fails",
+    title: "The bottleneck differs by task: planning on Drawer, keypoints on Sponge",
+    sub: "Swapping in scripted trajectories lifts Drawer to 99%; swapping in hand-picked keypoints lifts Sponge to 96%.",
+    src: "Source: Paper Fig. 7 right. Traj. oracle = VLM keypoints + scripted plans; Keypoint oracle = hand-specified keypoints + VLM plans.",
+    rows: ["Apple", "Drawer", "Sponge", "Pliers"],
+    series: [
+      ["Ours (zero-shot)", "var(--c1)", [84, 87, 87, 80]],
+      ["Traj. oracle", "var(--c2)", [91, 99, 91, 90]],
+      ["Keypoint oracle", "var(--c3)", [90, 82, 96, 85]],
+    ] },
+  { key: "vlm", tab: "Gemini vs Molmo",
+    title: "An open VLM finds the keypoints but cannot plan the motion",
+    sub: "Molmo's keypoints are 10/10 correct on all three tasks, yet 0/10 of its trajectories are physically executable.",
+    src: "Source: Paper Table 6 (App. D). Molmo: 10 queries per task. Gemini trial counts are not given.",
+    rows: ["Drawer · keypoints", "Drawer · trajectory", "Hammer · keypoints", "Hammer · trajectory", "Pliers · keypoints", "Pliers · trajectory"],
+    series: [
+      ["Gemini 2.5 Flash Thinking", "var(--c1)", [100, 87, 87, 67, 90, 80]],
+      ["Molmo", "var(--c2)", [100, 0, 100, 0, 100, 0]],
+    ] },
+  { key: "real", tab: "Real world & failures",
+    title: "Real robot 65–90%; in sim, most failures are tracking, not the VLM",
+    sub: "Top: 20 real trials per task (4 VLM plans × 5 repeats). Bottom: where zero-shot sim rollouts go, stage by stage.",
+    src: "Source: Sec. 4.3 and project page (18/20, 17/20, 13/20); Paper Fig. 6 and Sec. 4.2 for the breakdown. Fully tracked but failed = 3% (text only).",
+    custom: true },
+];
+const $ = (id) => document.getElementById(id);
+const tip = $("tip");
+function showTip(e, html) { tip.style.display = "block"; tip.innerHTML = html; const x = Math.min(e.clientX + 14, window.innerWidth - 270); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+function marker(shape, x, y, color, r = 5.5) {
+  if (shape === "circle") return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+  if (shape === "square") return `<rect x="${x - r + 1}" y="${y - r + 1}" width="${2 * r - 2}" height="${2 * r - 2}" fill="${color}"/>`;
+  if (shape === "diamond") return `<path d="M${x} ${y - r - 1}L${x + r + 1} ${y}L${x} ${y + r + 1}L${x - r - 1} ${y}Z" fill="${color}"/>`;
+  if (shape === "triangle") return `<path d="M${x} ${y - r - 1}L${x + r + 1} ${y + r}L${x - r - 1} ${y + r}Z" fill="${color}"/>`;
+  return `<circle cx="${x}" cy="${y}" r="${r - 1}" fill="none" stroke="${color}" stroke-width="2.2"/>`;
+}
+function legendHTML(series) {
+  return series.map(([n, c], i) => `<span><svg viewBox="-7 -7 14 14">${marker(SHAPES[i], 0, 0, c, 5)}</svg>${n}</span>`).join("");
+}
+function dotplot(v) {
+  const svg = $("chart"), L = 150, R = 640, rowH = 26, top = 6;
+  const H = top + v.rows.length * rowH + 26;
+  svg.setAttribute("viewBox", `0 0 680 ${H}`);
+  const xs = (p) => L + p / 100 * (R - L);
+  let s = `<g class="grid">`;
+  for (let p = 0; p <= 100; p += 20) s += `<line x1="${xs(p)}" x2="${xs(p)}" y1="${top}" y2="${top + v.rows.length * rowH}"/><text x="${xs(p)}" y="${top + v.rows.length * rowH + 16}" text-anchor="middle">${p}%</text>`;
+  s += `</g>`;
+  v.rows.forEach((row, i) => {
+    const y = top + i * rowH + rowH / 2;
+    s += `<rect class="hit" data-i="${i}" x="0" y="${top + i * rowH}" width="${R + 30}" height="${rowH}" rx="4"/>`;
+    s += `<text class="lbl" x="0" y="${y + 4}" style="${row === "Mean" ? "font-weight:700" : ""}">${row}</text>`;
+    const vals = v.series.map((se) => se[2][i]);
+    s += `<line x1="${xs(Math.min(...vals))}" x2="${xs(Math.max(...vals))}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="2" pointer-events="none"/>`;
+    for (let k = v.series.length - 1; k >= 0; k--) s += `<g pointer-events="none">${marker(SHAPES[k], xs(v.series[k][2][i]), y, v.series[k][1])}</g>`;
+    s += `<text class="val" x="${R + 8}" y="${y + 4}" pointer-events="none" style="fill:var(--c1)">${v.series[0][2][i]}</text>`;
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".hit").forEach((h) => {
+    const i = +h.dataset.i;
+    h.addEventListener("mousemove", (e) => showTip(e, `<b>${v.rows[i]}</b>` + v.series.map(([n, c, d]) => `<span style="color:${c}">■</span> ${n}: ${d[i]}%`).join("<br>")));
+    h.addEventListener("mouseleave", hideTip);
+  });
+  $("legend").innerHTML = legendHTML(v.series) + `<span style="color:var(--text-tertiary)">Number at right: ${v.series[0][0]}</span>`;
+  $("tab").innerHTML = `<thead><tr><th>${v.key === "vlm" ? "Task · output" : "Task"}</th>${v.series.map((s) => `<th>${s[0]}</th>`).join("")}</tr></thead><tbody>` +
+    v.rows.map((r, i) => `<tr><td>${r}</td>${v.series.map((s) => `<td>${s[2][i]}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+}
+function realView() {
+  const svg = $("chart"), L = 150, R = 640, xs = (p) => L + p / 100 * (R - L);
+  const real = [["Place Bottle onto Plate", 18], ["Slide Box to Bottle", 17], ["Hammer Three Times", 13]];
+  let s = `<text x="0" y="12" class="lbl" style="font-weight:600">Real robot (Allegro + KUKA iiwa 14)</text>`;
+  real.forEach(([n, k], i) => {
+    const y = 22 + i * 24, p = k / 20 * 100;
+    s += `<text class="lbl" x="0" y="${y + 13}">${n}</text><rect x="${L}" y="${y + 2}" width="${R - L}" height="14" rx="4" fill="var(--grid)"/>`;
+    s += `<rect class="bar" data-t="<b>${n}</b>${k}/20 = ${p}% success" x="${L}" y="${y + 2}" width="${xs(p) - L}" height="14" rx="4" fill="var(--c1)"/>`;
+    s += `<text class="val" x="${xs(p) + 6}" y="${y + 13}">${p}% (${k}/20)</text>`;
+  });
+  const y0 = 110;
+  s += `<text x="0" y="${y0}" class="lbl" style="font-weight:600">Sim failure breakdown (zero-shot, all tasks, Fig. 6)</text>`;
+  const stages = [
+    ["Keypoints", [["Correct keypoints", 95, "var(--c1)"], ["Incorrect keypoints", 5, "var(--c8)"]]],
+    ["Tracking", [["Complete tracking", 69, "var(--c1)"], ["Incomplete tracking", 26, "var(--c2)"], ["Incorrect keypoints", 5, "var(--c8)"]]],
+    ["Outcome", [["Success", 72, "var(--c1)"], ["No success", 28, "var(--c8)"]]],
+  ];
+  stages.forEach(([lab, segs], i) => {
+    const y = y0 + 12 + i * 30;
+    s += `<text class="lbl" x="0" y="${y + 15}">${lab}</text>`;
+    let acc = 0;
+    segs.forEach(([n, p, c]) => {
+      const x = xs(acc), w = xs(acc + p) - x;
+      s += `<rect class="bar" data-t="<b>${n}</b>${p}% of rollouts" x="${x + 1}" y="${y}" width="${Math.max(w - 2, 1)}" height="20" rx="4" fill="${c}" opacity="${c === "var(--c1)" ? 1 : 0.9}"/>`;
+      if (w > 60) s += `<text x="${x + 6}" y="${y + 14}" style="fill:#fff;font-weight:600" pointer-events="none">${n} ${p}%</text>`;
+      else s += `<text x="${x + w / 2}" y="${y + 14}" text-anchor="middle" style="fill:#fff;font-weight:600;font-size:10.5px" pointer-events="none">${p}%</text>`;
+      acc += p;
+    });
+  });
+  svg.setAttribute("viewBox", `0 0 680 ${y0 + 12 + 3 * 30 + 10}`);
+  svg.innerHTML = s;
+  svg.querySelectorAll(".bar").forEach((b) => { b.addEventListener("mousemove", (e) => showTip(e, b.dataset.t)); b.addEventListener("mouseleave", hideTip); });
+  $("legend").innerHTML = `<span><svg viewBox="0 0 12 12"><rect width="12" height="12" rx="2" fill="var(--c1)"/></svg>On track / success</span><span><svg viewBox="0 0 12 12"><rect width="12" height="12" rx="2" fill="var(--c2)"/></svg>Incomplete tracking</span><span><svg viewBox="0 0 12 12"><rect width="12" height="12" rx="2" fill="var(--c8)"/></svg>Keypoint error / failure</span>`;
+  $("tab").innerHTML = `<thead><tr><th>Item</th><th>Value</th></tr></thead><tbody>` +
+    real.map(([n, k]) => `<tr><td>Real: ${n}</td><td>${k}/20 (${k * 5}%)</td></tr>`).join("") +
+    `<tr><td>Sim: correct / incorrect keypoints</td><td>95% / 5%</td></tr><tr><td>Sim: complete / incomplete tracking</td><td>69% / 26%</td></tr><tr><td>Sim: fully tracked but failed</td><td>3%</td></tr><tr><td>Sim: success / no success</td><td>72% / 28%</td></tr></tbody>`;
+}
+function show(i) {
+  const v = VIEWS[i];
+  document.querySelectorAll("#tabs button").forEach((b, j) => b.classList.toggle("on", j === i));
+  $("title").textContent = v.title; $("sub").textContent = v.sub; $("src").textContent = v.src;
+  hideTip();
+  v.custom ? realView() : dotplot(v);
+}
+VIEWS.forEach((v, i) => { const b = document.createElement("button"); b.textContent = v.tab; b.onclick = () => show(i); $("tabs").appendChild(b); });
+show(0);
+</script></body></html>
