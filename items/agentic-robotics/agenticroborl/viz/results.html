@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgenticRoboRL · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function table(rows, head) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+// Grouped vertical bars: cats = [{label, vals:[...], tip}], series = [{name, col}]
+function grouped(host, cats, series, opt) {
+  var W = 740, H = opt.h || 240, L = 36, Rr = 6, T = 16, B = opt.bottom || 40, ih = H - T - B, iw = W - L - Rr, slot = iw / cats.length;
+  var n = series.length, bw = Math.min(opt.bw || 16, (slot - 10) / n - 2);
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  cats.forEach(function (c, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - (n * (bw + 2) - 2) / 2;
+    c.vals.forEach(function (v, j) {
+      if (v === null) return;
+      var x = x0 + j * (bw + 2), h = v / 100 * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: series[j].col }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y - 4, (v % 1 ? v.toFixed(1) : String(v)), { "text-anchor": "middle", "class": "val", style: "font-size:" + (n > 3 ? 9 : 10.5) + "px" });
+    });
+    c.label.split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), c.tip);
+  });
+}
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s.col + "'></i>" + s.name + "</span>"; }).join("") + "</div>"; }
+
+var tabs = [["pro", "LIBERO-PRO"], ["plus", "LIBERO-Plus"], ["capx", "CaP-X harness"], ["sft", "SFT recipe"], ["lib", "vs CaPtain / Fast-RUA / PEAR"]];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.setAttribute("data-id", t[0]); b.addEventListener("click", function () { show(t[0]); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+// ---------- LIBERO-PRO (Table 1) ----------
+var SUITES = ["Spatial\nTask", "Spatial\nSwap", "Object\nTask", "Object\nSwap", "Goal\nTask", "Goal\nSwap", "Long\nTask", "Long\nSwap", "Overall"];
+var PRO = {
+  base: ["RPent + 9B (no mem)", "var(--neutral)", [22, 17, 19, 15, 24, 35, 9, 4, 18.1]],
+  sft: ["RPent + 9B, SFT", "var(--b2)", [86, 82, 94, 85, 54, 62, 32, 26, 65.1]],
+  rl: ["RPent + 9B, SFT + RL", "var(--b3)", [96, 86, 96, 95, 54, 61, 41, 39, 71.0]],
+  t27: ["RPent + 27B teacher (with mem)", "var(--s3)", [89, 74, 93, 85, 67, 66, 66, 52, 74.0]],
+  n27: ["RPent + 27B (no mem)", "var(--s4)", [71, 68, 85, 85, 51, 42, 33, 28, 57.9]],
+  codex: ["Codex GPT-5.5 (with mem)", "var(--s2)", [81, 69, 94, 91, 75, 66, 52, 49, 72.1]],
+  claude: ["Claude Code Opus 4.7 (with mem)", "var(--s5)", [94, 80, 88, 90, 87, 87, 71, 62, 82.4]],
+  vla: ["π_RLinf VLA alone", "var(--s7)", [42, 59, 71, 78, 45, 42, 49, 14, 50.0]]
+};
+var proSet = "post";
+R.pro = function () {
+  var sets = { post: ["base", "sft", "rl"], ref: ["rl", "t27", "n27", "vla"], api: ["rl", "codex", "claude"] };
+  var ttl = { post: "SFT does most of the work (18.1 → 65.1); RL adds 5.9 overall, almost all of it on Spatial, Object and Long. Goal does not move.", ref: "The 9B student ends 3 points under its 27B teacher-with-memory and 13 above the 27B without memory; Long is where it still trails the teacher most.", api: "Overall 71.0 ties Codex GPT-5.5 with memory (72.1) but trails Claude Code Opus 4.7 with memory (82.4), mostly on Goal and Long." }[proSet];
+  add("<h2>LIBERO-PRO in the RPent harness: success (%) per suite</h2><p class='sub'>" + ttl + "</p>");
+  var row = add("<div class='row'><div class='seg' id='ps'></div></div>"), seg = row.querySelector("#ps");
+  [["post", "Base → SFT → RL"], ["ref", "vs 27B and VLA"], ["api", "vs frontier agents"]].forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === proSet) b.className = "on"; b.addEventListener("click", function () { proSet = p[0]; show("pro"); }); seg.appendChild(b); });
+  var ser = sets[proSet].map(function (k) { return { name: PRO[k][0], col: PRO[k][1], k: k }; });
+  add(legend(ser));
+  var host = add("");
+  grouped(host, SUITES.map(function (s, i) {
+    return { label: s, vals: ser.map(function (x) { return PRO[x.k][2][i]; }), tip: "<b>" + s.replace("\n", " ") + "</b>" + ser.map(function (x) { return x.name + ": " + PRO[x.k][2][i]; }).join("<br>") };
+  }), ser, { h: 240, labels: ser.length <= 3, dp: 0 });
+  add("<p class='src'>Paper Table 1. 100 episodes per cell (10 tasks × initial states 1–10), 800 overall. All rows use the same RPent harness and the same frozen RL-tuned π0.5 (π_RLinf) and differ only in the planner. Frontier and VLA rows are copied from Harness VLA. Task = instruction changed; Swap = object positions exchanged. Training used initial states 11–44 of these same perturbed tasks.</p>" +
+    table(Object.keys(PRO).map(function (k) { return [PRO[k][0]].concat(PRO[k][2]); }), ["Planner"].concat(SUITES.map(function (s) { return s.replace("\n", " "); }))));
+};
+
+// ---------- LIBERO-Plus (Table 2) ----------
+R.plus = function () {
+  var C = ["Camera", "Robot\ninit", "Language", "Light", "Back-\nground", "Noise", "Layout", "Total"];
+  var S = [{ name: "RPent + 9B", col: "var(--neutral)", v: [18.0, 20.5, 19.4, 21.0, 17.3, 17.2, 21.2, 19.2] }, { name: "+ SFT", col: "var(--b2)", v: [59.2, 70.6, 67.9, 68.9, 66.8, 66.2, 68.4, 66.7] },
+    { name: "+ SFT + RL", col: "var(--b3)", v: [65.8, 75.2, 73.9, 75.9, 72.0, 73.0, 70.6, 72.2] }, { name: "OpenVLA-OFT (best VLA not trained on LIBERO-Plus)", col: "var(--s7)", v: [56.4, 31.9, 79.5, 88.7, 93.3, 75.8, 74.2, 69.6] }];
+  add("<h2>LIBERO-Plus, never trained on: success (%) by perturbation</h2><p class='sub'>The planner's scores are flat across perturbation types (66–76%), unlike single VLAs, which are strong on light and background but weak on robot initial state. RL adds 2.2–7.0 points per category.</p>");
+  add(legend(S));
+  var host = add("");
+  grouped(host, C.map(function (c, i) { return { label: c, vals: S.map(function (s) { return s.v[i]; }), tip: "<b>" + c.replace("\n", " ") + "</b>" + S.map(function (s) { return s.name + ": " + s.v[i]; }).join("<br>") }; }), S, { h: 240, labels: false, bw: 14 });
+  add("<p class='src'>Paper Table 2. One episode for each of the 10,030 official instances. VLA rows are copied from the LIBERO-Plus leaderboard (single policies trained on LIBERO); the planner rows wrap the same frozen RL-tuned π0.5. Instance-level churn: RL solves 1,547 instances SFT fails and fails 999 that SFT solves (net +548).</p>" +
+    table(S.map(function (s) { return [s.name].concat(s.v.map(function (v) { return v.toFixed(1); })); }), ["Model"].concat(C.map(function (c) { return c.replace("\n", " "); }))));
+};
+
+// ---------- CaP-X (Table 3) ----------
+R.capx = function () {
+  var C = ["Object\nPos", "Object\nTask", "Goal\nPos", "Goal\nTask", "Spatial\nPos", "Spatial\nTask", "Avg."];
+  var S = [{ name: "9B base", col: "var(--neutral)", v: [5, 5, 3, 1, 1, 1, 2.7] }, { name: "9B SFT", col: "var(--b2)", v: [49, 39, 10, 4, 10, 0, 18.7] }, { name: "9B SFT + RL", col: "var(--b3)", v: [67, 72, 10, 16, 6, 0, 28.5] }, { name: "27B teacher", col: "var(--s3)", v: [41, 53, 12, 10, 6, 0, 20.3] }];
+  add("<h2>Code-generating harness (CaP-X) on LIBERO-PRO: success (%)</h2><p class='sub'>Post-training also works when the planner writes control code (2.7 → 28.5, above the 27B teacher's 20.3), but the gain is almost entirely on Object, where the teacher produced most of the SFT data.</p>");
+  add(legend(S));
+  var host = add("");
+  grouped(host, C.map(function (c, i) { return { label: c, vals: S.map(function (s) { return s.v[i]; }), tip: "<b>" + c.replace("\n", " ") + "</b>" + S.map(function (s) { return s.name + ": " + s.v[i]; }).join("<br>") }; }), S, { h: 230, dp: 0 });
+  add("<p class='src'>Paper Table 3 and Appendix C.3. Privileged state (CaP-RL setting), no memory, 100 episodes per cell. Teacher data covers 26 of 60 tasks (979 episodes, 2,370 target turns); RL draws from 35 of the 60 evaluation tasks (initial states 11–44) for 15 rounds.</p>" +
+    table(S.map(function (s) { return [s.name].concat(s.v.map(function (v) { return v.toFixed(1); })); }), ["Planner"].concat(C.map(function (c) { return c.replace("\n", " "); }))));
+};
+
+// ---------- SFT recipe (Table 4, Fig. 3) ----------
+R.sft = function () {
+  var P = [["No SFT", "—", 0, 18.1, "var(--neutral)", "Original Qwen3.5-9B in RPent, no memory."], ["Mask-only\n(1 epoch)", "27,110", 424, 55.2, "var(--b1)", "Teacher responses that depend on memory are removed from supervision."], ["Rewrite + filter\n(step 438)", "40,047", 438, 60.2, "var(--b2)", "Memory-dependent responses rewritten by a model and kept only if a judge accepts them. Step count matched to mask-only."], ["Rewrite + filter\n(step 563, selected)", "40,047", 563, 65.1, "var(--b3)", "Chosen among ten checkpoints on validation states 45–49; the RL starting point."], ["Rewrite + filter\n(1 epoch)", "40,047", 626, 64.6, "var(--b2)", "End of the epoch."]];
+  add("<h2>Handling a teacher that had memory the student lacks: LIBERO-PRO success (%)</h2><p class='sub'>Rewriting memory-dependent teacher turns (instead of dropping them) gives +5.0 points at a matched step count. The two datasets also differ in size, so this does not isolate rewriting.</p>");
+  var host = add("");
+  var W = 740, H = 230, L = 36, Rr = 6, T = 16, B = 40, ih = H - T - B, iw = W - L - Rr, slot = iw / P.length, bw = 30;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75].forEach(function (t) { var y = T + ih - t / 80 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  P.forEach(function (p, i) {
+    var cx = L + slot * i + slot / 2, h = p[3] / 80 * ih, y = T + ih - h;
+    el("path", { d: vbar(cx - bw / 2, y, bw, h, 4), fill: p[4] }, svg);
+    txt(svg, cx, y - 4, p[3].toFixed(1), { "text-anchor": "middle", "class": "val" });
+    p[0].split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), "<b>" + p[0].replace("\n", " ") + "</b>" + p[3] + "% · " + p[1] + " target turns · " + p[2] + " steps<br>" + p[5]);
+  });
+  add("<p class='src'>Paper Table 4 and Fig. 3 (800 LIBERO-PRO episodes per point; only the values printed in the paper are shown, not the full learning curves).</p>" +
+    table(P.map(function (p) { return [p[0].replace("\n", " "), p[1], p[2], p[3].toFixed(1)]; }), ["Recipe", "Targets", "Steps", "Success %"]));
+};
+
+// ---------- vs library ----------
+R.lib = function () {
+  var C = { same: ["var(--ok)", "same episodes"], diff: ["var(--warn)", "different protocol"], none: ["var(--bad)", "not comparable"] };
+  var rows = [
+    ["What is trained", "9B planner only; VLA, perception, motion frozen", "4B agent over low-level primitives", "27B agent over 3D tools", "27B agent, JSON pose deltas", "none", "AgenticRoboRL is the only one whose manipulation is executed by a learned VLA skill (RL-tuned π0.5 trained on LIBERO)."],
+    ["Teacher for SFT", "Qwen3.8-27B with memory (open)", "Mainly GPT-6 Astra", "GPT-6 Astra", "none (RL only)", "none", "The only fully open teacher → student chain of the four."],
+    ["RL", "RLOO, terminal 0/1, dual-clip PPO, 206 steps", "Physics critic, 75 updates", "GRPO, 30 updates", "GRPO-style, 340 steps", "none", "AgenticRoboRL's RL adds +5.9 (LIBERO-PRO); CaPtain's adds +19.4 on the same 800-episode split."],
+    ["LIBERO-PRO, 4 suites × Pos/Task", "71.0 (800 eps, states 1–10)", "68.6 (800 eps, states 1–10)", "—", "62.1 (mean of 4 perturbation types)", "same", "AgenticRoboRL and CaPtain evaluate the same Pos+Task cells on initial states 1–10. But AgenticRoboRL trains SFT and RL on these perturbed tasks (states 11–44); CaPtain never sees LIBERO-PRO."],
+    ["LIBERO-PRO, 3 suites", "81.3 (recomputed by CaPtain)", "78.5", "—", "—", "same", "Same caveat: in-domain training vs zero-shot."],
+    ["LIBERO-Plus", "72.2 (all 10,030)", "66.1 (700 stratified)", "—", "37.9 worst category", "diff", "Neither AgenticRoboRL nor CaPtain trains on LIBERO-Plus. Different subsets; AgenticRoboRL's underlying VLA was trained on LIBERO."],
+    ["Turn budget", "≤ 100 turns / 7,200 s", "≤ 60 requests", "—", "256k context", "diff", "CaPtain flags AgenticRoboRL's larger budget in its protocol notes."]];
+  var h = "<h2>AgenticRoboRL vs CaPtain, Fast-RUA and PEAR</h2><p class='sub'>The only benchmark split it shares exactly is LIBERO-PRO Pos+Task with CaPtain, and there AgenticRoboRL trains on the perturbed tasks while CaPtain does not. Hover a row.</p>";
+  h += "<table class='h2h'><tr><th>Aspect</th><th style='color:var(--s1)'>AgenticRoboRL</th><th>CaPtain</th><th>Fast-RUA</th><th>PEAR</th><th>Comparable?</th></tr>";
+  rows.forEach(function (r, i) { h += "<tr data-i='" + i + "'><td>" + r[0] + "</td><td class='us'>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td><td>" + r[4] + "</td><td><span class='pill' style='--c:" + C[r[5]][0] + "'>" + C[r[5]][1] + "</span></td></tr>"; });
+  h += "</table><p class='src'>AgenticRoboRL: paper Tables 1–3, Section 4, Appendix C. CaPtain: its Tables 1, 14, 15. Fast-RUA and PEAR: from their notes in this library. Pills are Claude's judgement.</p>";
+  panel.innerHTML = h;
+  Array.prototype.forEach.call(panel.querySelectorAll(".h2h tr[data-i]"), function (tr) { var r = rows[+tr.getAttribute("data-i")]; hover(tr, "<b>" + r[0] + "</b>" + r[6]); });
+};
+
+show("pro");
+</script>
+</body></html>
