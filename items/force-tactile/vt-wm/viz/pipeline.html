@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VT-WM · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c-blue: #257de0; --c-orange: #f47230; --c-teal: #00b894; --c-yellow: #f2a600; --c-pink: #ee7fac; --c-purple: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c-blue: #338ced; --c-orange: #e76624; --c-teal: #00a888; --c-yellow: #d28e05; --c-pink: #e24d8b; --c-purple: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c-blue); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; }
+svg text { font-size: 12px; fill: var(--text-primary); }
+svg .small { font-size: 10.5px; fill: var(--text-secondary); }
+.node rect { stroke-width: 1.5; cursor: pointer; transition: opacity .15s; }
+.node:hover rect { opacity: .8; }
+.node.sel rect { stroke-width: 3; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.arrow.dash { stroke-dasharray: 4 3; }
+#ah path { fill: var(--text-tertiary); }
+.detail { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; min-height: 92px; margin-top: 8px; max-width: 736px; }
+.detail b { display: block; margin-bottom: 3px; }
+.detail ul { margin: 2px 0 0; padding-left: 18px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 240px; z-index: 9; }
+</style></head>
+<body><div class="viz-root">
+<h2>VT-WM: train a latent predictor on vision + touch, then plan with CEM on vision only</h2>
+<p class="sub">Takeaway: touch is an input and a training target, never part of the planning cost. It helps planning only by making the imagined rollouts more physical. Click a box for details.</p>
+<div class="tabs" id="tabs"><button data-t="train" class="on">1 · World model (training)</button><button data-t="plan">2 · Planning (deployment)</button></div>
+<svg id="svg" viewBox="0 0 760 300"></svg>
+<div class="detail" id="detail"></div>
+<details><summary>Table view (all settings)</summary>
+<table>
+<tr><th>Setting</th><th>Value</th><th>Source</th></tr>
+<tr><td>Vision encoder</td><td>Cosmos tokenizer, frozen</td><td>Sec. 3.2.1, App. B.1</td></tr>
+<tr><td>Tactile encoder</td><td>Sparsh-X, fine-tuned</td><td>App. B.1</td></tr>
+<tr><td>Vision context</td><td>9 frames at 6 fps (1.5 s), 320 × 192</td><td>Sec. 3.2.2</td></tr>
+<tr><td>Tactile context</td><td>2 frames per sensor, 4 Digit 360 sensors, last 0.16 s</td><td>Sec. 3.2.2</td></tr>
+<tr><td>Actions</td><td>Δ wrist translation + quaternion, binary hand open/close; 30 Hz chunked by 5</td><td>Sec. 3.2.2</td></tr>
+<tr><td>Predictor</td><td>12-layer transformer, factorized spatial/temporal self-attention + action cross-attention, RoPE</td><td>Sec. 3.2.1</td></tr>
+<tr><td>Loss</td><td>L1 teacher forcing + L1 sampling loss (H = 3–5), equal weights</td><td>Sec. 3.2.2</td></tr>
+<tr><td>Size</td><td>173M params, 96M trained</td><td>App. B.1</td></tr>
+<tr><td>Data</td><td>124 demos (112k datapoints, ~40 s each), 8 tasks; val 26 demos (17k)</td><td>App. B.0.1</td></tr>
+<tr><td>Optimizer</td><td>AdamW, peak lr 3e-4, 10k warmup, cosine to 3e-7 over 80k updates; batch 64 on 32 A100s</td><td>App. B.1</td></tr>
+<tr><td>CEM</td><td>36 particles, 10 iterations, top 5 elites, horizon 2 s at 6 Hz, 7-D action, up to 3 calls</td><td>Algorithm 1</td></tr>
+<tr><td>Cost</td><td>ℓ2 between final predicted visual latent and goal-image latent</td><td>Sec. 3.2.3</td></tr>
+</table></details>
+<p class="note">Source: Paper Sec. 3, Fig. 3, Appendix B and Algorithm 1 (arXiv 2602.06001). Diagram drawn by Claude.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg"), detail = document.getElementById("detail"), tip = document.getElementById("tip");
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+const C = (v) => `var(${v})`;
+const views = {
+  train: {
+    nodes: [
+      { id: "cam", x: 10, y: 30, w: 140, h: 54, c: "--c-teal", t: ["Exocentric camera", "9 frames · 6 fps"], d: "<b>Vision input</b>A 1.5 s exocentric clip: 9 frames at 6 fps, 320 × 192. Gives the global scene and robot kinematics, but cannot see contact state, especially under occlusion by the hand." },
+      { id: "tac", x: 10, y: 120, w: 140, h: 54, c: "--c-pink", t: ["4 × Digit 360", "2 frames each · 0.16 s"], d: "<b>Touch input</b>Digit 360 vision-based tactile sensors on the fingertips of an Allegro hand (Franka arm). Only the last 0.16 s (2 frames per sensor) is used: touch is fast and local, vision slow and global." },
+      { id: "act", x: 10, y: 210, w: 140, h: 54, c: "--c-yellow", t: ["Actions a_k", "Δ wrist pose + open/close"], d: "<b>Action input</b>Changes in proprioceptive state (translation, quaternion rotation) plus a <i>binary</i> hand state for pre-set open/close configurations. 30 Hz actions are chunked in groups of 5. Note: the fingers are not controlled individually." },
+      { id: "cos", x: 190, y: 30, w: 130, h: 54, c: "--c-teal", t: ["Cosmos tokenizer", "frozen → s_k"], d: "<b>Vision encoder</b>NVIDIA's Cosmos tokenizer, kept frozen. Encodes each frame into latent s_k. A pretrained decoder turns predicted latents back into images for the paper's figures." },
+      { id: "sp", x: 190, y: 120, w: 130, h: 54, c: "--c-pink", t: ["Sparsh-X", "fine-tuned → t_k"], d: "<b>Tactile encoder</b>Sparsh-X, a self-supervised touch representation (same first author). Fine-tuning it helped absorb sensor-specific variation such as manufacturing tolerances and elastomer wear." },
+      { id: "pred", x: 370, y: 60, w: 170, h: 150, c: "--c-blue", t: ["Predictor", "12-layer transformer", "spatial + temporal attn", "cross-attn to actions", "RoPE · 96M trained"], d: "<b>Transition model</b>Vision and touch tokens are projected, given sinusoidal positional embeddings and concatenated along the spatial axis. Each block does factorized self-attention (spatial within a timestep, then temporal across steps) and then cross-attends to action tokens. Modality-specific heads output (ŝ_{k+1}, t̂_{k+1}). Whole model: 173M parameters, 96M trained." },
+      { id: "out", x: 590, y: 60, w: 160, h: 60, c: "--c-blue", t: ["Next latents", "ŝ_{k+1}, t̂_{k+1}"], d: "<b>Output</b>The model predicts both the next visual latent and the next tactile latent, so it 'imagines' touch as well as images." },
+      { id: "loss", x: 590, y: 150, w: 160, h: 60, c: "--c-orange", t: ["L = L_teacher + L_sampling", "L1 on both modalities"], d: "<b>Training loss</b>Teacher forcing (next step from ground-truth context) plus a sampling loss: roll out H = 3–5 steps autoregressively without gradients, then predict from those sampled states. Equal weights. Recipe follows V-JEPA 2-AC (Assran et al., 2025)." },
+    ],
+    edges: [["cam","cos"],["tac","sp"],["cos","pred"],["sp","pred"],["act","pred"],["pred","out"],["out","loss",1]],
+  },
+  plan: {
+    nodes: [
+      { id: "ctx", x: 10, y: 30, w: 150, h: 60, c: "--c-pink", t: ["Current context", "RGB + touch latents"], d: "<b>Initial state</b>The current RGB and tactile embeddings are given as context. Touch tells the model whether planning starts in contact or not, which vision alone can alias (hand resting on vs hovering above a cloth)." },
+      { id: "goal", x: 10, y: 200, w: 150, h: 60, c: "--c-teal", t: ["Goal image", "→ s_goal (vision only)"], d: "<b>Goal</b>A single goal image, encoded with Cosmos. No tactile goal is given; multi-step tasks use one goal image per subgoal (Fig. 7)." },
+      { id: "samp", x: 210, y: 30, w: 150, h: 60, c: "--c-yellow", t: ["Sample 36 particles", "7-D actions × 12 steps"], d: "<b>CEM sampling</b>Algorithm 1: 36 action sequences over a 2 s horizon at 6 Hz, each step 7-D (x, y, z, roll, pitch, yaw, gripper)." },
+      { id: "roll", x: 410, y: 30, w: 150, h: 60, c: "--c-blue", t: ["Roll out VT-WM", "predict vision + touch"], d: "<b>Imagination</b>The world model autoregressively predicts visual and tactile latents for every particle. Touch is predicted, which keeps the hand–object state consistent across the rollout." },
+      { id: "cost", x: 410, y: 200, w: 150, h: 60, c: "--c-orange", t: ["Cost = ℓ2(ŝ_H, s_goal)", "final visual latent only"], d: "<b>Energy</b>Distance between the final predicted <i>visual</i> latent and the goal latent. Touch does not enter the cost; it helps only by making ŝ_H more physically correct." },
+      { id: "upd", x: 210, y: 200, w: 150, h: 60, c: "--c-yellow", t: ["Keep top 5 → refit μ, σ", "10 iterations"], d: "<b>CEM update</b>The 5 lowest-cost particles set the new mean and std. Repeat 10 times and track the best sequence seen." },
+      { id: "exec", x: 610, y: 110, w: 140, h: 70, c: "--c-purple", t: ["Execute best plan", "open loop", "≤ 3 CEM calls"], d: "<b>Real robot</b>The best sequence runs open loop on the Franka + Allegro. Up to 3 CEM calls per attempt, re-reading sensors each time. The authors list the cost of CEM and the resulting open-loop chunks as a limitation." },
+    ],
+    edges: [["ctx","samp"],["samp","roll"],["roll","cost"],["goal","cost",1],["cost","upd"],["upd","samp"],["roll","exec",1]],
+  },
+};
+function draw(name) {
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z"/></marker></defs>';
+  const v = views[name], byId = Object.fromEntries(v.nodes.map((n) => [n.id, n]));
+  for (const [a, b, dash] of v.edges) {
+    const A = byId[a], B = byId[b];
+    const ac = [A.x + A.w / 2, A.y + A.h / 2], bc = [B.x + B.w / 2, B.y + B.h / 2];
+    const clip = (n, from, to) => { const dx = to[0] - from[0], dy = to[1] - from[1]; const s = Math.min(Math.abs((n.w / 2) / (dx || 1e-9)), Math.abs((n.h / 2) / (dy || 1e-9))); return [from[0] + dx * s, from[1] + dy * s]; };
+    const p1 = clip(A, ac, bc), p2 = clip(B, bc, ac);
+    el("path", { d: `M${p1[0]},${p1[1]}L${p2[0]},${p2[1]}`, class: "arrow" + (dash ? " dash" : "") });
+  }
+  for (const n of v.nodes) {
+    const g = el("g", { class: "node" });
+    el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8, fill: C(n.c), "fill-opacity": 0.14, stroke: C(n.c) }, g);
+    const lh = 15, y0 = n.y + n.h / 2 - ((n.t.length - 1) * lh) / 2 + 4;
+    n.t.forEach((s, i) => { const t = el("text", { x: n.x + n.w / 2, y: y0 + i * lh, "text-anchor": "middle", class: i ? "small" : "" }, g); t.textContent = s; if (!i) t.setAttribute("font-weight", "600"); });
+    g.addEventListener("click", () => { svg.querySelectorAll(".node").forEach((q) => q.classList.remove("sel")); g.classList.add("sel"); detail.innerHTML = n.d; });
+    g.addEventListener("mouseenter", (e) => { tip.textContent = "Click for details"; tip.hidden = false; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px"; });
+    g.addEventListener("mouseleave", () => (tip.hidden = true));
+  }
+  if (name === "plan") { const t = el("text", { x: 310, y: 150, "text-anchor": "middle", class: "small" }); t.textContent = "CEM loop (×10)"; }
+  detail.innerHTML = name === "train" ? "<b>Training</b>Click any box. Dashed arrow: the predicted latents are compared with encoded ground-truth latents." : "<b>Planning</b>Click any box. Dashed arrows: the goal enters only through the cost; the best plan leaves the loop for execution.";
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { document.querySelectorAll("#tabs button").forEach((q) => q.classList.remove("on")); b.classList.add("on"); draw(b.dataset.t); }));
+draw("train");
+</script>
+</body></html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VT-WM · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; flex-wrap: wrap; align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-left: auto; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 9px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button data-t="plan" class="on">Real-robot planning</button><button data-t="imag">Imagination quality</button></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function mv(e) { let x = e.clientX + 12; if (x + 270 > innerWidth) x = e.clientX - 272; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x0, y, w, h, r = 4) { // grows right from x0 if w>0, left if w<0
+  const s = Math.sign(w) || 1, a = Math.abs(w); r = Math.min(r, a, h / 2);
+  const x1 = x0 + s * a;
+  return `M${x0},${y}H${x1 - s * r}Q${x1},${y} ${x1},${y + r}V${y + h - r}Q${x1},${y + h} ${x1 - s * r},${y + h}H${x0}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// Paper Fig. 7 bar labels (success %, and the "↑x%" labels printed above each pair)
+const PLAN = [
+  { task: "Reach Button", goals: 1, v: 100, vt: 100, rel: "0.0" },
+  { task: "Push Fruits", goals: 1, v: 83, vt: 92, rel: "10.0" },
+  { task: "Reach & Push", goals: 2, v: 69, vt: 93, rel: "35.1" },
+  { task: "Wipe Cloth", goals: 2, v: 70, vt: 92, rel: "31.0" },
+  { task: "Stack Cubes", goals: 2, v: 75, vt: 83, rel: "11.1" },
+  { task: "New task (plate)", goals: 2, v: null, vt: 78, rel: "250.0" },
+];
+let gapMode = "abs";
+
+function drawPlan() {
+  const P = document.getElementById("panel");
+  P.innerHTML = `<h2>Zero-shot planning success on the real robot: V-WM vs VT-WM</h2>
+  <p class="sub">Takeaway: equal on free-space reaching, +8 to +24 points on contact tasks. The paper's "up to 35%" is a <i>relative</i> gain (69 → 93).</p>
+  <div class="legend"><span><i style="background:var(--s2)"></i>V-WM (vision only)</span><span><i style="background:var(--s1)"></i>VT-WM (vision + touch)</span>
+  <span class="seg" id="seg"><button data-m="abs">Gap in points</button><button data-m="rel">Paper's relative label</button></span></div>`;
+  const W = 700, H = 310, m = { l: 40, r: 10, t: 36, b: 44 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, P);
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 100) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); }
+  const gw = iw / PLAN.length, bw = 26;
+  PLAN.forEach((d, i) => {
+    const cx = m.l + gw * i + gw / 2;
+    [["v", -1, "--s2", "V-WM"], ["vt", 1, "--s1", "VT-WM"]].forEach(([k, s, c, lab]) => {
+      const val = d[k], x = cx + (s < 0 ? -bw - 4 : 4);
+      if (val == null) { txt(svg, x + bw / 2, y(0) - 6, "n/a", { "text-anchor": "middle" }); return; }
+      const p = el("path", { d: barPath(x, y(val), bw, y(0) - y(val)), fill: `var(${c})` }, svg);
+      txt(svg, x + bw / 2, y(val) - 4, val + "%", { "text-anchor": "middle", class: "val", "font-size": 10.5 });
+      hover(p, `<b>${d.task} · ${lab}</b>${val}% success<br>${d.goals === 2 ? "Two subgoals" : "Single goal"}; 5 trials per task${d.v == null ? " (new task: 10 trials, text says 77%)" : ""}`);
+    });
+    const gap = d.v == null ? "" : gapMode === "abs" ? `+${d.vt - d.v} pts` : `↑${d.rel}%`;
+    if (d.v == null && gapMode === "rel") txt(svg, cx, m.t - 18, `↑${d.rel}%`, { "text-anchor": "middle", fill: "var(--s1)", "font-weight": 600 });
+    else if (gap) txt(svg, cx, m.t - 18, gap, { "text-anchor": "middle", fill: "var(--s1)", "font-weight": 600 });
+    txt(svg, cx, H - m.b + 16, d.task, { "text-anchor": "middle" });
+    txt(svg, cx, H - m.b + 30, d.goals === 2 ? "2 subgoals" : "1 goal", { "text-anchor": "middle", "font-size": 10.5 });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  P.insertAdjacentHTML("beforeend", table(PLAN.map((d) => [d.task, d.v == null ? "n/a" : d.v + "%", d.vt + "%", d.v == null ? "—" : `+${d.vt - d.v}`, "↑" + d.rel + "%"]), ["Task", "V-WM", "VT-WM", "Gap (points)", "Paper's label"]) +
+    `<p class="note">Source: Paper Fig. 7 (bar labels), Sec. 4.2–4.3. The paper's relative labels do not always equal VT/V − 1 of the rounded bars (92/83 = +10.8%, label 10.0%). The new-task "↑250%" has no V-WM bar to compare with.</p>`);
+  document.querySelectorAll("#seg button").forEach((b) => { b.classList.toggle("on", b.dataset.m === gapMode); b.onclick = () => { gapMode = b.dataset.m; drawPlan(); }; });
+}
+
+// Sec. 4.1: paired t-tests and relative reductions (only what the text states)
+const IMAG = [
+  { task: "Place fruits", op: 4.38, opP: "p < 0.001", cc: 3.66, ccP: "p < 0.001", ccRed: "43.6%" },
+  { task: "Push fruits", op: 6.06, opP: "p < 1e-6", cc: 2.28, ccP: "p < 0.05", ccRed: "16.4%" },
+  { task: "Wipe with cloth", op: null, opP: "not significant (t not given)", cc: 2.99, ccP: "p < 0.01", ccRed: "66.1%" },
+  { task: "Stack cubes", op: 2.40, opP: "p < 0.05", cc: 1.75, ccP: "p = 0.09", ccRed: "smaller improvement (no %)" },
+  { task: "Scribble with marker", op: null, opP: "not significant (t not given)", cc: -1.22, ccP: "p = 0.23", ccRed: "degradation (no %)" },
+];
+function drawImag() {
+  const P = document.getElementById("panel");
+  P.innerHTML = `<h2>Imagination quality: is VT-WM's lower Fréchet distance significant per task?</h2>
+  <p class="sub">Takeaway: touch helps most where the hand occludes or nearly touches objects (place, push, wipe); on scribbling, VT-WM is slightly worse at keeping static objects still.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Object permanence (objects in motion, Fig. 4)</span><span><i style="background:var(--s3)"></i>Causal compliance (static objects, Fig. 6)</span><span>Bars = paired t (positive = VT-WM better)</span></div>`;
+  const W = 700, rowH = 46, m = { l: 140, r: 150, t: 10, b: 28 }, H = m.t + rowH * IMAG.length + m.b;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, P);
+  const iw = W - m.l - m.r, lo = -3, hi = 7, x = (v) => m.l + ((v - lo) / (hi - lo)) * iw;
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = -3; v <= 7; v++) { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b }, g); txt(svg, x(v), H - m.b + 14, v, { "text-anchor": "middle" }); }
+  txt(svg, x(2.5), H - 2, "paired t-statistic", { "text-anchor": "middle", "font-size": 10.5 });
+  IMAG.forEach((d, i) => {
+    const y0 = m.t + i * rowH + 6;
+    txt(svg, m.l - 8, y0 + 20, d.task, { "text-anchor": "end", fill: "var(--text-primary)" });
+    [["op", "opP", "--s1", "Object permanence", null], ["cc", "ccP", "--s3", "Causal compliance", "ccRed"]].forEach(([k, pk, c, lab, rk], j) => {
+      const yy = y0 + j * 17, v = d[k];
+      if (v == null) { const t = txt(svg, x(0) + 4, yy + 11, "n.s. (t not reported)", { "font-size": 10.5 }); hover(t, `<b>${d.task} · ${lab}</b>${d[pk]}`); return; }
+      const p = el("path", { d: hbarPath(x(0), yy, x(v) - x(0), 13), fill: `var(${c})` }, svg);
+      txt(svg, v >= 0 ? x(v) + 4 : x(v) - 4, yy + 11, `t = ${v}`, { "text-anchor": v >= 0 ? "start" : "end", class: "val", "font-size": 10.5 });
+      hover(p, `<b>${d.task} · ${lab}</b>t = ${v}, ${d[pk]}${rk ? `<br>Relative reduction: ${d[rk]}` : ""}`);
+    });
+    if (d.ccRed.endsWith("%")) txt(svg, W - m.r + 10, y0 + 28, `CC −${d.ccRed}`, { "font-size": 10.5 });
+  });
+  el("line", { x1: x(0), x2: x(0), y1: m.t, y2: H - m.b, class: "base" }, svg);
+  P.insertAdjacentHTML("beforeend", table(IMAG.map((d) => [d.task, d.op == null ? "—" : d.op, d.opP, d.cc, d.ccP, d.ccRed]), ["Task", "OP t", "OP p", "CC t", "CC p", "CC relative reduction"]) +
+    `<p class="note">Source: Paper Sec. 4.1 text (t, p and percentages). Per-task object-permanence reductions are only given as a range (18–47%, mean ≈ 33%); mean causal-compliance reduction ≈ 29%. Bar heights of Figs. 4 and 6 are not tabulated in the paper, so they are not redrawn here.</p>`);
+}
+const draws = { plan: drawPlan, imag: drawImag };
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { document.querySelectorAll("#tabs button").forEach((q) => q.classList.remove("on")); b.classList.add("on"); draws[b.dataset.t](); }));
+(draws[location.hash.slice(1)] || drawPlan)(); if (draws[location.hash.slice(1)]) document.querySelectorAll("#tabs button").forEach((q) => q.classList.toggle("on", q.dataset.t === location.hash.slice(1)));
+</script>
+</body></html>

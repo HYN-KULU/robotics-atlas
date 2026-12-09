@@ -29,4 +29,6 @@ models_in:
   note: GR00T N1.7 as a backbone
 ---
 
+- id: vt-wm
+  note: Cosmos tokenizer for the vision latents
 ## My Notes
