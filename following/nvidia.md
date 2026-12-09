@@ -24,6 +24,9 @@ works:
 - id: t-rex
   note: NVIDIA GEAR co-authors (with UC Berkeley, Stanford)
 added: '2026-12-09'
+models_in:
+- id: fp2
+  note: GR00T N1.7 as a backbone
 ---
 
 ## My Notes

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FP2 · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button, .seg button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+.seg { display: flex; gap: 4px; margin: 2px 0 6px; }
+.seg button { border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .lab { fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.hit { fill: transparent; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 9px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const el = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + 90 > innerHeight) y = ev.clientY - 90; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => (tip.hidden = true));
+}
+function hbarPath(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return ""; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+const tableHTML = (head, rows) => `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
+const legend = (items) => `<div class="legend">${items.map(([c, l]) => `<span><i style="background:var(${c})"></i>${l}</span>`).join("")}</div>`;
+
+// Paper Table I. [FlipBox SR, NFE], [EV SR, NFE], [Peg SR, NFE], [Wipe CR, NFE], Avg
+const T = {
+  "HybridIL": { g: "force", r: [[40, 5.496], [0, null], [0, null], [48, 0.276]], avg: 22 },
+  "ACP": { g: "force", r: [[80, 14.355], [20, 5.202], [52, 3.794], [77, 1.528]], avg: 57 },
+  "Force Policy": { g: "force", r: [[84, 1.522], [68, 2.157], [0, null], [49, 0.406]], avg: 50 },
+  "GR00T N1.7": { g: "rfm", r: [[12, 5.836], [36, 1.559], [0, null], [1, null]], avg: 12 },
+  "GR00T N1.7 + FP2": { g: "fp2", r: [[76, 2.076], [76, 1.061], [0, null], [3, null]], avg: 39 },
+  "LaWAM": { g: "rfm", r: [[32, 4.329], [0, null], [4, 1.955], [64, 3.024]], avg: 25 },
+  "LaWAM + FP2": { g: "fp2", r: [[48, 1.968], [20, 4.309], [24, 1.926], [65, 1.994]], avg: 39 },
+  "π0 (LoRA)": { g: "rfm", r: [[44, 18.531], [0, null], [12, 9.112], [4, 3.085]], avg: 15 },
+  "TA-VLA": { g: "fvla", r: [[32, 8.525], [72, 1.968], [4, 2.587], [51, 1.241]], avg: 40 },
+  "ForceVLA": { g: "fvla", r: [[60, 6.837], [0, null], [36, 5.958], [10, 1.445]], avg: 27 },
+  "π0 (LoRA) + FP2": { g: "fp2", r: [[68, 5.278], [92, 0.249], [76, 1.287], [84, 0.666]], avg: 80 },
+  "π0.5 (full)": { g: "rfm", r: [[40, 3.248], [0, null], [32, 5.116], [97, 1.488]], avg: 42 },
+  "π0.5 (full) + FP2": { g: "fp2", r: [[92, 0.899], [56, 0.438], [52, 1.647], [100, 0.495]], avg: 75 },
+};
+const TASKS = ["Flip Box", "Insert EV Charger", "Insert Peg", "Wipe Curve"];
+const GC = { fp2: "--c1", rfm: "--c2", fvla: "--c3", force: "--c4" };
+const GL = { fp2: "RFM + FP2 (this paper)", rfm: "RFM alone", fvla: "Force-aware VLA (π0 backbone)", force: "Task-specific force-control policy" };
+const fmtN = (v) => (v == null ? "N/A" : v.toFixed(3));
+
+function hbars(p, rows, opt = {}) {
+  // rows: {label, v, color, tip, gapBefore}
+  const W = 700, bh = opt.bh || 15, gap = opt.gap || 5, lw = opt.lw || 150, max = opt.max || 100;
+  let H = 22; rows.forEach((r) => (H += bh + gap + (r.gapBefore ? 10 : 0)));
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria || "bar chart" }, p);
+  const x = (v) => lw + (v / max) * (W - lw - 50);
+  const g = el("g", { class: "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach((t) => { el("line", { x1: x(t), x2: x(t), y1: 0, y2: H - 18 }, g); txt(svg, x(t), H - 4, t + (opt.unit ?? "%"), { "text-anchor": "middle" }); });
+  let y = 2;
+  rows.forEach((r) => {
+    if (r.gapBefore) y += 10;
+    txt(svg, lw - 8, y + bh - 3.5, r.label, { "text-anchor": "end", class: "lab" });
+    if (r.v > 0) el("path", { d: hbarPath(x(0), y, x(r.v) - x(0), bh), fill: `var(${r.color})` }, svg);
+    else el("line", { x1: x(0), x2: x(0) + 3, y1: y + bh / 2, y2: y + bh / 2, stroke: `var(${r.color})`, "stroke-width": 3 }, svg);
+    txt(svg, x(r.v) + 5, y + bh - 3.5, r.vl ?? r.v + (opt.unit ?? "%"), { class: "val" });
+    const h = el("rect", { x: 0, y: y - 2, width: W, height: bh + 4, class: "hit" }, svg);
+    hover(h, r.tip);
+    y += bh + gap;
+  });
+  el("line", { x1: x(0), x2: x(0), y1: 0, y2: H - 18, class: "base" }, svg);
+}
+
+const charts = {
+  avg: {
+    tab: "Average score",
+    render(p) {
+      p.innerHTML = `<h2>Average score over 4 tasks, grouped by backbone</h2>
+      <p class="sub">FP2 lifts every backbone (+14 to +65 pp). The biggest jump is π0 with LoRA (15% → 80%), which also beats the two force-aware VLAs built on the same π0.</p>` +
+        legend(Object.entries(GL).map(([k, l]) => [GC[k], l]));
+      const order = [["HybridIL", "ACP", "Force Policy"], ["GR00T N1.7", "GR00T N1.7 + FP2"], ["LaWAM", "LaWAM + FP2"], ["π0 (LoRA)", "TA-VLA", "ForceVLA", "π0 (LoRA) + FP2"], ["π0.5 (full)", "π0.5 (full) + FP2"]];
+      const rows = [];
+      order.forEach((grp, gi) => grp.forEach((n, i) => {
+        const d = T[n];
+        rows.push({ label: n, v: d.avg, color: GC[d.g], gapBefore: gi > 0 && i === 0,
+          tip: `<b>${n}</b>${GL[d.g]}<br>Average score ${d.avg}%<br>${TASKS.map((t, j) => `${t}: ${d.r[j][0]}%`).join("<br>")}` });
+      }));
+      hbars(p, rows, { aria: "Average score per method" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Average = arithmetic mean of 3 success rates + Wipe Curve completion rate; 25 trials per task. Source: paper Table I.</p>` +
+        tableHTML(["Method", "Group", "Average score"], Object.entries(T).map(([n, d]) => [n, GL[d.g], d.avg + "%"])));
+    },
+  },
+  task: {
+    tab: "Per task",
+    state: 0,
+    render(p) {
+      const k = this.state;
+      p.innerHTML = `<h2>${TASKS[k]}: ${k === 3 ? "completion rate" : "success rate"} per method</h2>
+      <p class="sub">${[
+        "Flip Box: FP2 helps all four backbones; π0.5 + FP2 (92%) is the best entry overall.",
+        "Insert EV Charger: π0 and π0.5 alone score 0%; with FP2 they reach 92% and 56% (needs >140 N along the right axis).",
+        "Insert Peg (0.02 mm tolerance): FP2 cannot rescue GR00T N1.7 (0% → 0%); π0 goes 12% → 76%.",
+        "Wipe Curve: π0.5 is already at 97%; the large gain is π0 (4% → 84%). GR00T stays near zero (1% → 3%).",
+      ][k]} Hover for NFE.</p><div class="seg" id="seg">${TASKS.map((t, i) => `<button class="${i === k ? "on" : ""}" data-i="${i}">${t}</button>`).join("")}</div>` +
+        legend(Object.entries(GL).map(([g, l]) => [GC[g], l]));
+      const order = [["HybridIL", "ACP", "Force Policy"], ["GR00T N1.7", "GR00T N1.7 + FP2"], ["LaWAM", "LaWAM + FP2"], ["π0 (LoRA)", "TA-VLA", "ForceVLA", "π0 (LoRA) + FP2"], ["π0.5 (full)", "π0.5 (full) + FP2"]];
+      const rows = [];
+      order.forEach((grp, gi) => grp.forEach((n, i) => {
+        const d = T[n], [v, nfe] = d.r[k];
+        rows.push({ label: n, v, color: GC[d.g], gapBefore: gi > 0 && i === 0,
+          tip: `<b>${n} · ${TASKS[k]}</b>${k === 3 ? "CR" : "SR"} ${v}%<br>NFE ${fmtN(nfe)} (lower is better; successful trials only)` });
+      }));
+      hbars(p, rows, { aria: "Per-task success rate" });
+      p.querySelectorAll("#seg button").forEach((b) => b.addEventListener("click", () => { this.state = +b.dataset.i; this.render(p); }));
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table I. NFE "N/A" = no valid successful execution to measure.</p>` +
+        tableHTML(["Method", `${k === 3 ? "CR" : "SR"}`, "NFE"], Object.entries(T).map(([n, d]) => [n, d.r[k][0] + "%", fmtN(d.r[k][1])])));
+    },
+  },
+  pi0: {
+    tab: "Force in the RFM vs downstream (π0)",
+    render(p) {
+      p.innerHTML = `<h2>Same π0 backbone, same demos: put force inside the VLA, or regulate downstream?</h2>
+      <p class="sub">TA-VLA and ForceVLA help on some tasks and hurt on others; FP2 improves π0 on all four. Full fine-tuning (right) does not close the gap.</p>` +
+        legend([["--c2", "π0 alone"], ["--c3", "TA-VLA"], ["--c5", "ForceVLA"], ["--c1", "π0 + FP2"]]);
+      const meths = [["π0 (LoRA)", "--c2", "π0 alone"], ["TA-VLA", "--c3", "TA-VLA"], ["ForceVLA", "--c5", "ForceVLA"], ["π0 (LoRA) + FP2", "--c1", "π0 + FP2"]];
+      const groups = TASKS.map((t, k) => ({ t: t + " (LoRA)", vals: meths.map(([n]) => T[n].r[k][0]) }));
+      groups.push({ t: "Insert Peg (full FT)", vals: [60, 36, 32, 76], full: true });
+      const W = 700, H = 250, m = { l: 36, r: 6, t: 14, b: 34 };
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bars, pi0 comparison" }, p);
+      const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 100) * ih;
+      const g = el("g", { class: "grid" }, svg);
+      [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+      const gw = (W - m.l - m.r) / groups.length, bw = 22, gap = 3;
+      groups.forEach((G, i) => {
+        const cx = m.l + gw * i + gw / 2, x0 = cx - (4 * bw + 3 * gap) / 2;
+        G.vals.forEach((v, j) => {
+          const x = x0 + j * (bw + gap);
+          const r = Math.min(4, (y(0) - y(v)));
+          if (v > 0) el("path", { d: `M${x},${y(0)}V${y(v) + r}Q${x},${y(v)} ${x + r},${y(v)}H${x + bw - r}Q${x + bw},${y(v)} ${x + bw},${y(v) + r}V${y(0)}Z`, fill: `var(${meths[j][1]})` }, svg);
+          else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${meths[j][1]})`, "stroke-width": 2 }, svg);
+          txt(svg, x + bw / 2, y(v) - 4, v, { class: "val", "text-anchor": "middle" });
+          const h = el("rect", { x, y: m.t, width: bw, height: ih, class: "hit" }, svg);
+          hover(h, `<b>${meths[j][2]} · ${G.t}</b>${G.t.startsWith("Wipe") ? "CR" : "SR"} ${v}%${G.full ? "<br>All methods fully fine-tuned (paper §IV-B text)" : ""}`);
+        });
+        txt(svg, cx, H - 16, G.t, { "text-anchor": "middle", class: "lab" });
+      });
+      el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      el("line", { x1: m.l + gw * 4, x2: m.l + gw * 4, y1: m.t, y2: H - 30, stroke: "var(--border)", "stroke-dasharray": "4 3" }, svg);
+      p.insertAdjacentHTML("beforeend", `<p class="note">LoRA columns: paper Table I. Full fine-tuning on Insert Peg: paper §IV-B text (FP2 reaches 76% under both LoRA and full FT).</p>` +
+        tableHTML(["Setting", "π0", "TA-VLA", "ForceVLA", "π0 + FP2"], groups.map((G) => [G.t, ...G.vals.map((v) => v + "%")])));
+    },
+  },
+  nfe: {
+    tab: "Force error (NFE)",
+    render(p) {
+      p.innerHTML = `<h2>Normalized force error before → after FP2 (log scale, lower is better)</h2>
+      <p class="sub">Every pair where both sides have successful trials improves; the largest drop is π0 on Insert Peg (9.112 → 1.287, −86%).</p>` +
+        legend([["--c2", "RFM alone"], ["--c1", "RFM + FP2"]]);
+      const pairs = [];
+      ["GR00T N1.7", "LaWAM", "π0 (LoRA)", "π0.5 (full)"].forEach((b) => TASKS.forEach((t, k) => {
+        const a = T[b].r[k][1], f = T[b + " + FP2"].r[k][1];
+        if (a != null && f != null) pairs.push({ b, t, a, f });
+      }));
+      const W = 700, rh = 20, lw = 210, H = pairs.length * rh + 26;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Dumbbell chart of NFE" }, p);
+      const lo = Math.log10(0.2), hi = Math.log10(25), x = (v) => lw + ((Math.log10(v) - lo) / (hi - lo)) * (W - lw - 20);
+      const g = el("g", { class: "grid" }, svg);
+      [0.25, 0.5, 1, 2, 5, 10, 20].forEach((t) => { el("line", { x1: x(t), x2: x(t), y1: 0, y2: H - 18 }, g); txt(svg, x(t), H - 4, t, { "text-anchor": "middle" }); });
+      pairs.forEach((d, i) => {
+        const yy = i * rh + 12;
+        txt(svg, lw - 8, yy + 4, `${d.b} · ${d.t}`, { "text-anchor": "end", class: "lab" });
+        el("line", { x1: x(d.a), x2: x(d.f), y1: yy, y2: yy, stroke: "var(--text-tertiary)", "stroke-width": 1.5 }, svg);
+        el("circle", { cx: x(d.a), cy: yy, r: 5, fill: "var(--c2)" }, svg);
+        el("circle", { cx: x(d.f), cy: yy, r: 5, fill: "var(--c1)" }, svg);
+        const h = el("rect", { x: 0, y: yy - rh / 2, width: W, height: rh, class: "hit" }, svg);
+        hover(h, `<b>${d.b} · ${d.t}</b>RFM alone ${d.a.toFixed(3)}<br>+ FP2 ${d.f.toFixed(3)}<br>Change ${Math.round((d.f / d.a - 1) * 100)}% (Claude's calculation)`);
+      });
+      p.insertAdjacentHTML("beforeend", `<p class="note">NFE counts only deviations outside the demos' mean ± std force band, over successful trials only, so each point averages a different set of rollouts. Pairs with an N/A side are omitted (e.g. LaWAM + FP2 on EV Charger, 4.309, has no baseline). Source: paper Table I.</p>` +
+        tableHTML(["Backbone", "Task", "RFM alone", "+ FP2"], pairs.map((d) => [d.b, d.t, d.a.toFixed(3), d.f.toFixed(3)])));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab; if (!i) b.className = "on";
+  b.onclick = () => { tabs.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); c.render(panel); };
+  tabs.appendChild(b);
+});
+charts.avg.render(panel);
+</script>
+</body></html>

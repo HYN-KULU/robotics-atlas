@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FP2 · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--c1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+svg { display: block; width: 100%; max-width: 760px; }
+svg text { font-size: 12px; fill: var(--text-primary); }
+svg text.s { font-size: 10.5px; fill: var(--text-secondary); }
+.node rect { stroke-width: 1.5; cursor: pointer; }
+.node:hover rect { filter: brightness(1.04); stroke-width: 2.5; }
+.node.sel rect { stroke-width: 3; }
+.edge { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#arr); }
+.info { border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 9px 12px; font-size: 12.8px; line-height: 1.45; min-height: 74px; margin-top: 6px; }
+.info b { display: block; margin-bottom: 3px; }
+.info ul { margin: 4px 0 0; padding-left: 18px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button data-t="run" class="on">Inference (multi-rate)</button><button data-t="train">Training (3 steps)</button></div>
+<div id="panel"></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+
+const RUN = {
+  title: "FP2 at inference: the RFM sets the motion, a 50 Hz policy sets how it is regulated",
+  sub: "Click a block. Blue = foundation-policy path (unchanged RFM); orange = FP2's additions; teal = controller.",
+  nodes: [
+    { id: "obs", x: 10, y: 20, w: 120, h: 50, c: "--text-tertiary", t: "Images + prompt", s: "global + wrist RGB-D",
+      d: ["Observations", "Two RealSense D415 cameras (one global, one wrist) and a language instruction such as \"Flip the box.\" The RFM sees only its native visuomotor inputs: <b>no force</b>."] },
+    { id: "rfm", x: 165, y: 20, w: 190, h: 50, c: "--c1", t: "Task-adapted RFM", s: "π0 / π0.5 / GR00T N1.7 / LaWAM · 2 Hz",
+      d: ["Foundation policy (frozen after task adaptation)", "Fine-tuned per task the standard way (π0 with LoRA, π0.5 fully), then frozen. It predicts an action chunk a<sub>t:t+Ha</sub> every 0.5 s. FP2 never re-predicts these actions."] },
+    { id: "chunk", x: 395, y: 20, w: 160, h: 50, c: "--c1", t: "Action chunk", s: "sampled at 15 Hz",
+      d: ["Action chunk → smooth reference", "<ul><li>Waypoint dropout (from Force Policy): pick a starting waypoint consistent with recent motion using dynamic time warping; drop earlier ones (latency compensation).</li><li>Fit a quintic spline and resample at 50 Hz (continuous position, velocity, acceleration).</li></ul>"] },
+    { id: "spline", x: 590, y: 20, w: 150, h: 50, c: "--c1", t: "50 Hz reference", s: "DTW align + quintic spline",
+      d: ["50 Hz action reference", "The same RFM motion, just re-timed and smoothed. This is the 'RFM action (same as original)' in Fig. 1."] },
+    { id: "ctx", x: 165, y: 115, w: 190, h: 50, c: "--c2", t: "Contextual-token compressor", s: "1 learnable query, cross-attn · 2 Hz",
+      d: ["Compressor ψ", "Projects the RFM's S×D contextual tokens to d dims; one learnable query cross-attends to them, giving a single token z<sub>t</sub>. Trained by reconstruction (MSE + λ·cosine) through a decoder that is thrown away. z<sub>t</sub> is computed with each RFM call and <b>cached</b> between calls."] },
+    { id: "hist", x: 10, y: 205, w: 120, h: 50, c: "--text-tertiary", t: "Wrench + proprio", s: "history W, P (flange F/T)",
+      d: ["Physical feedback", "Recent wrench (Flexiv FT-03S 6-axis sensor at the flange) and proprioception histories, updated every 50 Hz step. No wrist image (removed on purpose, see ablation)."] },
+    { id: "fcp", x: 395, y: 160, w: 160, h: 50, c: "--c2", t: "Force-control policy πF", s: "50 Hz · ~4.5 ms",
+      d: ["Force-control policy πF (per task)", "Inputs: cached z<sub>t</sub> + wrench/proprio history. Outputs only three structured parameters:<ul><li><b>Σ</b> interaction frame (local axes that decouple force and motion)</li><li><b>S</b> force/position selection mask</li><li><b>Ŵ</b> desired wrench on force-controlled axes</li></ul>Targets are recovered from demonstrations as in Force Policy. 4.48 ms per call on an RTX 5090 (Table II)."] },
+    { id: "ctrl", x: 590, y: 115, w: 150, h: 60, c: "--c3", t: "Hybrid force-position", s: "controller · 1 kHz",
+      d: ["Hybrid force-position controller", "Takes the 50 Hz RFM reference and (Σ, S, Ŵ): position-controlled axes track the RFM motion, force-controlled axes track Ŵ. The low-level law runs at 1 kHz inside the Flexiv controller."] },
+  ],
+  edges: [["obs", "rfm"], ["rfm", "chunk"], ["chunk", "spline"], ["spline", "ctrl"], ["rfm", "ctx", "tokens C_t"], ["ctx", "fcp", "z_t"], ["hist", "fcp"], ["fcp", "ctrl", "Σ, S, Ŵ", "end"]],
+};
+
+const TRAIN = {
+  title: "Training: force enters only in step 3, and never touches the RFM",
+  sub: "Click a step. Each step freezes what came before.",
+  steps: [
+    { t: "Step 1 · RFM task adaptation", s: "RFM trained · no force", c: "--c1",
+      d: "Standard fine-tuning of the pretrained RFM on task demos (images, language, proprio, actions). π0 uses LoRA; π0.5 is fully fine-tuned. Demos: 50 each for Flip Box, Wipe Curve, Insert EV Charger; 200 for Insert Peg, collected by arm-to-arm teleoperation with force feedback." },
+    { t: "Step 2 · Compressor (self-supervised)", s: "RFM frozen · compressor trained", c: "--c2",
+      d: "Run the frozen RFM on task data, collect its contextual tokens C<sub>t</sub>, train encoder ψ + decoder to reconstruct C<sub>t</sub> from one token: L = MSE + λ·cos. Decoder discarded afterwards. (Recipe follows RL Token.)" },
+    { t: "Step 3 · Force-control policy", s: "RFM + compressor frozen · πF trained w/ force", c: "--c3",
+      d: "Train πF on (z<sub>t</sub>, wrench history, proprio history) → (Σ, S, Ŵ), with targets recovered from the demos' recorded wrenches. One πF per task." },
+  ],
+};
+
+let cur = "run", sel = null;
+function draw() {
+  const p = document.getElementById("panel");
+  p.innerHTML = "";
+  if (cur === "run") {
+    p.insertAdjacentHTML("beforeend", `<h2>${RUN.title}</h2><p class="sub">${RUN.sub}</p>`);
+    const svg = el("svg", { viewBox: "0 0 750 268", role: "img", "aria-label": "FP2 inference pipeline" }, p);
+    const defs = el("defs", {}, svg);
+    const m = el("marker", { id: "arr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, m);
+    const N = Object.fromEntries(RUN.nodes.map((n) => [n.id, n]));
+    RUN.edges.forEach(([a, b, lab, anc]) => {
+      const A = N[a], B = N[b];
+      let x1, y1, x2, y2;
+      if (Math.abs(A.y - B.y) < 5) { x1 = A.x + A.w; y1 = A.y + A.h / 2; x2 = B.x; y2 = B.y + B.h / 2; }
+      else if (A.x + A.w < B.x) { x1 = A.x + A.w; y1 = A.y + A.h / 2; x2 = B.x; y2 = B.y + B.h / 2; }
+      else { x1 = A.x + A.w / 2; y1 = A.y + A.h; x2 = B.x + B.w / 2; y2 = B.y; }
+      const mx = (x1 + x2) / 2;
+      el("path", { d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 2},${y2}`, class: "edge" }, svg);
+      if (lab) anc === "end" ? txt(svg, x1 + 4, y1 + 16, lab, { class: "s" }) : txt(svg, mx + 4, (y1 + y2) / 2 - 4, lab, { class: "s" });
+    });
+    RUN.nodes.forEach((n) => {
+      const g = el("g", { class: "node" + (sel === n.id ? " sel" : ""), tabindex: 0 }, svg);
+      el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8, fill: `color-mix(in srgb, var(${n.c}) 14%, var(--surface-1))`, stroke: `var(${n.c})` }, g);
+      txt(g, n.x + n.w / 2, n.y + n.h / 2 - 3, n.t, { "text-anchor": "middle", "font-weight": 600 });
+      txt(g, n.x + n.w / 2, n.y + n.h / 2 + 13, n.s, { "text-anchor": "middle", class: "s" });
+      g.addEventListener("click", () => { sel = n.id; draw(); });
+    });
+    // rate band
+    const rb = el("g", {}, svg);
+    [["2 Hz", "RFM + compressor", "--c1", 395], ["50 Hz", "πF + reference", "--c2", 520], ["1 kHz", "control law", "--c3", 640]].forEach(([r, l, c, x]) => {
+      el("rect", { x, y: 228, width: 100, height: 26, rx: 13, fill: `color-mix(in srgb, var(${c}) 18%, var(--surface-1))` }, rb);
+      txt(rb, x + 50, 245, `${r} · ${l}`, { "text-anchor": "middle", class: "s" });
+    });
+    const n = N[sel] || null;
+    p.insertAdjacentHTML("beforeend", `<div class="info">${n ? `<b>${n.d[0]}</b>${n.d[1]}` : "<b>Click any block for details.</b>The key design choice: the downstream policy outputs <i>no actions</i>, only how to regulate the RFM's actions."}</div>`);
+    p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Component</th><th>Rate</th><th>Trained in</th><th>Output</th></tr>
+      <tr><td>RFM (foundation policy)</td><td>2 Hz, chunk sampled at 15 Hz</td><td>Step 1 (no force)</td><td>Action chunk</td></tr>
+      <tr><td>Compressor ψ</td><td>2 Hz (cached)</td><td>Step 2 (reconstruction)</td><td>One token z<sub>t</sub></td></tr>
+      <tr><td>Force-control policy πF</td><td>50 Hz, 4.48 ms</td><td>Step 3 (with force)</td><td>Σ, S, Ŵ</td></tr>
+      <tr><td>Hybrid force-position controller</td><td>1 kHz</td><td>Not learned</td><td>Executed motion + force</td></tr></table></details>`);
+    p.insertAdjacentHTML("beforeend", `<p class="note">Schematic drawn by Claude. Rates, components and latency from the paper §III-B–D and Table II; hardware from §IV-A.</p>`);
+  } else {
+    p.insertAdjacentHTML("beforeend", `<h2>${TRAIN.title}</h2><p class="sub">${TRAIN.sub}</p>`);
+    const svg = el("svg", { viewBox: "0 0 750 120", role: "img", "aria-label": "FP2 three training steps" }, p);
+    const defs = el("defs", {}, svg);
+    const m = el("marker", { id: "arr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+    el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, m);
+    TRAIN.steps.forEach((s, i) => {
+      const x = 10 + i * 250;
+      const g = el("g", { class: "node" + (sel === i ? " sel" : "") }, svg);
+      el("rect", { x, y: 20, width: 220, height: 74, rx: 8, fill: `color-mix(in srgb, var(${s.c}) 14%, var(--surface-1))`, stroke: `var(${s.c})` }, g);
+      txt(g, x + 110, 50, s.t, { "text-anchor": "middle", "font-weight": 600 });
+      txt(g, x + 110, 70, s.s, { "text-anchor": "middle", class: "s" });
+      g.addEventListener("click", () => { sel = i; draw(); });
+      if (i < 2) el("path", { d: `M${x + 222},57 H${x + 248}`, class: "edge" }, svg);
+    });
+    const s = TRAIN.steps[sel];
+    p.insertAdjacentHTML("beforeend", `<div class="info">${s ? `<b>${s.t}</b>${s.d}` : "<b>Click a step.</b>The RFM is trained once, without force. Everything force-related is learned downstream on frozen features."}</div>`);
+    p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Step</th><th>RFM</th><th>Compressor</th><th>πF</th><th>Uses force?</th></tr>
+      <tr><td>1</td><td>trained</td><td>–</td><td>–</td><td>no</td></tr><tr><td>2</td><td>frozen</td><td>trained</td><td>–</td><td>no</td></tr><tr><td>3</td><td>frozen</td><td>frozen</td><td>trained</td><td>yes</td></tr></table></details>`);
+    p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 2 (bottom) and §III, §IV-A (demo counts).</p>`);
+  }
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  cur = b.dataset.t; sel = null; draw();
+}));
+draw();
+</script>
+</body></html>

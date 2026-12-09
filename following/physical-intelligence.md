@@ -18,6 +18,10 @@ models_in:
   note: π0.5 is the base policy that is mid-trained
 - id: string
   note: Fine-tuned π0.5 as a baseline
+- id: fp2
+  note: π0 and π0.5 as frozen foundation-policy backbones
+- id: omnitactune
+  note: π0.5 as one of the frozen base policies
 added: '2026-12-09'
 ---
 
