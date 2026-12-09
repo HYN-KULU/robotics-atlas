@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniVTA · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+h3 { font-size: 13px; margin: 12px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+svg { display: block; width: 100%; max-width: 780px; }
+svg text { font-size: 11.5px; fill: var(--text-primary); }
+svg .small { font-size: 10px; fill: var(--text-secondary); }
+svg .lane { font-size: 11px; font-weight: 600; }
+.node rect { fill: var(--surface-2); stroke-width: 1.3; cursor: pointer; }
+.node.on rect { stroke-width: 2.6; }
+.arrow { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+.dash { stroke-dasharray: 4 3; }
+#info { border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.5; margin-top: 8px; min-height: 100px; }
+#info b.t { display: block; font-size: 13px; margin-bottom: 3px; }
+#info ul { margin: 2px 0 0; padding-left: 18px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<h2>OmniVTA: a slow planner that predicts touch, plus a 60 Hz tactile reflex</h2>
+<p class="sub">The world model predicts what the fingers <i>should</i> feel; both the planner and the reflex act on the gap between predicted and actual touch. Click a box.</p>
+<svg id="svg" viewBox="0 0 780 300" role="img" aria-label="Clickable architecture diagram of OmniVTA"></svg>
+<div id="info"></div>
+<h3>One second of execution (rates from the paper; layout schematic)</h3>
+<svg id="tl" viewBox="0 0 780 132" role="img" aria-label="Timeline of sensing and control rates"></svg>
+<details><summary>Table view (modules, sizes, rates)</summary><div id="tbl"></div></details>
+<p class="note">Source: paper Sec. IV, Sec. V-A, Tables III and X, Figs. 5–8. Diagram drawn by Claude. Slow-policy period uses the measured 230 ms inference (Table X); Fig. 5 labels the slow policy "4 Hz".</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg"), tl = document.getElementById("tl"), info = document.getElementById("info"), tip = document.getElementById("tip");
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function hover(n, html) { n.addEventListener("mousemove", (e) => { tip.innerHTML = html; tip.hidden = false; let x = e.clientX + 12; if (x + 290 > innerWidth) x = e.clientX - 292; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+const defs = el("defs"), mk = el("marker", { id: "ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+
+el("rect", { x: 150, y: 4, width: 420, height: 290, rx: 10, fill: "none", stroke: "var(--s1)", "stroke-dasharray": "5 4" });
+txt(svg, 160, 22, "Slow policy · ~230 ms per call (Fig. 5: 4 Hz)", { class: "lane", style: "fill:var(--s1)" });
+el("rect", { x: 586, y: 4, width: 188, height: 290, rx: 10, fill: "none", stroke: "var(--s2)", "stroke-dasharray": "5 4" });
+txt(svg, 596, 22, "Fast policy · 60 Hz", { class: "lane", style: "fill:var(--s2)" });
+
+const nodes = [
+  { id: "data", x: 6, y: 36, w: 132, h: 62, c: "--s3", t: "OmniViTac data", s: "21,879 traj · 86 tasks", s2: "6 contact patterns",
+    d: ["Collected with an xArm7 (kinesthetic teaching or GELLO teleop) and TacUMI, a handheld FastUMI-style gripper, both with identical gripper fingertips.", "Four tactile sensors (Xense, GelSight Mini, Tac3D, Daimon); Xense used for most data and all robot experiments.", "Six patterns: wiping, peeling, cutting, grasping, assembly, in-hand adjustment. Grasping is the largest (9,200 traj).", "Policy experiments use a subset: 5–6 objects × 150 trajectories per pattern (Table II)."] },
+  { id: "sense", x: 6, y: 120, w: 132, h: 62, c: "--s3", t: "Inputs", s: "wrist RGB 15 Hz", s2: "touch + proprio 60 Hz",
+    d: ["Wrist-mounted RealSense D435 RGB at 15 Hz; two fingertip Xense-Photon sensors at 60 Hz; proprioception at 60 Hz.", "Policy input: 2 visual frames, the 8 tactile frames in the same window, 2 proprioceptive states.", "Touch is represented as 3D marker displacement fields (35 × 20 for Xense), not tactile images."] },
+  { id: "vae", x: 162, y: 36, w: 190, h: 52, c: "--s1", t: "TactileVAE (1.96 M)", s: "causal 3D conv, 4× in time",
+    d: ["Encodes marker-displacement sequences into a spatial latent map; causal along time so it runs online.", "Implicit (INR) decoder reconstructs a continuous 3D deformation field at query points.", "Pretrained on ~1.2M tactile samples (20% of manipulation trajectories + 10 extra objects).", "1.82 ms per finger vs 11.09 ms for AnyTouch 2 (RTX 4090D)."] },
+  { id: "wm", x: 162, y: 108, w: 190, h: 62, c: "--s1", t: "Visuo-tactile world model", s: "two-stream spatio-temporal DiT", s2: "271.57 M params",
+    d: ["Two diffusion transformers, one for image latents (SD-VAE) and one for tactile latents (TactileVAE), with a shared condition.", "Condition = past images + past touch + past end-effector positions projected into the current image plane (more robust to object position than 3D).", "Loss up-weights tactile regions that change fast or press hard (dynamic + amplitude weight maps).", "At inference only touch is generated: 6 latent frames = 24 tactile frames."] },
+  { id: "ltd", x: 372, y: 36, w: 186, h: 52, c: "--s1", t: "LTD encoder", s: "concat(f_now, f_pred, f_pred − f_now)",
+    d: ["Latent Tactile Differential: encodes current touch, predicted future touch, and their difference.", "Ablation: LTD vs plain concat raises wipe 0.50 → 0.66 and peel 0.30 → 0.40 (Table IX)."] },
+  { id: "gate", x: 372, y: 108, w: 186, h: 52, c: "--s1", t: "Contact-aware gate", s: "W_v + W_t = 1, per channel",
+    d: ["An MLP predicts future contact probability from the tactile feature (BCE on thresholded deformation labels).", "A 2-layer gate outputs per-channel vision vs touch weights; touch weight ≈ 0 before contact and rises with contact probability (Fig. 14).", "Ablation: gate vs concat raises the wipe/peel mean 0.47 → 0.53."] },
+  { id: "dp", x: 372, y: 182, w: 186, h: 62, c: "--s1", t: "Visuo-tactile diffusion policy", s: "1D U-Net, FiLM, ResNet-18 vision", s2: "→ chunk of 6 actions",
+    d: ["CNN diffusion policy conditioned on gated visuo-tactile features + proprioception.", "Outputs 6 relative EE actions at 15 FPS, interpolated to 60 Hz.", "Fusion policy total: 326.89 M params; trained 250k steps."] },
+  { id: "rltc", x: 598, y: 70, w: 164, h: 76, c: "--s2", t: "RLTC (0.10 M)", s: "3-layer MLP", s2: "in: touch now, touch pred,", s3: "past delta actions",
+    d: ["Reflexive Latent Tactile Controller: outputs a single-step correction a_r at 60 Hz (3.5 ms).", "Predicted tactile latents (15 Hz) are repeated 4× to align with 60 Hz feedback; LTD encodes now vs predicted.", "Trained by MSE on offline demos only: recovery segments (touch returns to ±1σ of its mean within 1 s and stays 0.5 s) target the expert-minus-slow-policy residual; normal segments target 0 (1:1 mix).", "Plate-wiping test: correction starts 76 ms after contact is broken."] },
+  { id: "exec", x: 598, y: 182, w: 164, h: 62, c: "--s2", t: "Executed action", s: "a = a_c + k·a_r", s2: "k = predefined coefficient",
+    d: ["Weighted sum of the slow chunk action and the reflex correction; the paper does not give the coefficient's value.", "Removing RLTC (open loop chunks) drops perturbation scores to 0.20–0.25 (Table IV)."] },
+];
+const byId = {};
+nodes.forEach((n) => {
+  const g = el("g", { class: "node", tabindex: 0 });
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 7, stroke: `var(${n.c})` }, g);
+  txt(g, n.x + 9, n.y + 18, n.t, { style: "font-weight:600" });
+  [n.s, n.s2, n.s3].filter(Boolean).forEach((s, i) => txt(g, n.x + 9, n.y + 33 + 13 * i, s, { class: "small" }));
+  g.addEventListener("click", () => select(n.id)); g.addEventListener("keydown", (e) => { if (e.key === "Enter") select(n.id); });
+  byId[n.id] = { n, g };
+});
+function arrow(d, cls = "") { el("path", { d, class: "arrow " + cls }); }
+arrow("M72,98L72,120", "dash"); arrow("M138,150L162,62"); arrow("M138,160L162,140"); arrow("M257,88L257,108");
+arrow("M352,139L372,62"); arrow("M465,88L465,108"); arrow("M465,160L465,182"); arrow("M138,170C250,250 300,215 372,215");
+arrow("M558,213L598,213"); arrow("M558,62C580,62 580,100 598,100"); arrow("M680,146L680,182");
+txt(svg, 590, 270, "chunk (a_c) + reflex (a_r)", { class: "small" });
+
+function select(id) {
+  Object.values(byId).forEach((o) => o.g.classList.toggle("on", o.n.id === id));
+  const n = byId[id].n; info.innerHTML = `<b class="t">${n.t}</b><ul>${n.d.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+}
+select("rltc");
+
+// Timeline: 1 s
+const L = 130, R = 750, X = (t) => L + (t / 1000) * (R - L);
+function tel(tag, a) { return el(tag, a, tl); }
+const lanes = [
+  { n: "Wrist RGB · 15 Hz", hz: 15, c: "--s3", y: 14, tipt: "New image every 66.7 ms" },
+  { n: "Touch · 60 Hz", hz: 60, c: "--s3", y: 34, tipt: "New tactile frame every 16.7 ms" },
+  { n: "Slow policy call", per: 230, c: "--s1", y: 54, tipt: "World model + fusion policy: 230 ms per call (480 ms with visual generation)" },
+  { n: "Chunk actions · 15 FPS", hz: 15, c: "--s7", y: 76, tipt: "6 actions per chunk (0.4 s), interpolated to 60 Hz" },
+  { n: "RLTC correction · 60 Hz", hz: 60, c: "--s2", y: 96, tipt: "3.5 ms per call; one correction per 60 Hz control step" },
+];
+[0, 250, 500, 750, 1000].forEach((t) => { tel("line", { x1: X(t), x2: X(t), y1: 8, y2: 108, stroke: "var(--grid)" }); txt(tl, X(t), 124, t + " ms", { "text-anchor": "middle", class: "small" }); });
+lanes.forEach((ln) => {
+  txt(tl, L - 8, ln.y + 9, ln.n, { "text-anchor": "end", class: "small" });
+  if (ln.per) {
+    for (let t = 0; t + ln.per <= 1000; t += ln.per) tel("rect", { x: X(t) + 1, y: ln.y + 1, width: X(ln.per) - X(0) - 2, height: 12, rx: 3, fill: `var(${ln.c})` });
+  } else {
+    const dt = 1000 / ln.hz;
+    for (let t = 0; t < 1000; t += dt) tel("rect", { x: X(t), y: ln.y + (ln.hz === 60 ? 3 : 1), width: ln.hz === 60 ? 2.5 : 5, height: ln.hz === 60 ? 8 : 12, rx: 1, fill: `var(${ln.c})` });
+  }
+  const h = tel("rect", { x: 0, y: ln.y - 2, width: R, height: 18, fill: "transparent" });
+  hover(h, `<b>${ln.n}</b>${ln.tipt}`);
+});
+
+document.getElementById("tbl").innerHTML = `<table><tr><th>Module</th><th>Details</th></tr>${nodes.map((n) => `<tr><td>${n.t}</td><td>${n.d.join(" ")}</td></tr>`).join("")}<tr><td>Total</td><td>600.52 M parameters (Table III)</td></tr></table>`;
+</script>
+</body></html>

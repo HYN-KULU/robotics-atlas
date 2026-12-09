@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniVTA · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --base: #b9b5ad; --hm0: #eef4fc; --hm1: #0f4c9c; --hmtxt: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --base: #5a5853; --hm0: #232a33; --hm1: #6aabf1; --hmtxt: #10151c;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button, .seg button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin: 0 0 6px; }
+.seg button { border: none; margin: 0; padding: 3px 10px; font-size: 12px; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const root = document.querySelector(".viz-root");
+const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:var(${s.c})"></i>${s.n}</span>`).join("")}</div>`; }
+function mix(a, b, t) { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",") + ")"; }
+
+function grouped(p, groups, series, opts) {
+  const W = 760, H = opts.h || 240, m = { l: 46, r: 8, t: 18, b: 34 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, p);
+  const max = opts.max, ih = H - m.t - m.b, y = (v) => m.t + ih - (v / max) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  opts.ticks.forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 6, y(v) + 4, opts.fmt(v), { "text-anchor": "end" }); });
+  const gw = (W - m.l - m.r) / groups.length, ns = series.length, bw = Math.min(22, (gw - 14) / ns - 2);
+  groups.forEach((d, i) => {
+    const x0 = m.l + gw * i + (gw - ns * (bw + 2)) / 2;
+    d.vals.forEach((v, j) => {
+      const x = x0 + j * (bw + 2), s = series[j];
+      if (v == null) { txt(svg, x + bw / 2, y(0) - 4, "–", { "text-anchor": "middle" }); return; }
+      el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: `var(${s.c})` }, svg);
+      if (opts.labels !== false) txt(svg, x + bw / 2, y(v) - 4, opts.fmt(v), { class: "val", "text-anchor": "middle" });
+      const h = el("rect", { x: x - 1, y: m.t, width: bw + 2, height: ih, class: "hit" }, svg);
+      hover(h, `<b>${s.n} · ${d.g}</b>${opts.metric}: ${opts.fmt(v)}`);
+    });
+    txt(svg, m.l + gw * i + gw / 2, H - 12, d.g, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+}
+
+const COLS = ["Wipe O", "Wipe G", "Wipe P", "Peel O", "Peel G", "Peel P", "Cut O", "Cut G", "Cut P", "Asm O", "Asm G", "Asm P", "Grasp O", "Adj O", "Adj G"];
+const T4 = [
+  ["DP", [0.12, 0.05, 0, 0.06, 0, 0, 0.28, 0.10, 0, 0.10, 0, 0.05, 0.20, 0, 0]],
+  ["DP+tactile", [0.36, 0.28, 0, 0.32, 0.20, 0.08, 0.33, 0.15, 0.13, 0.30, 0.10, 0.10, 0.48, 0.25, 0.15]],
+  ["KineDex", [0.40, 0.25, 0, 0.24, 0.13, 0.05, 0.38, 0.30, 0.20, 0.30, 0.15, 0.15, 0.65, 0.30, 0.20]],
+  ["ForceMimic", [0.33, 0.20, 0, 0.27, 0.18, 0, 0.50, 0.25, 0.05, 0.35, 0.15, 0.10, 0.60, 0.10, 0]],
+  ["RDP", [0.50, 0.38, 0.42, 0.48, 0.36, 0.45, 0.65, 0.50, 0.43, 0.60, 0.50, 0.35, 0.88, 0.50, 0.50]],
+  ["Dream-Tac", [0.30, 0.22, 0.05, 0.24, 0.10, 0, 0.50, 0.35, 0.10, 0.50, 0.40, 0, 0.60, 0.50, 0.20]],
+  ["T-Rex", [0.70, 0.44, 0.56, 0.50, 0.50, 0.42, 0.60, 0.60, 0.36, 0.45, 0.40, 0.25, 0.95, 0.60, 0.50]],
+  ["OmniVTA w/o RLTC", [0.66, 0.40, 0.25, 0.40, 0.30, 0.20, 0.50, 0.50, 0.20, 0.40, 0.35, 0.20, 0.70, 0.40, 0.30]],
+  ["OmniVTA", [0.80, 0.58, 0.60, 0.55, 0.48, 0.63, 0.85, 0.83, 0.60, 0.60, 0.50, 0.40, 0.90, 0.65, 0.65]],
+];
+const SET = { O: "object diversity", G: "generalization (unseen heights / unseen knife)", P: "perturbation (object displaced mid-contact)" };
+
+const charts = {
+  main: {
+    tab: "Real-robot scores (Table IV)",
+    render(p) {
+      p.innerHTML = `<h2>Real-robot scores: 9 policies × 6 tasks × 3 settings</h2>
+      <p class="sub">OmniVTA is best or tied in 13 of 15 columns; the reflex controller (RLTC) matters most under perturbation (P), where the open-loop variant drops to 0.20–0.25.</p>
+      <div class="legend"><span><i style="background:var(--hm0);border:1px solid var(--border)"></i>0</span><span><i style="background:var(--hm1)"></i>1.0</span><span>▲ = best in column (ties included)</span></div>`;
+      const W = 760, rowH = 24, m = { l: 124, t: 30 }, cw = (W - m.l - 6) / COLS.length;
+      const H = m.t + rowH * T4.length + 6;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Heatmap of real-robot scores" }, p);
+      const c0 = css("--hm0"), c1 = css("--hm1");
+      COLS.forEach((c, j) => txt(svg, m.l + cw * j + cw / 2, m.t - 8, c, { "text-anchor": "middle", style: "font-size:9.5px" }));
+      const best = COLS.map((_, j) => Math.max(...T4.map((r) => r[1][j])));
+      T4.forEach(([name, vals], i) => {
+        const yy = m.t + rowH * i, ours = name === "OmniVTA";
+        txt(svg, m.l - 8, yy + rowH / 2 + 4, name, { "text-anchor": "end", style: `fill:var(--text-primary);${ours ? "font-weight:700" : ""}` });
+        vals.forEach((v, j) => {
+          const x = m.l + cw * j;
+          const r = el("rect", { x: x + 1, y: yy + 1, width: cw - 2, height: rowH - 2, rx: 3, fill: mix(c0, c1, v) }, svg);
+          const isBest = v === best[j];
+          txt(svg, x + cw / 2, yy + rowH / 2 + 4, (isBest ? "▲" : "") + v.toFixed(2).replace(/^0/, ""), { "text-anchor": "middle", style: `font-size:10px;fill:${v > 0.5 ? "var(--hmtxt)" : "var(--text-primary)"};${isBest ? "font-weight:700" : ""}` });
+          const [task, s] = COLS[j].split(" ");
+          hover(r, `<b>${name} · ${task}, ${SET[s]}</b>Score ${v.toFixed(2)}${isBest ? " (best in column)" : ""}<br>${["Wipe", "Peel", "Cut"].includes(task) ? "Mean fraction of target length processed" : "Success rate"}`);
+        });
+        if (ours) el("rect", { x: m.l, y: yy, width: cw * COLS.length, height: rowH, fill: "none", stroke: "var(--s1)", "stroke-width": 2, rx: 4 }, svg);
+      });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table IV (arXiv v5). Wipe/Peel/Cut = mean completion fraction; Assembly/Grasp/Adjustment = success rate. O: 10 trials per object, 2–4 objects; G: 5 trials per object per height (10 per object for the unseen knife); P: 10 trials (20 for assembly). T-Rex and Dream-Tac rows were added after v1.</p>` +
+        table(T4.map(([n, v]) => [n, ...v.map((x) => x.toFixed(2))]), ["Method", ...COLS]));
+    },
+  },
+  abl: {
+    tab: "Fusion-policy ablation",
+    render(p) {
+      const rows = [
+        { g: "current touch only", d: "Horizon 0, no gating", v: [0.12, 0.06, 0.09] },
+        { g: "+pred 2", d: "Concat current + 2-step predicted touch, gating", v: [0.40, 0.26, 0.33] },
+        { g: "+pred 4", d: "Same, 4-step prediction", v: [0.45, 0.30, 0.38] },
+        { g: "+pred 6", d: "Same, 6-step prediction", v: [0.50, 0.30, 0.40] },
+        { g: "contact state", d: "6-step prediction used only as a contact state", v: [0.46, 0.28, 0.37] },
+        { g: "LTD, no gate", d: "Latent Tactile Differential encoder, plain concat with vision", v: [0.57, 0.36, 0.47] },
+        { g: "LTD + gate", d: "Default OmniVTA slow policy", v: [0.66, 0.40, 0.53] },
+        { g: "+visual gen", d: "Also feed generated visual features (2× slower)", v: [0.70, 0.38, 0.54] },
+      ];
+      const series = [{ n: "Wipe", c: "--s1" }, { n: "Peel", c: "--s2" }, { n: "Average", c: "--s3" }];
+      p.innerHTML = `<h2>What each piece of the slow policy adds (wipe + peel, RLTC off)</h2>
+      <p class="sub">Predicted touch is the big jump (0.09 → 0.33 avg); the differential encoder and gate add another ~0.13; generating video adds almost nothing.</p>` + legend(series);
+      grouped(p, rows.map((r) => ({ g: r.g, vals: r.v })), series, { h: 250, max: 0.8, ticks: [0, 0.2, 0.4, 0.6, 0.8], fmt: (v) => v.toFixed(2), metric: "Score", aria: "Ablation of the adaptive fusion policy" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table IX. Row 1 matches DP's wipe/peel object-diversity scores in Table IV (0.12 / 0.06) exactly, even though it uses the current tactile observation. Inference: slow policy 230 ms, with visual generation 480 ms, fast policy 3.5 ms (Table X, RTX 4090D).</p>` +
+        table(rows.map((r) => [r.g, r.d, ...r.v.map((x) => x.toFixed(2))]), ["Variant", "Setting", "Wipe", "Peel", "Avg"]));
+    },
+  },
+  wm: {
+    tab: "Tactile prediction",
+    state: "L2",
+    render(p) {
+      const tasks = ["Wipe", "Peel", "Cut", "Adjustment", "Assembly", "Grasp"];
+      const series = [{ n: "OmniVTA world model", c: "--s1" }, { n: "UVA (+tactile tokens)", c: "--s2" }, { n: "exUMI (tactile LDM)", c: "--s3" }, { n: "KineDex", c: "--s4" }, { n: "ForceMimic", c: "--s5" }];
+      const L2 = { Wipe: [0.059, 0.088, 0.101, 0.082, 0.091], Peel: [0.036, 0.097, 0.097, 0.066, 0.077], Cut: [0.050, 0.077, 0.086, 0.096, 0.090], Adjustment: [0.025, 0.083, 0.083, 0.053, 0.082], Assembly: [0.030, 0.074, 0.096, 0.047, 0.071], Grasp: [0.010, 0.080, 0.081, 0.017, null] };
+      const C = { Wipe: [0.93, 0.66, 0.58, 0.81, 0.68], Peel: [0.87, 0.61, 0.62, 0.79, 0.76], Cut: [0.88, 0.71, 0.72, 0.73, 0.71], Adjustment: [0.85, 0.69, 0.61, 0.70, 0.65], Assembly: [0.89, 0.68, 0.53, 0.78, 0.68], Grasp: [0.68, 0.65, 0.65, 0.59, null] };
+      const isL2 = this.state === "L2", D = isL2 ? L2 : C;
+      p.innerHTML = `<h2>Future-touch prediction error, averaged over 24 predicted tactile frames</h2>
+      <p class="sub">The world model has the lowest L2 on every task and the highest cosine on all six; its margin is largest on peel and adjustment.</p>
+      <div class="seg" id="seg"><button data-k="L2">L2 distance (lower is better)</button><button data-k="C">Cosine similarity (higher is better)</button></div>` + legend(series);
+      p.querySelectorAll("#seg button").forEach((b) => { b.classList.toggle("on", b.dataset.k === this.state); b.onclick = () => { this.state = b.dataset.k; this.render(p); }; });
+      grouped(p, tasks.map((t) => ({ g: t, vals: D[t] })), series, isL2
+        ? { h: 240, max: 0.12, ticks: [0, 0.03, 0.06, 0.09, 0.12], fmt: (v) => v.toFixed(3), metric: "L2avg", labels: false, aria: "Tactile prediction L2 per task and method" }
+        : { h: 240, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: (v) => v.toFixed(2), metric: "Cosine avg", labels: false, aria: "Tactile prediction cosine per task and method" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table VII (L2avg and Cavg columns). ForceMimic has no Grasp entry ("–"). Baselines were re-implemented with tactile features in place of force (KineDex, ForceMimic) or with tactile tokens added (UVA).</p>` +
+        table(tasks.map((t) => [t, ...D[t].map((v) => (v == null ? "–" : v))]), ["Task", ...series.map((s) => s.n)]));
+    },
+  },
+  vae: {
+    tab: "TactileVAE reconstruction",
+    render(p) {
+      const tasks = ["Wipe", "Peel", "Cut", "Assembly", "Grasp", "Adjustment"];
+      const series = [{ n: "TactileVAE (ours)", c: "--s1" }, { n: "PointNet-AE", c: "--s2" }, { n: "PCA", c: "--s3" }];
+      const L2 = [[0.038, 0.059, 0.091], [0.033, 0.067, 0.085], [0.031, 0.062, 0.109], [0.022, 0.058, 0.071], [0.011, 0.028, 0.036], [0.017, 0.047, 0.069]];
+      const cos = [[0.930, 0.910, 0.810], [0.880, 0.850, 0.430], [0.940, 0.840, 0.400], [0.910, 0.900, 0.720], [0.720, 0.750, 0.600], [0.850, 0.760, 0.560]];
+      p.innerHTML = `<h2>Tactile reconstruction error of the 1.96M-parameter TactileVAE</h2>
+      <p class="sub">Between a third and two-thirds of a point-cloud autoencoder's L2 error on every pattern; its one loss is grasping cosine (0.72 vs 0.75).</p>` + legend(series);
+      grouped(p, tasks.map((t, i) => ({ g: t, vals: L2[i] })), series, { h: 230, max: 0.12, ticks: [0, 0.03, 0.06, 0.09, 0.12], fmt: (v) => v.toFixed(3), metric: "L2 (lower is better)", aria: "Reconstruction L2 per pattern" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table V. Encoding one finger takes 1.82 ms (TactileVAE) vs 11.09 ms (AnyTouch 2) on an RTX 4090D.</p>` +
+        table(tasks.map((t, i) => [t, ...L2[i].map((v) => v.toFixed(3)), ...cos[i].map((v) => v.toFixed(3))]), ["Pattern", "L2 ours", "L2 PointNet-AE", "L2 PCA", "cos ours", "cos PointNet-AE", "cos PCA"]));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c]) => { const b = document.createElement("button"); b.textContent = c.tab; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
+function show(k) { [...tabs.children].forEach((b) => b.classList.toggle("on", b.dataset.k === k)); panel.innerHTML = ""; charts[k].render(panel); }
+show("main");
+</script>
+</body></html>
