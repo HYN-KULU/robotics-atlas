@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZAP · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function table(rows, head) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+function hbars(host, S, opt) {
+  // S: [[label, value, col, tipExtra, bold]]
+  var W = 740, rowH = opt.rowH || 24, T = 6, L = opt.L || 230, Rr = 60, H = T + rowH * S.length + 22, iw = W - L - Rr, max = opt.max || 100;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach(function (t) { var x = L + t / max * iw; el("line", { x1: x, x2: x, y1: T, y2: T + rowH * S.length }, g); txt(svg, x, T + rowH * S.length + 14, t, { "text-anchor": "middle" }); });
+  S.forEach(function (s, i) {
+    var y = T + rowH * i, w = s[1] / max * iw;
+    txt(svg, L - 8, y + rowH / 2 + 4, s[0], { "text-anchor": "end", style: "font-size:11px;" + (s[4] ? "fill:var(--text-primary);font-weight:600" : "") });
+    el("path", { d: hbar(L, y + 4, w, rowH - 8, 4), fill: s[2] }, svg);
+    if (s[5]) { // CI whisker
+      var x0 = L + s[5][0] / max * iw, x1 = L + s[5][1] / max * iw, ym = y + rowH / 2;
+      el("line", { x1: x0, x2: x1, y1: ym, y2: ym, stroke: "var(--text-secondary)", "stroke-width": 1.2 }, svg);
+      el("line", { x1: x0, x2: x0, y1: ym - 4, y2: ym + 4, stroke: "var(--text-secondary)", "stroke-width": 1.2 }, svg);
+      el("line", { x1: x1, x2: x1, y1: ym - 4, y2: ym + 4, stroke: "var(--text-secondary)", "stroke-width": 1.2 }, svg);
+    }
+    var lx = s[5] ? L + s[5][1] / max * iw : L + w;
+    txt(svg, lx + 5, y + rowH / 2 + 4, (opt.fmt ? opt.fmt(s[1]) : s[1].toFixed(1)), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + s[0] + "</b>" + (opt.fmt ? opt.fmt(s[1]) : s[1].toFixed(1) + "%") + (s[3] ? "<br>" + s[3] : ""));
+  });
+}
+
+var tabs = [["what", "What vs how"], ["rl120", "RoboLab-120 (bimanual)"], ["real", "Real robot"], ["franka", "Franka & library"]];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.setAttribute("data-id", t[0]); b.addEventListener("click", function () { show(t[0]); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+// ---------- What vs how (Section 3.2, 4.2, Fig. 4) ----------
+R.what = function () {
+  add("<h2>The base model knows what to do but not how to move: share of all motion calls (%)</h2><p class='sub'>Only 36% of base Qwen 3.6 27B's motion calls are correct; after ZAP training, 85% are. Plans and perception barely change.</p>");
+  var cats = [["Correct", "var(--s1)"], ["Physically impossible", "var(--s8)"], ["Misdirected", "var(--s4)"], ["Pointless", "var(--neutral)"]];
+  add("<div class='legend'>" + cats.map(function (c) { return "<span><i style='background:" + c[1] + "'></i>" + c[0] + "</span>"; }).join("") + "</div>");
+  var D = [["Base Qwen 3.6 27B", [36, 32, 15, 16]], ["ZAP", [85, 4, 7, 3]]];
+  var desc = ["executed as intended", "refused by the controller (pose not reachable / invalid)", "right intent, wrong pose, e.g. a grasp that stops above the object", "executed on a false premise, e.g. carrying an empty gripper"];
+  var host = add(""), W = 740, L = 140, Rr = 20, rowH = 34, T = 6, H = T + rowH * 2 + 22, iw = W - L - Rr;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  D.forEach(function (d, i) {
+    var y = T + rowH * i, x = L;
+    txt(svg, L - 8, y + rowH / 2 + 4, d[0], { "text-anchor": "end", style: "font-size:11.5px;fill:var(--text-primary)" + (i ? ";font-weight:600" : "") });
+    d[1].forEach(function (v, j) {
+      var w = v / 100 * iw;
+      el("rect", { x: x, y: y + 6, width: Math.max(w - 1.5, 0), height: rowH - 12, rx: 3, fill: cats[j][1] }, svg);
+      if (v >= 6) txt(svg, x + w / 2, y + rowH / 2 + 4, v + "%", { "text-anchor": "middle", "class": "val" });
+      hover(el("rect", { x: x, y: y, width: w, height: rowH, "class": "hit" }, svg), "<b>" + d[0] + ": " + cats[j][0] + "</b>" + v + "% of motion calls<br>" + desc[j]);
+      x += w;
+    });
+  });
+  [0, 25, 50, 75, 100].forEach(function (t) { txt(svg, L + t / 100 * iw, T + rowH * 2 + 14, t + "%", { "text-anchor": "middle" }); });
+  add("<h2 style='margin-top:12px'>Same plan, same perception, different outcome</h2>");
+  var host2 = add("");
+  hbars(host2, [
+    ["Base: plan picks right targets/order", 95, "var(--neutral)", "Share of RoboLab-120 scenes (Section 3.2)."],
+    ["Base: perception finds every object", 70, "var(--neutral)", "Share of scenes."],
+    ["Base and ZAP agree on goals", 90, "var(--s3)", "“More than 90%” of scenes (Section 4.2); drawn at 90."],
+    ["Base: success, plan + perception OK", 9, "var(--neutral)", "Section 3.2: 9%. Section 4.2 gives 9.0% for episodes with matching perception."],
+    ["ZAP: success, matching perception", 73.6, "var(--s1)", "Section 4.2.", true]
+  ], { L: 250, rowH: 22, fmt: function (v) { return v + "%"; } });
+  add("<p class='src'>Paper Fig. 4 (motion-call taxonomy; ZAP's four shares sum to 99% as printed) and Sections 3.2 and 4.2, all on RoboLab-120 (bimanual YAM) episodes. How motion calls were labelled (by hand or by a model) is not stated.</p>" +
+    table(D.map(function (d) { return [d[0]].concat(d[1].map(function (v) { return v + "%"; })); }), ["Model"].concat(cats.map(function (c) { return c[0]; }))));
+};
+
+// ---------- RoboLab-120 bimanual (Table 1, Table 4) ----------
+R.rl120 = function () {
+  add("<h2>RoboLab-120, bimanual YAM adaptation: success (%)</h2><p class='sub'>Self-mined SFT gets most of the way (8.3 → 58.3); GRPO with the dense reward ladder adds 15.7 to reach GPT-6 Astra's level. How much the SFT data was mined matters more than anything else reported.</p>");
+  var host = add("");
+  var S = [["Base Qwen 3.6 27B", 8.3, "var(--neutral)", "Same harness, no training."],
+    ["ZAP SFT, early mining (455 traces)", 17.2, "var(--b1)", "Table 4 ablation: traces mined early in GRPO warm-up."],
+    ["ZAP SFT, longer mining (3.9k traces)", 58.3, "var(--b2)", "Table 1 / Table 4."],
+    ["ZAP SFT + GRPO", 74.0, "var(--b3)", "Final model.", true],
+    ["GPT-6 Astra", 72.2, "var(--s2)", "In the ZAP harness."],
+    ["Opus 5.5", 61.2, "var(--s7)", "In the ZAP harness."]];
+  hbars(host, S, { L: 230 });
+  add("<p class='src'>Paper Tables 1 and 4. The bimanual YAM adaptation is the authors' own port of RoboLab-120; episode counts per task and confidence intervals are not given. None of the 40 training tasks appear in RoboLab-120.</p>" +
+    table(S.map(function (s) { return [s[0], s[1].toFixed(1), s[3]]; }), ["Model", "Success %", "Note"]));
+};
+
+// ---------- Real robot (Table 2, Table 5) ----------
+R.real = function () {
+  add("<h2>Real bimanual YAM, 10 RoboLab-style tasks × 3 trials: success (%) with 95% Wilson CI</h2><p class='sub'>ZAP and GPT-6 Astra both succeed on 29/30, so on this sample they are indistinguishable; ZAP takes 146 s and $0.29 per task vs 397 s and $4.87.</p>");
+  var host = add("");
+  var S = [["ZAP (27B)", 96.7, "var(--s1)", "29/30. Served with vLLM on one B300 ($7.10/h) with a 2-token MTP head.", true, [83, 99]],
+    ["GPT-6 Astra (ZAP harness)", 96.7, "var(--s2)", "29/30, reasoning level max.", false, [83, 99]],
+    ["GPT-6 Astra (Robocurve harness)", 36.7, "var(--s4)", "11/30.", false, [22, 54]],
+    ["MolmoAct2 (VLA)", 33.3, "var(--s7)", "10/30. Moves well but misses 'behind' and 'exactly three'.", false, [19, 51]],
+    ["Base Qwen 3.6 27B", 16.7, "var(--neutral)", "5/30.", false, [7, 34]]];
+  hbars(host, S, { L: 220, rowH: 26 });
+  var T = [["Put the mustard in the left bin", 3, 3, 2, 1, 0], ["Pack canned foods into the bin", 3, 2, 1, 1, 1], ["Put the whiteboard marker in the mug", 2, 3, 1, 0, 0], ["Put the cube and the banana in the bowl", 3, 3, 0, 2, 0], ["Put the Rubiks cube in the bowl", 3, 3, 0, 3, 0],
+    ["Put the white cup in the center of the table", 3, 3, 1, 0, 2], ["Stack the left block onto the right block", 3, 3, 2, 0, 0], ["Put the rubiks cube behind the bowl", 3, 3, 0, 0, 0], ["Put the canned food in the grey bin", 3, 3, 1, 3, 2], ["Make sure there are 3 bananas in the grey bin", 3, 3, 3, 0, 0]];
+  add("<p class='src'>Paper Table 2 (success, CI, mean ± std time and cost per task: ZAP 146 ± 83 s, 21.9 turns, 6.2 s/turn, $0.29; GPT-6 Astra 397 ± 159 s, 19.4 turns, 19.0 s/turn, $4.87) and Table 5 (per task). The tasks are recreated from the RoboLab-120 task list, mostly pick-and-place; the test tube, handoff, tic-tac-toe and chess demos are single qualitative episodes.</p>" +
+    table(T.map(function (t) { return [t[0], t[1] + "/3", t[2] + "/3", t[3] + "/3", t[4] + "/3", t[5] + "/3"]; }), ["Task", "ZAP", "GPT-6 Astra", "Astra (Robocurve)", "MolmoAct2", "Base"]));
+};
+
+// ---------- Franka & library ----------
+R.franka = function () {
+  add("<h2>RoboLab-120 on a single-arm Franka: success (%), ZAP vs library items</h2><p class='sub'>ZAP transferred zero-shot from YAM (55.9%) and a 9B model trained on Franka tasks (53.4%) sit above Fast-RUA (50.8%) and PEAR (37.3%), but the harnesses, trial counts and leaderboard snapshots differ, so treat this as a loose ranking.</p>");
+  var host = add("");
+  var S = [["ZAP 27B (YAM-trained, zero-shot)", 55.9, "var(--b3)", "Table 3. Same checkpoint, only the system prompt changes. Cameras: 2 overhead + 1 wrist.", true],
+    ["ZAP-recipe Qwen 3.5 9B (Franka-trained)", 53.4, "var(--b2)", "Table 4 right: trained on separate single-arm Isaac Sim tasks."],
+    ["Lakeside (leaderboard)", 51.0, "var(--neutral)", "Leading VLA/WAM on the RoboLab-120 leaderboard as cited by ZAP."],
+    ["Fast-RUA SFT + RL (27B)", 50.8, "var(--s3)", "From the Fast-RUA note: 120 tasks × 2 seeds, default layouts, Fast-RUA harness."],
+    ["FLUX 3 Action (leaderboard)", 42.9, "var(--neutral)", "As cited by ZAP."],
+    ["PEAR final (27B)", 37.3, "var(--s2)", "From the PEAR note."],
+    ["Cosmos3-Nano-Policy (leaderboard)", 36.8, "var(--neutral)", "As cited by Fast-RUA / PEAR (an earlier leaderboard snapshot)."],
+    ["π0.5 DROID (leaderboard)", 28.0, "var(--neutral)", "As cited by Fast-RUA / PEAR."]];
+  hbars(host, S, { L: 250, rowH: 22 });
+  add("<p class='src'>ZAP: paper Tables 3–4. Fast-RUA, PEAR and the Cosmos / π0.5 rows: from those papers' notes in this library. ZAP does not cite PEAR or Fast-RUA and does not state seeds or episodes per task for RoboLab-120. Colours: blue = ZAP, teal = Fast-RUA, orange = PEAR, grey = VLA/WAM leaderboard.</p>" +
+    table(S.map(function (s) { return [s[0], s[1].toFixed(1), s[3]]; }), ["System", "Success %", "Source / note"]));
+};
+
+show("what");
+</script>
+</body></html>

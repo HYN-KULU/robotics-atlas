@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZAP · Harness and training</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail ul { margin: 2px 0; padding-left: 18px; }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+table.cfg { border-collapse: collapse; font-size: 11.5px; width: 100%; max-width: 760px; }
+table.cfg td, table.cfg th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+table.cfg th { color: var(--text-tertiary); font-weight: 600; }
+table.cfg td:first-child { color: var(--text-secondary); white-space: nowrap; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr !important; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>ZAP: a minimal pose harness, and motion learned from the model's own successes</h2>
+<p class="sub">Five tools, no grasp macros, the same interface in simulation and on hardware; training needs no frontier teacher. Hover or click a box.</p>
+<div class="tag">1 · One turn in the ZAP harness</div><div class="row" style="grid-template-columns:1fr 16px 1fr 16px 1fr 16px 1fr"><div class="box" tabindex="0" data-k="obs" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Observation</b><span>3 images + SAM 3.1 boxes + 3D readouts</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="vlm" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Qwen 3.6 27B</b><span>Plan, then one tool call per turn</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="tools" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Five tools</b><span>move_to · set_gripper · change_query · update_todo · done</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="ctrl" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Validate + controller</b><span>Refuse invalid poses, report outcome</span></div></div>
+<div class="tag">2 · Training, all in Isaac Sim on 40 simple tasks</div><div class="row" style="grid-template-columns:1fr 16px 1fr 16px 1fr 16px 1fr"><div class="box" tabindex="0" data-k="warm" style="--c:var(--s4);--soft:var(--s4-soft)"><b>GRPO warm-up</b><span>Several dozen steps, oversample hard tasks</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="tree" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Prefix-tree search</b><span>Branch from partial episodes</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="sft" style="--c:var(--s3);--soft:var(--s3-soft)"><b>SFT on own traces</b><span>3.9k traces → 58.3% RoboLab-120</span></div><div class="arrow">→</div><div class="box" tabindex="0" data-k="grpo" style="--c:var(--s3);--soft:var(--s3-soft)"><b>GRPO + reward ladder</b><span>Dense partial credit → 74.0%</span></div></div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box for details.</span></div>
+<div class="tag">Same harness, three robots (only the system prompt changes)</div><table class="cfg"><tr><th>Robot</th><th>Arms × joints</th><th>Cameras</th><th>Trained on?</th></tr><tr><td>Sim YAM</td><td>2 × 6</td><td>overhead + 2 wrist</td><td>Yes (40 tasks)</td></tr><tr><td>Real YAM</td><td>2 × 6</td><td>overhead + 2 wrist</td><td>No (zero-shot)</td></tr><tr><td>Sim Franka</td><td>1 × 7</td><td>2 overhead + 1 wrist</td><td>No (zero-shot)</td></tr></table>
+<p class="src">Drawn by Claude from paper Sections 3–4, Figs. 2–3, Appendices A–C, Table 2.</p>
+</div>
+<script>
+var D = {"obs": "<b class='h'>Observation per turn</b><ul><li>One downscaled RGB image per camera (YAM: overhead + one per wrist).</li><li>SAM 3.1 masks and numbered boxes for the current queries.</li><li>Each object's 3D centroid, height and principal axes from depth.</li><li>Measured tool pose and jaw opening, remaining step budget.</li><li>Perception runs continuously in the background, not as a blocking tool.</li></ul>", "vlm": "<b class='h'>Policy</b><ul><li>Writes a plan and names objects to locate, then issues perception and movement calls.</li><li>Served with vLLM on one B300 with a 2-token MTP head.</li><li>Real tasks: 21.9 turns, 6.2 s per turn, 146 s and $0.29 per task on average.</li></ul>", "tools": "<b class='h'>Tools</b><ul><li><code>move_to</code>: absolute end-effector pose for one or both arms (synchronized).</li><li><code>set_gripper</code>: opening 0–1.</li><li><code>change_query</code>: what SAM 3.1 segments.</li><li><code>update_todo</code>: a plan that survives context truncation.</li><li><code>done</code>: end the episode.</li><li>No grasp macros, relative moves or approach primitives.</li></ul><pre>move_to(arm: x=0.584, y=0.135, z=0.18, slot_yaw=245, tilt=0)</pre>", "ctrl": "<b class='h'>Validation and controller</b><ul><li>Poses are checked against declared limits (tilt range, workspace) and refused, not clipped.</li><li>Valid poses become straight Cartesian paths with dense IK.</li><li>Outcome per arm: reached, short, incomplete, not attempted, unknown, with measured errors.</li></ul><pre>controller-reached, ... TCP off-target 3mm, ... rot-off 0deg</pre>", "warm": "<b class='h'>Mining successes</b><ul><li>Rejection sampling from the base model is too slow: many tasks never succeed in hundreds of tries.</li><li>A short GRPO warm-up evolves the model slightly; its successes become SFT data.</li><li>Close to on-policy self-distillation.</li></ul>", "tree": "<b class='h'>Prefix-tree search</b><ul><li>A node after every settled move or gripper action.</li><li>Expand: reset sim, replay stored actions, restore the agent's context, sample a new continuation.</li><li>Nodes scored by branch success, progress and rarity; failing branches pruned.</li><li>Up to ~1,000 leaves per task.</li></ul>", "sft": "<b class='h'>SFT</b><ul><li>3.9k successful self-generated traces.</li><li>Ablation: 455 early-mined traces give only 17.2% on bimanual RoboLab-120.</li></ul>", "grpo": "<b class='h'>GRPO</b><ul><li>Dr. GRPO style: no std or length normalisation.</li><li>2 groups × 8 rollouts per task, 640 episodes per batch over 40 tasks.</li><li>LoRA rank 64; ≤ 50 turns; 127k max sequence length.</li><li>Reward: partial credit for approach, grasp, lift, transport (≤ 0.9); success 5.0 minus a length penalty.</li><li>Turns with no tool call or an invalid move get a negative advantage.</li></ul>"};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+</script>
+</body></html>
