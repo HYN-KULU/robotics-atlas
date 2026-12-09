@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>An unexpected robot policy · RoboDojo results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); }
+svg .small { font-size: 10.5px; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function legend(items) {
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = items.map(function (i) { return "<span><i class='" + (i[2] || "") + "' style='background:" + i[0] + "'></i>" + i[1] + "</span>"; }).join("");
+  panel.appendChild(lg);
+}
+function seg(opts, cur, cb) {
+  var row = document.createElement("div"); row.className = "row";
+  var s = document.createElement("div"); s.className = "seg";
+  opts.forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === cur) b.className = "on"; b.addEventListener("click", function () { cb(p[0]); }); s.appendChild(b); });
+  row.appendChild(s); panel.appendChild(row);
+}
+// simple horizontal bar list: rows [{label, v, col, tip, txt, group}]
+function hChart(host, rows, opt) {
+  var W = 720, L = 200, R = 70, T = 4, rowH = 19, gapG = 16, axisH = 22;
+  var nG = 0, last = null; rows.forEach(function (r) { if (r.group && r.group !== last) { nG++; last = r.group; } });
+  var H = T + rows.length * rowH + nG * gapG + axisH;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "bar chart" }, host);
+  var iw = W - L - R, bottom = H - axisH;
+  function X(v) { return L + v / opt.max * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var x = X(t); el("line", { x1: x, x2: x, y1: T, y2: bottom }, g); txt(svg, x, bottom + 14, t, { "text-anchor": "middle" }); });
+  el("line", { x1: L, x2: L, y1: T, y2: bottom, "class": "base" }, svg);
+  var y = T; last = null;
+  rows.forEach(function (r) {
+    if (r.group && r.group !== last) { y += gapG; txt(svg, 0, y - 4, r.group.toUpperCase(), { "class": "grp" }); last = r.group; }
+    var w = X(r.v) - L;
+    el("path", { d: hbar(L, y + 4, Math.max(w, 1.5), rowH - 8, 4), fill: r.col }, svg);
+    txt(svg, L - 8, y + rowH / 2 + 4, r.label, { "text-anchor": "end", "class": "lab" });
+    txt(svg, L + w + 5, y + rowH / 2 + 4, r.txt || r.v.toFixed(2), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + r.label + "</b>" + (r.tip || ""));
+    y += rowH;
+  });
+}
+
+var tabs = [
+  { id: "lb", name: "Leaderboard" },
+  { id: "axis", name: "Capability axes" },
+  { id: "task", name: "Per task" },
+  { id: "ctx", name: "Demos & perturbations" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+var A = "var(--s1)", N = "var(--neutral)";
+
+// ---------- Leaderboard ----------
+var lbM = "sr";
+// [name, score, sr, color, group, note]
+var LB = [
+  ["GPT-6 Astra", 28.97, 22.48, A, "LLM as policy (this paper)", "50 episodes × 42 tasks, medium effort, wiki task recipe in the prompt. Micro SR 472/2100."],
+  ["DeepSeek-Flash †", 2.99, 1.92, "var(--s4)", "LLM as policy (this paper)", "10 episodes per task only. Same interface."],
+  ["GPT-5.5", 1.13, 0.88, "var(--s2)", "LLM as policy (this paper)", "50 episodes per task. Same interface."],
+  ["DM0.5", 24.90, 19.34, N, "Public policies (2026-09-10 snapshot)", "Rank 1 of the 40 public entries."],
+  ["GalaxeaVLA (G0.5)", 20.23, 14.88, N, "Public policies (2026-09-10 snapshot)", ""],
+  ["Xiaomi-Robotics-1", 20.07, 13.93, N, "Public policies (2026-09-10 snapshot)", ""],
+  ["OpenWAM-α", 17.18, 11.92, N, "Public policies (2026-09-10 snapshot)", ""],
+  ["Meituan-Robotics-0", 14.95, 9.53, N, "Public policies (2026-09-10 snapshot)", ""],
+  ["Pi-05", 11.41, 6.91, N, "Public policies (2026-09-10 snapshot)", "π0.5"],
+  ["VPP2", 39.26, 32.26, "var(--s7)", "Library items (their own papers)", "From the VPP2 paper (Table 3), later than this snapshot; post-trained on RoboDojo training data with added history frames. Lists GPT-6-Astra at 22.48%, i.e. this paper's entry."],
+  ["PEAR (Qwen3.8-27B)", null, 5.50, "var(--s3)", "Library items (their own papers)", "From the PEAR paper: 540 episodes (10 per task setting), dimension-averaged SR; no Score given in the library note. Reasoning VLM RL-trained on two RoboDojo tasks."]
+];
+R.lb = function () {
+  panel.innerHTML = "<h2>RoboDojo-Sim, 42 tasks: average " + (lbM === "sr" ? "success rate (%)" : "Score") + "</h2><p class='sub'>Zero-shot GPT-6 Astra tops the 40 public policies (22.48% vs 19.34% for DM0.5), while GPT-5.5 and DeepSeek-Flash with the identical interface are near zero, so the interface alone does not explain the result.</p>";
+  seg([["sr", "Success rate"], ["score", "Score"]], lbM, function (m) { lbM = m; R.lb(); });
+  legend([[A, "GPT-6 Astra"], ["var(--s2)", "GPT-5.5"], ["var(--s4)", "DeepSeek-Flash"], [N, "Public policies (top 6 of 40)"], ["var(--s7)", "VPP2"], ["var(--s3)", "PEAR"]]);
+  var host = document.createElement("div"); panel.appendChild(host);
+  var k = lbM === "sr" ? 2 : 1;
+  hChart(host, LB.filter(function (r) { return r[k] != null; }).map(function (r) {
+    return { label: r[0], v: r[k], col: r[3], group: r[4], txt: r[k].toFixed(2) + (lbM === "sr" ? "%" : ""), tip: "Score " + (r[1] == null ? "—" : r[1].toFixed(2)) + " · SR " + r[2].toFixed(2) + "%<br>" + r[5] };
+  }), { max: 40, ticks: [0, 10, 20, 30, 40] });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Tables 1 and 5 (Average = unweighted mean of the five axes). VPP2 and PEAR rows are copied from those papers and the library notes, not from this paper; they use their own interfaces and episode counts. † 10 episodes per task.</p>" +
+    table(LB.map(function (r) { return [r[0], r[1] == null ? "—" : r[1].toFixed(2), r[2].toFixed(2), r[4]]; }), ["Model", "Score", "SR (%)", "Group"]);
+  panel.appendChild(d);
+};
+
+// ---------- Axes ----------
+var AX = ["Generalization", "Precision", "Long-Horizon", "Memory", "Open"];
+var AXD = [
+  ["GPT-6 Astra", A, [30.50, 4.00, 8.25, 38.67, 31.00]],
+  ["DM0.5", "var(--s3)", [10.95, 16.75, 19.50, 47.44, 2.08]],
+  ["GalaxeaVLA (G0.5)", "var(--s4)", [12.83, 20.42, 32.25, 7.33, 1.58]],
+  ["Xiaomi-Robotics-1", "var(--s7)", [17.00, 18.83, 23.67, 6.56, 3.58]],
+  ["Pi-05", N, [8.17, 5.50, 14.67, 4.56, 1.67]]
+];
+R.axis = function () {
+  panel.innerHTML = "<h2>Success rate (%) by RoboDojo capability axis</h2><p class='sub'>Astra's lead comes from Open (31.0 vs ≤3.6 for every policy shown) and Generalization; it is last among the top entries on Precision (4.0) and Long-Horizon (8.25).</p>";
+  legend(AXD.map(function (a) { return [a[1], a[0]]; }));
+  var W = 720, H = 270, L = 40, Rr = 8, T = 14, B = 30, ih = H - T - B, iw = W - L - Rr, slot = iw / AX.length, bw = 16;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "grouped bars by axis" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 10, 20, 30, 40, 50].forEach(function (t) { var y = T + ih - t / 50 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  AX.forEach(function (ax, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - AXD.length * (bw + 2) / 2;
+    AXD.forEach(function (a, j) {
+      var v = a[2][i], h = v / 50 * ih, x = x0 + j * (bw + 2), y = T + ih - h;
+      el("path", { d: "M" + x + "," + (T + ih) + "V" + (y + Math.min(4, h)) + "Q" + x + "," + y + " " + (x + Math.min(4, h)) + "," + y + "H" + (x + bw - Math.min(4, h)) + "Q" + (x + bw) + "," + y + " " + (x + bw) + "," + (y + Math.min(4, h)) + "V" + (T + ih) + "Z", fill: a[1] }, svg);
+    });
+    var ax0 = AXD[0][2][i], ay = T + ih - ax0 / 50 * ih;
+    txt(svg, x0 + bw / 2, ay - 4, ax0.toFixed(1), { "text-anchor": "middle", "class": "val" });
+    txt(svg, cx, T + ih + 16, ax, { "text-anchor": "middle" });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg),
+      "<b>" + ax + "</b>" + AXD.map(function (a) { return a[0] + ": " + a[2][i].toFixed(2) + "%"; }).join("<br>"));
+  });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Table 1 (axis-level SR; Generalization averages standard and randomized layouts). Only Astra's bars are labelled; hover for all values.</p>" +
+    table(AXD.map(function (a) { return [a[0]].concat(a[2].map(function (v) { return v.toFixed(2); })); }), ["Model"].concat(AX));
+  panel.appendChild(d);
+};
+
+// ---------- Per task (Score) ----------
+// [task, axis, Astra, DM0.5, G0.5, Xiaomi-1, OpenWAM]
+var TK = [
+  ["stack_bowls","Gen",66.5,30.5,42.2,56.4,49.9],["push_T","Gen",60.0,0.0,0.0,0.7,0.0],["pack_objects_into_box","Gen",11.6,15.1,18.2,19.9,22.5],["fold_clothes","Gen",76.4,32.5,36.3,47.3,57.5],["hang_mugs","Gen",0.9,9.0,8.6,15.7,16.3],["sweep_blocks","Gen",4.0,4.0,2.0,2.7,1.3],["pour_liquid_into_cup","Gen",4.0,34.7,35.3,42.0,34.7],["make_toast","Gen",0.5,4.5,12.0,12.7,12.5],["arrange_largest_number","Gen",68.7,9.6,4.7,10.4,4.9],["sort_nesting_dolls_by_size","Gen",18.0,10.7,7.3,13.3,4.7],["store_laptop_and_headphones","Gen",1.6,16.9,28.3,44.4,30.5],["stack_blocks","Gen",88.1,21.8,26.5,17.1,13.7],
+  ["fasten_screws","Prec",36.4,40.2,30.0,22.9,24.7],["insert_tubes","Prec",6.0,71.7,58.5,50.0,26.3],["plug_in_charger","Prec",0.0,2.7,0.7,4.0,4.0],["pour_balls_into_vase","Prec",4.0,9.3,28.0,46.0,17.3],["play_Xylophone","Prec",8.0,0.7,0.0,0.0,0.0],["deposit_coin","Prec",16.0,13.9,10.9,24.7,9.1],["insert_key","Prec",14.4,4.9,14.9,13.3,13.7],["build_tower","Prec",16.4,55.2,82.9,52.6,52.5],
+  ["put_bottles_into_dustbin","Long",35.3,81.7,96.3,97.7,94.0],["play_tic_tac_toe","Long",10.7,35.8,65.2,36.8,64.1],["classify_objects","Long",69.0,26.8,10.3,17.2,5.5],["fill_pen_holder","Long",5.0,22.1,41.3,44.7,15.4],["fill_egg_holder","Long",5.5,1.4,3.0,11.7,5.8],["organize_table","Long",39.5,44.0,46.3,57.7,62.5],["play_stacking_toy","Long",6.6,1.2,0.5,0.0,0.1],["make_kong","Long",0.0,56.7,90.0,41.3,32.0],
+  ["cover_blocks","Mem",49.3,100.0,20.7,17.7,22.2],["match_and_pick_from_conveyor","Mem",62.0,70.7,29.3,26.7,36.7],["swap_T","Mem",18.0,0.0,0.0,0.0,0.0],["press_by_number","Mem",70.0,95.3,0.0,0.0,0.0],["imitate_sorting_sequence","Mem",58.9,1.8,1.7,2.5,2.9],["swap_blocks","Mem",0.0,18.7,0.0,0.0,0.7],
+  ["align_blocks","Open",50.0,0.0,0.0,0.0,0.0],["solve_equation","Open",40.0,0.0,0.0,0.0,0.0],["stack_blocks_by_language","Open",48.0,4.8,0.1,1.3,0.9],["general_pickup","Open",84.0,14.0,12.7,28.0,8.7],["classify_objects_by_language","Open",46.0,0.5,1.1,2.0,1.3],["pick_from_conveyor_by_image","Open",4.0,0.0,0.0,0.0,0.0],["store_tools_in_toolbox","Open",2.5,0.2,0.0,0.2,0.3],["pour_by_language","Open",0.4,0.0,0.0,0.0,0.0]
+];
+var PN = ["DM0.5", "G0.5", "Xiaomi-1", "OpenWAM-α"];
+R.task = function () {
+  var rows = TK.map(function (t) { var best = 0, bi = 0; for (var i = 0; i < 4; i++) if (t[3 + i] > best) { best = t[3 + i]; bi = i; } return { t: t, best: best, bn: PN[bi], d: t[2] - best }; });
+  rows.sort(function (a, b) { return b.d - a.d; });
+  var nWin = rows.filter(function (r) { return r.d > 0; }).length;
+  panel.innerHTML = "<h2>Per-task Score: Astra vs the best of the top-4 public policies</h2><p class='sub'>Astra wins " + nWin + " of 42 tasks, mostly semantic, language- or memory-driven ones; its losses are the contact-heavy tasks (make_kong, build_tower, insert_tubes, put_bottles_into_dustbin) where finetuned policies reach 72–98.</p>";
+  legend([[A, "GPT-6 Astra", "dot"], [N, "Best of DM0.5 / G0.5 / Xiaomi-1 / OpenWAM-α", "dot"]]);
+  var W = 720, L = 200, Rr = 40, T = 4, rh = 13.5, axisH = 22, H = T + rows.length * rh + axisH, iw = W - L - Rr, bottom = H - axisH;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "dumbbell chart per task" }, panel);
+  function X(v) { return L + v / 100 * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var x = X(t); el("line", { x1: x, x2: x, y1: T, y2: bottom }, g); txt(svg, x, bottom + 14, t, { "text-anchor": "middle" }); });
+  rows.forEach(function (r, i) {
+    var y = T + i * rh + rh / 2, xa = X(r.t[2]), xb = X(r.best);
+    el("line", { x1: Math.min(xa, xb), x2: Math.max(xa, xb), y1: y, y2: y, stroke: "var(--grid)", "stroke-width": 3 }, svg);
+    el("circle", { cx: xb, cy: y, r: 3.6, fill: N }, svg);
+    el("circle", { cx: xa, cy: y, r: 3.6, fill: A }, svg);
+    txt(svg, L - 8, y + 3.5, r.t[0] + " · " + r.t[1], { "text-anchor": "end", "class": "small" });
+    hover(el("rect", { x: 0, y: y - rh / 2, width: W, height: rh, "class": "hit" }, svg),
+      "<b>" + r.t[0] + "</b>Axis: " + r.t[1] + "<br>Astra " + r.t[2].toFixed(1) + " · best public " + r.best.toFixed(1) + " (" + r.bn + ")<br>DM0.5 " + r.t[3] + " · G0.5 " + r.t[4] + " · Xiaomi-1 " + r.t[5] + " · OpenWAM-α " + r.t[6]);
+  });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Table 6 (Score = mean process reward × 100; Generalization cells average standard and randomized layouts). Sorted by Astra minus best public. Only the top-4 public policies are in the paper's per-task table.</p>" +
+    table(rows.map(function (r) { return [r.t[0], r.t[1], r.t[2].toFixed(1), r.best.toFixed(1) + " (" + r.bn + ")", (r.d > 0 ? "+" : "") + r.d.toFixed(1)]; }), ["Task", "Axis", "Astra", "Best public", "Δ"]);
+  panel.appendChild(d);
+};
+
+// ---------- Context probes ----------
+R.ctx = function () {
+  var rows = [
+    { group: "One-shot demonstration (340 matched pairs, 34 tasks)", label: "Zero-shot (official campaign)", v: 22.9, col: A, txt: "78/340 · 22.9%", tip: "Official 50-episode campaign restricted to the same 340 task–layout pairs." },
+    { label: "Image + EEF-pose demonstration", v: 17.9, col: "var(--b2)", txt: "61/340 · 17.9%", tip: "Demo from a different layout of the same task. 31 pairs gained, 48 lost." },
+    { label: "Text demonstration", v: 12.9, col: "var(--b1)", txt: "44/340 · 12.9%", tip: "Same trajectory described in prose, no images. 18 gained, 52 lost." },
+    { group: "Perturbations on general_pickup (8 layouts Astra already solves)", label: "No perturbation", v: 100, col: A, txt: "8/8", tip: "Layouts selected because the unperturbed controller solves them; ceiling by construction." },
+    { label: "Top–bottom image flip", v: 100, col: "var(--b2)", txt: "8/8" },
+    { label: "Left–right image mirror", v: 75, col: "var(--b2)", txt: "6/8", tip: "One trace shows the model reassigning the grasp to the other arm." },
+    { label: "No head-camera view", v: 75, col: "var(--b2)", txt: "6/8" },
+    { label: "Negated Cartesian axes", v: 50, col: "var(--b1)", txt: "4/8", tip: "Tool description shows the transformed bounds, which may cue the change." },
+    { label: "Right-wrist view only", v: 37.5, col: "var(--b1)", txt: "3/8", tip: "Layout 9 succeeds in a 170-call rerun (not counted)." },
+    { label: "Per-move pose jitter (~10 cm)", v: 37.5, col: "var(--b1)", txt: "3/8" }
+  ];
+  panel.innerHTML = "<h2>In-context probes: success rate (%)</h2><p class='sub'>A demonstration from another layout lowers success (22.9 → 17.9 / 12.9%); under perturbations Astra keeps some success in every condition, with traces showing in-episode corrections, but n = 8 per cell.</p>";
+  var host = document.createElement("div"); panel.appendChild(host);
+  hChart(host, rows, { max: 100, ticks: [0, 25, 50, 75, 100] });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Tables 3, 4 and 7, Appendix C–D. One seed, one episode per pair or layout.</p>" +
+    table(rows.map(function (r) { return [r.label, r.txt, r.tip || ""]; }), ["Condition", "Result", "Note"]);
+  panel.appendChild(d);
+};
+
+show("lb");
+</script>
+</body></html>
