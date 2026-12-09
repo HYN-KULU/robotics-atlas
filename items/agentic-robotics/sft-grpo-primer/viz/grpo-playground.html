@@ -89,7 +89,7 @@ input[type=range] { vertical-align: middle; width: 120px; }
     <button id="noclip">Show unclipped (REINFORCE-like)</button>
   </div>
   <svg id="clipsvg" viewBox="0 0 640 230"></svg>
-  <div class="explain">x is the importance ratio ρ = π<sub>θ</sub>(token) / π<sub>old</sub>(token), i.e. how much this update has already changed the token's probability. Inside the clip range the objective is ρ·A and pushes the token up (A &gt; 0) or down (A &lt; 0). Once it has moved more than ε in the <i>helpful</i> direction, the line goes flat: <b>zero gradient</b>, so one batch can't move the policy too far. Shaded = clipped zone. Raising ε<sub>high</sub> alone (DAPO's "clip-higher") lets rare, low-probability good tokens grow faster, which helps against entropy collapse. PEAR drops clipping entirely (plain REINFORCE loss), which behaves like the dashed line.</div>
+  <div class="explain">x is the importance ratio ρ = π<sub>θ</sub>(token) / π<sub>old</sub>(token), i.e. how much this update has already changed the token's probability. Inside the clip range the objective is ρ·A and pushes the token up (A &gt; 0) or down (A &lt; 0). Once it has moved more than ε in the <i>helpful</i> direction, the line goes flat: <b>zero gradient</b>, so one batch can't move the policy too far. Shaded = clipped zone. ε<sub>low</sub> only affects tokens with A &lt; 0 (left zone) and ε<sub>high</sub> only tokens with A &gt; 0 (right zone). The other side is never clipped: a bad token whose probability went <i>up</i>, or a good one that went <i>down</i>, keeps full gradient. Raising ε<sub>high</sub> alone (DAPO's "clip-higher") lets rare, low-probability good tokens grow faster, which helps against entropy collapse. PEAR drops clipping entirely (plain REINFORCE loss), which behaves like the dashed line.</div>
 </section>
 
 <details><summary>Table view (current tab)</summary><table id="tbl"></table></details>
@@ -226,8 +226,9 @@ function drawClip() {
     el("path", { d, fill: "none", stroke: col, "stroke-width": 2.5 }, svg);
     el("text", { x: W - Rm + 4, y: y(surr(2, A, el_, eh)) + 4, "font-weight": 600 }, svg, lab).style.fill = col;
   });
-  el("text", { x: x(1 + eh) + 4, y: T + 12, "font-size": 10 }, svg, "A>0: clipped, no gradient");
-  el("text", { x: x(0) + 4, y: H - B - 6, "font-size": 10 }, svg, "A<0: clipped");
+  el("text", { x: x(1 + eh) + 4, y: T + 12, "font-size": 10 }, svg, `A>0 clipped (ρ > 1+ε_high = ${(1 + eh).toFixed(2)}): no gradient`);
+  el("text", { x: x(0) + 4, y: H - B - 6, "font-size": 10 }, svg, `A<0 clipped (ρ < 1−ε_low = ${(1 - el_).toFixed(2)})`);
+  el("text", { x: 4, y: T - 2, "font-size": 10 }, svg, "objective min(ρA, clip(ρ)·A)");
   const hit = el("rect", { x: L, y: T, width: W - L - Rm, height: H - T - B, fill: "transparent" }, svg);
   hit.addEventListener("mousemove", e => {
     const rr = svg.getBoundingClientRect(), px = (e.clientX - rr.left) * (W / rr.width);
