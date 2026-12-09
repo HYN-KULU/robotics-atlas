@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Why binarize touch? (Illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctrl { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 8px; align-items: center; }
+.ctrl input { vertical-align: middle; }
+.ctrl b { color: var(--text-primary); }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-secondary); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.stat { font-size: 13px; margin-top: 4px; }
+.stat b { color: var(--s1); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Why binarize touch? Continuous readings disagree, contact events agree (Illustrative · not paper data)</h2>
+<p class="sub">Takeaway: the simulator's force and the real FSR's reading differ in scale and shape, but once each is thresholded they mark the same contact events. A high threshold (LS-Sensor) misses the light touches.</p>
+<div class="ctrl">
+  <label>Real FSR threshold: <input type="range" id="thr" min="0.02" max="0.9" step="0.01" value="0.12"> <b id="thrV"></b></label>
+  <label><input type="checkbox" id="ls"> Use a high threshold in sim too (like LS-Sensor)</label>
+</div>
+<div class="legend"><span><i style="background:var(--s3)"></i>Simulated contact force (clean)</span><span><i style="background:var(--s2)"></i>Real FSR reading (nonlinear, noisy, different scale)</span><span><i style="background:var(--s1)"></i>Binary contact used by the policy</span></div>
+<svg id="svg" viewBox="0 0 720 330"></svg>
+<div class="stat" id="stat"></div>
+<details><summary>Table view (the paper's actual settings)</summary>
+<table>
+<tr><th>Setting</th><th>Value</th><th>Source</th></tr>
+<tr><td>Sensors</td><td>16 FSRs on palm, finger links and fingertips (~$12 each)</td><td>Sec. I, III-A</td></tr>
+<tr><td>Sim threshold θ̃</td><td>0.01 N on the net contact force norm</td><td>Sec. III-B</td></tr>
+<tr><td>LS-Sensor threshold</td><td>0.2 N (lower sensitivity baseline)</td><td>Sec. V-B</td></tr>
+<tr><td>Real threshold θ</td><td>tuned so real behaves like sim (value not given)</td><td>Sec. III-A</td></tr>
+<tr><td>Sensor noise in training</td><td>drop rate 0.1, lag probability 0.25</td><td>Table VI</td></tr>
+</table></details>
+<p class="note">All curves are synthetic, generated in this page to illustrate the argument in Sec. III-A/B. Only the settings in the table come from the paper.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("svg"), tip = document.getElementById("tip");
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function txt(x, y, s, a = {}) { const t = el("text", { x, y, ...a }); t.textContent = s; return t; }
+// Synthetic events: [start, end, peak force N]; light touches included on purpose
+const N = 400, EV = [[20, 45, 0.9], [70, 80, 0.06], [110, 150, 1.6], [185, 195, 0.12], [230, 250, 0.5], [290, 300, 0.08], [330, 370, 1.2]];
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const sim = new Array(N).fill(0);
+for (const [a, b, p] of EV) for (let t = a; t <= b; t++) sim[t] = p * Math.sin((Math.PI * (t - a)) / (b - a));
+// Real FSR: saturating nonlinearity, different gain, noise, small lag
+const real = sim.map((f, t) => { const g = sim[Math.max(0, t - 2)]; return Math.max(0, 0.95 * (1 - Math.exp(-g / 0.35)) + (rnd() - 0.5) * 0.04); });
+function draw() {
+  const thr = +document.getElementById("thr").value, ls = document.getElementById("ls").checked;
+  const simThr = ls ? 0.2 : 0.01;
+  document.getElementById("thrV").textContent = thr.toFixed(2) + " (normalized units)";
+  svg.innerHTML = "";
+  const m = { l: 70, r: 10 }, iw = 720 - m.l - m.r, x = (t) => m.l + (t / (N - 1)) * iw;
+  const lane = (y0, h, arr, max, color, label, line) => {
+    const g = el("g", { class: "grid" }); el("line", { x1: m.l, x2: 720 - m.r, y1: y0 + h, y2: y0 + h }, g); el("line", { x1: m.l, x2: 720 - m.r, y1: y0, y2: y0 }, g);
+    txt(m.l - 6, y0 + h / 2 + 4, label, { "text-anchor": "end" });
+    el("path", { d: arr.map((v, t) => `${t ? "L" : "M"}${x(t)},${y0 + h - (Math.min(v, max) / max) * h}`).join(""), fill: "none", stroke: `var(${color})`, "stroke-width": 1.6 });
+    if (line != null) { const yy = y0 + h - (line / max) * h; el("line", { x1: m.l, x2: 720 - m.r, y1: yy, y2: yy, stroke: "var(--s8)", "stroke-dasharray": "4 3" }); txt(720 - m.r, yy - 3, "threshold", { "text-anchor": "end", fill: "var(--s8)" }); }
+  };
+  const strip = (y0, bits, label) => {
+    txt(m.l - 6, y0 + 10, label, { "text-anchor": "end" });
+    bits.forEach((b, t) => { if (b) el("rect", { x: x(t), y: y0, width: iw / N + 0.3, height: 14, fill: "var(--s1)" }); });
+    el("rect", { x: m.l, y: y0, width: iw, height: 14, fill: "none", stroke: "var(--grid)" });
+  };
+  lane(8, 70, sim, 1.7, "--s3", "sim force", simThr);
+  const sb = sim.map((v) => (v > simThr ? 1 : 0)); strip(84, sb, "sim binary");
+  lane(118, 70, real, 1.0, "--s2", "real FSR", thr);
+  const rb = real.map((v) => (v > thr ? 1 : 0)); strip(194, rb, "real binary");
+  // event markers
+  EV.forEach(([a, b, p]) => { const r = el("rect", { x: x(a), y: 8, width: x(b) - x(a), height: 200, fill: "transparent" });
+    r.addEventListener("mouseenter", (e) => { tip.textContent = `Synthetic contact, peak ${p} N${p < 0.2 ? " (light touch)" : ""}`; tip.hidden = false; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px"; });
+    r.addEventListener("mouseleave", () => (tip.hidden = true)); });
+  txt(m.l, 228, "time →");
+  const agree = sb.reduce((s, b, t) => s + (b === rb[t] ? 1 : 0), 0) / N;
+  const lightSeen = EV.filter((e) => e[2] < 0.2).filter(([a, b]) => sb.slice(a, b + 1).some((v) => v)).length;
+  document.getElementById("stat").innerHTML = `Sim/real binary agreement: <b>${(agree * 100).toFixed(0)}%</b> of timesteps · light touches visible to the sim policy: <b>${lightSeen}/3</b>`;
+  svg.setAttribute("viewBox", "0 0 720 236");
+}
+document.getElementById("thr").addEventListener("input", draw);
+document.getElementById("ls").addEventListener("change", draw);
+draw();
+</script>
+</body></html>
