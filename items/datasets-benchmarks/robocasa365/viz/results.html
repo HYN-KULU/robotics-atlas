@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboCasa365 · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 9px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 690px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.legend i.dot { border-radius: 50%; }
+</style></head></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => {
+    const b = document.createElement("button");
+    b.textContent = o[1];
+    if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); };
+    container.appendChild(b);
+  });
+}
+function vbar(svg, x, y0, y1, w, fill) {
+  const h = y0 - y1; if (h <= 0) return null;
+  const r = Math.min(4, h, w / 2);
+  return el("path", { d: `M${x},${y0} v${-(h - r)} a${r},${r} 0 0 1 ${r},${-r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${h - r} z`, fill: fill }, svg);
+}
+function gbars(host, groups, series, opts) {
+  host.innerHTML = "";
+  const W = 690, m = { l: 40, r: 10, t: 14, b: opts.mb || 34 }, H = opts.H || 260, max = opts.max || 100;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, host);
+  const y = (v) => H - m.b - v / max * (H - m.t - m.b);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += opts.step || 20) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, gg); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); }
+  const gw = (W - m.l - m.r) / groups.length, bw = Math.min(18, (gw - 16) / series.length - 3);
+  groups.forEach((g, i) => {
+    const x0 = m.l + i * gw + (gw - bw * series.length - 3 * (series.length - 1)) / 2;
+    const hit = el("rect", { x: m.l + i * gw, y: m.t, width: gw, height: H - m.t - m.b, class: "hit" }, svg);
+    hover(hit, `<b>${g.name.replace(/\n/g, " ")}</b>` + series.map((s, j) => `${s.n}: ${g.vals[j] == null ? "–" : (g.approx ? "≈" : "") + g.vals[j] + "%"}`).join("<br>") + (g.note ? `<br><i>${g.note}</i>` : ""));
+    series.forEach((s, j) => {
+      const v = g.vals[j]; const bx = x0 + j * (bw + 3);
+      if (v == null) return;
+      vbar(svg, bx, y(0), y(v), bw, g.colors ? g.colors[j] : s.c);
+      txt(svg, bx + bw / 2, y(v) - 4, (g.approx ? "≈" : "") + v, { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-primary)" });
+    });
+    g.name.split("\n").forEach((ln, k) => txt(svg, m.l + i * gw + gw / 2, H - m.b + 14 + k * 12, ln, { "text-anchor": "middle" }));
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: "var(--text-tertiary)" }, svg);
+}
+function table(rows) { return rows.map((r, i) => `<tr>${r.map((c) => (i === 0 ? `<th>${c}</th>` : `<td>${c}</td>`)).join("")}</tr>`).join(""); }
+
+// ---------- Data ----------
+const SPLITS = ["Atomic", "Composite-Seen", "Composite-Unseen", "Average"];
+// Table 1 (multi-task on 300 pretraining tasks, evaluated in pretraining kitchens)
+const T1 = { "Diffusion Policy": [15.7, 0.2, 1.25, 6.1], "π0": [36.3, 5.2, 0.7, 15.0], "π0.5": [39.6, 7.1, 1.2, 16.9], "GR00T N1.5": [43.0, 9.6, 4.4, 20.0] };
+const T1C = { "Diffusion Policy": "var(--s4)", "π0": "var(--s2)", "π0.5": "var(--s3)", "GR00T N1.5": "var(--s1)" };
+// Table 2 (GR00T N1.5, target kitchens): pretraining only | target only 10/30/100 | pretrain+target 10/30/100
+const T2 = { "Atomic": [41.9, 38.7, 50.6, 60.6, 56.9, 59.1, 68.5], "Composite-Seen": [0.0, 11.0, 22.7, 35.0, 25.4, 34.6, 40.6], "Composite-Unseen": [0.2, 11.2, 27.5, 33.3, 22.7, 30.8, 42.1], "Average": [15.1, 21.0, 34.3, 43.7, 35.9, 42.2, 51.1] };
+// Table 4: [no pretraining, Human50, Human300, Human300+MG60], 10% and 100% target
+const T4 = { "10%": { Atomic: [38.7, 52.0, 57.0, 56.9], "Composite-Seen": [11.0, 26.2, 28.7, 25.4], "Composite-Unseen": [11.2, 23.8, 32.3, 22.7], Average: [21.0, 34.7, 40.0, 35.9] },
+             "100%": { Atomic: [60.6, 68.1, 70.0, 68.5], "Composite-Seen": [35.0, 41.0, 41.2, 40.6], "Composite-Unseen": [33.3, 38.5, 44.0, 42.1], Average: [43.7, 50.0, 52.5, 51.1] } };
+// Table 3 lifelong: rows = after phase N, cols = task group
+const T3 = [[41.5, null, null, null], [13.9, 24.5, null, null], [13.9, 4.8, 11.3, null], [10.6, 1.7, 2.7, 4.3]];
+const T3C = ["Atomic (65)", "2–3 stage (20)", "4–5 stage (20)", "6+ stage (20)"];
+// Table 11: per-task success (%), pretraining + 100% target, the 8 atomic tasks ENPIRE evaluates
+const T11 = [["OpenStandMixerHead", 90], ["OpenCabinet", 87], ["PickPlaceSinkToCounter", 70], ["OpenDrawer", 70], ["TurnOnSinkFaucet", 63], ["PickPlaceCounterToCabinet", 63], ["CoffeeSetupMug", 60], ["TurnOffStove", 37]];
+const ENP = [["ENPIRE (agent-written scripts)", 77, "var(--s2)"], ["GR00T N1.5 (as run by ENPIRE)", 53, "var(--s1)"], ["CaP-X* (zero-shot agent)", 27, "var(--s7)"]];
+
+let tab = "mt", split = "Average", rate = "10%", lib = "agg";
+const TABS = { mt: "Multi-task (Table 1)", fm: "Pretraining & data", ll: "Lifelong (Table 3)", lib: "In the library" };
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.keys(TABS).forEach((k) => { const b = document.createElement("button"); b.textContent = TABS[k]; b.onclick = () => { tab = k; render(); }; tabsEl.appendChild(b); });
+function render() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", Object.keys(TABS)[i] === tab)); tip.hidden = true; ({ mt: renderMT, fm: renderFM, ll: renderLL, lib: renderLib })[tab](); }
+
+function renderMT() {
+  const M = Object.keys(T1);
+  panel.innerHTML = `<h2>One policy for 300 tasks: success by split (pretraining kitchens, 30 trials per task)</h2>
+  <p class="sub">Atomic tasks are partly solved; composite tasks almost never are. GR00T N1.5 leads every split, but at 20.0% average; the authors caution that compute and fine-tuning choices could change the ranking.</p>
+  <div class="legend">${M.map((k) => `<span><i style="background:${T1C[k]}"></i>${k}</span>`).join("")}</div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Paper Table 1. Trained on the 30k human pretraining demos (100 per task, 300 tasks); Composite-Unseen is zero-shot. GR00T N1.5 with LoRA instead of full fine-tuning: 1.2% average (Table 10).</p>`;
+  gbars(document.getElementById("plot"), SPLITS.map((s, i) => ({ name: s, vals: M.map((k) => T1[k][i]) })), M.map((k) => ({ n: k, c: T1C[k] })), { max: 50, step: 10, H: 250, aria: "Multi-task results by split" });
+  document.getElementById("tb").innerHTML = table([["Split"].concat(M)].concat(SPLITS.map((s, i) => [s].concat(M.map((k) => T1[k][i] + "%")))));
+}
+
+let fmView = "eff";
+function renderFM() {
+  panel.innerHTML = `<h2>Does pretraining on RoboCasa365 help downstream learning? (GR00T N1.5, target kitchens)</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">View</span><span class="seg" id="vs"></span><span class="lbl">Split</span><span class="seg" id="ss"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src" id="src"></p>`;
+  seg(document.getElementById("vs"), [["eff", "Target-data efficiency (Table 2)"], ["mix", "Pretraining mixture (Table 4)"], ["other", "Scenes, co-training (App. H)"]], fmView, (v) => { fmView = v; draw(); });
+  seg(document.getElementById("ss"), SPLITS.map((s) => [s, s]), split, (s) => { split = s; draw(); });
+  function draw() {
+    const host = document.getElementById("plot"), tb = document.getElementById("tb");
+    document.getElementById("ss").style.opacity = fmView === "other" ? 0.4 : 1;
+    if (fmView === "eff") {
+      const d = T2[split];
+      document.getElementById("lg").innerHTML = `<span><i class="dot" style="background:var(--s1)"></i>Pretraining + target post-training</span><span><i class="dot" style="background:var(--neutral)"></i>Target only</span><span><i class="dot" style="background:var(--s2)"></i>Pretraining only (no target data)</span>`;
+      host.innerHTML = "";
+      const W = 690, H = 250, m = { l: 44, r: 140, t: 14, b: 34 };
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Success vs target demos per task" }, host);
+      const xs = [50, 150, 500], X = (i) => m.l + 30 + i * ((W - m.l - m.r - 60) / 2), y = (v) => H - m.b - v / 80 * (H - m.t - m.b);
+      const gg = el("g", { class: "grid" }, svg);
+      for (let v = 0; v <= 80; v += 20) { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, gg); txt(svg, m.l - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); }
+      xs.forEach((n, i) => txt(svg, X(i), H - m.b + 15, `${n} demos/task (${["10%", "30%", "100%"][i]})`, { "text-anchor": "middle" }));
+      el("line", { x1: m.l, x2: W - m.r, y1: y(d[0]), y2: y(d[0]), stroke: "var(--s2)", "stroke-dasharray": "5 4", "stroke-width": 1.5 }, svg);
+      txt(svg, W - m.r + 6, y(d[0]) + 4, `pretraining only ${d[0]}`, { style: "fill:var(--s2)" });
+      [[d.slice(1, 4), "var(--neutral)", "Target only"], [d.slice(4, 7), "var(--s1)", "Pretraining + target"]].forEach(([vals, c, n]) => {
+        el("polyline", { points: vals.map((v, i) => `${X(i)},${y(v)}`).join(" "), fill: "none", stroke: c, "stroke-width": 1.5 }, svg);
+        vals.forEach((v, i) => { const p = el("circle", { cx: X(i), cy: y(v), r: 5, fill: c, stroke: "var(--surface-1)", "stroke-width": 1 }, svg); hover(p, `<b>${n}</b>${split}, ${xs[i]} demos/task: ${v}%`); });
+        txt(svg, W - m.r + 6, y(vals[2]) + 4, `${n} ${vals[2]}`, { style: `fill:${c}` });
+      });
+      document.getElementById("take").textContent = `${split}: with pretraining, 50 demos/task gives ${d[4]}% vs ${d[1]}% without; target-only needs 150 demos for ${d[2]}%. The paper's "~3× data efficiency" is this horizontal gap (3 measured points per line, connected straight).`;
+      tb.innerHTML = table([["Split", "Pretraining only", "Target 10%", "Target 30%", "Target 100%", "Pre+Target 10%", "Pre+Target 30%", "Pre+Target 100%"]].concat(SPLITS.map((s) => [s].concat(T2[s]))));
+      document.getElementById("src").textContent = "Paper Table 2 / Fig. 5. Pretraining = Human300 + MimicGen60; target data = 500 human demos per task for 50 tasks in the 10 target kitchens. Composite-Unseen is unseen only in pretraining: its target data is used in post-training.";
+    } else if (fmView === "mix") {
+      const cols = ["No pretraining", "Human50", "Human300", "Human300 + MG60"], cc = ["var(--neutral)", "var(--s3)", "var(--s1)", "var(--s4)"];
+      document.getElementById("lg").innerHTML = cols.map((c, i) => `<span><i style="background:${cc[i]}"></i>${c}</span>`).join("");
+      gbars(host, ["10%", "100%"].map((r) => ({ name: `${r} target data`, vals: T4[r][split] })), cols.map((c, i) => ({ n: c, c: cc[i] })), { max: 80, step: 20, H: 250, aria: "Pretraining mixture comparison" });
+      document.getElementById("take").textContent = `${split}: adding 1,615 h of MimicGen data to the human pretraining data does not help (10%: ${T4["10%"][split][2]} → ${T4["10%"][split][3]}; 100%: ${T4["100%"][split][2]} → ${T4["100%"][split][3]}). More pretraining tasks (Human50 → Human300) does.`;
+      tb.innerHTML = table([["Target data", "Split"].concat(cols)].concat(["10%", "100%"].flatMap((r) => SPLITS.map((s) => [r, s].concat(T4[r][s])))));
+      document.getElementById("src").textContent = "Paper Table 4 (GR00T N1.5, target kitchens). Human50 = the 34 Atomic + Composite-Seen target tasks plus random others.";
+    } else {
+      const G = [{ name: "Scenes in pretraining\n(zero-shot, 17 atomic)", vals: [29.6, 39.6, 44.7], lab: ["5 scenes", "25 scenes", "2,500 scenes"] }, { name: "Scenes + 10% atomic\ntarget fine-tuning", vals: [53.3, 56.7, 62.4], lab: ["5 scenes", "25 scenes", "2,500 scenes"] }];
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s7)"></i>5 scenes</span><span><i style="background:var(--s3)"></i>25 scenes</span><span><i style="background:var(--s1)"></i>2,500 scenes</span><span style="color:var(--text-tertiary)">| two-stage vs joint co-training: see table</span>`;
+      gbars(host, G, [{ n: "5 scenes", c: "var(--s7)" }, { n: "25 scenes", c: "var(--s3)" }, { n: "2,500 scenes", c: "var(--s1)" }], { max: 80, step: 20, H: 250, mb: 40, aria: "Scene diversity" });
+      document.getElementById("take").textContent = "More pretraining scenes help both zero-shot (29.6 → 44.7) and after fine-tuning (53.3 → 62.4). Training on pretraining + target data jointly in one phase reaches only 22.5% vs 51.1% for the two-stage recipe.";
+      tb.innerHTML = table([["Experiment", "Setting", "Success"], ["Scene diversity (MimicGen, 17 atomic tasks)", "Zero-shot: 5 / 25 / 2,500 scenes", "29.6 / 39.6 / 44.7%"], ["", "+ 10% atomic target: 5 / 25 / 2,500 scenes", "53.3 / 56.7 / 62.4%"], ["Joint co-training (one phase, 100% target)", "Atomic / Comp-Seen / Comp-Unseen / Avg", "44.1 / 9.0 / 11.7 / 22.5%"], ["Two-stage (Table 2)", "Atomic / Comp-Seen / Comp-Unseen / Avg", "68.5 / 40.6 / 42.1 / 51.1%"]]);
+      document.getElementById("src").textContent = "Paper Appendix H.1 (Table 8) and H.3.";
+    }
+  }
+  draw();
+}
+
+function renderLL() {
+  panel.innerHTML = `<h2>Lifelong learning: four phases of longer tasks, fine-tuning sequentially</h2>
+  <p class="sub">New tasks get harder to learn (diagonal 41.5 → 4.3) and old ones are forgotten (atomic 41.5 → 10.6 after three more phases).</p>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src">Paper Table 3 (GR00T N1.5, pretraining kitchens). Phase 1: 65 atomic tasks with human + MimicGen data; phases 2–4: 20 new composite tasks each, human data. Cell shade encodes success (darker = higher); values are printed in each cell.</p>`;
+  const host = document.getElementById("plot");
+  const W = 690, H = 210, m = { l: 110, t: 26, r: 10, b: 6 }, cw = (W - m.l - m.r) / 4, ch = (H - m.t - m.b) / 4;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Lifelong learning matrix" }, host);
+  T3C.forEach((c, j) => txt(svg, m.l + j * cw + cw / 2, m.t - 9, c, { "text-anchor": "middle" }));
+  T3.forEach((row, i) => {
+    txt(svg, m.l - 10, m.t + i * ch + ch / 2 + 4, `After phase ${i + 1}`, { "text-anchor": "end" });
+    row.forEach((v, j) => {
+      const x = m.l + j * cw, y = m.t + i * ch;
+      if (v == null) { el("rect", { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 4, fill: "var(--surface-2)" }, svg); txt(svg, x + cw / 2, y + ch / 2 + 4, "not yet learned", { "text-anchor": "middle", style: "fill:var(--text-tertiary)" }); return; }
+      const r = el("rect", { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 4, fill: "var(--s1)", "fill-opacity": 0.12 + 0.85 * v / 45 }, svg);
+      hover(r, `<b>After phase ${i + 1}</b>${T3C[j]}: ${v}%${i === j ? "<br>(tasks just learned)" : "<br>(learned in phase " + (j + 1) + ")"}`);
+      txt(svg, x + cw / 2, y + ch / 2 + 4, v + "%", { "text-anchor": "middle", style: `font-weight:600;fill:${v > 25 ? "#fff" : "var(--text-primary)"}` });
+    });
+  });
+  document.getElementById("tb").innerHTML = table([["After phase"].concat(T3C)].concat(T3.map((r, i) => [i + 1].concat(r.map((v) => (v == null ? "–" : v + "%"))))));
+}
+
+function renderLib() {
+  panel.innerHTML = `<h2>RoboCasa365 in the library: ENPIRE's 8 atomic tasks</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">View</span><span class="seg" id="vs"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><table id="tb"></table></details>
+  <p class="src" id="src"></p>`;
+  seg(document.getElementById("vs"), [["agg", "8-task average"], ["task", "Per task (RoboCasa365 Table 11)"]], lib, (v) => { lib = v; draw(); });
+  function draw() {
+    const host = document.getElementById("plot"), tb = document.getElementById("tb");
+    const mean = T11.reduce((a, r) => a + r[1], 0) / T11.length;
+    if (lib === "agg") {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s1)"></i>GR00T N1.5</span><span><i style="background:var(--s2)"></i>ENPIRE</span><span><i style="background:var(--s7)"></i>CaP-X*</span><span style="color:var(--text-tertiary)">≈ = read off ENPIRE's bar chart</span>`;
+      const groups = [{ name: "RoboCasa365 paper\n(pretrain + 100% target)", vals: [+mean.toFixed(1)], colors: ["var(--s1)"], note: "Mean of Table 11 per-task values (my arithmetic); 30 trials per task, target kitchens" }]
+        .concat(ENP.map((e) => ({ name: e[0].replace(" (", "\n("), vals: [e[1]], colors: [e[2]], approx: true, note: "ENPIRE Fig. 6; 40 fixed (seed, layout, style) triplets per task" })));
+      gbars(host, groups, [{ n: "8-task average", c: "var(--s1)" }], { max: 100, step: 20, H: 250, mb: 40, aria: "8-task averages" });
+      document.getElementById("take").textContent = `RoboCasa365's own best GR00T N1.5 averages ${mean.toFixed(1)}% on these 8 tasks; ENPIRE's GR00T baseline gets ≈53% and ENPIRE's agent-written scripts ≈77%. The two GR00T numbers come from different checkpoints, scenes and trial lists, so they should not be compared directly.`;
+      tb.innerHTML = table([["Entry", "8-task success", "Protocol", "Source"], ["GR00T N1.5, pretrain + 100% target", mean.toFixed(1) + "%", "30 trials/task, 10 target kitchens", "RoboCasa365 Table 11 (my mean)"]].concat(ENP.map((e) => [e[0], "≈" + e[1] + "%", "40 fixed seed/layout/style triplets per task", "ENPIRE Fig. 6 (approximate)"])));
+      document.getElementById("src").textContent = "RoboCasa365 Table 11; ENPIRE Fig. 6 and Appendix D.2 (values approximate, large error bars). ENPIRE does not say which GR00T N1.5 checkpoint or kitchen split it used.";
+    } else {
+      document.getElementById("lg").innerHTML = `<span><i style="background:var(--s1)"></i>GR00T N1.5, pretraining + 100% target data</span>`;
+      gbars(host, T11.map((r) => ({ name: r[0].replace(/([a-z])([A-Z])/g, "$1 $2").split(" ").reduce((a, w, i) => a + (i === 0 ? "" : (i % 2 === 0 ? "\n" : " ")) + w, ""), vals: [r[1]] })), [{ n: "Success", c: "var(--s1)" }], { max: 100, step: 20, H: 260, mb: 50, aria: "Per-task success" });
+      document.getElementById("take").textContent = "Precision-heavy atomic tasks (TurnOffStove, and CloseBlenderLid outside this set) stay at 37% even with 500 target demos; articulated-fixture tasks reach 87–90%.";
+      tb.innerHTML = table([["Task", "Success"]].concat(T11.map((r) => [r[0], r[1] + "%"])));
+      document.getElementById("src").textContent = "RoboCasa365 Appendix Table 11 (30 trials per task). ENPIRE reports these tasks only as a figure, without per-task numbers in its text.";
+    }
+  }
+  draw();
+}
+render();
+</script>
+</body></html>
