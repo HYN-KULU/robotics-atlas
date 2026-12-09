@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embodied Turing Machines · COAP pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --h0: #f6f4ef; --h1: #dbe9fa; --h2: #a9cbf3; --h3: #5d9ee8; --h4: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --h0: #262624; --h1: #1b3352; --h2: #1f4a7e; --h3: #2766b0; --h4: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.heat { border-collapse: separate; border-spacing: 3px; font-size: 12px; margin: 0; }
+.heat th { font-weight: 600; color: var(--text-tertiary); font-size: 11px; text-align: center; border: none; padding: 2px 4px; }
+.heat th.rl { text-align: right; color: var(--text-primary); font-size: 12px; white-space: nowrap; padding-right: 8px; }
+.heat th.rl small { display: block; color: var(--text-tertiary); font-weight: 400; font-size: 10.5px; }
+.heat td { text-align: center; border: none; border-radius: 4px; padding: 5px 6px; min-width: 44px; font-variant-numeric: tabular-nums; cursor: default; }
+.heat tr.us th.rl { color: var(--s1); }
+.heat tr.ext td { outline: 1.5px dashed var(--text-tertiary); outline-offset: -1.5px; }
+.heat td.avg { font-weight: 700; }
+</style></head>
+<body><div class="viz-root">
+
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+// horizontal bar with rounded right end
+function hbarPath(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var panel = document.getElementById("panel");
+var css = document.createElement("style");
+css.textContent = ".flow{display:flex;gap:4px;flex-wrap:wrap;max-width:740px;align-items:stretch}.st{flex:1 1 100px;border:1px solid var(--border);border-radius:6px;padding:6px 7px;background:var(--surface-2);cursor:pointer;font-size:12px;min-width:96px}.st b{display:block;font-size:12.5px;color:var(--text-primary)}.st small{color:var(--text-tertiary)}.st.on{border-color:var(--s1);box-shadow:0 0 0 1.5px var(--s1)}.st.run{background:transparent;border-style:dashed}.det{font-size:12.5px;max-width:740px;margin:8px 0 2px;min-height:58px;line-height:1.45}.det ul{margin:4px 0 0 18px;padding:0}.two{display:flex;gap:16px;max-width:740px;flex-wrap:wrap}.two>div{flex:1 1 340px}";
+document.head.appendChild(css);
+var STEPS = [
+  { t: "1 · Run θk", s: "dev layouts", d: "The current library θk runs on a development set the agents define themselves. Every step of every episode records the explicit state (object records with error, source and time; robot state; task state).", src: "Sec. 3.4, Fig. 3" },
+  { t: "2 · Find the fault", s: "read recorded state", d: "Agents (Claude Opus 5.5) watch the videos and compare the measured state with simulator ground truth on these dev layouts, to locate the variable or rule at fault. Ground truth is used only here, never at test time.", src: "Sec. 3.4, Sec. 4.3.1 (A3)" },
+  { t: "3 · Branch", s: "m diffs in parallel", d: "Each agent works in its own git worktree and proposes a diff Δ. The branches θk + Δ form a frontier of complete, runnable programs, e.g. eight mug grasps (rim, handle, side, top …) tried at once.", src: "Eq. 4, Fig. 10a" },
+  { t: "4 · CPU checks", s: "before simulation", d: "<ul><li>The task code runs against a numeric scene to confirm every stage reaches its target state.</li><li>Robot and object meshes are checked for IK solutions and collisions at every waypoint.</li></ul>", src: "Sec. 3.4" },
+  { t: "5 · Accept or drop", s: "validation split", d: "Branches that pass are evaluated in parallel on validation layouts. A branch is merged as θk+1 only if its success count beats the parent by a margin above rerun noise (≥ 4 of 30 episodes). Changes to shared code go through default-off parameters, so tasks that do not opt in run identical code (Eq. 3).", src: "Eq. 3, Eq. 5, Appendix B" },
+  { t: "Run · frozen θ", s: "test layouts, CPU only", d: "At test time one fixed program per task runs on held-out layouts, with no VLM, VLA or agent. Median 352 decisions per episode; the median call returns in 0.3 ms, and ~25 perception/planning calls per episode hold 99.4% of decision time.", src: "Appendix A.1", run: true }
+];
+var cur = 0;
+function render() {
+  panel.innerHTML = ""; tip.hidden = true;
+  add("<h2>COAP: how the code library is developed and run</h2><p class='sub'>All model use is offline: coding agents improve the library in a branch-and-select loop, and the robot runs the frozen code. Click a stage.</p>");
+  var f = add("<div class='flow'>" + STEPS.map(function (s, i) { return "<div class='st" + (i === cur ? " on" : "") + (s.run ? " run" : "") + "' data-i='" + i + "'><b>" + s.t + "</b><small>" + s.s + "</small></div>"; }).join("") + "</div>");
+  Array.prototype.forEach.call(f.querySelectorAll(".st"), function (n) { n.addEventListener("click", function () { cur = +n.getAttribute("data-i"); render(); }); });
+  var s = STEPS[cur];
+  add("<div class='det'>" + s.d + " <span style='color:var(--text-tertiary);font-size:11.5px'>(" + s.src + ")</span></div>");
+  // layers
+  var LY = [["Task programs", 23.5, 2.5, 17, "order, parameters, special cases"], ["Object families", 28.5, 18, 1, "what an object is, how to hold it"], ["Manipulation", 5.4, 78, 35, "pick, carry, place, push; grasping"], ["Perception", 5.3, 100, 17, "look, measure, confirm (NumPy/OpenCV)"], ["Motion", 3.3, 100, 30, "IK, planning, collision"]];
+  add("<h2 style='margin-top:12px'>The library: where the lines are vs where execution goes</h2><p class='sub'>Shared layers (manipulation, perception, motion) are only 14k of 66k lines, yet they are 82% of the code a new task runs. Most lines live in task programs and object families that each serve few tasks.</p>");
+  var wrap = add("<div class='two'><div id='pl'></div><div id='pr'></div></div>");
+  function hb(id, title, idx, max, unit, col) {
+    var host = document.getElementById(id), W = 360, L = 112, Rr = 44, rowH = 22, Tp = 18;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + (Tp + LY.length * rowH + 4) }, host), iw = W - L - Rr;
+    txt(svg, 0, 12, title, { style: "fill:var(--text-primary);font-weight:600" });
+    LY.forEach(function (r, i) {
+      var y = Tp + i * rowH + 3, v = r[idx], w = v / max * iw;
+      txt(svg, L - 6, y + 11, r[0], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+      el("path", { d: hbarPath(L, y, w, 14, 4), fill: i < 2 ? "var(--neutral)" : col }, svg);
+      txt(svg, L + w + 4, y + 11, v + unit, { "class": "val" });
+      hover(el("rect", { x: 0, y: y - 3, width: W, height: rowH, "class": "hit" }, svg), "<b>" + r[0] + "</b>" + r[4] + "<br>Lines: " + r[1] + "k<br>Used by " + r[2] + "% of the 40 task programs (most-used module)<br>Share of code new tasks run: " + r[3] + "%");
+    });
+  }
+  hb("pl", "Lines of code (thousands)", 1, 30, "k", "var(--s1)");
+  hb("pr", "Share of code that new tasks run (%)", 3, 40, "%", "var(--s1)");
+  add("<div class='legend' style='margin-top:4px'><span><i style='background:var(--s1)'></i>shared layers</span><span><i style='background:var(--neutral)'></i>task-specific layers</span></div>" +
+    "<p class='src'>Pipeline: Paper Sec. 3.4, Fig. 3, Eq. 3–5, Appendix A.1/B. Lines and \"used by\": Appendix Table 7. Execution shares: Fig. 7 (left), measured on the new tasks. The 82% shared figure is Claude's sum of 35 + 17 + 30; the paper's 83% also counts the 1% from object families.</p>" +
+    table(LY.map(function (r) { return [r[0], r[4], r[1] + "k", r[2] + "%", r[3] + "%"]; }), ["Layer", "Holds", "Lines", "Used by (of 40 tasks)", "Share of new-task execution"]));
+}
+render();
+</script>
+</body></html>

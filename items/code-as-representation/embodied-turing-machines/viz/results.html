@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Embodied Turing Machines · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --h0: #f6f4ef; --h1: #dbe9fa; --h2: #a9cbf3; --h3: #5d9ee8; --h4: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --h0: #262624; --h1: #1b3352; --h2: #1f4a7e; --h3: #2766b0; --h4: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.heat { border-collapse: separate; border-spacing: 3px; font-size: 12px; margin: 0; }
+.heat th { font-weight: 600; color: var(--text-tertiary); font-size: 11px; text-align: center; border: none; padding: 2px 4px; }
+.heat th.rl { text-align: right; color: var(--text-primary); font-size: 12px; white-space: nowrap; padding-right: 8px; }
+.heat th.rl small { display: block; color: var(--text-tertiary); font-weight: 400; font-size: 10.5px; }
+.heat td { text-align: center; border: none; border-radius: 4px; padding: 5px 6px; min-width: 44px; font-variant-numeric: tabular-nums; cursor: default; }
+.heat tr.us th.rl { color: var(--s1); }
+.heat tr.ext td { outline: 1.5px dashed var(--text-tertiary); outline-offset: -1.5px; }
+.heat td.avg { font-weight: 700; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+// horizontal bar with rounded right end
+function hbarPath(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var tabs = [
+  { id: "lb", name: "RoboDojo leaderboard" },
+  { id: "task", name: "Per task" },
+  { id: "len", name: "By task length" },
+  { id: "state", name: "State & recovery" },
+  { id: "rsi", name: "Branching & errors" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+function grid(svg, L, W, Rr, Tp, ih, max, ticks, fmt) {
+  var g = el("g", { "class": "grid" }, svg);
+  ticks.forEach(function (t) { var y = Tp + ih - t / max * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, fmt ? fmt(t) : t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: Tp + ih, y2: Tp + ih, "class": "base" }, svg);
+}
+function grouped(groups, series, max, ticks, H, bw, gap, unit) {
+  var W = 740, L = 34, Rr = 8, Tp = 14, B = 24, ih = H - Tp - B, slot = (W - L - Rr) / groups.length;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  grid(svg, L, W, Rr, Tp, ih, max, ticks);
+  groups.forEach(function (gname, gi) {
+    var cx = L + slot * gi + slot / 2, x0 = cx - (series.length * bw + (series.length - 1) * gap) / 2;
+    series.forEach(function (s, si) {
+      var v = s.v[gi]; if (v === null) return;
+      var x = x0 + si * (bw + gap), h = v / max * ih, y = Tp + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: s.c }, svg);
+      if (si === 0 || series.length <= 4) txt(svg, x + bw / 2, y - 3, Math.round(v), { "text-anchor": "middle", "class": "val", style: "font-size:9.5px" });
+      hover(el("rect", { x: x - 1, y: Tp, width: bw + 2, height: ih, "class": "hit" }, svg), "<b>" + s.n + "</b>" + gname + ": " + v + (unit || "%") + (s.d ? "<br>" + s.d : ""));
+    });
+    txt(svg, cx, H - 6, gname, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+}
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s.c + "'></i>" + s.n + "</span>"; }).join("") + "</div>"; }
+
+// ---------- Leaderboard ----------
+R.lb = function () {
+  var G = ["Memory (6)", "Precision (8)", "Open (8)", "General. (12)", "Long-Hor. (8)", "Overall SR"];
+  var S = [
+    { n: "COAP (code only)", c: "var(--s1)", v: [89.9, 75.1, 64.1, 65.7, 56.4, 70.24], d: "No model at test time; library written offline by Claude Opus 5.5 agents." },
+    { n: "PhysicalRSI (agent + VLA)", c: "var(--s2)", v: [46.6, 32.5, 24.9, 15.6, 37.3, 31.38], d: "Best Agent Harness entry and previous state of the art." },
+    { n: "GPT-6 Astra (agent as policy)", c: "var(--s4)", v: [38.7, 4.0, 31.0, 30.5, 8.2, 22.48], d: "Frontier model driving the robot directly." },
+    { n: "Awomo-0.5 (best WAM)", c: "var(--s3)", v: [41.2, 33.5, 22.9, 23.8, 26.8, 29.64], d: "Strongest world action model on the leaderboard." },
+    { n: "Simate-beta (best VLA)", c: "var(--s5)", v: [33.0, 26.9, 8.5, 27.9, 43.4, 27.96], d: "Strongest VLA on the leaderboard." },
+    { n: "VPP2-Preview (WAM)", c: "var(--s7)", v: [50.3, 25.6, 5.4, 24.6, 22.2, 25.62], d: "Leaderboard entry as listed in this paper's Table 2 (the VPP2 paper itself reports 32.26%)." }
+  ];
+  add("<h2>RoboDojo success rate by dimension (%)</h2><p class='sub'>COAP leads every dimension; the gap is widest on Memory and Precision, where the next action depends on a stored value or a precise measurement, and narrowest on Long-Horizon (+13 over the best VLA).</p>" + legend(S));
+  grouped(G, S, 100, [0, 25, 50, 75, 100], 240, 13, 2);
+  add("<p class='src'>Paper Table 2 (official RoboDojo client; 3 seeds × 50 layouts per task). Six of the 23 listed entries shown. Overall SR is the mean of the five dimension averages (Claude's check: the plain mean over 42 tasks is 68.9%).</p>" +
+    table(S.map(function (s) { return [s.n].concat(s.v); }), ["System"].concat(G)));
+};
+
+// ---------- Per task ----------
+R.task = function () {
+  var D = [
+    ["Memory", [["cover_blocks", 100], ["press_by_number", 100], ["swap_T", 100], ["swap_blocks", 100], ["imitate_sorting_sequence", 74.7], ["match_and_pick_from_conveyor", 64.7]]],
+    ["Precision", [["play_Xylophone", 99.3], ["build_tower", 96.7], ["insert_tubes", 94.7], ["pour_balls_into_vase", 94.0], ["fasten_screws", 91.3], ["deposit_coin", 85.3], ["insert_key", 39.3], ["plug_in_charger †", 0]]],
+    ["Open", [["pour_by_language", 100], ["align_blocks", 93.3], ["solve_equation", 92.7], ["stack_blocks_by_language", 91.3], ["general_pickup", 61.3], ["pick_from_conveyor_by_image", 48.0], ["classify_objects_by_language", 26.0], ["store_tools_in_toolbox †", 0]]],
+    ["Generalization", [["push_T", 97.3], ["stack_blocks", 94.7], ["stack_bowls", 93.3], ["fold_clothes", 90.0], ["pour_liquid_into_cup", 89.3], ["arrange_largest_number", 86.7], ["sort_nesting_dolls_by_size", 64.7], ["make_toast *", 56.7], ["store_laptop_and_headphones", 55.3], ["hang_mugs *", 32.0], ["sweep_blocks *", 28.0], ["pack_objects_into_box", 0.7]]],
+    ["Long-Horizon", [["play_tic_tac_toe", 99.3], ["make_kong", 98.0], ["play_stacking_toy", 82.0], ["put_bottles_into_dustbin", 73.3], ["classify_objects", 50.0], ["fill_egg_holder", 24.7], ["fill_pen_holder *", 24.0], ["organize_table", 0.0]]]
+  ];
+  add("<h2>COAP success rate on each of the 42 RoboDojo tasks (%)</h2><p class='sub'>The result is bimodal: 22 tasks are at 85% or higher, while 8 are below 30%, including two tasks that never got a program. The average hides that code either solves a task almost completely or barely at all.</p>");
+  var W = 740, H = 230, L = 34, Rr = 8, Tp = 14, B = 34, ih = H - Tp - B, n = 42, gapG = 10, iw = W - L - Rr - gapG * 4, bw = iw / n - 3;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  grid(svg, L, W, Rr, Tp, ih, 100, [0, 25, 50, 75, 100]);
+  var x = L + 2, rows = [];
+  D.forEach(function (d, di) {
+    var x0 = x;
+    d[1].forEach(function (t) {
+      var v = t[1], h = v / 100 * ih, y = Tp + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 3), fill: t[0].indexOf("†") >= 0 ? "var(--neutral)" : t[0].indexOf("*") >= 0 ? "var(--b2)" : "var(--s1)" }, svg);
+      hover(el("rect", { x: x - 1, y: Tp, width: bw + 3, height: ih, "class": "hit" }, svg), "<b>" + t[0].replace(" †", "").replace(" *", "") + "</b>" + d[0] + ": " + v + "%" + (t[0].indexOf("†") >= 0 ? "<br>No program was written for this task." : t[0].indexOf("*") >= 0 ? "<br>New task: developed from scratch after the library was frozen." : ""));
+      rows.push([d[0], t[0], v]); x += bw + 3;
+    });
+    var avg = d[1].reduce(function (a, t) { return a + t[1]; }, 0) / d[1].length;
+    txt(svg, (x0 + x - 3) / 2, H - 18, d[0], { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+    txt(svg, (x0 + x - 3) / 2, H - 5, "avg " + avg.toFixed(1), { "text-anchor": "middle", style: "font-size:10.5px" });
+    x += gapG;
+  });
+  add("<div class='legend' style='margin-top:4px'><span><i style='background:var(--s1)'></i>task with a program at library freeze</span><span><i style='background:var(--b2)'></i>* new task, developed after the freeze</span><span><i style='background:var(--neutral)'></i>† no program (0%)</span></div>" +
+    "<p class='src'>Paper Appendix Table 9 (success rate, 150 episodes per task). Hover a bar for the task name. Dimension averages computed by Claude; they match Table 2.</p>" +
+    table(rows, ["Dimension", "Task", "SR (%)"]));
+};
+
+// ---------- By task length ----------
+R.len = function () {
+  var G = ["200–500 steps (12 tasks)", "550–800 steps (15)", "900–1900 steps (15)"];
+  var S = [
+    { n: "COAP", c: "var(--s1)", v: [78.1, 78.4, 52.0] },
+    { n: "Agent Harness (PhysicalRSI)", c: "var(--s2)", v: [47.3, 30.6, 13.2] },
+    { n: "VLA (Simate-beta)", c: "var(--s5)", v: [21.9, 38.0, 22.1] },
+    { n: "GPT-as-policy (no VLA)", c: "var(--s4)", v: [26.5, 26.9, 14.8] }
+  ];
+  add("<h2>Success by the task's step limit (%)</h2><p class='sub'>Every policy drops on the longest tasks. The Agent Harness loses the most (47 → 13), consistent with errors compounding when a model decides every step; COAP drops from 78 to 52.</p>" + legend(S));
+  grouped(G, S, 100, [0, 25, 50, 75, 100], 230, 22, 4);
+  add("<p class='src'>Paper Appendix Table 4. Baselines are the strongest leaderboard entry of each category (Claude's identification of which entries, from Sec. 4.3).</p>" +
+    table(S.map(function (s) { return [s.n].concat(s.v); }), ["System"].concat(G)));
+};
+
+// ---------- State & recovery ----------
+R.state = function () {
+  add("<h2>Why explicit state helps</h2><p class='sub'>Running the same program on simulator oracle state instead of its own RGB measurements lifts success from 63% to 83%, so a 20-point gap is perception. When something goes wrong, the program notices it itself in 76% of episodes, but a re-attempt rescues only 12% of them.</p>");
+  var W = 740, H = 150, L = 200, Rr = 50, rowH = 22, Tp = 4;
+  var A = [["Memory tasks · COAP", 90, "var(--s1)"], ["Memory · Agent Harness", 47, "var(--s2)"], ["Memory · VLA", 33, "var(--s5)"], ["Same program, oracle state", 83, "var(--b2)"], ["Same program, measured (RGB)", 63, "var(--s1)"], ["Precision tasks · COAP", 75, "var(--s1)"]];
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + (Tp + A.length * rowH + 18) }, panel), iw = W - L - Rr;
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var x = L + t / 100 * iw; el("line", { x1: x, x2: x, y1: Tp, y2: Tp + A.length * rowH }, g); txt(svg, x, Tp + A.length * rowH + 14, t, { "text-anchor": "middle" }); });
+  A.forEach(function (a, i) {
+    var y = Tp + i * rowH + 4, w = a[1] / 100 * iw;
+    txt(svg, L - 8, y + 11, a[0], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    el("path", { d: hbarPath(L, y, w, 14, 4), fill: a[2] }, svg);
+    txt(svg, L + w + 5, y + 11, a[1] + "%", { "class": "val" });
+    hover(el("rect", { x: 0, y: y - 4, width: W, height: rowH, "class": "hit" }, svg), "<b>" + a[0] + "</b>" + a[1] + "%");
+  });
+  var O = [["Reattempted, succeeded", 12, "var(--s1)"], ["Reattempted, failed", 22, "var(--b2)"], ["Noticed, reported, stopped", 42, "var(--s3)"], ["Hit the step limit", 1, "var(--s4)"], ["Not reported (believed done)", 22, "var(--s8)"]];
+  add("<h2 style='margin-top:12px'>What COAP did in validation episodes where something went wrong (%)</h2>");
+  var s2 = el("svg", { viewBox: "0 0 740 46" }, panel), x = 0;
+  O.forEach(function (o) {
+    var w = o[1] / 99 * 740;
+    hover(el("rect", { x: x, y: 4, width: Math.max(w - 2, 1), height: 22, rx: 3, fill: o[2] }, s2), "<b>" + o[0] + "</b>" + o[1] + "% of these episodes");
+    if (o[1] >= 10) txt(s2, x + w / 2, 19, o[1] + "%", { "text-anchor": "middle", style: "fill:#fff;font-weight:600" });
+    x += w;
+  });
+  add("<div class='legend'>" + O.map(function (o) { return "<span><i style='background:" + o[2] + "'></i>" + o[0] + " " + o[1] + "%</span>"; }).join("") + "</div>" +
+    "<p class='src'>Top: Paper Sec. 4.3.1 / Fig. 5 (Memory and Precision use the strongest leaderboard entry per category; oracle vs measured is one unnamed program). Bottom: Appendix Table 3 (shares as printed, sum 99%).</p>" +
+    table(A.map(function (a) { return [a[0], a[1]]; }).concat(O.map(function (o) { return ["Recovery: " + o[0], o[1]]; })), ["Item", "%"]));
+};
+
+// ---------- Branching & errors ----------
+R.rsi = function () {
+  add("<h2>Offline improvement: how often a branch helps</h2><p class='sub'>Of 36 single-change branches, only 17% beat their parent by the acceptance margin (≥ 4 of 30 episodes). Running more branches per round raises the chance of an accepted change from 17% (k = 1) to 77% (k = 8).</p>");
+  var B = [["Lowered success", 36, "var(--s8)"], ["No change", 11, "var(--neutral)"], ["Small gain (below margin)", 36, "var(--b2)"], ["Accepted", 17, "var(--s1)"]];
+  var s1 = el("svg", { viewBox: "0 0 740 34" }, panel), x = 0;
+  B.forEach(function (o) { var w = o[1] / 100 * 740; hover(el("rect", { x: x, y: 4, width: w - 2, height: 22, rx: 3, fill: o[2] }, s1), "<b>" + o[0] + "</b>" + o[1] + "% of 36 branches"); txt(s1, x + w / 2, 19, o[1] + "%", { "text-anchor": "middle", style: "fill:#fff;font-weight:600" }); x += w; });
+  add("<div class='legend'>" + B.map(function (o) { return "<span><i style='background:" + o[2] + "'></i>" + o[0] + "</span>"; }).join("") + "</div>" +
+    "<p class='sub' style='margin-top:6px'>Branches per round: k = 1 → 17% acceptance, +2.5 pts expected gain; k = 8 → 77%, +12.4 pts, 2.3 h wall-clock for 18 GPU-hours. Only the endpoints are labelled in the paper, so no curve is drawn.</p>");
+  var E = [["Perception error", 35, "var(--s2)", "e.g. a dartboard recognized as the headset in a randomized scene"], ["Contact error", 27, "var(--s5)", "e.g. jaws close on a shirt hem and the cloth slips out"], ["Incomplete logic", 29, "var(--s7)", "e.g. push stops after one try although its own check fails"], ["Poor code design", 8, "var(--s4)", "e.g. a fixed size threshold filters out a small watch"]];
+  add("<h2 style='margin-top:10px'>Why COAP still fails: share of failed episodes (%)</h2><p class='sub'>62% of failures are limits of state measurement (perception + contact), 37% limits of code logic.</p>");
+  var s2 = el("svg", { viewBox: "0 0 740 34" }, panel); x = 0;
+  E.forEach(function (o) { var w = o[1] / 99 * 740; hover(el("rect", { x: x, y: 4, width: w - 2, height: 22, rx: 3, fill: o[2] }, s2), "<b>" + o[0] + "</b>" + o[1] + "% of failures<br>" + o[3]); txt(s2, x + w / 2, 19, o[1] + "%", { "text-anchor": "middle", style: "fill:#fff;font-weight:600" }); x += w; });
+  add("<div class='legend'>" + E.map(function (o) { return "<span><i style='background:" + o[2] + "'></i>" + o[0] + "</span>"; }).join("") + "</div>" +
+    "<p class='src'>Branching: Paper Fig. 10b–d and Appendix B (bootstrap estimate; the paper notes gains are measured on the layouts that selected them, so true gains are lower). Errors: Fig. 11 (classes as printed, sum 99%; classified by the authors from traces and videos).</p>" +
+    table(B.map(function (o) { return ["Branch outcome", o[0], o[1]]; }).concat(E.map(function (o) { return ["Failure class", o[0], o[1]]; })), ["Group", "Item", "%"]));
+};
+
+show("lb");
+</script>
+</body></html>
