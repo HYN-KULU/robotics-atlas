@@ -32,6 +32,8 @@ models_in:
   note: gpt-oss-120b evaluated
 - id: spatialtom
   note: GPT6-Astra evaluated; also proposed dataset routes
+- id: agentic-real2sim2real
+  note: GPT-6 Astra as the coding agent building the sim and training the policy
 added: '2026-12-09'
 ---
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Real2Sim2Real · Sim vs real success</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --real: #257de0; --mild: #f9b08b; --broad: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --real: #338ced; --mild: #8f4a26; --broad: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ctl button { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctl button.on { color: var(--text-primary); border-color: var(--real); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 10.5px; fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Zero-shot real success vs closed-loop sim success, per task</h2>
+<p class="sub">On four tasks real success (52–88%) lands 3–12 points below sim under broad randomization; cable routing is the exception, 26 points higher on the real robot than in broad sim.</p>
+<div class="ctl">Sort: <button data-s="paper" class="on">Paper order</button><button data-s="real">By real success</button><button data-s="gap">By real − sim broad</button></div>
+<div class="legend">
+  <span style="--c:var(--mild)">Sim, mild randomization (n=20)</span>
+  <span style="--c:var(--broad)">Sim, broad randomization (n=20)</span>
+  <span style="--c:var(--real)">Real robot, zero-shot (n=25)</span>
+</div>
+<div id="chart"></div>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src">Source: project page Results table (agentic-real2sim2real.github.io); real numbers also in paper §3. Sim nominal is 1/1 for every task and is omitted. Whiskers on real bars: 95% Clopper–Pearson interval, computed by Claude from the counts.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const D = [
+  { task: "Mug hanging", kind: "rigid", mild: [20, 20], broad: [20, 20], real: [22, 25], fail: "missed pickup, mug not released, protective stops" },
+  { task: "Tape in box", kind: "articulated lid", mild: [9, 20], broad: [15, 20], real: [18, 25], fail: "tape placed inside but lid left open" },
+  { task: "Cup nesting", kind: "nested contact", mild: [19, 20], broad: [18, 20], real: [20, 25], fail: "incomplete upright nesting or toppled stacks" },
+  { task: "Whiteboard wiping", kind: "erasable ink", mild: [15, 20], broad: [11, 20], real: [13, 25], fail: "missed grasps or failed release" },
+  { task: "Cable routing", kind: "deformable", mild: [15, 20], broad: [10, 20], real: [19, 25], fail: "missed grasps or incorrect placement" }
+];
+// exact Clopper-Pearson via bisection on binomial CDF
+function lnC(n, k) { let s = 0; for (let i = 1; i <= k; i++) s += Math.log(n - k + i) - Math.log(i); return s; }
+function cdf(k, n, p) { let s = 0; for (let i = 0; i <= k; i++) s += Math.exp(lnC(n, i) + i * Math.log(p) + (n - i) * Math.log(1 - p)); return s; }
+function cp(k, n) {
+  const a = 0.025;
+  function solve(f) { let lo = 1e-9, hi = 1 - 1e-9; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (f(m)) lo = m; else hi = m; } return (lo + hi) / 2; }
+  const L = k === 0 ? 0 : solve(function (p) { return 1 - cdf(k - 1, n, p) < a; });
+  const U = k === n ? 1 : solve(function (p) { return cdf(k, n, p) > a; });
+  return [L * 100, U * 100];
+}
+D.forEach(function (d) { d.ci = cp(d.real[0], d.real[1]); d.r = d.real[0] / d.real[1] * 100; d.b = d.broad[0] / d.broad[1] * 100; d.m = d.mild[0] / d.mild[1] * 100; });
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 280 > innerWidth) x = e.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function bar(g, x, w, y0, y1, fill) { const h = y0 - y1, r = Math.min(4, h, w / 2); return el("path", { d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 + "H" + (x + w - r) + "Q" + (x + w) + "," + y1 + " " + (x + w) + "," + (y1 + r) + "V" + y0 + "Z", fill: fill }, g); }
+function draw(order) {
+  const host = document.getElementById("chart"); host.innerHTML = "";
+  const rows = D.slice();
+  if (order === "real") rows.sort(function (a, b) { return b.r - a.r; });
+  if (order === "gap") rows.sort(function (a, b) { return (b.r - b.b) - (a.r - a.b); });
+  const W = 720, H = 300, m = { l: 40, r: 8, t: 14, b: 44 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const Y = function (v) { return m.t + ih * (1 - v / 100); };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 6, Y(t) + 4, t + "%", { "text-anchor": "end" }); });
+  const gw = iw / rows.length, bw = 22, gap = 6;
+  rows.forEach(function (d, i) {
+    const cx = m.l + gw * i + gw / 2;
+    const S = [["Sim mild", d.m, d.mild, "var(--mild)"], ["Sim broad", d.b, d.broad, "var(--broad)"], ["Real", d.r, d.real, "var(--real)"]];
+    S.forEach(function (s, j) {
+      const x = cx + (j - 1) * (bw + gap) - bw / 2;
+      const b = bar(svg, x, bw, Y(0), Y(Math.max(s[1], 0.5)), s[3]);
+      let tipH = "<b>" + d.task + " · " + s[0] + "</b>" + s[1].toFixed(0) + "% (" + s[2][0] + "/" + s[2][1] + ")";
+      if (s[0] === "Real") {
+        el("line", { x1: x + bw / 2, x2: x + bw / 2, y1: Y(d.ci[0]), y2: Y(d.ci[1]), stroke: "var(--text-primary)", "stroke-width": 1.2, opacity: 0.6 }, svg);
+        [d.ci[0], d.ci[1]].forEach(function (v) { el("line", { x1: x + bw / 2 - 4, x2: x + bw / 2 + 4, y1: Y(v), y2: Y(v), stroke: "var(--text-primary)", "stroke-width": 1.2, opacity: 0.6 }, svg); });
+        tipH += "<br>95% CI " + d.ci[0].toFixed(0) + "–" + d.ci[1].toFixed(0) + "%<br>Real − sim broad: " + (d.r - d.b > 0 ? "+" : "") + (d.r - d.b).toFixed(0) + " pts<br><span style='color:var(--text-secondary)'>Failures: " + d.fail + "</span>";
+        tx(svg, x + bw / 2, Y(d.ci[1]) - 4, s[1].toFixed(0), { class: "val", "text-anchor": "middle" });
+      } else {
+        tx(svg, x + bw / 2, Y(s[1]) - 4, s[1].toFixed(0), { class: "val", "text-anchor": "middle" });
+      }
+      const hit = el("rect", { x: x - 2, width: bw + 4, y: m.t, height: ih, fill: "transparent" }, svg); hv(hit, tipH);
+    });
+    tx(svg, cx, H - m.b + 17, d.task, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+    tx(svg, cx, H - m.b + 31, d.kind, { "text-anchor": "middle" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: "base" }, svg);
+}
+draw("paper");
+document.querySelectorAll(".ctl button").forEach(function (b) { b.onclick = function () { document.querySelectorAll(".ctl button").forEach(function (x) { x.classList.toggle("on", x === b); }); draw(b.dataset.s); }; });
+document.getElementById("tbl").innerHTML = "<tr><th>Task</th><th>Sim nominal</th><th>Sim mild</th><th>Sim broad</th><th>Real</th><th>Real 95% CI</th><th>Real failures</th></tr>" +
+  D.map(function (d) { return "<tr><td>" + d.task + "</td><td>1/1</td><td>" + d.mild[0] + "/20</td><td>" + d.broad[0] + "/20</td><td>" + d.real[0] + "/25 (" + d.r.toFixed(0) + "%)</td><td>" + d.ci[0].toFixed(0) + "–" + d.ci[1].toFixed(0) + "%</td><td>" + d.fail + "</td></tr>"; }).join("");
+</script>
+</body></html>

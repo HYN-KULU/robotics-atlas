@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agentic Real2Sim2Real · Harness pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c-agent: #257de0; --c-human: #f47230; --c-harness: #00b894; --c-robot: #6a4ce2;
+  --tint-agent: rgba(37,125,224,.09); --tint-human: rgba(244,114,48,.10); --tint-harness: rgba(0,184,148,.10); --tint-robot: rgba(106,76,226,.09);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c-agent: #338ced; --c-human: #e76624; --c-harness: #00a888; --c-robot: #9887ef;
+    --tint-agent: rgba(51,140,237,.14); --tint-human: rgba(231,102,36,.15); --tint-harness: rgba(0,168,136,.15); --tint-robot: rgba(152,135,239,.14);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.flow { display: grid; grid-template-columns: 0.8fr 1.6fr 2.4fr 0.9fr; gap: 8px; align-items: stretch; }
+.lane { border: 1px solid var(--border); border-radius: 10px; padding: 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.lane h3 { font-size: 12px; margin: 0 0 2px; color: var(--text-secondary); font-weight: 600; }
+.lane h3 code { font-size: 11.5px; color: var(--c-agent); }
+.step { font: inherit; text-align: left; font-size: 12.5px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border); border-left: 4px solid var(--c); background: var(--t); color: var(--text-primary); cursor: pointer; line-height: 1.3; }
+.step small { display: block; color: var(--text-secondary); font-size: 11px; }
+.step.on { outline: 2px solid var(--c); outline-offset: 1px; }
+.step:hover { filter: brightness(0.97); }
+.loop { font-size: 11px; color: var(--text-tertiary); text-align: center; }
+.agent { --c: var(--c-agent); --t: var(--tint-agent); }
+.human { --c: var(--c-human); --t: var(--tint-human); }
+.harness { --c: var(--c-harness); --t: var(--tint-harness); }
+.robot { --c: var(--c-robot); --t: var(--tint-robot); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-height: 110px; font-size: 13px; line-height: 1.45; }
+.detail h4 { margin: 0 0 4px; font-size: 13.5px; }
+.detail .who { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.detail ul { margin: 4px 0 0 18px; padding: 0; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; vertical-align: top; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<h2>From one real demo to a deployed policy: who does what</h2>
+<p class="sub">The coding agent owns everything between the human's demo and the real trials; the policy then runs on the robot without the agent. Click a step for details.</p>
+<div class="legend">
+  <span style="--c:var(--c-agent)">Coding agent (GPT-6 Astra, low effort)</span>
+  <span style="--c:var(--c-harness)">Harness guidance</span>
+  <span style="--c:var(--c-human)">Human</span>
+  <span style="--c:var(--c-robot)">Robot / policy</span>
+</div>
+<div class="flow" id="flow"></div>
+<div class="detail" id="detail"></div>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src">Source: paper §2–3 and Fig. 2; project page (Overview, Discussion). Diagram drawn by Claude.</p>
+</div>
+<script>
+const LANES = [
+  { title: "Real world", steps: ["demo"] },
+  { title: "1 · Real-to-sim <code>/run-real2sim</code>", steps: ["recon", "replay", "gap"] },
+  { title: "2 · Sim-to-real <code>/run-sim2real</code>", steps: ["expert", "dr", "scale", "train", "eval"], loop: "↺ revise expert, data and training from sim results" },
+  { title: "Deployment", steps: ["deploy", "trials"] }
+];
+const S = {
+  demo: { cls: "human", name: "Record one demo", sub: "calibrated, per task", who: "Human",
+    body: ["A human records one real demonstration per task with calibrated cameras.", "This is the only real robot data the pipeline uses."] },
+  recon: { cls: "agent", name: "Reconstruct MuJoCo scene", sub: "geometry + physics + look", who: "Coding agent",
+    body: ["The agent builds a MuJoCo scene from the recording.", "It sets both physical and visual material properties.", "It implements effects MuJoCo lacks, e.g. erasable whiteboard ink.", "The project page says it did this with no template code, even for hard physics (cable, hinged lid, nested cups)."] },
+  replay: { cls: "agent", name: "Replay the demo in sim", sub: "acceptance check", who: "Coding agent",
+    body: ["A static look-alike scene is not enough: the scene must reproduce the whole task-completing trajectory.", "This forces physically plausible parameters (mass, friction, compliance), not just appearance.", "Project page: the cup scene replays the demo's recorded robot commands; the other four scenes run the agent's task expert."] },
+  gap: { cls: "agent", name: "Write a sim-to-real gap report", sub: "measured vs uncertain", who: "Coding agent",
+    body: ["Lists which discrepancies were measured and which stay uncertain (mostly from imperfect simulators and renderers).", "The report sets which factors domain randomization must cover (Fig. 2 marks extrinsics/intrinsics, mass/friction and controller/dynamics/latency as gap-informed)."] },
+  expert: { cls: "agent", name: "Write a task expert", sub: "revised from test rollouts", who: "Coding agent",
+    body: ["A scripted expert that reacts to object state (Fig. 2 example: place tape → grip lid → close lid).", "The agent runs test rollouts, checks results and revises until the expert is robust to perturbations and varied initial conditions.", "Known weak spot (project page): an expert can meet the spec yet be fragile, e.g. grasping near an object's edge."] },
+  dr: { cls: "harness", name: "Design domain randomization", sub: "harness defaults + agent overrides", who: "Coding agent, guided by harness defaults",
+    body: ["Axes: object poses and layout; color, materials, lighting; camera extrinsics and intrinsics; mass and friction; controller dynamics and latency; action noise; external pushes; image effects (blur, sharpening).", "Without guidance the agent sometimes left out variation (e.g. too little visual randomization).", "Fix that worked: default values in the harness plus an explanation of when and why to override them."] },
+  scale: { cls: "agent", name: "Generate randomized demos at scale", sub: "expert × randomization", who: "Coding agent",
+    body: ["The expert collects demonstrations under the randomization design.", "Episode counts per task are not stated in the visible paper or page text (see the note's question)."] },
+  train: { cls: "harness", name: "Train an ACT policy", sub: "4 RGB cams + proprio", who: "Coding agent, harness defaults for hyperparameters",
+    body: ["ACT trained only on simulated MuJoCo demos.", "Input: four RGB cameras + proprioception. Output: 15-step chunks of end-effector poses and gripper commands at 15 Hz.", "Failure modes the authors saw without guidance: action chunk too short, learning rate too low."] },
+  eval: { cls: "agent", name: "Closed-loop sim eval", sub: "nominal · mild · broad", who: "Coding agent",
+    body: ["Each checkpoint is evaluated in sim at three randomization levels: nominal (1 episode), mild (20), broad (20).", "If results are poor the agent revises the expert, the data strategy or the training hyperparameters."] },
+  deploy: { cls: "robot", name: "Zero-shot real deployment", sub: "agent out of the loop", who: "Policy on the Franka (FR3); agent not in the loop",
+    body: ["The trained policy runs on the real robot with safety measures, at real-time speed.", "No real-world fine-tuning, and no real-to-sim-to-real iteration from deployment feedback (listed as future work)."] },
+  trials: { cls: "human", name: "Set up and start each trial", sub: "25 trials per task", who: "Human",
+    body: ["A human sets up each real trial and starts every robot run.", "Real results were recorded October 16–27, 2026."] }
+};
+const flow = document.getElementById("flow");
+LANES.forEach(function (L) {
+  const lane = document.createElement("div"); lane.className = "lane";
+  lane.innerHTML = "<h3>" + L.title + "</h3>";
+  L.steps.forEach(function (k) {
+    const b = document.createElement("button"); b.className = "step " + S[k].cls; b.dataset.k = k;
+    b.innerHTML = S[k].name + "<small>" + S[k].sub + "</small>";
+    b.onclick = function () { show(k); };
+    lane.appendChild(b);
+  });
+  if (L.loop) { const d = document.createElement("div"); d.className = "loop"; d.textContent = L.loop; lane.appendChild(d); }
+  flow.appendChild(lane);
+});
+function show(k) {
+  document.querySelectorAll(".step").forEach(function (b) { b.classList.toggle("on", b.dataset.k === k); });
+  const s = S[k];
+  document.getElementById("detail").innerHTML = "<h4>" + s.name + "</h4><div class='who'>Done by: " + s.who + "</div><ul>" + s.body.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
+}
+show("recon");
+document.getElementById("tbl").innerHTML = "<tr><th>Stage</th><th>Step</th><th>Done by</th></tr>" +
+  LANES.map(function (L) { return L.steps.map(function (k) { return "<tr><td>" + L.title.replace(/<[^>]+>/g, "") + "</td><td>" + S[k].name + "</td><td>" + S[k].who + "</td></tr>"; }).join(""); }).join("");
+</script>
+</body></html>
