@@ -14,6 +14,8 @@ models_in:
   note: 22-DoF Sharpa Wave hand for teleop and policies
 - id: string
   note: Sharpa five-finger hands on both arms (donated)
+- id: t-rex
+  note: Two 22-DoF Sharpa Wave hands with fingertip tactile sensors
 added: '2026-12-09'
 ---
 

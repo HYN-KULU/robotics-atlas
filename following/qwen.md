@@ -29,6 +29,8 @@ models_in:
   note: Qwen3.5/3.6/3.8 models as the agent team
 - id: spatialtom
   note: Qwen3.8-27B evaluated
+- id: t-rex
+  note: Qwen3VL-2B backbone for the latent and action experts
 added: '2026-12-09'
 ---
 

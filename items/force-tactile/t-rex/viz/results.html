@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-Rex · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --muted: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #5b5852;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 90 > innerHeight) y = ev.clientY - 80; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { if (h <= 0) return ""; r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbarPath(x, y, w, h, r = 4) { if (w <= 0) return ""; r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(items) { return `<div class="legend">${items.map(([n, c]) => `<span><i style="background:var(${c})"></i>${n}</span>`).join("")}</div>`; }
+
+// ---------- Paper Table 1 ----------
+const TASKS = ["Flip Page", "Transfer Egg", "Wipe Plate", "Apply Paste", "Split Cup", "Sort Mahjong", "Open Lock", "Refill Tablet", "Acid-Base Neut.", "Extract Card", "Deal Poker", "Screw Bulb"];
+const T1 = [
+  { n: "T-Rex (ours)", c: "--s1", v: [96, 75, 69, 66, 78, 65, 47, 41, 76, 70, 57, 35], avg: 65, d: "MoT VLA, human-video pretraining + 100 h tactile mid-training + ~100 task demos" },
+  { n: "EgoScale", c: "--s2", v: [68, 44, 34, 38, 33, 36, 19, 12, 43, 41, 28, 18], avg: 35, d: "GR00T N1.7-3B checkpoint, human egocentric pretraining, fine-tuned per task; no tactile" },
+  { n: "π0.5", c: "--s3", v: [36, 17, 28, 13, 18, 32, 5, 1, 24, 8, 9, 11], avg: 17, d: "Released π0.5 checkpoint, fine-tuned per task; no tactile" },
+  { n: "Tactile-VLA", c: "--s4", v: [38, 14, 24, 0, 21, 27, 8, 0, 9, 4, 11, 18], avg: 15, d: "Reproduced per task; tactile encoder adapted to 6D F/T vectors (original used GelSight images)" },
+  { n: "RDP", c: "--s5", v: [12, 8, 18, 2, 6, 9, 2, 0, 0, 1, 2, 7], avg: 6, d: "Reactive Diffusion Policy (slow-fast visuo-tactile), trained from scratch per task" },
+  { n: "π0.5 + tactile", c: "--s6", v: [8, 9, 27, 2, 4, 14, 2, 0, 7, 3, 0, 0], avg: 6, d: "π0.5 with single-step 6D F/T of 10 fingers concatenated into the state input" },
+  { n: "ViTacFormer", c: "--s7", v: [9, 0, 4, 1, 4, 7, 0, 0, 0, 2, 2, 1], avg: 3, d: "ACT-style visuo-tactile policy, trained from scratch per task" },
+];
+
+const charts = {
+  main: {
+    tab: "Main results (12 tasks)",
+    render(p) {
+      let sel = 1;
+      p.innerHTML = `<h2>Success rate on 12 tactile-reactive tasks: T-Rex vs a chosen baseline</h2>
+      <p class="sub">T-Rex leads on every task; the average gap to the strongest baseline (EgoScale) is 65 vs 35, i.e. 30 points absolute.</p>
+      <div class="ctrl" id="ctl">Compare with: </div><div id="lg"></div><div id="ch"></div>`;
+      const ctl = p.querySelector("#ctl");
+      T1.slice(1).forEach((m, i) => { const b = document.createElement("button"); b.textContent = m.n; b.onclick = () => { sel = i + 1; draw(); }; ctl.appendChild(b); });
+      function draw() {
+        [...ctl.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("on", i + 1 === sel));
+        const A = T1[0], B = T1[sel];
+        p.querySelector("#lg").innerHTML = legend([[A.n, A.c], [B.n, B.c]]);
+        const host = p.querySelector("#ch"); host.innerHTML = "";
+        const W = 720, H = 260, m = { l: 34, r: 6, t: 16, b: 58 };
+        const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Per-task success rates" }, host);
+        const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / 100) * ih;
+        const g = el("g", { class: "grid" }, svg);
+        [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, v, { "text-anchor": "end" }); });
+        const labels = [...TASKS, "Average"];
+        const gw = (W - m.l - m.r) / labels.length, bw = Math.min(16, gw / 2 - 3);
+        labels.forEach((t, i) => {
+          const cx = m.l + gw * i + gw / 2;
+          const va = i < 12 ? A.v[i] : A.avg, vb = i < 12 ? B.v[i] : B.avg;
+          [[va, A], [vb, B]].forEach(([v, M], j) => {
+            const x = cx - bw - 1 + j * (bw + 2);
+            if (v > 0) el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: `var(${M.c})`, opacity: i === 12 ? 1 : 0.92 }, svg);
+            else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${M.c})`, "stroke-width": 2 }, svg);
+            txt(svg, x + bw / 2, y(v) - 4, v, { class: "val", "text-anchor": "middle", style: "font-size:9.5px" });
+          });
+          const lab = txt(svg, cx, H - m.b + 12, t, { "text-anchor": "end", transform: `rotate(-35 ${cx} ${H - m.b + 12})`, style: i === 12 ? "font-weight:700;fill:var(--text-primary)" : "" });
+          const h = el("rect", { x: cx - gw / 2, y: m.t, width: gw, height: ih, class: "hit" }, svg);
+          hover(h, `<b>${t}</b>${A.n}: ${va}<br>${B.n}: ${vb}<br>Gap: ${va - vb > 0 ? "+" : ""}${va - vb} points`);
+        });
+        el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+      }
+      draw();
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1. Each cell = rubric score (partial credit) averaged over 16 rollouts with randomized object poses. Baselines are fine-tuned on the same ~100 task demos; only T-Rex also sees the 100 h mid-training set.</p>` +
+        table(T1.map((m) => [m.n, ...m.v, "<b>" + m.avg + "</b>"]), ["Method", ...TASKS, "Avg"]));
+    },
+  },
+  abl: {
+    tab: "What each piece buys",
+    render(p) {
+      p.innerHTML = `<h2>Six-task average under ablations of tactile input, async refinement and training recipe</h2>
+      <p class="sub">Dropping touch entirely (−23) and dropping mid-training (−20) cost about the same; removing human-video pretraining costs −31.</p>`;
+      const rows = [
+        { g: "Full model", n: "T-Rex (full)", v: 65, c: "--s1", d: "Pretrain + tactile mid-train + post-train, VQ-VAE force + deformation, async refinement" },
+        { g: "Tactile modality (Table 2)", n: "MLP Force + VQ-VAE Force (no deform)", v: 59, c: "--s2", d: "Force only: drops the deformation map" },
+        { g: "", n: "MLP Force + Deform (no VQ-VAE)", v: 58, c: "--s2", d: "Removes the temporal VQ-VAE force tokens, keeps current-force MLP + deformation" },
+        { g: "", n: "Deform only", v: 54, c: "--s2", d: "Deformation maps only, no force vectors" },
+        { g: "", n: "w/o Tactile", v: 42, c: "--s2", d: "No tactile inputs at all" },
+        { g: "Architecture (Table 2)", n: "w/o Async (synchronous)", v: 60, c: "--s3", d: "Tactile refinement not run asynchronously at intra-chunk offsets" },
+        { g: "Training recipe (Table 3)", n: "Pretrain ✓ · Mid-train ✗", v: 45, c: "--s4", d: "Human-video pretraining, then task post-training only" },
+        { g: "", n: "Pretrain ✗ · Mid-train ✓", v: 34, c: "--s4", d: "No human-video pretraining" },
+        { g: "", n: "Pretrain ✗ · Mid-train ✗", v: 18, c: "--s4", d: "Task post-training only" },
+        { g: "Reference (Table 1, same 6 tasks)", n: "EgoScale baseline", v: 36.2, c: "--muted", d: "Mean of EgoScale's Table 1 scores on these six tasks (68, 38, 33, 19, 41, 18), computed by Claude" },
+      ];
+      const W = 720, rh = 22, m = { l: 260, r: 60, t: 6 };
+      let H = m.t; rows.forEach((r) => (H += rh + (r.g ? 18 : 0))); H += 24;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablation bars" }, p);
+      const x = (v) => m.l + (v / 100) * (W - m.l - m.r);
+      const g = el("g", { class: "grid" }, svg);
+      [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - 20 }, g); txt(svg, x(v), H - 6, v, { "text-anchor": "middle" }); });
+      let yy = m.t;
+      rows.forEach((r) => {
+        if (r.g) { yy += 14; txt(svg, 0, yy, r.g, { style: "font-weight:600;fill:var(--text-primary);font-size:11.5px" }); yy += 4; }
+        txt(svg, m.l - 8, yy + rh / 2 + 4, r.n, { "text-anchor": "end" });
+        el("path", { d: hbarPath(x(0), yy + 4, x(r.v) - x(0), rh - 8), fill: `var(${r.c})` }, svg);
+        const delta = r.v === 65 ? "" : ` (${(r.v - 65).toFixed(r.v % 1 ? 1 : 0)})`;
+        txt(svg, x(r.v) + 6, yy + rh / 2 + 4, r.v + delta, { class: "val" });
+        const h = el("rect", { x: 0, y: yy, width: W, height: rh, class: "hit" }, svg);
+        hover(h, `<b>${r.n}</b>${r.d}<br>6-task average: ${r.v}`);
+        yy += rh;
+      });
+      el("line", { x1: x(65), x2: x(65), y1: m.t, y2: H - 20, stroke: "var(--s1)", "stroke-dasharray": "3 3" }, svg);
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Tables 2 and 3 (six tasks: Flip Page, Apply Toothpaste, Split Cup, Open Lock, Extract Card, Screw Lightbulb). 16 rollouts per task, so differences of ~5 points (e.g. w/o Async) are within plausible noise. Grey bar is derived by Claude from Table 1.</p>` +
+        table(rows.map((r) => [r.g || "", r.n, r.v]), ["Group", "Configuration", "6-task avg"]));
+    },
+  },
+  mid: {
+    tab: "Mid-training data",
+    render(p) {
+      p.innerHTML = `<h2>Same 100 h budget: primitive-organized T-Rex data vs task-specific data</h2>
+      <p class="sub">The primitive-organized set wins on every post-training task and matters most zero-shot (e.g. Pick Cube 45 vs 15).</p>` +
+        legend([["T-Rex dataset mid-training", "--s1"], ["Task-specific data mid-training (100 h, 11 tasks)", "--s2"], ["w/o mid-training", "--s3"]]);
+      const post = [["Flip Page", 96, 91, 88], ["Apply Toothpaste", 66, 50, 40], ["Split Cup", 78, 72, 52], ["Open Lock", 47, 39, 22], ["Extract Card", 70, 64, 46], ["Screw Lightbulb", 35, 29, 20]];
+      const zs = [["Pick Cube", 45, 15, 5], ["Flip Page", 20, 5, 0], ["Press Button", 35, 10, 5], ["Wipe Plate", 10, 0, 0]];
+      const cols = ["--s1", "--s2", "--s3"], names = ["T-Rex data", "Task-specific data", "No mid-training"];
+      function panel(svg, data, x0, w, max, title) {
+        const H = 230, t = 22, b = 40, ih = H - t - b, y = (v) => t + ih - (v / max) * ih;
+        txt(svg, x0 + w / 2, 12, title, { "text-anchor": "middle", style: "font-weight:600;fill:var(--text-primary)" });
+        const g = el("g", { class: "grid" }, svg);
+        for (let v = 0; v <= max; v += max / 5) { el("line", { x1: x0, x2: x0 + w, y1: y(v), y2: y(v) }, g); txt(svg, x0 - 4, y(v) + 4, v, { "text-anchor": "end" }); }
+        const gw = w / data.length, bw = Math.min(14, gw / 3 - 2);
+        data.forEach((d, i) => {
+          const cx = x0 + gw * i + gw / 2;
+          [1, 2, 3].forEach((k, j) => {
+            const v = d[k], xx = cx - 1.5 * bw - 2 + j * (bw + 2);
+            if (v > 0) el("path", { d: barPath(xx, y(v), bw, y(0) - y(v)), fill: `var(${cols[j]})` }, svg);
+            else el("line", { x1: xx, x2: xx + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${cols[j]})`, "stroke-width": 2 }, svg);
+            txt(svg, xx + bw / 2, y(v) - 3, v, { class: "val", "text-anchor": "middle", style: "font-size:9px" });
+          });
+          txt(svg, cx, H - b + 14, d[0], { "text-anchor": "middle", style: `font-size:${data.length < 5 ? 9.5 : 10.5}px` });
+          const h = el("rect", { x: cx - gw / 2, y: t, width: gw, height: ih, class: "hit" }, svg);
+          hover(h, `<b>${d[0]} (${title.toLowerCase()})</b>${names.map((n, j) => `${n}: ${d[j + 1]}`).join("<br>")}`);
+        });
+        el("line", { x1: x0, x2: x0 + w, y1: y(0), y2: y(0), class: "base" }, svg);
+      }
+      const svg = el("svg", { viewBox: "0 0 720 232", role: "img", "aria-label": "Mid-training dataset ablation" }, p);
+      panel(svg, post, 30, 420, 100, "Post-training tasks");
+      panel(svg, zs, 486, 234, 50, "Zero-shot tasks");
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 6 (values read from the bar labels). Zero-shot tasks are four easy primitives (pick, slide, press, wipe) from the T-Rex dataset; panels use different y-scales (0–100 vs 0–50).</p>` +
+        table([...post.map((d) => ["Post-train", ...d]), ...zs.map((d) => ["Zero-shot", ...d])], ["Setting", "Task", ...names]));
+    },
+  },
+  eff: {
+    tab: "Data efficiency",
+    render(p) {
+      p.innerHTML = `<h2>Success vs number of post-training demos, with and without T-Rex mid-training</h2>
+      <p class="sub">With mid-training, 20 demos already beat 200 demos without it on Apply Toothpaste (51 vs 36) and edge past it on Split Cup (59 vs 55).</p>` +
+        legend([["With T-Rex mid-training", "--s1"], ["Without mid-training", "--s3"]]);
+      const N = [10, 20, 50, 100, 200];
+      const D = [["Apply Toothpaste", [29, 51, 60, 66, 71], [9, 18, 30, 34, 36]], ["Split Cup", [36, 59, 70, 78, 85], [17, 33, 42, 52, 55]], ["Extract Card", [26, 48, 60, 70, 78], [12, 20, 36, 46, 50]]];
+      const svg = el("svg", { viewBox: "0 0 720 220", role: "img", "aria-label": "Data efficiency curves" }, p);
+      D.forEach(([name, a, b], k) => {
+        const x0 = 34 + k * 236, w = 200, t = 24, H = 220, bt = 34, ih = H - t - bt;
+        const y = (v) => t + ih - (v / 100) * ih, x = (i) => x0 + 10 + (i / 4) * (w - 20);
+        txt(svg, x0 + w / 2, 12, name, { "text-anchor": "middle", style: "font-weight:600;fill:var(--text-primary)" });
+        const g = el("g", { class: "grid" }, svg);
+        [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x0, x2: x0 + w, y1: y(v), y2: y(v) }, g); if (k === 0) txt(svg, x0 - 4, y(v) + 4, v, { "text-anchor": "end" }); });
+        N.forEach((n, i) => txt(svg, x(i), H - bt + 14, n, { "text-anchor": "middle" }));
+        if (k === 1) txt(svg, x0 + w / 2, H - 4, "Number of post-training demos (categorical spacing)", { "text-anchor": "middle" });
+        [[a, "--s1", "With mid-training", -8], [b, "--s3", "Without mid-training", 14]].forEach(([vals, c, lab, off]) => {
+          el("polyline", { points: vals.map((v, i) => `${x(i)},${y(v)}`).join(" "), fill: "none", stroke: `var(${c})`, "stroke-width": 2 }, svg);
+          vals.forEach((v, i) => {
+            el("circle", { cx: x(i), cy: y(v), r: 3.5, fill: `var(${c})` }, svg);
+            txt(svg, x(i), y(v) + off, v, { class: "val", "text-anchor": "middle", style: "font-size:9.5px" });
+            const h = el("circle", { cx: x(i), cy: y(v), r: 10, class: "hit" }, svg);
+            hover(h, `<b>${name} · ${N[i]} demos</b>${lab}: ${v}`);
+          });
+        });
+        el("line", { x1: x0, x2: x0 + w, y1: y(0), y2: y(0), class: "base" }, svg);
+      });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 5 (values read from point labels). Only the five measured demo counts are plotted. Note: the no-mid-training Apply Toothpaste point at 100 demos is 34 here but 40 in Fig. 6 / Table 3.</p>` +
+        table(D.flatMap(([n, a, b]) => [[n, "With mid-training", ...a], [n, "Without", ...b]]), ["Task", "Setting", ...N.map((n) => n + " demos")]));
+    },
+  },
+};
+
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab;
+  b.onclick = () => { [...tabs.children].forEach((x) => x.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; c.render(panel); };
+  tabs.appendChild(b);
+});
+(([...tabs.children][Object.keys(charts).indexOf(location.hash.slice(1))]) || tabs.children[0]).click();
+</script>
+</body></html>

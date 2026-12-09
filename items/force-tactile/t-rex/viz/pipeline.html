@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-Rex · Cascaded denoising</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --act: #257de0; --lat: #f47230; --tac: #00b894; --enc: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --act: #338ced; --lat: #e76624; --tac: #00a888; --enc: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 14.5px; margin: 4px 0 2px; }
+h3 { font-size: 13px; margin: 14px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.box { flex: 1 1 120px; border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 9px; cursor: pointer; background: var(--surface-2); font-size: 12px; }
+.box b { display: block; font-size: 12.5px; }
+.box span { color: var(--text-secondary); }
+.box.on { box-shadow: 0 0 0 2px var(--c) inset; }
+.detail { font-size: 12.5px; color: var(--text-secondary); border-left: 3px solid var(--border); padding: 4px 10px; margin: 8px 0 0; min-height: 52px; }
+.detail b { color: var(--text-primary); }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.ctrl button.on { border-color: var(--act); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
+</style></head>
+<body><div class="viz-root">
+<h2>T-Rex: three experts, one flow-matching trajectory split between them</h2>
+<p class="sub">Click a component. The slow action expert does the first denoising steps once per chunk; the light tactile expert finishes them several times per chunk with fresh touch.</p>
+<div class="row" id="boxes"></div>
+<div class="detail" id="detail"></div>
+
+<h3>1 · Where the trajectory is split (pick K<sub>slow</sub>)</h3>
+<div class="ctrl" id="kctl">K<sub>slow</sub> =</div>
+<div class="legend"><span><i style="background:var(--act)"></i>Action expert steps (vision + language)</span><span><i style="background:var(--tac)"></i>Tactile expert steps (touch + cached KV)</span></div>
+<svg id="tau" viewBox="0 0 720 150" role="img" aria-label="Denoising steps split between experts"></svg>
+<p class="note">Top: 10 Euler steps from noise (τ = 1) to action (τ = 0); τ<sub>split</sub> = 1 − K<sub>slow</sub>/10. Bottom: success rate (%) at this K<sub>slow</sub>, paper Fig. 4 (only 1, 2, 4, 6, 8 were tested). Default K<sub>slow</sub> = 6.</p>
+
+<h3>2 · One action chunk in time (Illustrative · not paper data)</h3>
+<div class="ctrl"><button id="play">▶ Play</button><span id="status">16-action chunk; slow tick at step 0, fast ticks at offsets 0, 4, 8, 12</span></div>
+<svg id="chunk" viewBox="0 0 720 120" role="img" aria-label="Schematic of slow and fast ticks within an action chunk"></svg>
+<p class="note">Offsets, chunk length and the ~5 Hz / ~20 Hz rates are from the paper (Sec. 4.2, Fig. 3); the touch trace is a made-up illustration. A fast tick reruns only the 0.62B tactile expert for K<sub>fast</sub> steps from the cached intermediate state.</p>
+<details><summary>Table view (paper Fig. 4, success % vs K<sub>slow</sub>)</summary><table id="tbl"></table></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+const tip = document.getElementById("tip");
+function hover(n, h) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function mv(e) { let x = e.clientX + 12; if (x + 270 > innerWidth) x = e.clientX - 272; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }
+
+const COMP = [
+  { k: "lat", n: "Latent expert", s: "1.41B · Qwen3VL-2B", c: "--lat", d: "<b>Latent expert.</b> Qwen3VL-2B backbone (28 layers, hidden 2048). Reads head + wrist RGB and the instruction, and predicts <b>future visual latents</b> (auxiliary loss, λ<sub>future</sub> = 0.5). Pretrained on 22,889 h of egocentric human video (EgoScale recipe)." },
+  { k: "act", n: "Action expert", s: "1.41B · ~5 Hz", c: "--act", d: "<b>Action expert.</b> Flow-matching head over a 62-dim action, chunk of 16. Runs once per chunk: K<sub>slow</sub> = 6 Euler steps from noise (τ = 1 → 0.4). Trained on the full τ ∈ (0, 1] so it can still act alone. Never sees touch." },
+  { k: "tac", n: "Tactile expert", s: "0.62B · ~20 Hz", c: "--tac", d: "<b>Tactile expert.</b> Smaller FFN (1536). Starts from the action expert's intermediate state and cached vision-language KV, and runs the last K<sub>fast</sub> = 4 steps (τ = 0.4 → 0) with fresh tactile tokens. Trained only on τ ∈ (0, 0.4], with a random 0/4/8/12-step delay between tactile and visual frames to mimic deployment staleness." },
+  { k: "enc", n: "Tactile encoder", s: "VQ-VAE force + CNN deform", c: "--enc", d: "<b>Spatial-temporal tactile encoder.</b> Per finger: a VQ-VAE turns the last 16 frames of 6-axis force into one discrete token (codebook 64, weights shared across fingers); the current force vector is projected directly; a frozen, autoencoder-pretrained ResNet-18-style CNN encodes the deformation map. 10 fingertips (Sharpa Wave)." },
+];
+const boxes = document.getElementById("boxes"), detail = document.getElementById("detail");
+COMP.forEach((c, i) => {
+  const b = document.createElement("div"); b.className = "box"; b.style.setProperty("--c", `var(${c.c})`); b.style.borderColor = `var(${c.c})`;
+  b.innerHTML = `<b>${c.n}</b><span>${c.s}</span>`;
+  b.onclick = () => { [...boxes.children].forEach((x) => x.classList.remove("on")); b.classList.add("on"); detail.innerHTML = c.d; };
+  boxes.appendChild(b); if (i === 2) b.click();
+});
+
+// Paper Fig. 4
+const KS = [1, 2, 4, 6, 8];
+const F4 = { "Apply Toothpaste": [62, 65, 66, 66, 64], "Split Cup": [71, 74, 75, 78, 73], "Extract Card": [66, 65, 68, 70, 68] };
+document.getElementById("tbl").innerHTML = `<tr><th>Task</th>${KS.map((k) => `<th>K=${k}</th>`).join("")}</tr>` + Object.entries(F4).map(([t, v]) => `<tr><td>${t}</td>${v.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("");
+let K = 6;
+const kctl = document.getElementById("kctl");
+KS.forEach((k) => { const b = document.createElement("button"); b.textContent = k; b.onclick = () => { K = k; drawTau(); }; kctl.appendChild(b); });
+function drawTau() {
+  [...kctl.querySelectorAll("button")].forEach((b) => b.classList.toggle("on", +b.textContent === K));
+  const s = document.getElementById("tau"); s.innerHTML = "";
+  const x0 = 40, w = 640, sw = w / 10;
+  txt(s, x0, 12, "τ = 1 (noise)"); txt(s, x0 + w, 12, "τ = 0 (action)", { "text-anchor": "end" });
+  for (let i = 0; i < 10; i++) {
+    const isA = i < K, c = isA ? "--act" : "--tac";
+    const r = el("rect", { x: x0 + i * sw + 1, y: 20, width: sw - 2, height: 26, rx: 4, fill: `var(${c})`, opacity: 0.85 }, s);
+    txt(s, x0 + i * sw + sw / 2, 37, i + 1, { "text-anchor": "middle", style: "fill:#fff;font-weight:600" });
+    hover(r, `<b>Euler step ${i + 1}</b>τ ${(1 - i / 10).toFixed(1)} → ${(0.9 - i / 10).toFixed(1)}<br>${isA ? "Action expert (slow, once per chunk)" : "Tactile expert (fast, every 4 actions)"}`);
+  }
+  const xs = x0 + K * sw;
+  el("line", { x1: xs, x2: xs, y1: 16, y2: 52, stroke: "var(--text-primary)", "stroke-width": 2, "stroke-dasharray": "3 2" }, s);
+  txt(s, xs, 62, `τ_split = ${(1 - K / 10).toFixed(1)}`, { "text-anchor": "middle", class: "val" });
+  // Fig 4 bars
+  const tasks = Object.keys(F4), bx = 40, bw = 200;
+  tasks.forEach((t, j) => {
+    const v = F4[t], idx = KS.indexOf(K), best = Math.max(...v), cx = bx + j * 225;
+    txt(s, cx, 84, t, { style: "font-weight:600;fill:var(--text-primary)" });
+    const lo = 60, hi = 80, X = (val) => cx + ((val - lo) / (hi - lo)) * bw;
+    el("line", { x1: cx, x2: cx + bw, y1: 108, y2: 108, stroke: "var(--grid)", "stroke-width": 8, "stroke-linecap": "round" }, s);
+    v.forEach((val, i) => { const d = el("circle", { cx: X(val), cy: 108, r: i === idx ? 7 : 3.5, fill: i === idx ? "var(--act)" : "var(--text-tertiary)" }, s); hover(el("circle", { cx: X(val), cy: 108, r: 9, class: "hit" }, s), `<b>${t}</b>K<sub>slow</sub> = ${KS[i]}: ${val}%`); });
+    txt(s, X(v[idx]), 128, `${v[idx]}%${v[idx] === best ? " (best)" : ""}`, { "text-anchor": "middle", class: "val" });
+    txt(s, cx, 144, "60", { style: "font-size:9.5px" }); txt(s, cx + bw, 144, "80", { "text-anchor": "end", style: "font-size:9.5px" });
+  });
+}
+drawTau();
+
+// Chunk schematic (illustrative)
+const cs = document.getElementById("chunk");
+const cx0 = 40, cw = 640, step = cw / 16;
+txt(cs, 0, 24, "slow", { style: "font-weight:600" }); txt(cs, 0, 54, "fast", { style: "font-weight:600" }); txt(cs, 0, 92, "touch", { style: "font-weight:600" });
+el("rect", { x: cx0, y: 12, width: step * 16, height: 18, rx: 4, fill: "var(--act)", opacity: 0.25 }, cs);
+txt(cs, cx0 + 6, 25, "action expert: 6 steps → x̂(τ=0.4) + KV cache, held for the whole chunk", { style: "fill:var(--text-primary)" });
+const fast = [0, 4, 8, 12].map((o) => { const r = el("rect", { x: cx0 + o * step + 1, y: 42, width: step * 4 - 2, height: 18, rx: 4, fill: "var(--tac)", opacity: 0.35 }, cs); txt(cs, cx0 + o * step + 6, 55, `tick @${o}: 4 steps`, { style: "fill:var(--text-primary)" }); hover(r, `<b>Fast tick at offset ${o}</b>Tactile expert refines x̂(τ=0.4) → actions with the latest tactile tokens; executes from offset ${o}`); return r; });
+const trace = [0, 0, 0, 0, 0.1, 0.5, 0.9, 1, 0.95, 0.7, 0.75, 0.8, 0.5, 0.3, 0.3, 0.3, 0.3];
+el("polyline", { points: trace.map((v, i) => `${cx0 + i * step},${100 - v * 22}`).join(" "), fill: "none", stroke: "var(--enc)", "stroke-width": 2 }, cs);
+for (let i = 0; i <= 16; i += 4) txt(cs, cx0 + i * step, 116, i, { "text-anchor": "middle" });
+const cur = el("line", { x1: cx0, x2: cx0, y1: 8, y2: 106, stroke: "var(--text-primary)", "stroke-width": 1.5 }, cs);
+let t = 0, timer = null;
+document.getElementById("play").onclick = () => {
+  if (timer) return; t = 0;
+  timer = setInterval(() => {
+    t += 0.25; const x = cx0 + t * step; cur.setAttribute("x1", x); cur.setAttribute("x2", x);
+    const o = Math.floor(t / 4); fast.forEach((r, i) => r.setAttribute("opacity", i === o ? 0.9 : 0.35));
+    document.getElementById("status").textContent = t < 16 ? `action ${Math.floor(t)} of 16 · using fast tick @${o * 4}` : "chunk done: next slow tick starts a new chunk";
+    if (t >= 16) { clearInterval(timer); timer = null; }
+  }, 60);
+};
+</script>
+</body></html>

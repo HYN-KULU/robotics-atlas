@@ -21,6 +21,8 @@ works:
   note: NVIDIA (Song Han, Han Cai et al.)
 - id: embodiverse
   note: NVIDIA co-affiliation; built on Newton and Isaac Sim
+- id: t-rex
+  note: NVIDIA GEAR co-authors (with UC Berkeley, Stanford)
 added: '2026-12-09'
 ---
 
