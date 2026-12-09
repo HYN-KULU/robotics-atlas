@@ -5,7 +5,7 @@ short: SFT & GRPO primer
 keywords: [supervised fine-tuning, reinforcement learning, GRPO, PPO, RLVR, post-training, teacher-student distillation, robot-use agent]
 tldr: A from-scratch explainer of supervised fine-tuning (next-token loss on masked, curated targets) and GRPO (policy gradient with a group-mean baseline instead of a critic), written to read the Qwen3.8-27B post-training in Fast-RUA (SFT → GRPO) and PEAR (GRPO-style RL only). Includes the common GRPO variants and a knob-by-knob comparison of the two recipes.
 categories: [agentic-robotics, foundation-model]
-status: to-read
+status: read
 added: 2026-12-09
 reviewed:
 related:
