@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HarnessEval-W vs WBench: agreement with human A/B choices</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+h3 { font-size: 13px; margin: 12px 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.btns button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+.btns button.on { background: var(--surface-2); border-color: var(--c1); }
+.wrap { position: relative; }
+svg { display: block; width: 100%; height: auto; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; color: var(--text-primary); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); z-index: 3; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 4px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.note { margin-top: 6px; padding: 6px 10px; border-left: 4px solid var(--c2); background: var(--surface-2); border-radius: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 6px 10px; font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
+.stat b { color: var(--text-primary); font-size: 14px; display: block; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Agreement with human A/B choices: HarnessEval-W vs the closest WBench protocol</h2>
+<p class="sub" id="take"></p>
+
+<div class="btns" id="mode">
+  <button data-m="paper" class="on">As reported</button>
+  <button data-m="decided">Accuracy on decided pairs only (derived)</button>
+</div>
+<div class="wrap"><svg id="svg" viewBox="0 0 760 230" aria-label="Grouped bar chart"></svg><div class="tip" id="tip" hidden></div></div>
+<div class="legend"><span><i style="background:var(--c1)"></i>HarnessEval-W skill</span><span><i style="background:var(--c2)"></i>Closest WBench protocol (Event Edit / Causal Fidelity)</span><span>↑ higher is better · ↓ lower is better</span></div>
+<div class="note" id="note"></div>
+
+<h3>Repeat runs (same GPT-5.5 backend, temperature 0, three runs; Physical setting)</h3>
+<div class="stats">
+  <div class="stat"><b>9.6–10.8 vs 11.2–21.0</b>Slope of the score-to-human fit across runs (HarnessEval-W vs WBench)</div>
+  <div class="stat"><b>0.928–0.964 vs 0.646–0.780</b>Correlation with human Bradley–Terry strength across runs</div>
+  <div class="stat"><b>0.33 vs 1.61</b>Width of the envelope of the three fits, in Bradley–Terry units (4.9× narrower)</div>
+  <div class="stat"><b>ρ 0.93 / 0.87</b>Spearman rank correlation with humans over 9 models, Intentional / Physical (Kendall τ 0.82 / 0.74)</div>
+</div>
+
+<details>
+  <summary>Table view</summary>
+  <table id="tbl"></table>
+  <p>Derived column: accuracy ÷ (1 − draw rate). It assumes a draw never counts as agreeing with the human choice, which the reported WBench Physical accuracy of 31.9% (below the 50% of a coin flip) suggests. The paper does not state this rule.</p>
+  <p>Human reference: 5,000 A/B judgments over nine models, aggregated with Bradley–Terry. Fig. 8 labels the robustness plot "Physical Skill" and "WBench Causal Fidelity".</p>
+</details>
+<p class="src">Source: HarnessEval-W paper, Fig. 6(b) bar values and Sec. 5.3 (accuracy, draw rate, Brier score, robustness); derived values computed here.</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+  const D = {
+    Intentional: { he: { acc: 0.778, draw: 0.111, brier: 0.108 }, wb: { acc: 0.602, draw: 0.361, brier: 0.119 } },
+    Physical: { he: { acc: 0.717, draw: 0.018, brier: 0.185 }, wb: { acc: 0.319, draw: 0.522, brier: 0.235 } },
+  };
+  const dec = (r) => r.acc / (1 - r.draw);
+  let mode = "paper";
+  const S = document.getElementById("svg"), tip = document.getElementById("tip");
+
+  function draw() {
+    S.innerHTML = "";
+    const W = 760, H = 230, L = 34, T = 12, B = 44, plotH = H - T - B;
+    const y = (v) => T + plotH * (1 - v);
+    for (let g = 0; g <= 1.0001; g += 0.2) {
+      el("line", { x1: L, x2: W - 6, y1: y(g), y2: y(g), stroke: css("--grid") }, S);
+      const t = el("text", { x: L - 5, y: y(g) + 3, "font-size": 10, fill: css("--text-tertiary"), "text-anchor": "end" }, S); t.textContent = g.toFixed(1);
+    }
+    const groups = [];
+    ["Intentional", "Physical"].forEach((s) => {
+      const metrics = mode === "paper" ? [["acc", "Accuracy ↑"], ["draw", "Draw rate ↓"], ["brier", "Brier ↓"]] : [["dec", "Accuracy on decided pairs ↑"], ["draw", "Draw rate ↓"]];
+      metrics.forEach((m) => groups.push([s, m]));
+    });
+    const half = (W - L - 6) / 2, per = half / (groups.length / 2);
+    groups.forEach(([s, [k, name]], gi) => {
+      const cx = L + per * (gi + 0.5) + (gi >= groups.length / 2 ? 0 : 0);
+      [["he", "--c1", "HarnessEval-W"], ["wb", "--c2", "WBench"]].forEach(([who, col, wname], bi) => {
+        const r = D[s][who], val = k === "dec" ? dec(r) : r[k];
+        const bw = 18, x0 = cx + (bi === 0 ? -bw - 2 : 2);
+        const top = y(val), base = y(0), h = base - top, rr = Math.min(4, h);
+        const d = `M${x0},${base} L${x0},${top + rr} Q${x0},${top} ${x0 + rr},${top} L${x0 + bw - rr},${top} Q${x0 + bw},${top} ${x0 + bw},${top + rr} L${x0 + bw},${base} Z`;
+        const p = el("path", { d, fill: css(col) }, S);
+        const lab = el("text", { x: x0 + bw / 2, y: top - 3, "font-size": 9.5, fill: css("--text-primary"), "text-anchor": "middle" }, S);
+        lab.textContent = val.toFixed(3).replace(/^0/, "");
+        p.addEventListener("mousemove", (e) => {
+          const b = S.parentElement.getBoundingClientRect();
+          tip.hidden = false;
+          tip.textContent = `${s} · ${name.replace(/ [↑↓]/, "")} · ${wname}: ${val.toFixed(3)}` + (k === "dec" ? ` (= ${r.acc} ÷ (1 − ${r.draw}), derived)` : "");
+          const left = Math.min(e.clientX - b.left + 10, b.width - tip.offsetWidth - 4);
+          tip.style.left = Math.max(left, 0) + "px"; tip.style.top = (e.clientY - b.top - 28) + "px";
+        });
+        p.addEventListener("mouseleave", () => (tip.hidden = true));
+      });
+      const t = el("text", { x: cx, y: H - B + 15, "font-size": 10.5, fill: css("--text-secondary"), "text-anchor": "middle" }, S); t.textContent = name;
+    });
+    [["Intentional transition (Event Edit)", L + half / 2], ["Physical transition (Causal Fidelity)", L + half * 1.5]].forEach(([n, x]) => {
+      const t = el("text", { x, y: H - 8, "font-size": 11.5, "font-weight": 600, fill: css("--text-primary"), "text-anchor": "middle" }, S); t.textContent = n;
+    });
+    el("line", { x1: L + half, x2: L + half, y1: T, y2: H - B, stroke: css("--border") }, S);
+
+    document.getElementById("take").innerHTML = mode === "paper"
+      ? "<b>Takeaway:</b> as reported, the decomposed skills win on every metric, most clearly on Physical (accuracy .319 → .717) because WBench's 0–3 score ties on half of all pairs."
+      : "<b>Takeaway:</b> counting only pairs where an evaluator actually picks a side, WBench's Event Edit agrees with humans more often than HarnessEval-W on Intentional (.942 vs .875); the reported gain there comes from fewer ties.";
+    document.getElementById("note").innerHTML = mode === "paper"
+      ? "Pairwise accuracy = the evaluator prefers the same model as the human. A tie prefers nobody, so a protocol with a coarse score scale loses accuracy through its draw rate alone."
+      : "Derived here, not in the paper: accuracy ÷ (1 − draw rate), assuming draws count as misses. Breaking ties matters (a benchmark has to rank), but it is a different claim from \"judges better when it judges\".";
+  }
+
+  document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => {
+    mode = b.dataset.m; document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b)); draw();
+  });
+
+  document.getElementById("tbl").innerHTML = "<tr><th>Setting</th><th>Evaluator</th><th>Accuracy ↑</th><th>Draw rate ↓</th><th>Brier ↓</th><th>Decided-pair accuracy (derived)</th></tr>" +
+    ["Intentional", "Physical"].flatMap((s) => [["he", "HarnessEval-W"], ["wb", "WBench"]].map(([w, n]) => { const r = D[s][w]; return `<tr><td>${s}</td><td>${n}</td><td class="n">${r.acc.toFixed(3)}</td><td class="n">${r.draw.toFixed(3)}</td><td class="n">${r.brier.toFixed(3)}</td><td class="n">${dec(r).toFixed(3)}</td></tr>`; })).join("");
+  draw();
+})();
+</script>
+</body></html>

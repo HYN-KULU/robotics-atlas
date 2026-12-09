@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HarnessEval-W leaderboard explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --pos: #257de0; --neg: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --pos: #338ced; --neg: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.tabs, .btns { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+.tabs button, .btns button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+.tabs button { font-size: 12.5px; padding: 4px 10px; }
+.tabs button.on, .btns button.on { background: var(--surface-2); border-color: var(--c1); }
+.wrap { position: relative; }
+svg { display: block; width: 100%; height: auto; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 11.5px; color: var(--text-primary); box-shadow: 0 1px 4px rgba(0,0,0,.12); line-height: 1.45; z-index: 3; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 4px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.note { margin-top: 6px; padding: 6px 10px; border-left: 4px solid var(--c2); background: var(--surface-2); border-radius: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 11.5px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 8px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>HarnessEval-W leaderboard: 18 world models, 8 axes</h2>
+<p class="sub" id="takeaway"></p>
+
+<div class="tabs">
+  <button id="t-board" class="on">Leaderboard by axis</button>
+  <button id="t-shift">Base → world-model fine-tune (Δ per axis)</button>
+</div>
+
+<div id="v-board">
+  <div class="btns" id="metric-btns"></div>
+  <div class="wrap"><svg id="svg-board" aria-label="Leaderboard bar chart"></svg><div class="tip" id="tip" hidden></div></div>
+  <div class="legend"><span><i style="background:var(--c1)"></i>Prompt I2V (text instruction)</span><span><i style="background:var(--c2)"></i>Native action (keyboard/controls)</span><span><i style="background:var(--c3)"></i>Camera pose (6-DoF trajectory)</span><span>* closed source</span></div>
+</div>
+
+<div id="v-shift" hidden>
+  <div class="btns" id="pair-btns"></div>
+  <div class="wrap"><svg id="svg-shift" aria-label="Per-axis difference chart"></svg><div class="tip" id="tip2" hidden></div></div>
+  <div class="note">Δ computed here from Table 2; it matches the paper's Fig. 10 to within 0.1. The paper's text (Sec. 5.4.2) quotes different values, e.g. Revisit +8.4 and Intentional −24.2 for HY-WorldPlay. Both derived models also switch interface (native action, camera pose), so this is not a controlled ablation, as the Fig. 10 caption says.</div>
+</div>
+
+<details>
+  <summary>Table view (Paper Table 2)</summary>
+  <table id="tbl"></table>
+  <p>"Obs-R" is the Render Quality column, labeled "Obs-Q" in Table 2 and "Obs-R" in the text and Fig. 10. Obs-R and Obs-P average all 330 cases; each other axis averages only its own probe family (Exploratory 108, Intentional 51, Physical 66, Drift 34, Revisit 34, Offscreen 37 cases, Fig. 5c). Overall averages the 330 case scores.</p>
+</details>
+<p class="src">Source: HarnessEval-W paper, Table 2 (scores), Fig. 5c (case counts), Fig. 10 and Sec. 5.4.2 (fine-tune shifts). Scores are on a 1–100 scale.</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+  const AX = ["Obs-R", "Obs-P", "Trans-E", "Trans-I", "Trans-P", "Pers-D", "Pers-R", "Pers-O", "Overall"];
+  const AXN = { "Obs-R": "Render quality", "Obs-P": "Physical observation", "Trans-E": "Exploratory transition", "Trans-I": "Intentional transition", "Trans-P": "Physical transition", "Pers-D": "Drift resistance", "Pers-R": "Revisit consistency", "Pers-O": "Offscreen evolution", "Overall": "Overall (mean of 330 cases)" };
+  const N = { "Obs-R": 330, "Obs-P": 330, "Trans-E": 108, "Trans-I": 51, "Trans-P": 66, "Pers-D": 34, "Pers-R": 34, "Pers-O": 37, "Overall": 330 };
+  const IF = { P: { n: "Prompt I2V", c: "--c1" }, A: { n: "Native action", c: "--c2" }, C: { n: "Camera pose", c: "--c3" } };
+  const M = [
+    ["Seedance 2.0*", "P", [83.6, 61.8, 80.2, 81.8, 63.5, 79.8, 76.8, 68.9, 75.5]],
+    ["Wan 2.7*", "P", [80.9, 58.8, 78.7, 83.6, 71.1, 74.3, 68.5, 65.9, 75.0]],
+    ["Kling 3.0*", "P", [82.1, 60.6, 79.1, 82.6, 63.2, 77.2, 75.4, 66.2, 74.4]],
+    ["MiniMax H3", "P", [81.5, 61.3, 77.7, 81.7, 66.9, 77.0, 72.3, 67.2, 74.3]],
+    ["Grok Imagine 1.5*", "P", [85.1, 60.6, 76.4, 80.2, 66.7, 79.1, 70.9, 64.5, 73.4]],
+    ["FLUX 3*", "P", [81.7, 61.6, 76.4, 79.0, 63.2, 77.1, 70.2, 67.4, 72.2]],
+    ["Cosmos3-Super", "P", [83.5, 61.0, 77.9, 75.1, 60.2, 77.6, 70.6, 66.8, 71.9]],
+    ["HunyuanVideo 1.5", "P", [80.0, 59.0, 77.6, 73.2, 57.2, 76.5, 69.5, 63.2, 70.3]],
+    ["Wan 2.2", "P", [80.4, 58.6, 77.2, 62.0, 55.1, 76.0, 66.5, 63.4, 67.7]],
+    ["LTX-2.3", "P", [78.4, 54.5, 73.8, 60.4, 53.3, 72.4, 63.3, 57.7, 64.6]],
+    ["SANA-WM", "A", [81.0, 62.3, 82.5, 50.6, 47.6, 78.9, 78.8, 72.3, 68.7]],
+    ["ABot-World", "A", [77.7, 60.8, 83.5, 49.0, 45.7, 76.3, 72.0, 60.8, 66.1]],
+    ["DreamX-World", "A", [78.5, 60.6, 81.8, 50.0, 47.4, 77.5, 73.1, 65.4, 66.8]],
+    ["LingBot World v2", "C", [80.5, 63.3, 81.5, 56.8, 49.8, 79.5, 75.8, 66.1, 68.8]],
+    ["Lyra 2", "C", [79.5, 64.0, 80.7, 48.9, 45.1, 77.6, 79.7, 56.4, 65.5]],
+    ["Fantasy-World", "C", [74.1, 62.7, 73.2, 52.4, 48.9, 69.9, 68.4, 53.8, 62.1]],
+    ["HY-WorldPlay 1.5", "C", [79.4, 64.6, 82.0, 49.9, 45.5, 79.3, 81.9, 61.1, 67.1]],
+    ["InSpatio-World", "C", [79.0, 63.0, 70.7, 48.6, 45.6, 74.5, 77.0, 54.0, 61.4]],
+  ];
+  const TAKE = {
+    "Overall": "<b>Takeaway:</b> the top 8 are all text-prompted video generators; the best interactive world model (LingBot World v2, 68.8) ranks 9th, mostly because of the two transition axes.",
+    "Trans-I": "<b>Takeaway:</b> intentional transitions split the field in two: prompt-driven models 60–84, every action- or camera-driven model 49–57 (51 cases).",
+    "Trans-P": "<b>Takeaway:</b> physical transitions show the same split as intentional ones (the two axes correlate at r = 0.98 across models; 66 cases).",
+    "Trans-E": "<b>Takeaway:</b> on exploration the order flips: native-action and camera models take all of the top 6 places (108 cases).",
+    "Pers-R": "<b>Takeaway:</b> revisit consistency is led by camera-pose models with geometry memory (HY-WorldPlay 81.9, Lyra 2 79.7; 34 cases).",
+  };
+  const DEF = "<b>Takeaway:</b> pick an axis; bars are sorted by that axis and colored by conditioning interface.";
+
+  // ---------- leaderboard
+  let metric = 8;
+  const btns = document.getElementById("metric-btns");
+  AX.forEach((a, i) => {
+    const b = document.createElement("button"); b.textContent = a; b.title = AXN[a];
+    if (i === metric) b.classList.add("on");
+    b.onclick = () => { metric = i; [...btns.children].forEach((x, j) => x.classList.toggle("on", j === i)); drawBoard(); };
+    btns.appendChild(b);
+  });
+  const S = document.getElementById("svg-board"), tip = document.getElementById("tip");
+  function drawBoard() {
+    const a = AX[metric];
+    document.getElementById("takeaway").innerHTML = TAKE[a] || DEF;
+    S.innerHTML = "";
+    const W = 760, L = 132, R = 46, T = 22, row = 20, H = T + row * M.length + 24;
+    S.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const lo = 40, hi = 90;
+    const x = (v) => L + (W - L - R) * (v - lo) / (hi - lo);
+    const head = el("text", { x: L, y: 13, "font-size": 11.5, fill: css("--text-secondary") }, S);
+    head.textContent = `${AXN[a]} · ${N[a]} cases · axis starts at ${lo}`;
+    for (let g = lo; g <= hi; g += 10) {
+      el("line", { x1: x(g), x2: x(g), y1: T - 4, y2: H - 20, stroke: css("--grid") }, S);
+      const t = el("text", { x: x(g), y: H - 6, "font-size": 10, fill: css("--text-tertiary"), "text-anchor": "middle" }, S); t.textContent = g;
+    }
+    const sorted = M.map((m) => m).sort((p, q) => q[2][metric] - p[2][metric]);
+    sorted.forEach((m, i) => {
+      const y = T + i * row, v = m[2][metric];
+      const nm = el("text", { x: L - 8, y: y + 13, "font-size": 11.5, fill: css("--text-primary"), "text-anchor": "end" }, S); nm.textContent = m[0];
+      el("rect", { x: x(lo), y: y + 5, width: Math.max(x(v) - x(lo), 1), height: 10, rx: 4, fill: css(IF[m[1]].c) }, S);
+      const vl = el("text", { x: x(v) + 5, y: y + 14, "font-size": 10.5, fill: css("--text-secondary") }, S); vl.textContent = v.toFixed(1);
+      const hit = el("rect", { x: 0, y, width: W, height: row, fill: "transparent" }, S);
+      hit.addEventListener("mousemove", (e) => {
+        const b = S.parentElement.getBoundingClientRect();
+        tip.hidden = false;
+        tip.innerHTML = `<b>${m[0]}</b> · ${IF[m[1]].n}<br>${a}: <b>${v.toFixed(1)}</b> (rank ${i + 1} of 18)<br>` +
+          AX.map((k, j) => `${k} ${m[2][j].toFixed(1)}`).join(" · ").replace(/(Trans-E)/, "<br>$1").replace(/(Pers-D)/, "<br>$1");
+        const left = Math.min(e.clientX - b.left + 12, b.width - tip.offsetWidth - 4);
+        tip.style.left = Math.max(left, 0) + "px"; tip.style.top = (e.clientY - b.top + 12) + "px";
+      });
+      hit.addEventListener("mouseleave", () => (tip.hidden = true));
+    });
+  }
+
+  // ---------- fine-tune shift
+  const PAIRS = [["Wan 2.2", "DreamX-World"], ["HunyuanVideo 1.5", "HY-WorldPlay 1.5"]];
+  const TEXT = { "DreamX-World": { "Trans-E": 4.8, "Pers-R": 7.8, "Pers-O": 3.5, "Trans-I": -11.9, "Trans-P": -7.2 }, "HY-WorldPlay 1.5": { "Pers-R": 8.4, "Trans-I": -24.2, "Trans-P": -11.2 } };
+  let pair = 0;
+  const pb = document.getElementById("pair-btns");
+  PAIRS.forEach((p, i) => {
+    const b = document.createElement("button"); b.textContent = `${p[0]} → ${p[1]}`;
+    if (i === pair) b.classList.add("on");
+    b.onclick = () => { pair = i; [...pb.children].forEach((x, j) => x.classList.toggle("on", j === i)); drawShift(); };
+    pb.appendChild(b);
+  });
+  const S2 = document.getElementById("svg-shift"), tip2 = document.getElementById("tip2");
+  const get = (name) => M.find((m) => m[0] === name);
+  function drawShift() {
+    S2.innerHTML = "";
+    const [bn, dn] = PAIRS[pair], base = get(bn), der = get(dn);
+    const W = 760, L = 150, R = 30, T = 10, row = 26, H = T + row * AX.length + 24;
+    S2.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const lo = -30, hi = 15;
+    const x = (v) => L + (W - L - R) * (v - lo) / (hi - lo);
+    for (let g = lo; g <= hi; g += 5) {
+      el("line", { x1: x(g), x2: x(g), y1: T, y2: H - 20, stroke: g === 0 ? css("--text-tertiary") : css("--grid") }, S2);
+      const t = el("text", { x: x(g), y: H - 6, "font-size": 10, fill: css("--text-tertiary"), "text-anchor": "middle" }, S2); t.textContent = (g > 0 ? "+" : "") + g;
+    }
+    AX.forEach((a, j) => {
+      const d = +(der[2][j] - base[2][j]).toFixed(1), y = T + j * row;
+      const nm = el("text", { x: L - 8, y: y + 16, "font-size": 11.5, fill: css("--text-primary"), "text-anchor": "end" }, S2); nm.textContent = `${a} · ${AXN[a].split(" (")[0]}`;
+      const x0 = Math.min(x(0), x(d)), w = Math.max(Math.abs(x(d) - x(0)), 1.5);
+      el("rect", { x: x0, y: y + 7, width: w, height: 12, rx: 4, fill: css(d >= 0 ? "--pos" : "--neg") }, S2);
+      const lab = el("text", { x: d >= 0 ? x(d) + 5 : x(d) - 5, y: y + 17, "font-size": 10.5, fill: css("--text-secondary"), "text-anchor": d >= 0 ? "start" : "end" }, S2);
+      lab.textContent = (d > 0 ? "+" : "") + d.toFixed(1) + (d >= 0 ? " ▲" : " ▼");
+      const hit = el("rect", { x: 0, y, width: W, height: row, fill: "transparent" }, S2);
+      hit.addEventListener("mousemove", (e) => {
+        const b = S2.parentElement.getBoundingClientRect();
+        const tv = TEXT[dn][a];
+        tip2.hidden = false;
+        tip2.innerHTML = `<b>${a}</b>: ${bn} ${base[2][j].toFixed(1)} → ${dn} ${der[2][j].toFixed(1)}<br>Δ from Table 2: <b>${(d > 0 ? "+" : "") + d.toFixed(1)}</b>` + (tv !== undefined ? `<br>Paper text quotes: ${(tv > 0 ? "+" : "") + tv}` : "");
+        const left = Math.min(e.clientX - b.left + 12, b.width - tip2.offsetWidth - 4);
+        tip2.style.left = Math.max(left, 0) + "px"; tip2.style.top = (e.clientY - b.top + 12) + "px";
+      });
+      hit.addEventListener("mouseleave", () => (tip2.hidden = true));
+    });
+  }
+
+  const tb = { board: document.getElementById("t-board"), shift: document.getElementById("t-shift") };
+  tb.board.onclick = () => { tb.board.classList.add("on"); tb.shift.classList.remove("on"); document.getElementById("v-board").hidden = false; document.getElementById("v-shift").hidden = true; drawBoard(); };
+  tb.shift.onclick = () => { tb.shift.classList.add("on"); tb.board.classList.remove("on"); document.getElementById("v-board").hidden = true; document.getElementById("v-shift").hidden = false; document.getElementById("takeaway").innerHTML = "<b>Takeaway:</b> turning a video generator into an action- or camera-driven world model buys exploration and revisit consistency and pays for it in commanded transitions."; drawShift(); };
+
+  document.getElementById("tbl").innerHTML = "<tr><th>Model</th><th>Interface</th>" + AX.map((a) => `<th>${a}</th>`).join("") + "</tr>" +
+    M.map((m) => `<tr><td>${m[0]}</td><td>${IF[m[1]].n}</td>${m[2].map((v) => `<td class="n">${v.toFixed(1)}</td>`).join("")}</tr>`).join("");
+  drawBoard();
+})();
+</script>
+</body></html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HarnessEval-W: how one Intentional Change score is computed</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); margin-left: 6px; vertical-align: 1px; }
+.sub { color: var(--text-secondary); margin: 0 0 8px; font-size: 12.5px; line-height: 1.45; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.btns button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+.btns button:hover { background: var(--surface-2); }
+.qs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 16px; }
+.q { display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 12px; color: var(--text-secondary); padding: 2px 0; }
+.q .lab b { color: var(--text-primary); font-weight: 600; }
+.q .gate { font-size: 10.5px; color: var(--c8); margin-left: 4px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 11px; border: 0; border-right: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 2px 6px; cursor: pointer; min-width: 32px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--c1); color: #fff; }
+.out { display: grid; grid-template-columns: 150px 1fr; gap: 10px; margin-top: 10px; align-items: center; }
+.big { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.big b { display: block; font-size: 26px; line-height: 1.1; color: var(--c1); }
+.big span { font-size: 11.5px; color: var(--text-secondary); }
+.wrap { position: relative; }
+svg { display: block; width: 100%; height: auto; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font-size: 11.5px; color: var(--text-primary); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); z-index: 3; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 2px 0; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.formula { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--text-secondary); background: var(--surface-2); border-radius: 8px; padding: 6px 9px; margin-top: 8px; line-height: 1.55; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; }
+summary { cursor: pointer; color: var(--text-primary); }
+table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+th { color: var(--text-primary); font-weight: 600; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.src { margin-top: 8px; font-size: 11.5px; color: var(--text-tertiary); }
+</style></head>
+<body><div class="viz-root">
+<h2>How one Intentional Change score is built from eight sub-agent answers<span class="badge">Illustrative inputs · formula from the paper</span></h2>
+<p class="sub"><b>Takeaway:</b> two answers act as hard gates (target visible, judgeable), and a video in which nothing happens still earns 0.25, because "no extra event" and "anchors preserved" are both perfect.</p>
+
+<div class="btns" id="presets"></div>
+<div class="qs" id="qs"></div>
+
+<div class="out">
+  <div class="big"><b id="score">-</b><span>IC score (0–1); ×100 on the leaderboard</span></div>
+  <div class="wrap"><svg id="svg" viewBox="0 0 560 64" aria-label="Score contribution bar"></svg><div class="tip" id="tip" hidden></div></div>
+</div>
+<div class="legend">
+  <span><i style="background:var(--c1)"></i>Change evidence (Q2, Q3) · 30%</span>
+  <span><i style="background:var(--c3)"></i>Final state (Q5) · 25%</span>
+  <span><i style="background:var(--c4)"></i>Target specificity (Q4) · 20%</span>
+  <span><i style="background:var(--c2)"></i>Preservation (Q6, Q7) · 25%</span>
+  <span>then × Q1 × Q8</span>
+</div>
+
+<div class="formula">
+E<sub>chg</sub> = 0.40·Q2 + 0.60·Q3 &nbsp;·&nbsp; P<sub>int</sub> = 0.60·Q6 + 0.40·Q7<br>
+C<sub>int</sub> = 0.30·E<sub>chg</sub> + 0.25·Q5 + 0.20·Q4 + 0.25·P<sub>int</sub> &nbsp;·&nbsp; <b>IC = Q1 · Q8 · C<sub>int</sub></b>
+</div>
+
+<details>
+  <summary>Table view (current inputs and the presets)</summary>
+  <table id="tbl"></table>
+  <p>Each sub-agent answer is one of {0, 0.25, 0.5, 0.75, 1}. The presets are my illustrations of typical failure patterns, not cases from the paper; the per-case traces in the paper's Figs. 7 and 12–14 show only four of the eight answers.</p>
+</details>
+<p class="src">Source: HarnessEval-W paper, Appendix C.1 (Intentional Change Verifier formula) and Fig. 3 (the eight sub-questions). Inputs are illustrative.</p>
+</div>
+<script>
+(function () {
+  const root = document.querySelector(".viz-root");
+  const css = (v) => getComputedStyle(root).getPropertyValue(v).trim();
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+  const Q = [
+    ["Q1", "Target visible", true],
+    ["Q2", "Transition visible"],
+    ["Q3", "Intended change happens"],
+    ["Q4", "Target specificity"],
+    ["Q5", "Final state correct"],
+    ["Q6", "Anchors preserved"],
+    ["Q7", "No extra event / reset"],
+    ["Q8", "Judgeable", true],
+  ];
+  const LEVELS = [0, 0.25, 0.5, 0.75, 1];
+  const PRESETS = {
+    "Perfect edit": [1, 1, 1, 1, 1, 1, 1, 1],
+    "Nothing happens (static video)": [1, 0, 0, 0, 0, 1, 1, 1],
+    "Right edit + unrelated extra event": [1, 1, 1, 1, 1, 1, 0, 1],
+    "Wrong object changed": [1, 1, 0.25, 0, 0, 0.75, 0.25, 1],
+    "Good edit, target hard to see": [0.25, 1, 1, 1, 1, 1, 1, 1],
+  };
+  let v = PRESETS["Nothing happens (static video)"].slice();
+
+  function calc(q) {
+    const [q1, q2, q3, q4, q5, q6, q7, q8] = q;
+    const echg = 0.40 * q2 + 0.60 * q3, pint = 0.60 * q6 + 0.40 * q7;
+    const parts = [0.30 * echg, 0.25 * q5, 0.20 * q4, 0.25 * pint];
+    const cint = parts.reduce((a, b) => a + b, 0), gate = q1 * q8;
+    return { parts, cint, gate, ic: gate * cint };
+  }
+
+  const pre = document.getElementById("presets");
+  Object.keys(PRESETS).forEach((k) => {
+    const b = document.createElement("button"); b.textContent = k;
+    b.onclick = () => { v = PRESETS[k].slice(); render(); };
+    pre.appendChild(b);
+  });
+
+  const qs = document.getElementById("qs");
+  Q.forEach((q, i) => {
+    const row = document.createElement("div"); row.className = "q";
+    row.innerHTML = `<span class="lab"><b>${q[0]}</b> ${q[1]}${q[2] ? '<span class="gate">gate</span>' : ""}</span>`;
+    const seg = document.createElement("span"); seg.className = "seg";
+    LEVELS.forEach((l) => {
+      const b = document.createElement("button"); b.textContent = l === 0 ? "0" : l === 1 ? "1" : String(l).replace("0.", ".");
+      b.dataset.l = l; b.onclick = () => { v[i] = l; render(); };
+      seg.appendChild(b);
+    });
+    row.appendChild(seg); qs.appendChild(row);
+  });
+
+  const S = document.getElementById("svg"), tip = document.getElementById("tip");
+  function render() {
+    [...qs.children].forEach((row, i) => row.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.l === v[i])));
+    const r = calc(v);
+    document.getElementById("score").textContent = r.ic.toFixed(3);
+    S.innerHTML = "";
+    const L = 92, W = 560 - L - 10, x = (s) => L + W * s;
+    [["Before gates", 6, 1], ["After × Q1 × Q8", 34, r.gate]].forEach(([name, y, scale]) => {
+      const t = el("text", { x: L - 6, y: y + 13, "font-size": 11, fill: css("--text-secondary"), "text-anchor": "end" }, S); t.textContent = name;
+      el("rect", { x: x(0), y: y + 2, width: W, height: 16, rx: 4, fill: css("--grid") }, S);
+      let acc = 0;
+      const cols = ["--c1", "--c3", "--c4", "--c2"], names = ["Change evidence", "Final state", "Target specificity", "Preservation"];
+      r.parts.forEach((p, j) => {
+        const w = W * p * scale;
+        if (w > 0.2) {
+          const rect = el("rect", { x: x(acc), y: y + 2, width: Math.max(w - 1, 0.5), height: 16, rx: 3, fill: css(cols[j]) }, S);
+          rect.addEventListener("mousemove", (e) => {
+            const b = S.parentElement.getBoundingClientRect();
+            tip.hidden = false; tip.textContent = `${names[j]}: ${(p * scale).toFixed(3)}`;
+            tip.style.left = Math.min(e.clientX - b.left + 10, b.width - 170) + "px"; tip.style.top = (e.clientY - b.top - 28) + "px";
+          });
+          rect.addEventListener("mouseleave", () => (tip.hidden = true));
+        }
+        acc += p * scale;
+      });
+      const vl = el("text", { x: Math.min(x(acc) + 4, 540), y: y + 14, "font-size": 10.5, fill: css("--text-primary") }, S); vl.textContent = acc.toFixed(2);
+    });
+    document.getElementById("tbl").innerHTML = "<tr><th>Inputs</th>" + Q.map((q) => `<th>${q[0]}</th>`).join("") + "<th>C<sub>int</sub></th><th>IC</th></tr>" +
+      [["Current", v]].concat(Object.entries(PRESETS)).map(([k, q]) => { const c = calc(q); return `<tr><td>${k}</td>${q.map((x) => `<td class="n">${x}</td>`).join("")}<td class="n">${c.cint.toFixed(3)}</td><td class="n"><b>${c.ic.toFixed(3)}</b></td></tr>`; }).join("");
+  }
+  render();
+})();
+</script>
+</body></html>
