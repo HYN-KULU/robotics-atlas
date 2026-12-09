@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harness VLA · Two phases and the primitive library</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.usage { display: grid; grid-template-columns: 110px 1fr; gap: 3px 10px; align-items: center; font-size: 11.5px; }
+.usage .lbl { color: var(--text-primary); text-align: right; }
+.stack { display: flex; height: 16px; border-radius: 4px; overflow: hidden; cursor: default; }
+.stack div { height: 100%; border-right: 1px solid var(--surface-1); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); margin: 4px 0 2px 120px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 132px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; }
+details { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .row { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 16px; } .detail { height: auto; max-height: 240px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Harness VLA: a planner LLM steers a frozen VLA through a fixed JSON primitive library</h2>
+<p class="sub">Per task: explore once on seed 0 with resets, save what worked, then evaluate on held-out seeds without resets. Hover or click a box.</p>
+
+<div class="tag">1 · Per-task lifecycle</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="boot" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Bootstrap on seed 0</b><span>RESET allowed, generous wall-clock budget, try staging orders</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="tsm" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Task Specific Memory</b><span>JSONL command trace + JSON audit (why it worked)</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="gm" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Global Memory</b><span>Cross-task success rules and failure models</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="eval" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Evaluate on seeds 1–10</b><span>No RESET, short budget, re-ground the trace from RGB-D</span></div>
+</div>
+
+<div class="tag">2 · One turn of the file-mediated REPL</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="obs" style="--c:var(--s3);--soft:var(--s3-soft)"><b>state_NN.json + images</b><span>Task language, proprio, RGB-D, world map, success signal</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="plan" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Planner (Claude Code / Codex)</b><span>Opus 4.7, GPT-5.5 or GPT-6 Astra</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="cmd" style="--c:var(--s2);--soft:var(--s2-soft)"><b>command.json</b><span>One primitive call: move_to, release, vla_act …</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="vla" style="--c:var(--s2);--soft:var(--s2-soft)"><b>VLA_ACT (frozen)</b><span>π0.5 (LIBERO), RLDX-1 (RoboCasa), LingBot-VLA (RoboTwin)</span></div>
+</div>
+
+<div class="tag">3 · What the planner actually calls (Claude Code runs, share of primitive calls)</div>
+<div class="legend"><span><i style="background:var(--s1)"></i>MOVE_TO / MOVE_POSE</span><span><i style="background:var(--s3)"></i>NAVIGATE_TO / MOVE_BASE</span><span><i style="background:var(--s4)"></i>gripper, release, rotate</span><span><i style="background:var(--s2)"></i>VLA_ACT</span></div>
+<div class="usage" id="usage"></div>
+
+<div class="detail" id="detail"><span class="hint">Hover or click a box for details.</span></div>
+<details><summary>Table view (primitive usage, Appendix F Table 19)</summary><table id="ut"></table></details>
+<p class="src">Drawn by Claude from Paper Sections 2–3, Appendices A, B, C, E, F (Tables 1, 9, 19, 20).</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var D = {
+  boot: "<b class='h'>Exploratory bootstrapping (Section 2.2)</b>On one reference instantiation (seed s0) the planner may call RESET and has a generous wall-clock budget. It tries staging orders, pre-contact poses, when to call VLA_ACT and early-return thresholds until the task succeeds. Seed s0 is excluded from reported results.<div class='note'>This is per task: 80 LIBERO-Pro task identities and 50 RoboCasa365 tasks each get their own exploration. RoboTwin C2R instead takes the trace from one expert-verified clean-setting seed and tests on randomized seeds.</div>",
+  tsm: "<b class='h'>Task Specific Memory (Appendix A, E.3)</b>A JSONL trace of the successful primitive calls plus a JSON audit of strategy, recovery decisions and failure modes. The prompt says: reuse the procedural structure, never replay literal coordinates.<pre>{\"action\":\"vla_act\",\"prompt\":\"grasp the black bowl\",\"max_chunks\":2}\n{\"action\":\"move_to\",\"xyz\":[0.12,-0.08,0.92],\"gripper\":null}\n{\"action\":\"release\"}</pre>Removing it (zero-shot) drops LIBERO-Pro Goal-S from 87% to 31%; Goal-T only from 87% to 79% (Table 5).",
+  gm: "<b class='h'>Global Memory</b>Task-independent rules learned across explorations, e.g. \"Use VLA primitives for contact-rich phases … after a stable grasp, prefer analytic motion for long transport\", \"If the gripper closes but the object does not move with the end effector, treat the attempt as an empty grasp\", and \"Do not terminate from visual proximity alone. Check the benchmark success signal and the latest execution record.\"",
+  eval: "<b class='h'>Deployment evaluation</b>RESET disabled and a shorter step budget. The planner reads the seed-0 trace, re-localizes every object and target from the current RGB-D world map, and executes. LIBERO and LIBERO-Pro: 10 held-out seeds per task (800 LIBERO-Pro rollouts). RoboCasa365: 5 held-out seeds per task (250 rollouts).<div class='note'>Success counts if the benchmark predicate fires before the budget ends; primitive post-conditions are not used as success.</div>",
+  obs: "<b class='h'>Observation files (Appendix A, Table 8)</b><code>state_NN.json</code> carries task language, proprioception and the benchmark success signal (<code>libero_terminated</code>, <code>success</code>, <code>eval_success</code>). RGB-D and precomputed world maps give perception; the agent localizes by picking pixels in RGB and indexing the world map (median over several pixels). No ground-truth object poses.<div class='note'>Because the success signal is in the state file and the prompt says \"Optimize {SUCCESS_SIGNAL}, not a visual guess\", the planner has oracle access to task completion during evaluation (OpenRUA marks it Oracle ✓).</div>",
+  plan: "<b class='h'>Planner</b>An off-the-shelf coding agent driven by a long shared prompt (role, perception isolation, REPL protocol, primitive schemas, VLA division of labor, memory use, recovery checklist, budget). It writes one JSON command per turn, waits for <code>done_NN.flag</code>, reads the new state, and diagnoses wrong-object choices, VLA misses or hidden predicate failures before acting again. It never writes code.",
+  cmd: "<b class='h'>Fixed primitive vocabulary (Table 1)</b>Six analytic primitives (MOVE_TO, MOVE_POSE, ROTATE_WRIST, ROTATE_PITCH, SET_GRIPPER, RELEASE) plus VLA_ACT; RoboCasa365 adds NAVIGATE_TO and MOVE_BASE; RoboTwin binds each call to an arm. The planner cannot add primitives at deployment.<pre>{\"action\": \"move_to\", \"xyz\": [-0.101, 0.202, 1.05], \"arm\": \"auto\", \"gripper\": \"open\", \"tol\": 0.012, \"max_steps\": 80}</pre>",
+  vla: "<b class='h'>VLA_ACT: the frozen VLA as a primitive</b><pre>{\"action\": \"vla act\", \"prompt\": \"grasp the black bowl\", \"arm\": \"auto\", \"max_chunks\": 30, \"stop\": \"object_lifted\"}</pre>The planner picks the prompt and an early-return predicate; the VLA emits action chunks until it fires or the chunk budget runs out. Backends: RLinf π0.5-SFT (trained on LIBERO-130), RLDX-1, and the authors' RoboTwin-post-trained LingBot-VLA.<div class='note'>Success after the first 1–2 calls already reaches 52–68% on LIBERO-Pro vs 50% for the bare VLA (Fig. 4).</div>"
+};
+var det = document.getElementById("detail"), all = [];
+function pick(n) { all.forEach(function (m) { m.classList.toggle("on", m === n); }); det.innerHTML = D[n.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (n) {
+  all.push(n);
+  n.addEventListener("click", function () { pick(n); });
+  n.addEventListener("mouseenter", function () { pick(n); });
+  n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(n); } });
+});
+// Table 19 counts
+var U = [
+  ["LIBERO", { move: 6263 + 203, base: 0, grip: 44 + 58 + 1137 + 831, vla: 1598 }, 10134],
+  ["RoboCasa365", { move: 3004, base: 701 + 808, grip: 66 + 371 + 76, vla: 2746 }, 7772],
+  ["RoboTwin C2R", { move: 685, base: 0, grip: 1 + 71 + 124, vla: 794 }, 1675]
+];
+var K = [["move", "MOVE_TO / MOVE_POSE", "var(--s1)"], ["base", "NAVIGATE_TO / MOVE_BASE", "var(--s3)"], ["grip", "gripper, release, rotate", "var(--s4)"], ["vla", "VLA_ACT", "var(--s2)"]];
+var tip = document.getElementById("tip"), host = document.getElementById("usage");
+U.forEach(function (u) {
+  var l = document.createElement("div"); l.className = "lbl"; l.textContent = u[0] + " (n=" + u[2].toLocaleString("en-US") + ")"; host.appendChild(l);
+  var s = document.createElement("div"); s.className = "stack"; host.appendChild(s);
+  K.forEach(function (k) {
+    var c = u[1][k[0]]; if (!c) return;
+    var d = document.createElement("div"); d.style.width = (c / u[2] * 100) + "%"; d.style.background = k[2]; s.appendChild(d);
+    d.addEventListener("mousemove", function (e) { tip.innerHTML = "<b>" + u[0] + " · " + k[1] + "</b><br>" + c.toLocaleString("en-US") + " calls (" + (c / u[2] * 100).toFixed(1) + "%)"; tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+    d.addEventListener("mouseleave", function () { tip.hidden = true; });
+  });
+});
+document.getElementById("ut").innerHTML = "<tr><th>Benchmark</th>" + K.map(function (k) { return "<th>" + k[1] + "</th>"; }).join("") + "<th>Total</th></tr>" +
+  U.map(function (u) { return "<tr><td>" + u[0] + "</td>" + K.map(function (k) { return "<td>" + u[1][k[0]].toLocaleString("en-US") + " (" + (u[1][k[0]] / u[2] * 100).toFixed(1) + "%)</td>"; }).join("") + "<td>" + u[2].toLocaleString("en-US") + "</td></tr>"; }).join("");
+</script>
+</body></html>
