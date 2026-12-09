@@ -13,7 +13,6 @@ items/<category-slug>/<item-id>/
     index.md                      Note (frontmatter + body)
     figs/                         Figures cropped from the PDF / website (png/webp/svg)
     viz/                          Interactive visualizations drawn by Claude (single-file HTML)
-thoughts/<id>.md                  Cross-item thoughts, research questions, surveys
 following/<id>.md                 People and companies I follow (Following page); group: researcher | company
 templates/paper.md                Template for papers
 templates/blog.md                 Template for blog posts, long-form articles and videos
@@ -35,7 +34,7 @@ I usually give you a link (arXiv, blog, X/Twitter, YouTube, news site) or a PDF 
    - youtube.com / youtu.be → `video`
    - known news sites (The Verge, TechCrunch, Reuters, IEEE Spectrum, etc.) → `news`
    - anything else (company/lab/personal blogs, Substack, Medium) → `blog`
-   - explainers I ask you to write yourself (e.g. a topic primer) → `primer`: they go in the library like any item (with a category), not in `thoughts/`; body sections are free-form, ending with `## My Notes` and `## TODO`
+   - explainers I ask you to write yourself (e.g. a topic primer) → `primer`: they go in the library like any item (with a category), not anywhere else; body sections are free-form, ending with `## My Notes` and `## TODO`
    - If unsure, ask me.
 
 2. **Get the content**. If it can't be fetched (X/Twitter usually needs login; some sites block bots), **ask me to paste the text or a screenshot** rather than guessing. Never invent quotes or numbers.
@@ -169,7 +168,7 @@ authors: [A]                # Optional
 > [!claude] Title
 > Content; can span multiple lines, supports **markdown** and [[links]]
 
-> [!question] Question  ← auto-collected under "TODOs & Thoughts → Questions"
+> [!question] Question  ← a genuine open question about the item
 > [!idea] Idea          ← auto-collected
 > [!me] My note         ← auto-collected; on item pages shown as a margin note in the right column
 > [!note] / [!warning] / [!quote]
@@ -178,7 +177,7 @@ authors: [A]                # Optional
 Leave a blank line between callouts.
 
 ### Other syntax
-- `[[id]]` or `[[id|display text]]`: link to another item or thought
+- `[[id]]` or `[[id|display text]]`: link to another item or a Following page
 - `- [ ] todo` / `- [x] done`: auto-collected on the TODO page
 - `$...$`, `$$...$$`: math (MathJax)
 - `{{viz: path height=500 caption="..."}}`, `{{video: URL caption="..."}}`
@@ -196,7 +195,7 @@ Leave a blank line between callouts.
 
 - When I ask a question, answer first, then consider whether it belongs in the note: append important conclusions to "Discussion Log" and new action items as TODOs.
 - When I say "review" an item: first give me 3–5 recall questions (1–2 for news/tweets), wait for my answers, then fill in gaps against the note, and finally update the `reviewed` date.
-- When I raise a cross-item idea, suggest writing it up as `thoughts/<id>.md`, connected to the relevant items via `related` and `[[ ]]`.
+- When I raise a cross-item idea, add it to the most relevant item's page (Discussion Log or a `[!idea]` callout) and link the other items with `[[ ]]`. There is no separate thoughts section.
 
 ## Visualization guidelines (viz/*.html)
 

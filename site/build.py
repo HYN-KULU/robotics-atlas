@@ -78,10 +78,10 @@ def to_date(v):
 
 
 class Doc:
-    """A library item (paper, blog post, news, tweet, video...) or a thought."""
+    """A library item (paper, blog post, news, tweet, video...) or a Following page."""
 
     def __init__(self, kind, id, src, rel_dir, fm, body):
-        self.kind = kind  # "item" | "thought" | "follow"
+        self.kind = kind  # "item" | "follow"
         self.group = str(fm.get("group") or "researcher") if kind == "follow" else ""
         self.works = []  # follow pages: [(item Doc, note)]
         self.models = []  # company follow pages: [(item Doc, note)] items that use their models
@@ -152,13 +152,6 @@ def load_all(cfg):
         if pid in docs:
             warn(f"duplicate id: {pid}")
         docs[pid] = d
-    for md in sorted((ROOT / "thoughts").glob("*.md")):
-        fm, body = read_doc(md)
-        tid = str(fm.get("id") or md.stem)
-        d = Doc("thought", tid, md, f"thoughts/{tid}", fm, body)
-        if tid in docs:
-            warn(f"duplicate id: {tid}")
-        docs[tid] = d
     fdir = ROOT / "following"
     for md in sorted(fdir.glob("*.md")) if fdir.exists() else []:
         fm, body = read_doc(md)
@@ -412,9 +405,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
         ("index.html", "Home", "home"),
         ("library/index.html", "Library", "library"),
         ("graph/index.html", "Graph", "graph"),
-        ("notes/index.html", "TODOs & Thoughts", "notes"),
         ("following/index.html", "Following", "following"),
-        ("thoughts/index.html", "Thoughts", "thoughts"),
         ("tags/index.html", "Keywords", "tags"),
     ]
     navh = "".join(
@@ -641,26 +632,6 @@ def item_page(cfg, d: Doc, docs, backlinks, root):
     return page(cfg, root, d.label, body, "library", math=has_math)
 
 
-def thought_page(cfg, d: Doc, docs, backlinks, root):
-    rel_items = [f'<li><a href="{docs[r].url(root)}">{esc(docs[r].label)}</a></li>' for r, _ in d.related if r in docs]
-    bl = [f'<li><a href="{docs[b].url(root)}">{esc(docs[b].label)}</a></li>' for b in sorted(backlinks.get(d.id, [])) if b in docs]
-    side = ""
-    if d.toc:
-        side += f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>'
-    if rel_items:
-        side += f'<div class="side-block"><h4>Related</h4><ul>{"".join(rel_items)}</ul></div>'
-    if bl:
-        side += f'<div class="side-block"><h4>Mentioned in</h4><ul>{"".join(bl)}</ul></div>'
-    body = f"""<article class="paper"><header class="paper-head">
-<div class="crumbs"><a href="{root}thoughts/index.html">Thoughts</a></div>
-<h1>{esc(d.title)}</h1>
-<div class="chips">{''.join(chip(k, root) for k in d.keywords)}</div>
-<div class="paper-meta">{f'<span class="muted">{d.added}</span>' if d.added else ''}</div>
-{f'<div class="tldr-box"><span class="tldr-label">Gist</span>{esc(d.tldr)}</div>' if d.tldr else ''}
-</header><div class="paper-layout"><div class="prose">{d.html}</div><aside class="paper-side">{side}</aside></div></article>"""
-    return page(cfg, root, d.title, body, "thoughts", math='class="math"' in d.html)
-
-
 def follow_table(cfg, rows, root, note_head):
     if not rows:
         return '<p class="muted">Nothing in the library yet.</p>'
@@ -723,9 +694,6 @@ def following_index(cfg, docs, root):
 
 def home_page(cfg, docs, root):
     papers = [d for d in docs.values() if d.kind == "item"]
-    thoughts = [d for d in docs.values() if d.kind == "thought"]
-    open_todos = sum(1 for d in docs.values() for t in d.todos if not t["done"])
-    questions = sum(1 for d in docs.values() for c in d.callouts if c["type"] == "question")
     by_cat = defaultdict(list)
     for p in papers:
         for c in p.categories:
@@ -755,9 +723,6 @@ def home_page(cfg, docs, root):
 <div class="stats">
 <a href="{root}library/index.html"><b>{len(papers)}</b><span>items</span></a>
 <a href="{root}following/index.html"><b>{sum(d.kind == "follow" for d in docs.values())}</b><span>following</span></a>
-<a href="{root}thoughts/index.html"><b>{len(thoughts)}</b><span>thoughts</span></a>
-<a href="{root}notes/index.html"><b>{open_todos}</b><span>open TODOs</span></a>
-<a href="{root}notes/index.html#questions"><b>{questions}</b><span>open questions</span></a>
 </div></section>
 <section><h2 class="sec-title">Categories</h2><div class="cat-grid">{''.join(tiles)}</div></section>
 <section class="two-col">
@@ -765,68 +730,6 @@ def home_page(cfg, docs, root):
 <div><h2 class="sec-title">Due for Review</h2><ul class="mini-list">{''.join(mini(p) for p in review) or '<li class="muted">Papers you finish will show up here</li>'}</ul></div>
 </section>"""
     return page(cfg, root, "Home", body, "home")
-
-
-def notes_page(cfg, docs, root):
-    groups_open, groups_done = [], []
-    n_open = n_done = 0
-    order = sorted(docs.values(), key=lambda d: (d.kind != "item", str(d.added or "")), reverse=False)
-    order = sorted(order, key=lambda d: str(d.added or ""), reverse=True)
-    for d in order:
-        op = [t for t in d.todos if not t["done"]]
-        dn = [t for t in d.todos if t["done"]]
-        n_open += len(op)
-        n_done += len(dn)
-        if op:
-            items = "".join(
-                '<li class="todo-item" data-text="' + esc(t["text"].lower()) + '"><input type="checkbox" disabled> '
-                + esc(t["text"]) + (('<span class="section">§ ' + esc(t["section"]) + "</span>") if t["section"] else "") + "</li>"
-                for t in op
-            )
-            groups_open.append(f'<div class="todo-group"><h3><a href="{d.url(root)}">{esc(d.label)}</a></h3><ul>{items}</ul></div>')
-        if dn:
-            items = "".join(f'<li class="todo-item done" data-text="{esc(t["text"].lower())}"><input type="checkbox" checked disabled> {esc(t["text"])}</li>' for t in dn)
-            groups_done.append(f'<div class="todo-group"><h3><a href="{d.url(root)}">{esc(d.label)}</a></h3><ul>{items}</ul></div>')
-
-    def callout_list(types):
-        out = []
-        for d in order:
-            for c in d.callouts:
-                if c["type"] in types:
-                    name, icon = CALLOUT_NAMES.get(c["type"], (c["type"], ""))
-                    sec = (" § " + esc(c["section"])) if c["section"] else ""
-                    out.append(
-                        f'<div class="callout callout-{c["type"]} collected"><div class="callout-title"><span class="callout-icon">{esc(icon)}</span>'
-                        f'{esc(c["title"])}<a class="from" href="{d.url(root)}">— {esc(d.label)}{sec}</a></div>'
-                        f'<div class="callout-body">{c["html"]}</div></div>'
-                    )
-        return "".join(out) or '<p class="muted">Nothing yet. Write <code>&gt; [!question] …</code> or <code>&gt; [!idea] …</code> in a note and it will appear here.</p>'
-
-    body = f"""<section class="page-head"><h1>TODOs &amp; Thoughts</h1>
-<p class="muted">Collected automatically from every note: <code>- [ ]</code> TODOs, <code>[!question]</code> questions, <code>[!idea]</code> ideas and <code>[!me]</code> notes.</p></section>
-<div class="tabs" role="tablist">
-<button class="tab active" data-tab="todos">TODO <span>{n_open}</span></button>
-<button class="tab" data-tab="questions">Questions <span>{sum(1 for d in docs.values() for c in d.callouts if c['type']=='question')}</span></button>
-<button class="tab" data-tab="ideas">Ideas &amp; Notes <span>{sum(1 for d in docs.values() for c in d.callouts if c['type'] in ('idea','me'))}</span></button>
-<button class="tab" data-tab="done">Done <span>{n_done}</span></button>
-</div>
-<div class="tab-panel" id="tab-todos"><input id="todo-filter" type="search" placeholder="Filter TODOs…">{''.join(groups_open) or '<p class="muted">No open TODOs 🎉</p>'}</div>
-<div class="tab-panel" id="tab-questions" hidden>{callout_list(('question',))}</div>
-<div class="tab-panel" id="tab-ideas" hidden>{callout_list(('idea', 'me'))}</div>
-<div class="tab-panel" id="tab-done" hidden>{''.join(groups_done) or '<p class="muted">None yet</p>'}</div>"""
-    return page(cfg, root, "TODOs & Thoughts", body, "notes", math=True)
-
-
-def thoughts_index(cfg, docs, root):
-    ts = sorted([d for d in docs.values() if d.kind == "thought"], key=lambda d: str(d.added or ""), reverse=True)
-    items = "".join(
-        f'<li><a href="{d.url(root)}"><b>{esc(d.title)}</b></a> <span class="muted">{d.added or ""}</span><p>{esc(d.tldr)}</p>'
-        f'<div class="chips">{"".join(chip(k, root) for k in d.keywords)}</div></li>'
-        for d in ts
-    )
-    body = f"""<section class="page-head"><h1>Thoughts</h1><p class="muted">Cross-item ideas, surveys and research questions. Files live in <code>thoughts/</code>.</p></section>
-<ul class="thought-list">{items or '<li class="muted">None yet</li>'}</ul>"""
-    return page(cfg, root, "Thoughts", body, "thoughts")
 
 
 def tags_page(cfg, docs, root):
@@ -873,7 +776,7 @@ def graph_page(cfg, docs, backlinks, root):
     cats = [{"slug": c["slug"], "name": c["name"], "ci": i} for i, c in enumerate(cfg["categories"])]
     data = json.dumps({"nodes": nodes, "edges": edges, "cats": cats}, ensure_ascii=False)
     body = f"""<section class="page-head"><h1>Graph</h1>
-<p class="muted">Nodes are library items (colored by category) and thoughts (gray). Edges come from <code>related</code> in frontmatter and <code>[[links]]</code> in the text. Drag nodes, scroll to zoom, click to open.</p></section>
+<p class="muted">Nodes are library items, colored by category. Edges come from <code>related</code> in frontmatter and <code>[[links]]</code> in the text. Drag nodes, scroll to zoom, click to open.</p></section>
 <div class="graph-legend" id="graph-legend"></div>
 <div class="graph-wrap"><svg id="graph" role="img" aria-label="Paper graph"></svg><div class="graph-tip" id="graph-tip" hidden></div></div>
 <script>window.GRAPH={data};</script>
@@ -886,7 +789,7 @@ def graph_page(cfg, docs, backlinks, root):
 def build(strict=False):
     cfg = yaml.safe_load((ROOT / "atlas.yml").read_text(encoding="utf-8"))
     docs = load_all(cfg)
-    print(f"Loaded {sum(d.kind == 'item' for d in docs.values())} items, {sum(d.kind == 'thought' for d in docs.values())} thoughts")
+    print(f"Loaded {sum(d.kind == 'item' for d in docs.values())} items, {sum(d.kind == 'follow' for d in docs.values())} following")
 
     for d in docs.values():
         render_markdown(d, docs, "../" * d.depth)
@@ -943,11 +846,6 @@ def build(strict=False):
                     shutil.copy2(f, dest)
         elif d.kind == "follow":
             write(f"{d.rel_dir}/index.html", follow_page(cfg, d, docs, backlinks, root))
-        else:
-            write(f"{d.rel_dir}/index.html", thought_page(cfg, d, docs, backlinks, root))
-    assets_dir = ROOT / "thoughts" / "assets"
-    if assets_dir.exists():
-        shutil.copytree(assets_dir, OUT / "thoughts" / "assets", dirs_exist_ok=True)
 
     papers = [d for d in docs.values() if d.kind == "item"]
     write("index.html", home_page(cfg, docs, ""))
@@ -958,8 +856,6 @@ def build(strict=False):
             f"c/{c['slug']}/index.html",
             page(cfg, "../../", c["name"], library_body(cfg, ps, "../../", c["name"], c.get("desc", ""), show_cat=False), "library"),
         )
-    write("notes/index.html", notes_page(cfg, docs, "../"))
-    write("thoughts/index.html", thoughts_index(cfg, docs, "../"))
     write("following/index.html", following_index(cfg, docs, "../"))
     write("tags/index.html", tags_page(cfg, docs, "../"))
     write("graph/index.html", graph_page(cfg, docs, backlinks, "../"))
