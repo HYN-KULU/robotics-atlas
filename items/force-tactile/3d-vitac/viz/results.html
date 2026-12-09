@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D-ViTac · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --muted: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #5b5852;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 90 > innerHeight) y = ev.clientY - 80; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) { node.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); node.addEventListener("mousemove", moveTip); node.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function barPath(x, y, w, h, r = 4) { if (h <= 0) return ""; r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(items) { return `<div class="legend">${items.map(([n, c]) => `<span><i style="background:var(${c})"></i>${n}</span>`).join("")}</div>`; }
+// grouped vertical bars. groups: labels; series: [{n,c,v:[..]}]; max; fmt
+function grouped(host, groups, series, opt = {}) {
+  const W = opt.W || 720, H = opt.H || 250, m = { l: 36, r: 6, t: 16, b: opt.b || 40 }, max = opt.max || 100, unit = opt.unit ?? "%";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opt.aria || "Grouped bar chart" }, host);
+  const ih = H - m.t - m.b, y = (v) => m.t + ih - (v / max) * ih;
+  const g = el("g", { class: "grid" }, svg);
+  for (let k = 0; k <= 4; k++) { const v = (max * k) / 4; el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, g); txt(svg, m.l - 5, y(v) + 4, +v.toFixed(2) + unit, { "text-anchor": "end" }); }
+  const gw = (W - m.l - m.r) / groups.length, n = series.length, bw = Math.min(opt.bw || 16, (gw - 10) / n - 2);
+  groups.forEach((t, i) => {
+    const cx = m.l + gw * i + gw / 2, x0 = cx - (n * (bw + 2)) / 2;
+    series.forEach((s, j) => {
+      const v = s.v[i], x = x0 + j * (bw + 2);
+      if (v == null) return;
+      if (v > 0) el("path", { d: barPath(x, y(v), bw, y(0) - y(v)), fill: `var(${s.c})` }, svg);
+      else el("line", { x1: x, x2: x + bw, y1: y(0) - 1, y2: y(0) - 1, stroke: `var(${s.c})`, "stroke-width": 2 }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y(v) - 4, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle", style: `font-size:${opt.lf || 9}px` });
+    });
+    const lines = String(t).split("\n");
+    lines.forEach((ln, k) => txt(svg, cx, H - m.b + 14 + k * 12, ln, { "text-anchor": "middle", style: opt.bold && opt.bold(i) ? "font-weight:700;fill:var(--text-primary)" : "" }));
+    const h = el("rect", { x: cx - gw / 2, y: m.t, width: gw, height: ih, class: "hit" }, svg);
+    hover(h, `<b>${String(t).replace("\n", " ")}</b>` + series.map((s) => `${s.n}: ${s.v[i] == null ? "n/a" : (opt.fmt ? opt.fmt(s.v[i]) : s.v[i]) + unit}`).join("<br>") + (opt.extra ? opt.extra(i) : ""));
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "base" }, svg);
+  return svg;
+}
+
+const MOD = [
+  { n: "PC. w/ Tactile Points (ours)", c: "--s1" },
+  { n: "PC. w/ Tactile Image", c: "--s2" },
+  { n: "PC. Only", c: "--s3" },
+  { n: "RGB w/ Tactile Image", c: "--s4" },
+  { n: "RGB Only", c: "--s5" },
+];
+const T1 = {
+  "Egg Steaming": { demos: 30, kind: "fine-grained force", steps: ["Open Egg Tray", "Grasp Egg", "Place Egg", "Whole Task"], v: [[1.00, 0.90, 0.90, 0.85], [1.00, 0.85, 0.70, 0.70], [1.00, 0.75, 0.65, 0.55], [0.95, 0.90, 0.80, 0.70], [0.95, 0.75, 0.60, 0.50]] },
+  "Fruit Preparation": { demos: 30, kind: "fine-grained force", steps: ["Grasp & Place Plate", "Open Plastic Bag", "Grasp Grapes", "Whole Task"], v: [[0.95, 0.85, 0.80, 0.80], [0.95, 0.90, 0.75, 0.65], [1.00, 0.85, 0.50, 0.45], [0.90, 0.80, 0.70, 0.70], [0.95, 0.75, 0.45, 0.45]] },
+  "Hex Key Collection": { demos: 30, kind: "in-hand state", steps: ["Right Hand Grasp", "Left Hand Grasp", "In-Hand Adjustment", "Whole Task"], v: [[1.00, 0.95, 0.95, 0.90], [0.95, 0.85, 0.60, 0.50], [1.00, 0.90, 0.65, 0.65], [0.95, 0.90, 0.70, 0.60], [0.90, 0.85, 0.55, 0.45]] },
+  "Sandwich Serving": { demos: 50, kind: "in-hand state", steps: ["Grasp Serving Spoon", "Tilt Pot", "Get Fried Egg", "Whole Task"], v: [[1.00, 1.00, 0.90, 0.85], [1.00, 0.90, 0.75, 0.65], [1.00, 1.00, 0.75, 0.65], [1.00, 1.00, 0.85, 0.75], [1.00, 0.95, 0.70, 0.60]] },
+};
+const f2 = (v) => v.toFixed(2);
+const lab = (v) => (v === 1 ? "1" : v.toFixed(2).replace(/^0/, ""));
+const charts = {
+  main: {
+    tab: "Main comparison (4 tasks)",
+    render(p) {
+      let task = "Whole";
+      p.innerHTML = `<h2>Success rate per task stage: tactile points vs vision-only and tactile-image baselines</h2>
+      <p class="sub">Tactile points win every whole task (0.80–0.90 vs 0.45–0.65 for vision only); a separate tactile-image branch helps less and can even hurt (Hex Key 0.65 → 0.50).</p>
+      <div class="ctrl" id="ctl">View: </div>` + legend(MOD.map((m) => [m.n, m.c])) + `<div id="ch"></div>`;
+      const ctl = p.querySelector("#ctl");
+      ["Whole", ...Object.keys(T1)].forEach((k) => { const b = document.createElement("button"); b.textContent = k === "Whole" ? "Whole task, all 4" : k + " stages"; b.onclick = () => { task = k; draw(); }; ctl.appendChild(b); });
+      function draw() {
+        [...ctl.querySelectorAll("button")].forEach((b, i) => b.classList.toggle("on", ["Whole", ...Object.keys(T1)][i] === task));
+        const host = p.querySelector("#ch"); host.innerHTML = "";
+        let groups, series;
+        if (task === "Whole") {
+          const ks = Object.keys(T1);
+          groups = ks.map((k) => `${k}\n(${T1[k].demos} demos, ${T1[k].kind})`);
+          series = MOD.map((m, j) => ({ ...m, v: ks.map((k) => T1[k].v[j][3]) }));
+        } else {
+          groups = T1[task].steps.map((s, i) => (i === 3 ? s : `${i + 1}. ${s}`));
+          series = MOD.map((m, j) => ({ ...m, v: T1[task].v[j] }));
+        }
+        grouped(host, groups, series, { H: 250, b: 44, max: 1, unit: "", fmt: lab, aria: "Stage success rates" });
+      }
+      draw();
+      const rows = []; Object.entries(T1).forEach(([k, t]) => MOD.forEach((m, j) => rows.push([k, m.n, ...t.v[j].map(f2)])));
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1. 20 evaluation episodes per policy; stage values are cumulative (reaching and passing that stage). All methods use three camera views and Diffusion Policy; “Tactile Image” baselines encode the pads with a separate CNN branch.</p>` +
+        table(rows, ["Task", "Modality", "Stage 1", "Stage 2", "Stage 3", "Whole task"]));
+    },
+  },
+  occ: {
+    tab: "Fewer cameras",
+    render(p) {
+      const S = [
+        { n: "Multi cam PC. w/ Tactile Points (ours)", c: "--s1", v: [0.85, 0.90] },
+        { n: "Single cam PC. w/ Tactile Points", c: "--s7", v: [0.80, 0.70] },
+        { n: "Multi cam PC. Only", c: "--s3", v: [0.55, 0.65] },
+        { n: "Single cam PC. Only", c: "--s6", v: [0.50, 0.30] },
+        { n: "Tactile Points Only", c: "--s2", v: [0.10, 0.15] },
+      ];
+      p.innerHTML = `<h2>Whole-task success when vision is reduced to one camera, or removed</h2>
+      <p class="sub">One camera plus touch (0.80 / 0.70) beats three cameras without touch (0.55 / 0.65); touch alone is nearly useless (0.10 / 0.15).</p>` + legend(S.map((m) => [m.n, m.c])) + `<div id="ch"></div>`;
+      grouped(p.querySelector("#ch"), ["Egg Steaming (30 demos)", "Hex Key Collection (30 demos)"], S, { H: 230, max: 1, unit: "", fmt: lab, bw: 30, lf: 10, aria: "Camera ablation" });
+      const full = [["Tactile Points Only", 0.70, 0.55, 0.10, 0.10, 0.50, 0.30, 0.30, 0.15], ["Single Cam PC. Only", 0.90, 0.65, 0.60, 0.50, 0.80, 0.60, 0.45, 0.30], ["Multi Cam PC. Only", 1.00, 0.75, 0.65, 0.55, 1.00, 0.90, 0.65, 0.65], ["Single Cam PC. w/ Tactile Points", 0.95, 0.90, 0.85, 0.80, 0.85, 0.80, 0.75, 0.70], ["Multi Cam PC. w/ Tactile Points", 1.00, 0.90, 0.90, 0.85, 1.00, 0.95, 0.95, 0.90]];
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 2 (labelled “Egg Cooking” there). Single camera = the top camera only, in both training and rollout.</p>` +
+        table(full.map((r) => [r[0], ...r.slice(1).map(f2)]), ["Setting", "Egg: Open Tray", "Grasp Egg", "Place Egg", "Egg Whole", "Hex: Right Grasp", "Left Grasp", "In-Hand Adj.", "Hex Whole"]));
+    },
+  },
+  res: {
+    tab: "Tactile resolution",
+    render(p) {
+      const S = [
+        { n: "Continuous 16×16 (ours)", c: "--s1", e: [1.0, 0.9, 0.9, 0.85], h: [1.0, 0.95, 0.95, 0.9] },
+        { n: "Continuous 8×8", c: "--s7", e: [1.0, 0.9, 0.85, 0.85], h: [1.0, 1.0, 0.95, 0.85] },
+        { n: "Continuous 4×4", c: "--s3", e: [1.0, 0.85, 0.8, 0.75], h: [1.0, 0.9, 0.8, 0.75] },
+        { n: "Binary 16×16", c: "--s4", e: [1.0, 0.8, 0.8, 0.6], h: [0.95, 0.85, 0.8, 0.75] },
+        { n: "w/o Tactile", c: "--s2", e: [1.0, 0.75, 0.65, 0.55], h: [1.0, 0.9, 0.65, 0.65] },
+      ];
+      p.innerHTML = `<h2>Does resolution or continuity matter? Varying the tactile signal</h2>
+      <p class="sub">Continuous readings matter more than resolution: 8×8 is within 0.05 of 16×16, while binary 16×16 is as weak as 4×4 or worse.</p>` + legend(S.map((m) => [m.n, m.c])) + `<div id="a"></div><div id="b"></div>`;
+      grouped(p.querySelector("#a"), ["Egg: Open Egg Tray", "Grasp Egg", "Place Egg", "Egg: Whole Task"], S.map((m) => ({ ...m, v: m.e })), { H: 190, b: 24, max: 1, unit: "", fmt: lab, aria: "Egg Steaming resolution ablation" });
+      grouped(p.querySelector("#b"), ["Hex: Right Hand Grasp", "Left Hand Grasp", "In-Hand Adjustment", "Hex: Whole Task"], S.map((m) => ({ ...m, v: m.h })), { H: 190, b: 24, max: 1, unit: "", fmt: lab, aria: "Hex Key resolution ablation" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 6 (bar labels). All variants use multi-view point clouds. Lower resolutions are made by pooling the same 16×16 pads.</p>` +
+        table(S.map((m) => [m.n, ...m.e, ...m.h]), ["Tactile signal", "Egg: Open", "Grasp", "Place", "Egg Whole", "Hex: Right", "Left", "In-Hand", "Hex Whole"]));
+    },
+  },
+  single: {
+    tab: "Single-arm tasks",
+    render(p) {
+      const S = [
+        { n: "PC. w/ Tactile Points (ours)", c: "--s1", v: [1.0, 1.0, 1.0, 0.85] },
+        { n: "RGB w/ Tactile Image", c: "--s4", v: [0.95, 0.95, 1.0, 0.65] },
+        { n: "PC. Only", c: "--s3", v: [0.85, 0.85, 1.0, 0.65] },
+        { n: "RGB Only", c: "--s5", v: [0.85, 0.85, 1.0, 0.30] },
+        { n: "Ours, new set of sensors", c: "--s7", v: [1.0, 1.0, null, null] },
+        { n: "Ours, sensor moved slightly", c: "--s6", v: [0.95, 0.90, null, null] },
+      ];
+      p.innerHTML = `<h2>Single-arm tasks and sensor swaps (appendix)</h2>
+      <p class="sub">Peg insertion shows the biggest touch gain (0.85 vs 0.30 RGB only); swapping in new sensor pads keeps 1.00 on the light bulb.</p>` + legend(S.map((m) => [m.n, m.c])) + `<div id="ch"></div>`;
+      grouped(p.querySelector("#ch"), ["Light Bulb: Rotation", "Light Bulb: Relocation", "Peg: Grasp", "Peg: Insertion"], S, { H: 230, max: 1, unit: "", fmt: lab, aria: "Single-arm results" });
+      p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 3 (Appendix B.3). 30 demos per task, 20 episodes. Sensor-swap rows were only run on the light bulb task.</p>` +
+        table(S.map((m) => [m.n, ...m.v.map((v) => (v == null ? "—" : f2(v)))]), ["Modality", "Bulb: Rotation", "Bulb: Relocation", "Peg: Grasp", "Peg: Insertion"]));
+    },
+  },
+};
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+Object.entries(charts).forEach(([k, c], i) => {
+  const b = document.createElement("button"); b.textContent = c.tab;
+  b.onclick = () => { [...tabs.children].forEach((x) => x.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; c.render(panel); };
+  tabs.appendChild(b);
+});
+(([...tabs.children][Object.keys(charts).indexOf(location.hash.slice(1))]) || tabs.children[0]).click();
+</script>
+</body></html>
