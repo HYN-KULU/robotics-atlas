@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The R2S2R loop (Illustrative · not paper data)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1.5px solid var(--c); background: var(--soft); }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 5px; }
+.lane { display: flex; align-items: stretch; flex-wrap: wrap; row-gap: 6px; }
+.box { flex: 1 1 0; min-width: 100px; border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; }
+.box:hover, .box.on { box-shadow: 0 0 0 2px var(--c) inset; }
+.box b { font-size: 11.8px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.ar { display: flex; align-items: center; padding: 0 4px; color: var(--text-tertiary); }
+.loopnote { font-size: 11px; color: var(--text-tertiary); margin-top: 5px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; height: 140px; overflow-y: auto; font-size: 12.4px; line-height: 1.55; box-sizing: border-box; }
+.detail .hint { color: var(--text-tertiary); }
+#tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 11.5px; color: var(--text-primary); box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; max-width: 260px; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 620px) { .ar { display: none; } .box { flex-basis: 45%; } }
+</style></head>
+<body><div class="viz-root">
+<h2>The R2S2R loop as the World Labs post describes it (Illustrative · not paper data)</h2>
+<p class="sub">Takeaway: one captured real task becomes a validated, variable simulation that both trains policies (zero real training data) and screens them before hardware; real outcomes are meant to flow back into the world model. Click or hover a stage.</p>
+<div class="legend"><span style="--c:var(--s2);--soft:var(--s2-soft)"><i></i>Real world</span><span style="--c:var(--s1);--soft:var(--s1-soft)"><i></i>Real-to-Sim (the engine)</span><span style="--c:var(--s3);--soft:var(--s3-soft)"><i></i>Sim-to-Real: training</span><span style="--c:var(--s7);--soft:var(--s7-soft)"><i></i>Sim-to-Real: evaluation</span></div>
+
+<div class="tag">1 · Real-to-Sim: build one aligned world</div>
+<div class="lane" id="r2s"></div>
+<div class="tag">2 · Sim-to-Real: use the world many times</div>
+<div class="lane" id="s2r"></div>
+<div class="loopnote">↺ "real-world outcomes improve the world model, the data, and the policy" (closing section); failures found in sim decide which experience to generate next</div>
+
+<div class="detail" id="detail"><span class="hint">Click a stage to see what the post says about it.</span></div>
+
+<details><summary>Table view</summary>
+<table id="tbl"><thead><tr><th>Stage</th><th>Part</th><th>What the post says</th></tr></thead><tbody></tbody></table>
+</details>
+<p class="src">Source: World Labs blog, "Building Worlds That Train Robots" (2026-07-28), sections Real-to-Sim, Training, Evaluation, Closing the loop. Diagram is a schematic; the post gives no implementation details.</p>
+<div id="tip"></div>
+</div>
+<script>
+const C = {real:['var(--s2)','var(--s2-soft)','Real world'], r2s:['var(--s1)','var(--s1-soft)','Real-to-Sim'], tr:['var(--s3)','var(--s3-soft)','Sim-to-Real: training'], ev:['var(--s7)','var(--s7-soft)','Sim-to-Real: evaluation']};
+const stages = {
+ r2s: [
+  {k:'real', t:'Capture', s:'robot, sensors, scene, objects, demos', d:'Starting from a physical task, the team captures "the robot, sensors, surroundings, objects, and task demonstrations".'},
+  {k:'r2s', t:'Reconstruct', s:'generative world model + task-aligned sim', d:'A "generative world modeling system" outputs appearance, geometry and "realistic physics and dynamics". Representations are mixed per task, because shape, weight, friction, camera specs and deformables (cables, packaging) are uncertain. No method details are given.'},
+  {k:'r2s', t:'Validate', s:'open-loop replay, sim vs real', d:'Each reconstructed world is checked by replaying the same action sequence open loop in sim and on the robot and comparing observations, object responses and outcomes (shown for box packing, YAM cables, ALOHA elastic cable, RB-Y1 power cord, ALOHA cube handover). Shown as paired videos, no metric.'},
+  {k:'r2s', t:'Vary', s:'6 axes of variation', d:'The aligned world is varied along appearance, object configuration, clutter, physics, robot state and camera viewpoint ("one real task, thousands of variations"). The training section also lists speed and difficulty.'}
+ ],
+ s2r: [
+  {k:'tr', t:'Train', s:'zero real-world training data', d:'Policies are trained entirely in simulation and transferred directly to ALOHA, RB-Y1, YAM, Flexiv and xArm. Five demos each "operated autonomously for one hour without intervention". Sim also supplies supervision hard to get on hardware: object states, contacts, visibility, forces, counterfactual outcomes. Policy architecture is not stated.'},
+  {k:'ev', t:'Evaluate in sim', s:'2,000 sim trials / checkpoint', d:'ALOHA cube handover, π0.5 and GR00T N1.6 checkpoints. 1,000 ID + 1,000 OOD sim trials vs 50 ID + 50 OOD real trials per checkpoint. Claim: sim preserves ranking, tracks training progress and plateaus, and shows similar spatial success/failure regions. The goal is matching decisions, not exact success rates.'},
+  {k:'ev', t:'Screen + search failures', s:'send only the best to hardware', d:'Teams "actively search" for failures across thousands of conditions, "screen out a significant portion of checkpoints" before real tests, and keep hardware evaluation for the most promising policies. The fraction screened out is not quantified.'},
+  {k:'real', t:'Deploy + feed back', s:'real outcomes update world, data, policy', d:'Closing the loop: real outcomes are said to improve the world model, the data and the policy. The post shows no example of this feedback step yet.'}
+ ]
+};
+const det = document.getElementById('detail'), tip = document.getElementById('tip'), tb = document.querySelector('#tbl tbody');
+let boxes = [];
+for (const lane of ['r2s','s2r']) {
+  const el = document.getElementById(lane);
+  stages[lane].forEach((st, i) => {
+    if (i) { const a = document.createElement('div'); a.className = 'ar'; a.textContent = '→'; el.appendChild(a); }
+    const b = document.createElement('div'); b.className = 'box';
+    b.style.setProperty('--c', C[st.k][0]); b.style.setProperty('--soft', C[st.k][1]);
+    b.innerHTML = '<b>' + st.t + '</b><span>' + st.s + '</span>';
+    b.onclick = () => { boxes.forEach(x => x.classList.remove('on')); b.classList.add('on'); det.innerHTML = '<b>' + st.t + '</b> · <span class="hint">' + C[st.k][2] + '</span><br>' + st.d; };
+    b.onmousemove = e => { tip.style.display = 'block'; tip.textContent = st.t + ' (' + C[st.k][2] + '): ' + st.s; tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; };
+    b.onmouseleave = () => tip.style.display = 'none';
+    boxes.push(b); el.appendChild(b);
+    const tr = document.createElement('tr'); tr.innerHTML = '<td>' + st.t + '</td><td>' + C[st.k][2] + '</td><td>' + st.d + '</td>'; tb.appendChild(tr);
+  });
+}
+</script>
+</body></html>

@@ -31,4 +31,6 @@ models_in:
 
 - id: vt-wm
   note: Cosmos tokenizer for the vision latents
+- id: worldlabs-r2s2r
+  note: GR00T N1.6 checkpoints ranked in sim vs real
 ## My Notes

@@ -24,6 +24,8 @@ models_in:
   note: π0.5 as one of the frozen base policies
 - id: forcevla
   note: π0 fine-tuned with a force-aware MoE
+- id: worldlabs-r2s2r
+  note: π0.5 checkpoints ranked in sim vs real
 added: '2026-12-09'
 ---
 
