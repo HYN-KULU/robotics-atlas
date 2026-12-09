@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenRUA · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --h0: #f6f4ef; --h1: #dbe9fa; --h2: #a9cbf3; --h3: #5d9ee8; --h4: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --h0: #262624; --h1: #1b3352; --h2: #1f4a7e; --h3: #2766b0; --h4: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.heat { border-collapse: separate; border-spacing: 3px; font-size: 12px; margin: 0; }
+.heat th { font-weight: 600; color: var(--text-tertiary); font-size: 11px; text-align: center; border: none; padding: 2px 4px; }
+.heat th.rl { text-align: right; color: var(--text-primary); font-size: 12px; white-space: nowrap; padding-right: 8px; }
+.heat th.rl small { display: block; color: var(--text-tertiary); font-weight: 400; font-size: 10.5px; }
+.heat td { text-align: center; border: none; border-radius: 4px; padding: 5px 6px; min-width: 44px; font-variant-numeric: tabular-nums; cursor: default; }
+.heat tr.us th.rl { color: var(--s1); }
+.heat tr.ext td { outline: 1.5px dashed var(--text-tertiary); outline-offset: -1.5px; }
+.heat td.avg { font-weight: 700; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+// horizontal bar with rounded right end
+function hbarPath(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var tabs = [
+  { id: "cap", name: "CaP-Bench" },
+  { id: "lp", name: "LIBERO-PRO" },
+  { id: "rc", name: "RoboCasa365" },
+  { id: "models", name: "Models & cost" },
+  { id: "fail", name: "Failures" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+// ---------- CaP-Bench heatmap ----------
+R.cap = function () {
+  var T = ["Lift", "Stack", "Wipe", "Nut", "Restack", "2A-Lift", "Handover"];
+  var rows = [
+    ["Human expert", "CaP-X S4 programs", [93, 73, 100, 80, 47, 94, 91], 82.6, "", "Expert-written programs under CaP-X's low-level primitive interface (CaP-X Fig. 17, as quoted by OpenRUA)."],
+    ["CaP-Agent0", "GPT-5.2 / Opus 4.5 / Gemini 3 Pro", [97, 98, 100, 0, 89, 74, 20], 68.3, "", "CaP-X's agent, 3-model configuration, with 9 synthesized utilities (Exp ✓)."],
+    ["RHO", "Codex, GPT-5.5 (xhigh)", [98, 98, 100, 1, 54, 53, 86], 70.0, "", "Evolves a policy repository on trial IDs 1–10 before evaluating on 1–100 (Exp ✓)."],
+    ["ASPIRE", "Claude Code, Opus 4.6", [97, 99, 99, 9, 100, 71, 92], 81.0, "", "Skill library developed on seeds 101–125, evaluated on 1–100 (Exp ✓). This is the row OpenRUA compares against."],
+    ["ASPIRE", "Claude Code, Opus 5", [100, 100, 99, 98, 100, 96, 99], 99, "ext", "NOT in OpenRUA's table. ASPIRE paper Table 17 (model ablation on the same seven Robosuite tasks, 100 held-out trials). Same model as OpenRUA. ASPIRE reports the mean as 99%."],
+    ["OpenRUA", "Claude Code, Opus 5", [100, 100, 100, 100, 100, 99, 94], 99.0, "us", "Fresh workspace per episode; no prior experience, no oracle. 100 trials per task."]
+  ];
+  add("<h2>CaP-Bench success per task (%)</h2><p class='sub'>Against the Opus 4.6 baselines OpenRUA wins clearly, especially on Nut (100 vs 0–9). But ASPIRE run with the same Opus 5 model (dashed row, from the ASPIRE paper) also scores 98 on Nut and 99 on average.</p>");
+  var h = "<table class='heat'><tr><th></th>" + T.map(function (t) { return "<th>" + t + "</th>"; }).join("") + "<th>Avg.</th></tr>";
+  function shade(v) { return v >= 95 ? "var(--h4)" : v >= 80 ? "var(--h3)" : v >= 50 ? "var(--h2)" : v >= 20 ? "var(--h1)" : "var(--h0)"; }
+  function ink(v) { return v >= 80 ? "#fff" : "var(--text-primary)"; }
+  rows.forEach(function (r, i) {
+    h += "<tr class='" + r[4] + "' data-i='" + i + "'><th class='rl'>" + r[0] + "<small>" + r[1] + "</small></th>";
+    r[2].forEach(function (v, j) { h += "<td data-j='" + j + "' style='background:" + shade(v) + ";color:" + ink(v) + "'>" + v + "</td>"; });
+    h += "<td class='avg' data-j='avg' style='background:" + shade(r[3]) + ";color:" + ink(r[3]) + "'>" + (r[3] % 1 ? r[3].toFixed(1) : r[3]) + "</td></tr>";
+  });
+  h += "</table>";
+  var d = add(h);
+  Array.prototype.forEach.call(d.querySelectorAll("td"), function (td) {
+    var r = rows[+td.parentNode.getAttribute("data-i")], j = td.getAttribute("data-j");
+    hover(td, "<b>" + r[0] + " · " + r[1] + "</b>" + (j === "avg" ? "Average" : T[+j]) + ": " + td.textContent + "%<br>" + r[5]);
+  });
+  add("<div class='legend' style='margin-top:6px'><span><i style='background:var(--h0);border:1px solid var(--border)'></i>&lt;20</span><span><i style='background:var(--h1)'></i>20–49</span><span><i style='background:var(--h2)'></i>50–79</span><span><i style='background:var(--h3)'></i>80–94</span><span><i style='background:var(--h4)'></i>≥95</span><span>dashed = added by Claude from the ASPIRE paper</span></div>" +
+    "<p class='src'>OpenRUA Table 1(a); baselines are copied from the cited papers, not re-run, and initial states are not paired across systems (App. C.1). Dashed row: ASPIRE paper Table 17.</p>" +
+    table(rows.map(function (r) { return [r[0] + " (" + r[1] + ")"].concat(r[2]).concat([r[3]]); }), ["System"].concat(T).concat(["Avg."])));
+};
+
+// ---------- LIBERO-PRO horizontal bars ----------
+R.lp = function () {
+  var rows = [
+    ["OpenVLA", "learned policy", 0, "✓", "✗", "✗", "var(--neutral)", ""],
+    ["π0", "learned policy", 0, "✓", "✗", "✗", "var(--neutral)", ""],
+    ["π0.5", "learned policy", 12.8, "✓", "✗", "✗", "var(--neutral)", ""],
+    ["CaP-Agent0 (CaP-X)", "agent, primitives", 18.2, "✗", "✗", "✗", "var(--s4)", ""],
+    ["RATS", "agent, Gemini 3.1 Pro", 43.8, "✗", "✓", "✓", "var(--s4)", ""],
+    ["RHO", "Codex, GPT-5.5", 45.0, "✗", "✓", "✗", "var(--s4)", "RHO reports 50 initial states per task, not 10."],
+    ["Pigey", "agent + frozen π0.5", 53.3, "✓", "✗", "✗", "var(--s3)", ""],
+    ["ASPIRE (Opus 4.6)", "agent, primitives", 71.7, "✗", "✓", "✗", "var(--s4)", "The row OpenRUA compares against."],
+    ["Harness VLA (Codex)", "agent + frozen VLA", 79.3, "✓", "✓", "✓", "var(--s3)", "8-cell average 72.1."],
+    ["Harness VLA (CC, Opus 4.7)", "agent + frozen VLA", 87.7, "✓", "✓", "✓", "var(--s3)", "8-cell average 82.4."],
+    ["OpenRUA (Opus 5)", "agent, native ROS 2", 91.8, "✗", "✗", "✗", "var(--s1)", "8-cell average (incl. LIBERO-10) 87.0."],
+    ["ASPIRE (Opus 5)", "agent, primitives", 96.4, "✗", "✓", "✗", "var(--s4)", "NOT in OpenRUA's table: ASPIRE paper Table 21, all 60 Object/Goal/Spatial tasks, 50 held-out seeds each, no evo search. Its LIBERO-Pro Long with Opus 5 is 82.2% (Table 23) vs OpenRUA's 72.5% on LIBERO-10."]
+  ];
+  add("<h2>LIBERO-PRO, six Object/Spatial/Goal cells: average success (%)</h2><p class='sub'>OpenRUA is the best system in its own table that uses no training, no prior experience and no oracle. Same-model ASPIRE (from its own paper) is higher, but it gets debug seeds first.</p>" +
+    "<div class='legend'><span><i style='background:var(--s1)'></i>OpenRUA</span><span><i style='background:var(--s4)'></i>agent writes programs over primitives</span><span><i style='background:var(--s3)'></i>agent orchestrates a learned policy</span><span><i style='background:var(--neutral)'></i>learned policy</span></div>");
+  var W = 740, L = 190, Rr = 120, rowH = 22, T0 = 18, H = T0 + rows.length * rowH + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  function X(v) { return L + v / 100 * (W - L - Rr); }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T0 - 4, y2: T0 + rows.length * rowH }, g); txt(svg, X(t), T0 + rows.length * rowH + 14, t, { "text-anchor": "middle" }); });
+  txt(svg, W - Rr + 14, T0 - 6, "Train", { style: "font-size:10.5px" }); txt(svg, W - Rr + 50, T0 - 6, "Exp.", { style: "font-size:10.5px" }); txt(svg, W - Rr + 82, T0 - 6, "Oracle", { style: "font-size:10.5px" });
+  rows.forEach(function (r, i) {
+    var y = T0 + i * rowH, ext = i === rows.length - 1;
+    txt(svg, L - 8, y + 15, r[0], { "text-anchor": "end", style: "fill:" + (r[6] === "var(--s1)" ? "var(--s1)" : "var(--text-primary)") + ";font-weight:" + (r[6] === "var(--s1)" ? 700 : 400) });
+    var p = el("path", { d: hbarPath(L, y + 5, X(r[2]) - L, 12, 4), fill: r[6] }, svg);
+    if (ext) { p.setAttribute("fill-opacity", "0.35"); p.setAttribute("stroke", r[6]); p.setAttribute("stroke-dasharray", "3 2"); }
+    txt(svg, X(r[2]) + 5, y + 15, r[2].toFixed(1), { "class": "val" });
+    [r[3], r[4], r[5]].forEach(function (f, k) { txt(svg, W - Rr + 24 + k * 36, y + 15, f, { "text-anchor": "middle", style: "fill:" + (f === "✓" ? "var(--s8)" : "var(--text-tertiary)") }); });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + r[0] + "</b>" + r[1] + " · " + r[2].toFixed(1) + "%<br>Trained on demos " + r[3] + " · prior experience " + r[4] + " · success-predicate oracle " + r[5] + (r[7] ? "<br>" + r[7] : ""));
+  });
+  add("<p class='src'>OpenRUA Table 1(b); flags (Train / Exp. / Oracle) are the paper's. Baselines copied, not re-run; trial counts differ (most 10/task, RHO 50, ASPIRE 50 held-out seeds). Dashed bar: ASPIRE paper Table 21, added by Claude.</p>" +
+    table(rows.map(function (r) { return [r[0], r[1], r[2].toFixed(1), r[3], r[4], r[5]]; }), ["System", "Type", "6-cell avg (%)", "Train", "Exp.", "Oracle"]));
+};
+
+// ---------- RoboCasa365 grouped bars ----------
+R.rc = function () {
+  var G = ["Atomic-Seen", "Comp.-Seen", "Comp.-Unseen", "Overall"];
+  var S = [
+    ["GR00T N1.5 (pretrain)", [41.9, 0.0, 0.2, 15.1], "var(--neutral)", "Learned policy, pretraining only (RoboCasa365 Table 2, 30 trials/task)."],
+    ["GR00T N1.5 (+ target data)", [68.5, 40.6, 42.1, 51.1], "var(--s7)", "Post-trained on target-task demos, which include the Comp.-Unseen templates."],
+    ["RLDX-1", [60.0, 21.3, 5.0, 30.0], "var(--s4)", "Frozen policy baseline, as reported by Harness VLA."],
+    ["Harness VLA (Codex)", [92.0, 61.0, 13.8, 57.1], "var(--s3)", "Orchestrates RLDX-1; reference-seed exploration + oracle; 5 seeds per composite task."],
+    ["Harness VLA (CC)", [79.4, 47.5, 15.0, 48.6], "var(--s5)", "Claude Code with Opus 4.7 (max)."],
+    ["OpenRUA (Opus 5)", [61.1, 26.3, 28.1, 39.4], "var(--s1)", "10 seeds per task, no exploration, no oracle."]
+  ];
+  add("<h2>RoboCasa365 target-50: success by task group (%)</h2><p class='sub'>OpenRUA is flat from Seen to Unseen composites (26.3 → 28.1) while policy-based systems drop, but it is lowest on atomic tasks and overall among the agent systems.</p>" +
+    "<div class='legend'>" + S.map(function (s) { return "<span><i style='background:" + s[2] + "'></i>" + s[0] + "</span>"; }).join("") + "</div>");
+  var W = 740, H = 250, L = 36, Rr = 8, Tp = 16, B = 26, ih = H - Tp - B, iw = W - L - Rr, slot = iw / G.length, bw = 15, gap = 3;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = Tp + ih - t / 100 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: Tp + ih, y2: Tp + ih, "class": "base" }, svg);
+  G.forEach(function (gname, gi) {
+    var cx = L + slot * gi + slot / 2, tot = S.length * bw + (S.length - 1) * gap, x0 = cx - tot / 2;
+    S.forEach(function (s, si) {
+      var v = s[1][gi], x = x0 + si * (bw + gap), h = v / 100 * ih, y = Tp + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: s[2] }, svg);
+      txt(svg, x + bw / 2, y - 4, Math.round(v), { "text-anchor": "middle", "class": "val", style: "font-size:9.5px" });
+      hover(el("rect", { x: x - 1, y: Tp, width: bw + 2, height: ih, "class": "hit" }, svg), "<b>" + s[0] + "</b>" + gname + ": " + v.toFixed(1) + "%<br>" + s[3]);
+    });
+    txt(svg, cx, Tp + ih + 16, gname, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  add("<p class='src'>OpenRUA Table 4. 18 atomic + 16 Comp.-Seen + 16 Comp.-Unseen tasks; \"Seen/Unseen\" refers to the benchmark's pretraining data, not to OpenRUA. Baselines copied from RoboCasa365 and Harness VLA, with different seeds per task. Bar labels rounded; exact values in the table and tooltips.</p>" +
+    table(S.map(function (s) { return [s[0]].concat(s[1].map(function (v) { return v.toFixed(1); })); }), ["System"].concat(G)));
+};
+
+// ---------- Models & cost ----------
+R.models = function () {
+  var M = [
+    ["Sonnet 5 (high)", "Claude Code", 24.0, 301, 512, 22.4, 93.3],
+    ["Opus 5 (high)", "Claude Code", 72.5, 103, 1058, 13.7, 18.9],
+    ["Fable 5.1 (high)", "Claude Code", 75.0, 73, 760, 8.4, 11.2],
+    ["GPT-6 Astra (medium)", "Codex", 62.5, 98, 90, 11.8, 19.1],
+    ["GPT-6 Astra (high)", "Codex", 69.0, 93, 122, 10.0, 14.4]
+  ];
+  var metric = R.models.metric || "succ";
+  var C = { succ: ["Success (%)", 2, 100, [0, 25, 50, 75, 100], function (v) { return v.toFixed(1) + "%"; }, "Same workspace, same LIBERO-10 cells: the model sets the ceiling (24% to 75%)."],
+            cps: ["Cost per success ($, list price)", 6, 100, [0, 25, 50, 75, 100], function (v) { return "$" + v.toFixed(1); }, "Stronger models are cheaper per success; even the best is about $11 per solved episode."],
+            turns: ["Median agent turns per episode", 3, 320, [0, 100, 200, 300], function (v) { return v; }, "One episode takes roughly 70–300 model responses; simulation is paused while the model thinks."] }[metric];
+  add("<h2>OpenRUA on LIBERO-PRO LIBERO-10 across agents and models</h2><p class='sub'>" + C[5] + "</p>");
+  var seg = add("<div style='display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;margin-bottom:6px'></div>").firstChild;
+  [["succ", "Success"], ["cps", "Cost per success"], ["turns", "Turns"]].forEach(function (p) {
+    var b = document.createElement("button"); b.textContent = p[1];
+    b.style.cssText = "font:inherit;font-size:12px;border:none;border-right:1px solid var(--border);padding:3px 10px;cursor:pointer;color:var(--text-" + (p[0] === metric ? "primary);font-weight:600;background:var(--surface-2)" : "secondary);background:var(--surface-1)");
+    b.addEventListener("click", function () { R.models.metric = p[0]; show("models"); }); seg.appendChild(b);
+  });
+  var W = 740, H = 220, L = 40, Rr = 8, Tp = 16, B = 36, ih = H - Tp - B, iw = W - L - Rr, slot = iw / M.length, bw = 30;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  C[3].forEach(function (t) { var y = Tp + ih - t / C[2] * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: Tp + ih, y2: Tp + ih, "class": "base" }, svg);
+  M.forEach(function (m, i) {
+    var cx = L + slot * i + slot / 2, v = m[C[1]], h = v / C[2] * ih, y = Tp + ih - h;
+    el("path", { d: barPath(cx - bw / 2, y, bw, h, 4), fill: m[1] === "Codex" ? "var(--s2)" : "var(--s1)" }, svg);
+    txt(svg, cx, y - 4, C[4](v), { "text-anchor": "middle", "class": "val" });
+    txt(svg, cx, Tp + ih + 14, m[0], { "text-anchor": "middle", style: "font-size:10.5px" });
+    txt(svg, cx, Tp + ih + 27, m[1], { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" });
+    hover(el("rect", { x: L + slot * i, y: Tp, width: slot, height: ih + B, "class": "hit" }, svg),
+      "<b>" + m[1] + " · " + m[0] + "</b>Success " + m[2].toFixed(1) + "% (200 trials)<br>Median turns " + m[3] + "<br>Median output tokens/turn " + m[4].toLocaleString("en-US") + "<br>Mean cost/episode $" + m[5].toFixed(1) + "<br>Cost per success $" + m[6].toFixed(1));
+  });
+  add("<div class='legend' style='margin-top:4px'><span><i style='background:var(--s1)'></i>Claude Code</span><span><i style='background:var(--s2)'></i>Codex</span></div>" +
+    "<p class='src'>OpenRUA Table 11 and Appendix F. LIBERO-10 suite of LIBERO-PRO, both perturbation cells, 200 trials per configuration, one run each. Costs at API list prices (runs were billed on subscriptions). Agent and model vary together, so differences are not attributable to either alone.</p>" +
+    table(M.map(function (m) { return [m[1], m[0], m[2].toFixed(1), m[3], m[4].toLocaleString("en-US"), m[5].toFixed(1), m[6].toFixed(1)]; }), ["Agent", "Model (effort)", "Success (%)", "Median turns", "Tokens/turn", "Mean $/episode", "$/success"]));
+};
+
+// ---------- Failures (stacked horizontal) ----------
+R.fail = function () {
+  var K = [["A", "Success criterion not in the instruction", "var(--s4)"], ["B", "Predicate contradicts the instruction", "var(--s5)"], ["C", "Budget exhausted on undocumented machine behavior", "var(--s7)"], ["D", "Object/force beyond machine limits", "var(--s3)"], ["E", "Agent perception/control/waiting error", "var(--s8)"]];
+  var B = [["LIBERO-PRO", [42, 17, 15, 12, 18]], ["CaP-Bench", [1, 0, 0, 0, 6]], ["RoboCasa365", [36, 2, 125, 63, 76]], ["All", [79, 19, 140, 75, 100]]];
+  add("<h2>Why 413 OpenRUA (Opus 5) episodes failed: share by cause</h2><p class='sub'>Only about a quarter of failures (100/413) are classed as the agent's own perception or control mistakes; 58% are benchmark criteria or undocumented machine behavior (authors' own classification).</p>" +
+    "<div class='legend'>" + K.map(function (k) { return "<span><i style='background:" + k[2] + "'></i>" + k[0] + " · " + k[1] + "</span>"; }).join("") + "</div>");
+  var W = 740, L = 100, Rr = 50, rowH = 30, T0 = 6, H = T0 + B.length * rowH + 20;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  function X(f) { return L + f * (W - L - Rr); }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, .25, .5, .75, 1].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T0, y2: T0 + B.length * rowH }, g); txt(svg, X(t), T0 + B.length * rowH + 14, Math.round(t * 100) + "%", { "text-anchor": "middle" }); });
+  B.forEach(function (b, i) {
+    var y = T0 + i * rowH + 6, n = b[1].reduce(function (a, c) { return a + c; }, 0), acc = 0;
+    txt(svg, L - 8, y + 13, b[0], { "text-anchor": "end", style: "fill:var(--text-primary)" });
+    b[1].forEach(function (c, k) {
+      if (!c) return;
+      var x = X(acc / n), w = X((acc + c) / n) - x;
+      el("rect", { x: x, y: y, width: Math.max(w - 1, 0.5), height: 18, fill: K[k][2] }, svg);
+      if (w > 26) txt(svg, x + w / 2, y + 13, K[k][0], { "text-anchor": "middle", style: "fill:#fff;font-weight:600;font-size:11px" });
+      hover(el("rect", { x: x, y: y, width: w, height: 18, "class": "hit" }, svg), "<b>" + b[0] + " · class " + K[k][0] + "</b>" + K[k][1] + "<br>" + c + " of " + n + " failures (" + (c / n * 100).toFixed(0) + "%)");
+      acc += c;
+    });
+    txt(svg, W - Rr + 6, y + 13, "n=" + n, { style: "font-size:10.5px" });
+  });
+  add("<p class='src'>OpenRUA Table 5 and Appendix G. One class per failed episode, assigned by the authors from transcripts, workspaces and predicates; other models' failures were not classified. CaP-Bench has only 7 failures.</p>" +
+    table(B.map(function (b) { return [b[0]].concat(b[1]).concat([b[1].reduce(function (a, c) { return a + c; }, 0)]); }), ["Benchmark", "A", "B", "C", "D", "E", "Total"]));
+};
+
+show("cap");
+</script>
+</body></html>

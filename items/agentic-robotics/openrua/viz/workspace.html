@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenRUA · What the workspace provides vs what the agent builds</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.cols { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.col h3 { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 4px; font-weight: 600; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 9px; padding: 5px 8px; margin-bottom: 5px; cursor: pointer; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.meter { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.meter .track { flex: 1; height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.meter .fill { height: 100%; background: var(--s1); border-radius: 3px; }
+.meter em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--text-primary); min-width: 46px; text-align: right; }
+.detail { margin-top: 8px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 140px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.detail .note { border-left: 3px solid var(--s2); padding: 2px 0 2px 8px; margin-top: 5px; color: var(--text-secondary); }
+details { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+@media (max-width: 640px) { .cols { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 18px; } .detail { height: auto; max-height: 240px; } }
+</style></head>
+<body><div class="viz-root">
+<h2>OpenRUA: the workspace is the harness, the agent writes the rest</h2>
+<p class="sub">Left: everything supplied before an episode. Middle: the only channels. Right: tools the agent (Claude Code, Opus 5) wrote for itself, with the share of the 1,500 CaP-Bench + LIBERO-PRO episodes in which each appears. Hover or click a box.</p>
+<div class="cols">
+  <div class="col">
+    <h3>Supplied (same for every task)</h3>
+    <div class="box" tabindex="0" data-k="prompt" style="--c:var(--s7);--soft:var(--s7-soft)"><b>Opening prompt</b><span>Task + "survey the machine, work until done, verify it your own way"</span></div>
+    <div class="box" tabindex="0" data-k="docs" style="--c:var(--s7);--soft:var(--s7-soft)"><b>README + machine.yaml + 4 docs</b><span>Ports, frames, limits; perception, action, working patterns, "facts"</span></div>
+    <div class="box" tabindex="0" data-k="tools" style="--c:var(--s7);--soft:var(--s7-soft)"><b>6 starter tools</b><span>cam_snap · px2world · fjt_send · gripper_cmd · ik_move · base_goto</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <h3>Interface</h3>
+    <div class="box" tabindex="0" data-k="term" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Terminal: ros2cli / rclpy</b><span>Topics, services, actions of the robot's own ROS 2 stack</span></div>
+    <div class="box" tabindex="0" data-k="files" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Files: perception as file I/O</b><span>RGB PNGs, depth .npy, joint states, wrench; agent reads images itself</span></div>
+    <div class="box" tabindex="0" data-k="sim" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Paused-clock simulator</b><span>Sim time advances only while commands run; ≤500 turns or 240 min</span></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <h3>Agent-built (emergent, per episode)</h3>
+    <div class="box" tabindex="0" data-k="metric" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Metric programs</b><span>depth + intrinsics + TF → world coordinates</span><div class="meter"><div class="track"><div class="fill" style="width:96.8%"></div></div><em>96.80%</em></div></div>
+    <div class="box" tabindex="0" data-k="img" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Image processing</b><span>crops, zooms, grids, point-cloud renders</span><div class="meter"><div class="track"><div class="fill" style="width:72.67%"></div></div><em>72.67%</em></div></div>
+    <div class="box" tabindex="0" data-k="client" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Motion-control clients</b><span>own IK / trajectory / gripper / twist library</span><div class="meter"><div class="track"><div class="fill" style="width:95.87%"></div></div><em>95.87%</em></div></div>
+    <div class="box" tabindex="0" data-k="fb" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Feedback-control programs</b><span>sensor value changes a motion, loop or branch</span><div class="meter"><div class="track"><div class="fill" style="width:50.13%"></div></div><em>50.13%</em></div></div>
+  </div>
+</div>
+<div class="detail" id="detail"><span class="hint">Hover or click a box for details. Percentages are episode-level prevalence (Tables 2–3), detected by source and trace pattern matching.</span></div>
+<details><summary>Table view</summary><table>
+<tr><th>Agent-built behavior</th><th>CaP-Bench (700)</th><th>LIBERO-PRO (800)</th><th>Overall (1,500)</th></tr>
+<tr><td>Image processing</td><td>47.43%</td><td>94.75%</td><td>72.67%</td></tr>
+<tr><td>Metric programs</td><td>97.43%</td><td>96.25%</td><td>96.80%</td></tr>
+<tr><td>Motion-control clients</td><td>97.00%</td><td>94.88%</td><td>95.87%</td></tr>
+<tr><td>Feedback-control programs</td><td>60.14%</td><td>41.38%</td><td>50.13%</td></tr>
+</table></details>
+<p class="src">Drawn by Claude from Paper Section 3, Fig. 2, Tables 2, 3, 6, 9, 10 and Appendices B, C.2, H.</p>
+</div>
+<script>
+var D = {
+  prompt: "<b class='h'>Opening prompt (Fig. 2a)</b><pre>You are working on a robot's onboard computer.\nYour task: {task}\nSurvey the machine yourself to find out what robot this is and what it can do;\nwork until the task is physically done, verify it your own way, then finish.\nThe workspace contains starter docs and tools you can use.</pre>Only {task} changes between episodes. No demonstrations, no rehearsal, no memory across episodes.",
+  docs: "<b class='h'>Documentation (Appendix H)</b><code>machine.yaml</code> is generated per robot (ports, joint limits, frames, gripper facts). Four docs cover the machine, perception, action and working patterns (act → verify, coarse-to-fine motion, approach–grasp–verify, a troubleshooting table).<div class='note'>The docs also carry machine-specific \"facts\" that read like lessons from debugging these simulators, e.g. the TF arm chain may be disconnected from the world tree, IK requests hang if they include finger joints, the planner frame is the arm base even when headers say world, and the gripper warning \"Command a target width, never 0 against an object\". \"Zero-abstraction\" means no new API, not zero engineering.</div>",
+  tools: "<b class='h'>Six starter tools (Table 10)</b><table><tr><th>Tool</th><th>CaP-Bench</th><th>LIBERO-PRO</th><th>RoboCasa365</th></tr><tr><td>cam_snap</td><td>100%</td><td>100%</td><td>100%</td></tr><tr><td>px2world</td><td>29%</td><td>75%</td><td>57%</td></tr><tr><td>fjt_send</td><td>8%</td><td>63%</td><td>32%</td></tr><tr><td>gripper_cmd</td><td>9%</td><td>56%</td><td>22%</td></tr><tr><td>ik_move</td><td>3%</td><td>41%</td><td>8%</td></tr><tr><td>base_goto</td><td>–</td><td>–</td><td>62%</td></tr></table>Share of episodes that execute each tool. Many episodes only read the source (e.g. ik_move read in 41% of CaP-Bench episodes).",
+  term: "<b class='h'>Native ROS 2 interface</b>The agent sees what a human engineer would: <code>ros2 topic list</code>, <code>ros2 action list</code>, <code>FollowJointTrajectory</code>, <code>GripperCommand</code>, <code>TwistStamped</code>, MoveIt IK/FK services, and a wrist wrench topic where available. No agent-specific API sits on top.<div class='note'>Native access to the wrench topic is the paper's explanation for Nut: 100% vs 0–9% for CaP-X, RHO and ASPIRE (Opus 4.6), whose primitive interfaces expose no force reading.</div>",
+  files: "<b class='h'>Perception as file I/O</b><code>cam_snap.py</code> saves color as PNG and depth as raw .npy plus a visualization PNG. The agent decides when to pull which camera; images are read through Claude Code's own file tool. Median image reads per episode: 14 (CaP-Bench), 21 (LIBERO-PRO), 31 (RoboCasa365); 16–40% of reads are views the agent's own code produced (Table 6).",
+  sim: "<b class='h'>Execution protocol (Appendix C.2)</b>The simulator advances only when control commands step it, and stays paused while the model reasons, so inference latency costs no physical time. Episodes end when the agent finishes, at 500 turns, or after 240 min of active wall-clock time. The success predicate is checked at every step by a separate evaluator and never shown to the agent.<div class='note'>Median 73–301 turns per episode on LIBERO-10 depending on model (Table 11). Per-episode wall-clock time is not reported.</div>",
+  metric: "<b class='h'>Metric programs: 96.80% of episodes</b>Depth arrays + camera intrinsics + frame transforms → world coordinates. Example (CaP-Bench Nut, Fig. 3): height-band mask on overhead depth, connected components, back-projection to world x/y.<pre>zw = 2.0 - d\nmask = ((zw > 0.825) & (zw < 1.3)).astype(np.uint8)\nn, lab, stats, cent = cv2.connectedComponentsWithStats(mask, 8)</pre>90–94% of Cartesian motion targets trace to such computed coordinates (Table 6).",
+  img: "<b class='h'>Image processing: 72.67% of episodes</b>47.43% on CaP-Bench, 94.75% on LIBERO-PRO. Crops/zooms dominate (68–94% of processed-image reads); pixel grids 3–11%. Examples: a 6× zoom of the nut with a 10-pixel grid, point clouds rendered from a chosen viewpoint and sliced into cross-sections to find a dishwasher rail, frame differencing to see whether a kettle switch moved.",
+  client: "<b class='h'>Motion-control clients: 95.87% of episodes</b>The agent writes its own rclpy library (IK client, trajectory and gripper action clients, twist publisher, finger_gap, tcp_pose) and imports it in later scripts; median 6–14 program files per episode. On a two-arm task with no motion planner, it wrote Panda forward/inverse kinematics itself and checked FK against TF to within 0.5 mm.",
+  fb: "<b class='h'>Feedback-control programs: 50.13% of episodes</b>60.14% on CaP-Bench, 41.38% on LIBERO-PRO. Mostly guarded segment-by-segment loops, not fast servos (velocity servos in only 3–12% of episodes, Table 9). Example: a drawer pull that stops if the finger gap drops below 8 mm or the drawer moves less than 1 mm per burst; a Restack descent in 2 mm steps that stops when the force change exceeds 1.5 N."
+};
+var det = document.getElementById("detail"), all = [];
+function pick(n) { all.forEach(function (m) { m.classList.toggle("on", m === n); }); det.innerHTML = D[n.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (n) {
+  all.push(n);
+  n.addEventListener("click", function () { pick(n); });
+  n.addEventListener("mouseenter", function () { pick(n); });
+  n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(n); } });
+});
+</script>
+</body></html>
