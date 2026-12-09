@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO · Numbers in the library</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// LIBERO numbers reported by items in this library. Every value is copied from that item's note (which cites the paper table).
+const G = [
+  { k: "A", col: "var(--series-1)", name: "Imitation: trained on LIBERO demos, 4-suite average",
+    how: "Policy fine-tuned on the LIBERO demonstrations of Spatial/Object/Goal/Long; success averaged over the 4 suites. Most baseline numbers are copied from earlier papers, not re-run." },
+  { k: "B", col: "var(--series-2)", name: "Imitation + PLD: 3-suite average (no Long)",
+    how: "PLD Table 1: Spatial/Object/Goal only, 50 episodes per task. Not comparable to 4-suite averages: Long is the hardest suite." },
+  { k: "C", col: "var(--series-3)", name: "Robot-use agents: no demos, end-effector deltas, 4-suite eval",
+    how: "PEAR Table 2: 2,000 evaluation episodes. Frontier VLMs zero-shot; PEAR's 27B model trained with binary-reward RL on the LIBERO suites themselves." },
+  { k: "D", col: "var(--series-4)", name: "Training-curve success (not a held-out eval)",
+    how: "Fast-RUA: success on the RL training rollouts after 30 GRPO updates on the four suites, from a checkpoint SFT'd on GPT-6 Astra traces (incl. LIBERO-PRO)." },
+  { k: "E", col: "var(--series-5)", name: "Coding agent: goal images + exploration",
+    how: "RAX: frozen coding agent given 3 goal images and ≤20 exploration episodes per task, compiles a program; 40 tasks." }
+];
+// [name, value, group, source item, table, per-suite [Spatial, Object, Goal, Long] or null]
+const ROWS = [
+  ["VPP2", 98.8, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["DiT4DiT", 98.6, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["Cosmos-Policy", 98.5, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["X-VLA", 98.1, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["Fast-WAM", 97.6, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["AtomVLA", 97.0, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["π0.5", 96.9, "A", "pear, vpp2", "PEAR Table 2 and VPP2 Table 2 (same value)", [98.8, 98.2, 98.0, 92.4]],
+  ["π0", 94.2, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["Temporal Ratio", 94.0, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["MolmoAct", 86.6, "A", "vpp2", "VPP2 Table 2 (LIBERO-ID)", null],
+  ["OpenVLA + PLD", 99.2, "B", "pld", "PLD Table 1", [99.5, 99.1, 98.9, null]],
+  ["π0 + PLD", 97.2, "B", "pld", "PLD Table 1", [97.7, 98.5, 95.3, null]],
+  ["π0 (SFT)", 93.4, "B", "pld", "PLD Table 1", [95.2, 97.6, 87.4, null]],
+  ["OpenVLA (SFT/OFT)", 91.8, "B", "pld", "PLD Table 1", [92.9, 99.1, 83.25, null]],
+  ["GPT-6 Astra (max)", 80.6, "C", "pear", "PEAR Table 2", [82.6, 82.2, 80.2, 77.4]],
+  ["GPT-6.1 Sol (max)", 76.2, "C", "pear", "PEAR Table 2", [78.8, 83.4, 76.8, 65.8]],
+  ["PEAR 27B (xhigh)", 74.4, "C", "pear", "PEAR Table 2", [85.8, 97.0, 61.4, 53.2]],
+  ["GPT-6 Astra (medium)", 49.3, "C", "pear", "PEAR Table 2", [26.0, 67.0, 59.4, 44.6]],
+  ["GPT-6.1 Sol (medium)", 48.1, "C", "pear", "PEAR Table 2", [22.8, 69.2, 58.2, 42.2]],
+  ["PEAR 27B (low effort)", 21.9, "C", "pear", "PEAR Table 2 / Fig. 9", [30.4, 35.9, 18.9, 2.5]],
+  ["Qwen3.8-27B base", 1.6, "C", "pear", "PEAR Table 2", [1.2, 1.8, 2.8, 0.4]],
+  ["Fast-RUA (SFT → 30 RL updates)", 88.76, "D", "fast-rua", "Fast-RUA Fig. 5a / text", null],
+  ["RAX", 98.5, "E", "rax", "RAX Table 6 (40 tasks)", null]
+];
+const SUITE = ["Spatial", "Object", "Goal", "Long"];
+const gcol = (k) => G.find((g) => g.k === k).col;
+
+function tabAll(panel) {
+  panel.innerHTML = `<h2>Every LIBERO average in the library, grouped by protocol</h2>
+  <p class="sub">The same benchmark name covers five different protocols. Imitation policies sit at 86.6–99.2% (mostly above 93%) because they are trained on the test tasks' demonstrations; agents without demos sit at 1.6–80.6%; Fast-RUA's 88.76% is a training-curve number. Compare only within a colour group.</p>
+  <div class="legend">${G.map((g) => `<span><i style="background:${g.col}"></i>${g.k}: ${g.name}</span>`).join("")}</div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Values as reported in the library notes for VPP2 (Table 2), PLD (Table 1), PEAR (Table 2), Fast-RUA (Fig. 5a) and RAX (Table 6). Hover a row for its protocol. Baseline rows in VPP2 and PEAR are copied from other papers, not re-run under one harness.</p>`;
+  const host = document.getElementById("plot");
+  const W = 680, rowH = 16, hdr = 18, m = { l: 200, r: 44, t: 20, b: 6 };
+  let H = m.t + m.b; G.forEach((g) => { H += hdr + ROWS.filter((r) => r[2] === g.k).length * rowH; });
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Dot plot of LIBERO averages by protocol" }, host);
+  const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+  const gg = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 8, v, { "text-anchor": "middle" }); }
+  txt(svg, m.l - 8, m.t - 8, "success (%)", { "text-anchor": "end", style: "fill:var(--text-tertiary)" });
+  let yc = m.t;
+  G.forEach((g) => {
+    txt(svg, 0, yc + 13, g.k + " · " + g.name, { style: `fill:${g.col};font-weight:600` });
+    yc += hdr;
+    ROWS.filter((r) => r[2] === g.k).forEach((r) => {
+      const cy = yc + rowH / 2;
+      const hit = el("rect", { x: 0, y: yc, width: W, height: rowH, class: "hit" }, svg);
+      txt(svg, m.l - 8, cy + 4, r[0], { "text-anchor": "end", style: r[0].startsWith("PEAR 27B (xhigh)") || r[0].startsWith("Fast-RUA") || r[0] === "RAX" || r[0] === "VPP2" || r[0].includes("+ PLD") ? "fill:var(--text-primary);font-weight:600" : "" });
+      el("line", { x1: x(0), x2: x(r[1]), y1: cy, y2: cy, stroke: g.col, "stroke-opacity": .25, "stroke-width": 2 }, svg);
+      el(g.k === "D" ? "rect" : "circle", g.k === "D" ? { x: x(r[1]) - 4.5, y: cy - 4.5, width: 9, height: 9, fill: "none", stroke: g.col, "stroke-width": 2 } : { cx: x(r[1]), cy: cy, r: 4.5, fill: g.col }, svg);
+      txt(svg, W - m.r + 6, cy + 4, r[1].toFixed(r[1] % 1 && String(r[1]).split(".")[1].length > 1 ? 2 : 1), { class: "val" });
+      hover(hit, `<b>${r[0]}: ${r[1]}%</b>${g.how}<br><span style="color:var(--text-tertiary)">Source: ${r[4]} (library: ${r[3]})</span>` + (r[5] ? `<br>Spatial ${r[5][0]} · Object ${r[5][1]} · Goal ${r[5][2]} · Long ${r[5][3] == null ? "–" : r[5][3]}` : ""));
+      yc += rowH;
+    });
+  });
+  document.getElementById("tb").innerHTML = tableHTML(["Model", "Avg (%)", "Protocol", "Spatial", "Object", "Goal", "Long", "Source"], ROWS.map((r) => [r[0], r[1], r[2], ...(r[5] || [null, null, null, null]), r[4]]));
+}
+
+let suiteSel = 3;
+function tabSuite(panel) {
+  panel.innerHTML = `<h2>Per suite: where the averages come from</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Sort by</span><span class="seg" id="ss"></span></div>
+  <div id="plot"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Only items that report per-suite numbers: PEAR Table 2 (4 suites) and PLD Table 1 (no Long). Square = Long (not reported by PLD).</p>`;
+  seg(document.getElementById("ss"), SUITE.map((s, i) => [i, s]), suiteSel, (v) => { suiteSel = v; draw(); });
+  const rows = ROWS.filter((r) => r[5]);
+  document.getElementById("tb").innerHTML = tableHTML(["Model", "Protocol"].concat(SUITE), rows.map((r) => [r[0], r[2]].concat(r[5])));
+  draw();
+  function draw() {
+    const TAKES = ["Spatial (two identical bowls, pick the right one) is where medium-effort frontier VLMs fail most (22.8 / 26.0); PEAR reaches 85.8, above GPT-6 Astra max (82.6).",
+      "Object (pick-and-place a distinct object) is the easiest suite for agents: PEAR 97.0 beats GPT-6 Astra max (82.2).",
+      "Goal: PEAR trails GPT-6 Astra max by 18.8 points (61.4 vs 80.2); PLD lifts OpenVLA from 83.25 to 98.9.",
+      "Long is the lowest suite for every model except the medium-effort frontier VLMs (whose weakest is Spatial), and PLD does not report it. PEAR loses 24.2 points to Astra max here (53.2 vs 77.4)."];
+    document.getElementById("take").textContent = TAKES[suiteSel];
+    const host = document.getElementById("plot"); host.innerHTML = "";
+    const sorted = rows.slice().sort((a, b) => (b[5][suiteSel] == null ? -1 : b[5][suiteSel]) - (a[5][suiteSel] == null ? -1 : a[5][suiteSel]));
+    const W = 680, rowH = 18, m = { l: 170, r: 10, t: 22, b: 6 }, H = m.t + m.b + sorted.length * rowH;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Per-suite LIBERO success" }, host);
+    const x = (v) => m.l + v / 100 * (W - m.l - m.r);
+    const gg = el("g", { class: "grid" }, svg);
+    for (let v = 0; v <= 100; v += 20) { el("line", { x1: x(v), x2: x(v), y1: m.t - 4, y2: H - m.b }, gg); txt(svg, x(v), m.t - 9, v, { "text-anchor": "middle" }); }
+    sorted.forEach((r, i) => {
+      const cy = m.t + i * rowH + rowH / 2, col = gcol(r[2]);
+      const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, class: "hit" }, svg);
+      txt(svg, m.l - 8, cy + 4, r[0], { "text-anchor": "end" });
+      r[5].forEach((v, si) => {
+        if (v == null) return;
+        const on = si === suiteSel;
+        if (si === 3) el("rect", { x: x(v) - 4, y: cy - 4, width: 8, height: 8, rx: 1.5, fill: on ? col : "var(--neutral)", "fill-opacity": on ? 1 : .5 }, svg);
+        else el("circle", { cx: x(v), cy: cy, r: on ? 5 : 3, fill: on ? col : "var(--neutral)", "fill-opacity": on ? 1 : .5 }, svg);
+      });
+      hover(hit, `<b>${r[0]}</b>${SUITE.map((s, si) => s + " " + (r[5][si] == null ? "–" : r[5][si])).join(" · ")}<br><span style="color:var(--text-tertiary)">${r[4]}</span>`);
+    });
+  }
+}
+tabs({ all: ["All library numbers", tabAll], suite: ["Per suite", tabSuite] });
+</script>
+</body></html>

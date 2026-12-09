@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO · Paper results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// ---------- Data: paper Table 8 (= superset of Tables 1–2). [mean, s.e.] for FWT, NBT, AUC; suites in order ----------
+const SU = ["LIBERO-Long", "LIBERO-Spatial", "LIBERO-Object", "LIBERO-Goal"];
+const ARCH = ["ResNet-RNN", "ResNet-T", "ViT-T"];
+const ALGO = [
+  { k: "SeqL", col: "var(--neutral)", note: "sequential fine-tuning (lower bound)" },
+  { k: "ER", col: "var(--series-1)", note: "experience replay (rehearsal)" },
+  { k: "EWC", col: "var(--series-2)", note: "elastic weight consolidation (regularisation)" },
+  { k: "PackNet", col: "var(--series-3)", note: "prune-and-freeze (dynamic architecture)" }
+];
+// T8[algo][arch][suite] = [[FWT,se],[NBT,se],[AUC,se]]
+const P = (a, b, c, d, e, f) => [[a, b], [c, d], [e, f]];
+const T8 = {
+  SeqL: [
+    [P(.24,.02,.28,.01,.07,.01), P(.50,.01,.61,.01,.14,.01), P(.48,.03,.53,.04,.15,.01), P(.61,.01,.73,.01,.16,.00)],
+    [P(.54,.01,.63,.01,.15,.00), P(.72,.01,.81,.01,.20,.01), P(.78,.04,.76,.04,.26,.02), P(.77,.01,.82,.01,.22,.00)],
+    [P(.44,.04,.50,.05,.13,.01), P(.63,.02,.76,.01,.16,.01), P(.76,.03,.73,.03,.27,.02), P(.75,.01,.85,.01,.20,.01)]],
+  ER: [
+    [P(.16,.02,.16,.02,.08,.01), P(.40,.02,.29,.02,.29,.01), P(.30,.01,.27,.05,.17,.05), P(.41,.00,.35,.01,.26,.01)],
+    [P(.48,.02,.32,.04,.32,.01), P(.65,.03,.27,.03,.56,.01), P(.67,.07,.43,.04,.44,.06), P(.64,.01,.34,.02,.49,.02)],
+    [P(.38,.05,.29,.06,.25,.02), P(.63,.01,.29,.02,.50,.02), P(.70,.02,.28,.01,.57,.01), P(.57,.00,.40,.02,.38,.01)]],
+  EWC: [
+    [P(.02,.00,.04,.01,.00,.00), P(.14,.02,.23,.02,.03,.00), P(.17,.04,.23,.04,.06,.01), P(.16,.01,.22,.01,.06,.01)],
+    [P(.13,.02,.22,.03,.02,.00), P(.23,.01,.33,.01,.06,.01), P(.56,.03,.69,.02,.16,.02), P(.32,.02,.48,.03,.06,.00)],
+    [P(.05,.02,.09,.03,.01,.00), P(.32,.03,.48,.03,.06,.01), P(.57,.03,.64,.03,.23,.00), P(.32,.04,.45,.04,.07,.01)]],
+  PackNet: [
+    [P(.13,.00,.21,.01,.03,.00), P(.27,.03,.38,.03,.06,.01), P(.29,.02,.35,.02,.13,.01), P(.32,.03,.37,.04,.11,.01)],
+    [P(.22,.01,.08,.01,.25,.00), P(.55,.01,.07,.02,.63,.00), P(.60,.07,.17,.05,.60,.05), P(.63,.02,.06,.01,.75,.01)],
+    [P(.36,.01,.14,.01,.34,.01), P(.57,.04,.15,.00,.59,.03), P(.58,.03,.18,.02,.56,.04), P(.69,.02,.08,.01,.76,.02)]]
+};
+// MTL success rate (Table 8), per arch, per suite
+const MTL = [[.20, .61, .10, .59], [.48, .83, .54, .80], [.46, .79, .78, .82]];
+const MET = ["FWT ↑", "NBT ↓", "AUC ↑"];
+let arch = 1, met = 2;
+
+function tabGrid(panel) {
+  panel.innerHTML = `<h2>Lifelong-learning algorithms on the four suites (paper Table 8)</h2>
+  <p class="sub" id="take"></p>
+  <div class="row"><span class="lbl">Architecture</span><span class="seg" id="as"></span><span class="lbl">Metric</span><span class="seg" id="ms"></span></div>
+  <div class="legend" id="lg"></div>
+  <div id="plot"></div>
+  <details><summary>Table view (all 3 architectures)</summary><div id="tb"></div></details>
+  <p class="src">Paper Table 8 (Table 1 = ER/PackNet rows, Table 2 = ResNet-T rows). Mean ± s.e. over 3 seeds; 20 evaluation rollouts per task. MTL (multitask training on all 10 tasks at once) reports one success rate per suite, shown as the dashed tick in AUC view only as a reference level; it is not an AUC.</p>`;
+  seg(document.getElementById("as"), ARCH.map((a, i) => [i, a]), arch, (v) => { arch = v; draw(); });
+  seg(document.getElementById("ms"), MET.map((m, i) => [i, m]), met, (v) => { met = v; draw(); });
+  document.getElementById("lg").innerHTML = ALGO.map((a) => `<span><i class="sq" style="background:${a.col}"></i>${a.k}</span>`).join("") + `<span><i class="sq" style="background:none;border-top:2px dashed var(--text-secondary);height:0;width:14px;vertical-align:3px;border-radius:0"></i>MTL success (AUC view)</span>`;
+  draw();
+  document.getElementById("tb").innerHTML = tableHTML(["Algo", "Arch"].concat(SU.flatMap((s) => [s.replace("LIBERO-", "") + " FWT", "NBT", "AUC"])),
+    ALGO.flatMap((a) => ARCH.map((ar, i) => [a.k, ar].concat(T8[a.k][i].flatMap((cell) => cell.map((m) => m[0].toFixed(2) + " ± " + m[1].toFixed(2))))))
+      .concat(ARCH.map((ar, i) => ["MTL (success)", ar].concat(MTL[i].flatMap((v) => [v.toFixed(2), "", ""])))));
+  function draw() {
+    const host = document.getElementById("plot"); host.innerHTML = "";
+    const W = 680, H = 250, L = 36, R = 8, T = 14, B = 28;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Grouped bars of " + MET[met] }, host);
+    const y = (v) => T + (1 - v) * (H - T - B);
+    const g = el("g", { class: "grid" }, svg);
+    [0, .2, .4, .6, .8, 1].forEach((v) => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 5, y(v) + 4, v.toFixed(1), { "text-anchor": "end" }); });
+    const gw = (W - L - R) / 4, bw = 18, gap = 8;
+    SU.forEach((s, si) => {
+      const cx = L + gw * si + gw / 2;
+      txt(svg, cx, H - 8, s, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+      const x0 = cx - (4 * bw + 3 * gap) / 2;
+      ALGO.forEach((a, ai) => {
+        const [v, se] = T8[a.k][arch][si][met];
+        const x = x0 + ai * (bw + gap), top = y(v), h = Math.max(0.5, y(0) - top);
+        const r = Math.min(4, h);
+        el("path", { d: `M${x},${y(0)}V${top + r}Q${x},${top} ${x + r},${top}H${x + bw - r}Q${x + bw},${top} ${x + bw},${top + r}V${y(0)}Z`, fill: a.col }, svg);
+        el("line", { x1: x + bw / 2, x2: x + bw / 2, y1: y(v + se), y2: y(Math.max(0, v - se)), stroke: "var(--text-secondary)", "stroke-width": 1 }, svg);
+        txt(svg, x + bw / 2, top - 4 - (se > 0.03 ? 6 : 0), v.toFixed(2), { "text-anchor": "middle", class: "val", style: "font-size:9.5px" });
+        const hh = el("rect", { x: x - gap / 2, y: T, width: bw + gap, height: y(0) - T, class: "hit" }, svg);
+        const c = T8[a.k][arch][si];
+        hover(hh, `<b>${a.k} · ${ARCH[arch]} · ${s}</b>${a.note}<br>FWT ${c[0][0].toFixed(2)} ± ${c[0][1].toFixed(2)} · NBT ${c[1][0].toFixed(2)} ± ${c[1][1].toFixed(2)}<br>AUC ${c[2][0].toFixed(2)} ± ${c[2][1].toFixed(2)}<br>MTL success on this suite: ${MTL[arch][si].toFixed(2)}`);
+      });
+      if (met === 2) { const m = MTL[arch][si]; el("line", { x1: x0 - 4, x2: x0 + 4 * bw + 3 * gap + 4, y1: y(m), y2: y(m), stroke: "var(--text-secondary)", "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg); }
+    });
+    el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: "var(--text-tertiary)" }, svg);
+    const TAKE = [
+      "FWT (mean success while learning each new task): sequential fine-tuning is best or tied on every suite and backbone. Every lifelong method costs learning speed; EWC usually costs the most.",
+      "NBT (forgetting; lower is better): SeqL forgets the most (0.50–0.85 with transformer backbones). PackNet has the lowest NBT with ResNet-T on every suite. A low NBT can also just mean little was learned (EWC + ResNet-RNN on Long: FWT 0.02, NBT 0.04).",
+      "AUC (overall): PackNet is best on Spatial and Goal with both transformer backbones; ER edges it on Object with ViT-T and on Long with ResNet-T. EWC is below SeqL everywhere. The MTL reference is itself only 0.46–0.48 on LIBERO-Long with transformers."
+    ];
+    document.getElementById("take").textContent = TAKE[met];
+  }
+}
+
+// ---------- Pretraining (Fig. 5), task ordering (Fig. 4), language embedding (Table 3) ----------
+const F5 = [["ER", "ResNet-RNN", .04, .08, .20], ["ER", "ResNet-T", .22, .32, .48], ["ER", "ViT-T", .10, .25, .46], ["EWC", "ResNet-T", .01, .02, .48], ["PackNet", "ResNet-T", .17, .25, .48]];
+const F4 = { ER: [.32, .26, .24, .30, .30], PackNet: [.25, .28, .31, .27, .33] };
+const T3 = [["BERT", 768, "0.48 ± 0.02", "0.32 ± 0.04", "0.32 ± 0.01"], ["CLIP", 512, "0.52 ± 0.00", "0.34 ± 0.01", "0.35 ± 0.01"], ["GPT-2", 768, "0.46 ± 0.01", "0.34 ± 0.02", "0.30 ± 0.01"], ["Task-ID", 768, "0.50 ± 0.01", "0.37 ± 0.01", "0.33 ± 0.01"]];
+function tabPre(panel) {
+  panel.innerHTML = `<h2>LIBERO-Long: pretraining on LIBERO-90 hurts; task order moves AUC by up to 0.08</h2>
+  <p class="sub">Supervised pretraining on the 90 short tasks lowers downstream lifelong AUC for every algorithm/architecture pair. Shuffling the order of the same 10 tasks changes ER's AUC from 0.24 to 0.32.</p>
+  <div class="legend"><span><i class="sq" style="background:var(--blue-2)"></i>w/ LIBERO-90 pretraining</span><span><i class="sq" style="background:var(--series-1)"></i>from scratch</span><span><i class="sq" style="background:var(--neutral)"></i>multitask (success)</span></div>
+  <div id="p1"></div><div id="p2"></div>
+  <details><summary>Table view</summary><div id="tb"></div></details>
+  <p class="src">Paper Fig. 5 (bar labels; y-axis labelled “Success Rate”, but the from-scratch bars equal Table 8 AUC values), Fig. 4 (AUC for 5 task orderings, ResNet-T; the paper says the spread is statistically significant only for PackNet) and Table 3 (language embeddings, ER + ResNet-T on LIBERO-Long; no significant difference).</p>`;
+  // Fig. 5
+  {
+    const host = document.getElementById("p1"); const W = 680, H = 175, L = 36, R = 8, T = 10, B = 34;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Pretraining effect" }, host);
+    const y = (v) => T + (0.6 - v) / 0.6 * (H - T - B);
+    const g = el("g", { class: "grid" }, svg);
+    [0, .2, .4, .6].forEach((v) => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 5, y(v) + 4, v.toFixed(1), { "text-anchor": "end" }); });
+    const gw = (W - L - R) / F5.length, bw = 20, gp = 6, cols = ["var(--blue-2)", "var(--series-1)", "var(--neutral)"], nm = ["w/ pretraining", "from scratch", "multitask"];
+    F5.forEach((r, i) => {
+      const cx = L + gw * i + gw / 2, x0 = cx - (3 * bw + 2 * gp) / 2;
+      txt(svg, cx, H - 19, r[0], { "text-anchor": "middle", style: "fill:var(--text-primary)" }); txt(svg, cx, H - 6, r[1], { "text-anchor": "middle" });
+      [r[2], r[3], r[4]].forEach((v, j) => {
+        const x = x0 + j * (bw + gp), top = y(v), h = y(0) - top, rr = Math.min(4, h);
+        el("path", { d: `M${x},${y(0)}V${top + rr}Q${x},${top} ${x + rr},${top}H${x + bw - rr}Q${x + bw},${top} ${x + bw},${top + rr}V${y(0)}Z`, fill: cols[j] }, svg);
+        txt(svg, x + bw / 2, top - 3, v.toFixed(2), { "text-anchor": "middle", class: "val", style: "font-size:9.5px" });
+      });
+      const hh = el("rect", { x: x0 - 4, y: T, width: 3 * bw + 2 * gp + 8, height: y(0) - T, class: "hit" }, svg);
+      hover(hh, `<b>${r[0]} + ${r[1]}</b>w/ pretraining ${r[2].toFixed(2)} · from scratch ${r[3].toFixed(2)}<br>multitask reference ${r[4].toFixed(2)}`);
+    });
+  }
+  // Fig. 4
+  {
+    const host = document.getElementById("p2"); const W = 680, H = 70, L = 150, R = 30, T = 8;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Task ordering spread" }, host);
+    const x = (v) => L + (v - 0.2) / 0.15 * (W - L - R);
+    const g = el("g", { class: "grid" }, svg);
+    [.2, .25, .3, .35].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 16 }, g); txt(svg, x(v), H - 3, v.toFixed(2), { "text-anchor": "middle" }); });
+    Object.keys(F4).forEach((k, i) => {
+      const yc = T + 12 + i * 22, col = k === "ER" ? "var(--series-1)" : "var(--series-3)";
+      txt(svg, L - 8, yc + 4, k + " · 5 orderings", { "text-anchor": "end", style: "fill:var(--text-primary)" });
+      el("line", { x1: x(Math.min(...F4[k])), x2: x(Math.max(...F4[k])), y1: yc, y2: yc, stroke: col, "stroke-width": 2, "stroke-opacity": .4 }, svg);
+      F4[k].forEach((v, j) => { const c = el("circle", { cx: x(v), cy: yc, r: 5, fill: col, "fill-opacity": .85 }, svg); const hh = el("circle", { cx: x(v), cy: yc, r: 8, class: "hit" }, svg); hover(hh, `<b>${k} + ResNet-T, ordering ${j + 1}</b>AUC ${v.toFixed(2)}`); });
+    });
+  }
+  document.getElementById("tb").innerHTML = "<b>Fig. 5</b>" + tableHTML(["Algo", "Arch", "w/ pretraining", "from scratch", "multitask"], F5.map((r) => r.map((v) => typeof v === "number" ? v.toFixed(2) : v))) +
+    "<b>Fig. 4 (AUC by ordering 1–5)</b>" + tableHTML(["Algo", "1", "2", "3", "4", "5"], Object.keys(F4).map((k) => [k].concat(F4[k].map((v) => v.toFixed(2))))) +
+    "<b>Table 3 (language embedding)</b>" + tableHTML(["Embedding", "Dim", "FWT", "NBT", "AUC"], T3);
+}
+tabs({ grid: ["Algorithms × suites", tabGrid], pre: ["Pretraining & task order", tabPre] });
+</script>
+</body></html>

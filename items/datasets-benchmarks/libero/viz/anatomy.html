@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIBERO · Benchmark anatomy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --neutral: #aca89f;
+  --blue-1: #d6e7fb; --blue-2: #a9cdf5; --blue-3: #6aa8ee; --blue-4: #257de0; --blue-5: #1a5aa6;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --neutral: #6b6862;
+    --blue-1: #16355c; --blue-2: #1d4f8c; --blue-3: #2a6cc0; --blue-4: #338ced; --blue-5: #7db5f3;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--series-1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 700px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lbl { font-size: 12px; color: var(--text-tertiary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 680px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .6; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 700px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 700px; }
+.card { border: 1px solid var(--border); border-top: 3px solid; border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 12px; }
+.card:hover { background: var(--surface-2); }
+.card.on { box-shadow: inset 0 0 0 1px var(--series-1); background: var(--surface-2); }
+.card .nm { font-weight: 700; font-size: 12.5px; }
+.card .meta { color: var(--text-secondary); font-size: 11px; margin-top: 2px; }
+.detail { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; max-width: 700px; box-sizing: border-box; font-size: 12.5px; background: var(--surface-2); }
+.detail h3 { font-size: 13px; margin: 0 0 4px; }
+.kv { display: grid; grid-template-columns: 100px 1fr; gap: 3px 10px; }
+.kv span:nth-child(odd) { color: var(--text-tertiary); }
+.ctl { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.ctl label { display: flex; align-items: center; gap: 8px; }
+.ctl input { width: 200px; accent-color: var(--series-1); }
+.ctl b { color: var(--text-primary); min-width: 32px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 700px; }
+.scores { display: flex; gap: 22px; font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.scores i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.scores b { color: var(--text-primary); font-size: 15px; }
+
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in (attrs || {})) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { const t = el("text", Object.assign({ x: x, y: y }, attrs || {}), parent); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+function seg(container, opts, cur, onPick) {
+  container.innerHTML = "";
+  opts.forEach((o) => { const b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on";
+    b.onclick = () => { [...container.children].forEach((x) => x.classList.toggle("on", x === b)); tip.hidden = true; onPick(o[0]); }; container.appendChild(b); });
+}
+function tabs(defs, start) {
+  const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+  const keys = Object.keys(defs); let cur = start || keys[0];
+  function go() { [...tabsEl.children].forEach((b, i) => b.classList.toggle("on", keys[i] === cur)); tip.hidden = true; defs[cur][1](panel); }
+  keys.forEach((k) => { const b = document.createElement("button"); b.textContent = defs[k][0]; b.onclick = () => { cur = k; go(); }; tabsEl.appendChild(b); });
+  go();
+}
+function tableHTML(head, rows) { return "<table><tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" + rows.map((r) => "<tr>" + r.map((c) => "<td>" + (c == null ? "–" : c) + "</td>").join("") + "</tr>").join("") + "</table>"; }
+// ---------- Tab 1: task suites (paper Sec. 4.2, Appendix C, E.3, Figs. 22–25) ----------
+const SUITES = [
+  { id: "spatial", name: "LIBERO-Spatial", n: 10, kind: "Declarative: spatial relations", col: "var(--series-1)",
+    varies: "Only the layout. Every task asks to put a black bowl on a plate; two identical bowls differ only in where they sit relative to other objects.",
+    probe: "Can the learner keep acquiring new spatial relationships without forgetting old ones?",
+    ex: [],
+    role: "Lifelong suite (10 tasks in sequence)" },
+  { id: "object", name: "LIBERO-Object", n: 10, kind: "Declarative: object concepts", col: "var(--series-3)",
+    varies: "Only the object. Every task is pick-and-place of a different, unique object.",
+    probe: "Can the learner keep acquiring new object concepts?",
+    ex: [],
+    role: "Lifelong suite (10 tasks in sequence)" },
+  { id: "goal", name: "LIBERO-Goal", n: 10, kind: "Procedural: behaviours / goals", col: "var(--series-4)",
+    varies: "Only the goal. Same objects in a fixed layout; tasks differ in what to do with them.",
+    probe: "Can the learner keep acquiring new motions and behaviours?",
+    ex: [],
+    role: "Lifelong suite (10 tasks in sequence)" },
+  { id: "l90", name: "LIBERO-90", n: 90, kind: "Mixed (entangled)", col: "var(--series-7)",
+    varies: "Everything: objects, layouts, scenes (kitchen, living room, study) and goals. Short-horizon.",
+    probe: "Used as the pretraining set for research topic T5 (does supervised pretraining help later lifelong learning?).",
+    ex: ["KITCHEN SCENE3: turn on the stove", "LIVING ROOM SCENE2: pick up the milk and put it in the basket", "STUDY SCENE1: pick up the book and place it in the left compartment of the caddy"],
+    role: "90 of the 100 LIBERO-100 tasks; pretraining source" },
+  { id: "long", name: "LIBERO-Long (LIBERO-10)", n: 10, kind: "Mixed (entangled)", col: "var(--series-2)",
+    varies: "Everything, and each task chains two sub-goals (long-horizon).",
+    probe: "Downstream lifelong evaluation, with or without LIBERO-90 pretraining.",
+    ex: ["put both the alphabet soup and the tomato sauce in the basket", "put the white mug on the left plate and put the yellow and white mug on the right plate", "put the yellow and white mug in the microwave and close it"],
+    role: "The other 10 of LIBERO-100; lifelong suite" }
+];
+const COMMON = [
+  ["Simulator", "Built on Robosuite; one robot arm, tabletop scenes in kitchen, living room and study"],
+  ["Task spec", "PDDL-style scene file: object regions, initial predicates, goal = conjunction of predicates such as On(A,B), In(A,B), Open(X)"],
+  ["Reward", "Sparse: episode ends when every goal predicate holds"],
+  ["Demos", "50 human-teleoperated trajectories per task (3Dconnexion SpaceMouse), 130 tasks"],
+  ["Eval (paper)", "20 rollouts per task, max 600 steps, every 5 epochs; 3 seeds"],
+  ["Generator", "Instruction templates mined from Ego4D language annotations → scene + init + goal; “in principle infinitely many tasks”"]
+];
+let pick = "spatial";
+function tabSuites(panel) {
+  panel.innerHTML = `<h2>Five task sets, each built to isolate one kind of knowledge</h2>
+  <p class="sub">Spatial, Object and Goal change exactly one factor while holding the others fixed, so a lifelong learner's forgetting can be attributed to spatial, object or behavioural knowledge. LIBERO-100 mixes everything. Click a suite.</p>
+  <div class="cards" id="cards"></div><div class="detail" id="det"></div>
+  <details><summary>Shared setup (all suites)</summary>${tableHTML(["", ""], COMMON)}</details>
+  <p class="src">Paper Sec. 4.1–4.2, Appendix C–D; example instructions from Appendix E.3 and the captions of Figs. 22–25. </p>`;
+  const cards = document.getElementById("cards");
+  SUITES.forEach((s) => {
+    const d = document.createElement("div"); d.className = "card" + (s.id === pick ? " on" : "");
+    d.style.borderTopColor = s.col;
+    d.innerHTML = `<div class="nm">${s.name}</div><div class="meta">${s.n} tasks · ${s.kind}</div>`;
+    d.onclick = () => { pick = s.id; tabSuites(panel); };
+    cards.appendChild(d);
+  });
+  const s = SUITES.find((x) => x.id === pick);
+  document.getElementById("det").innerHTML = `<h3>${s.name}</h3><div class="kv"><span>What varies</span><span>${s.varies}</span><span>What it probes</span><span>${s.probe}</span><span>Role</span><span>${s.role}</span><span>Examples</span><span>${s.ex.length ? s.ex.map((e) => "“" + e + "”").join("<br>") : "Not listed in the paper text (goal/initial-state images only, Appendix Figs. 8–10)"}</span></div>`;
+}
+
+// ---------- Tab 2: lifelong metrics (Illustrative) ----------
+// Toy learner: success on the current task after e epochs = peak·(1−exp(−e/τ)); after learning task i, success on an
+// earlier task k decays as c_kk·(1−f)^(i−k). Metrics computed exactly as in paper Eq. 3.
+let K = 5, tau = 12, f = 0.3, peak = 0.8;
+function compute() {
+  const E = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
+  const curve = E.map((e) => peak * (1 - Math.exp(-e / tau)));
+  const ckk = Math.max(...curve);
+  const C = []; // C[i][k] success on task k after learning task i (i>=k)
+  for (let i = 0; i < K; i++) { C.push([]); for (let k = 0; k < K; k++) C[i].push(k <= i ? ckk * Math.pow(1 - f, i - k) : null); }
+  const fwtk = curve.reduce((a, b) => a + b, 0) / 11;
+  let FWT = 0, NBT = 0, nN = 0, AUC = 0;
+  for (let k = 0; k < K; k++) {
+    FWT += fwtk / K;
+    if (k < K - 1) { let s = 0; for (let t = k + 1; t < K; t++) s += ckk - C[t][k]; NBT += s / (K - 1 - k); nN++; }
+    let a = fwtk; for (let t = k + 1; t < K; t++) a += C[t][k]; AUC += a / (K - k) / K;
+  }
+  return { E, curve, C, FWT, NBT: nN ? NBT / nN : 0, AUC };
+}
+function tabMetrics(panel) {
+  panel.innerHTML = `<h2>How FWT, NBT and AUC react to a learner · Illustrative · not paper data</h2>
+  <p class="sub">LIBERO's “forward transfer” is the <b>average success over the 11 checkpoints while learning the new task</b> (epochs 0–50), so it rewards learning fast, not zero-shot transfer. Slide forgetting up and NBT rises while FWT is untouched; AUC mixes both.</p>
+  <div class="ctl">
+    <label>Learning time constant τ (epochs) <input type="range" id="tau" min="2" max="40" step="1" value="${tau}"><b id="tauv"></b></label>
+    <label>Forgetting per later task f <input type="range" id="ff" min="0" max="0.9" step="0.05" value="${f}"><b id="fv"></b></label>
+    <label>Peak success <input type="range" id="pk" min="0.2" max="1" step="0.05" value="${peak}"><b id="pkv"></b></label>
+  </div>
+  <div class="two"><div id="m1"></div><div id="m2"></div></div>
+  <div class="scores" id="sc"></div>
+  <details><summary>Table view (success matrix c<sub>i,k</sub>)</summary><div id="tb"></div></details>
+  <p class="src">Formulas from paper Eq. 3 (Sec. 5.1) with K = ${K} toy tasks; best checkpoint c<sub>k,k</sub> = max over epochs is kept, as in the paper. NBT<sub>K</sub> has a 1/(K−k) = 1/0 factor for the last task; here it is left out of the NBT average (the paper does not say how it is handled). The learner model is made up for illustration.</p>`;
+  const bind = (id, out, set, fmt) => { const r = document.getElementById(id); const o = document.getElementById(out); const u = () => { set(+r.value); o.textContent = fmt(+r.value); draw(); }; r.oninput = u; o.textContent = fmt(+r.value); };
+  bind("tau", "tauv", (v) => tau = v, (v) => v); bind("ff", "fv", (v) => f = v, (v) => v.toFixed(2)); bind("pk", "pkv", (v) => peak = v, (v) => v.toFixed(2));
+  draw();
+  function draw() {
+    const R = compute();
+    // learning curve
+    const h1 = document.getElementById("m1"); h1.innerHTML = "";
+    const W = 330, H = 190, L = 34, Rm = 8, T = 22, B = 30;
+    const s1 = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Learning curve of the current task" }, h1);
+    txt(s1, 0, 12, "Current task: success vs epoch (FWT = mean of dots)", { style: "fill:var(--text-primary);font-weight:600" });
+    const x = (e) => L + e / 50 * (W - L - Rm), y = (v) => T + (1 - v) * (H - T - B);
+    const g = el("g", { class: "grid" }, s1);
+    [0, 0.5, 1].forEach((v) => { el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v) }, g); txt(s1, L - 4, y(v) + 4, v.toFixed(1), { "text-anchor": "end" }); });
+    [0, 10, 20, 30, 40, 50].forEach((e) => txt(s1, x(e), H - B + 14, e, { "text-anchor": "middle" }));
+    txt(s1, (L + W) / 2, H - 3, "epoch", { "text-anchor": "middle" });
+    el("line", { x1: L, x2: W - Rm, y1: y(R.FWT), y2: y(R.FWT), stroke: "var(--series-2)", "stroke-dasharray": "4 3", "stroke-width": 1.5 }, s1);
+    txt(s1, W - Rm, y(R.FWT) - 5, "FWT " + R.FWT.toFixed(2), { "text-anchor": "end", style: "fill:var(--series-2)" });
+    el("polyline", { points: R.E.map((e, i) => x(e) + "," + y(R.curve[i])).join(" "), fill: "none", stroke: "var(--series-1)", "stroke-width": 2 }, s1);
+    R.E.forEach((e, i) => { const c = el("circle", { cx: x(e), cy: y(R.curve[i]), r: 4, fill: "var(--series-1)" }, s1); const hh = el("circle", { cx: x(e), cy: y(R.curve[i]), r: 9, class: "hit" }, s1); hover(hh, `<b>Epoch ${e}</b>success ${R.curve[i].toFixed(2)}`); });
+    // matrix
+    const h2 = document.getElementById("m2"); h2.innerHTML = "";
+    const s2 = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Success matrix after each task" }, h2);
+    txt(s2, 0, 12, "Success on task k (col) after learning task i (row)", { style: "fill:var(--text-primary);font-weight:600" });
+    const cs = 26, ox = 70, oy = 34;
+    for (let k = 0; k < K; k++) txt(s2, ox + k * cs + cs / 2, oy - 4, "k=" + (k + 1), { "text-anchor": "middle" });
+    for (let i = 0; i < K; i++) {
+      txt(s2, ox - 6, oy + i * cs + cs / 2 + 4, "after " + (i + 1), { "text-anchor": "end" });
+      for (let k = 0; k < K; k++) {
+        const v = R.C[i][k];
+        const r = el("rect", { x: ox + k * cs + 1, y: oy + i * cs + 1, width: cs - 2, height: cs - 2, rx: 3, fill: v == null ? "var(--surface-2)" : "var(--series-1)", "fill-opacity": v == null ? 1 : 0.12 + 0.88 * v }, s2);
+        if (v != null) txt(s2, ox + k * cs + cs / 2, oy + i * cs + cs / 2 + 4, Math.round(v * 100), { "text-anchor": "middle", style: "font-size:10px;fill:" + (v > 0.55 ? "#fff" : "var(--text-primary)") });
+        hover(r, v == null ? `<b>Task ${k + 1}</b>not learned yet after task ${i + 1}` : `<b>Task ${k + 1} after learning task ${i + 1}</b>success ${v.toFixed(2)}` + (i > k ? `<br>drop from c<sub>k,k</sub>: ${(R.C[k][k] - v).toFixed(2)} (feeds NBT)` : "<br>diagonal: best checkpoint c<sub>k,k</sub>"));
+      }
+    }
+    txt(s2, ox + K * cs + 8, oy + 12, "diagonal = just", { style: "fill:var(--text-tertiary)" });
+    txt(s2, ox + K * cs + 8, oy + 25, "learned; below it", { style: "fill:var(--text-tertiary)" });
+    txt(s2, ox + K * cs + 8, oy + 38, "= remembered", { style: "fill:var(--text-tertiary)" });
+    document.getElementById("sc").innerHTML = `<span><i style="background:var(--series-2)"></i>FWT ↑ <b>${R.FWT.toFixed(2)}</b></span><span><i style="background:var(--series-8)"></i>NBT ↓ <b>${R.NBT.toFixed(2)}</b></span><span><i style="background:var(--series-1)"></i>AUC ↑ <b>${R.AUC.toFixed(2)}</b></span>`;
+    document.getElementById("tb").innerHTML = tableHTML(["after task"].concat([...Array(K)].map((_, k) => "k=" + (k + 1))), R.C.map((r, i) => [i + 1].concat(r.map((v) => v == null ? null : v.toFixed(2)))));
+  }
+}
+tabs({ suites: ["Task suites", tabSuites], metrics: ["Lifelong metrics (illustrative)", tabMetrics] });
+</script>
+</body></html>
