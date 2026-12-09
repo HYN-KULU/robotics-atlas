@@ -391,7 +391,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
   <div class="search-box"><input id="search-input" type="search" placeholder="Search titles, keywords, TLDRs, full notes…" autocomplete="off">
   <div id="search-results"></div><div class="search-hint">↑↓ select · Enter open · Esc close</div></div>
 </div>
-<script src="{root}assets/search-index.js"></script>
+<script src="{root}assets/search-index.js?v={asset_v('search-index.js')}"></script>
 <script src="{root}assets/app.js?v={asset_v('app.js')}"></script>
 </body></html>"""
 
@@ -783,6 +783,24 @@ def build(strict=False):
         for r, _ in d.related:
             backlinks[r].add(d.id)
 
+    # search index (a JS file, so it also works over file://)
+    index = [
+        {
+            "t": d.title,
+            "s": d.short,
+            "u": d.url(""),
+            "k": d.keywords,
+            "d": d.tldr,
+            "c": ", ".join(cat_name(cfg, c) for c in d.categories),
+            "b": plain_text(d.html)[:6000],
+            "y": d.kind,
+        }
+        for d in docs.values()
+    ]
+    search_js = "window.SEARCH_INDEX=" + json.dumps(index, ensure_ascii=False) + ";"
+    # hash it now so every page links a versioned URL and browsers never search a stale index
+    _ASSET_V["search-index.js"] = hashlib.sha1(search_js.encode("utf-8")).hexdigest()[:8]
+
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
@@ -824,21 +842,7 @@ def build(strict=False):
     write("tags/index.html", tags_page(cfg, docs, "../"))
     write("graph/index.html", graph_page(cfg, docs, backlinks, "../"))
 
-    # search index (a JS file, so it also works over file://)
-    index = [
-        {
-            "t": d.title,
-            "s": d.short,
-            "u": d.url(""),
-            "k": d.keywords,
-            "d": d.tldr,
-            "c": ", ".join(cat_name(cfg, c) for c in d.categories),
-            "b": plain_text(d.html)[:6000],
-            "y": d.kind,
-        }
-        for d in docs.values()
-    ]
-    write("assets/search-index.js", "window.SEARCH_INDEX=" + json.dumps(index, ensure_ascii=False) + ";")
+    write("assets/search-index.js", search_js)
 
     print(f"Done → {OUT.relative_to(ROOT)}/   ({len(WARNINGS)} warnings)")
     if strict and WARNINGS:
