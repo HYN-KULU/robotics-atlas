@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CaPtain · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function table(rows, head) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var tabs = [["fam", "SFT → RL"], ["pro", "LIBERO-PRO vs others"], ["abl", "RL ablations"], ["speed", "Speed"], ["lib", "vs Fast-RUA / PEAR"]];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.setAttribute("data-id", t[0]); b.addEventListener("click", function () { show(t[0]); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+// ---------- SFT -> RL across the LIBERO family (Table 14) ----------
+var FAM = [["LIBERO\n(held-out states)", 240, 0.0, 55.4, 73.8, 52.1, 67.5], ["LIBERO-PRO\n3 suites", 600, 0.3, 59.5, 78.5, 56.7, 71.5], ["LIBERO-PRO\n4 suites", 800, 0.2, 49.2, 68.6, 45.1, 58.9],
+  ["LIBERO-Plus", 700, 0.0, 48.6, 66.1, 44.6, 59.0], ["LIBERO-PRO\n4 categories", 160, 0.0, 48.8, 68.8, 48.1, 60.6], ["LIBERO-MAX\nDynamic", 80, 0.0, 40.0, 61.2, 40.0, 50.0], ["LIBERO-MAX\nBase", 80, 0.0, 51.2, 70.0, 45.0, 63.8]];
+var famMetric = "host";
+R.fam = function () {
+  add("<h2>Base → SFT → RL across the LIBERO family: success (%)</h2><p class='sub'>RL adds 17.6–21.2 host points on every suite, including the three perturbation suites it never trained on. Strict success (must also call finish()) gains less: 10.0–18.8.</p>");
+  var row = add("<div class='row'><div class='seg' id='fm'></div><div class='legend'><span><i style='background:var(--neutral)'></i>Qwen3.5-4B base</span><span><i style='background:var(--b2)'></i>CaPtain-4B-SFT</span><span><i style='background:var(--b3)'></i>CaPtain-4B (RL)</span></div></div>");
+  var seg = row.querySelector("#fm");
+  [["host", "Host success"], ["strict", "Strict success"]].forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === famMetric) b.className = "on"; b.addEventListener("click", function () { famMetric = p[0]; show("fam"); }); seg.appendChild(b); });
+  var host = add("");
+  var W = 740, H = 250, L = 36, Rr = 6, T = 16, B = 40, ih = H - T - B, iw = W - L - Rr, slot = iw / FAM.length, bw = 18;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  FAM.forEach(function (f, i) {
+    var cx = L + slot * i + slot / 2;
+    var vals = famMetric === "host" ? [f[2], f[3], f[4]] : [null, f[5], f[6]];
+    var cols = ["var(--neutral)", "var(--b2)", "var(--b3)"];
+    vals.forEach(function (v, j) {
+      if (v === null) return;
+      var x = cx + (j - 1) * (bw + 3) - bw / 2, h = v / 100 * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: cols[j] }, svg);
+      txt(svg, x + bw / 2, y - 4, v.toFixed(1), { "text-anchor": "middle", "class": "val" });
+    });
+    f[0].split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg),
+      "<b>" + f[0].replace("\n", " ") + "</b>n = " + f[1] + " episodes<br>Host: base " + f[2] + " · SFT " + f[3] + " · RL " + f[4] + " (+" + (f[4] - f[3]).toFixed(1) + ")<br>Strict: SFT " + f[5] + " · RL " + f[6] + " (+" + (f[6] - f[5]).toFixed(1) + ")");
+  });
+  add("<p class='src'>Paper Table 14 / Fig. 3. All in CaPtain-Harness, temperature 1, ≤ 60 requests; paired McNemar p &lt; 10⁻⁵ on the primary suites (Table 13; LIBERO-MAX Dynamic strict p = 0.15). Base strict success is bounded by its host success and is omitted. LIBERO = official initial states 11–16 of the 40 tasks RL trains on.</p>" +
+    table(FAM.map(function (f) { return [f[0].replace("\n", " "), f[1], f[2], f[3], f[4], f[5], f[6]]; }), ["Suite", "n", "Base host", "SFT host", "RL host", "SFT strict", "RL strict"]));
+};
+
+// ---------- LIBERO-PRO comparison (Table 1, 3 suites) ----------
+R.pro = function () {
+  // name, model, value, group, flags [frontier API, VLA skill, in-domain data], protocol note
+  var S = [
+    ["OpenRUA", "Claude Opus 5", 91.8, "f", [1, 0, 0], "Latched success, 100–500 turn budget."],
+    ["Harness VLA", "Claude Opus 4.7 + π0.5", 87.7, "v", [1, 1, 1], "Test-time oracle / memory from other seeds."],
+    ["AgenticRoboRL", "Qwen3.5-9B + RL-tuned π0.5", 81.3, "v", [0, 1, 1], "100–500 turn budget; 6-cell average recomputed by CaPtain; planner trained on LIBERO-PRO tasks with other initial states."],
+    ["CaPtain-4B", "Qwen3.5-4B (SFT+RL)", 78.5, "us", [0, 0, 0], "Same 600 episodes in CaPtain-Harness, host success."],
+    ["K1", "Gemini 3.7 Flash", 77.2, "f", [1, 0, 1], "Test-time oracle / memory; 30 episodes per cell."],
+    ["WAA", "Gemini 3.7 Flash", 75.6, "f", [1, 0, 0], "Privileged simulator geometry or GT depth."],
+    ["ASPIRE", "Claude Opus 4.6", 71.7, "f", [1, 0, 1], "Test-time oracle / memory; 50 trials per task."],
+    ["GPT-6 Astra", "in CaPtain-Harness", 68.5, "h", [1, 0, 0], "Run by CaPtain on the same 600 episodes (58.5% strict). The main SFT teacher."],
+    ["SPARK", "Qwen3.8-27B", 66.8, "o", [0, 0, 1], "Ground-truth depth, T = 0, 50 trials per task."],
+    ["CaPtain-4B-SFT", "Qwen3.5-4B (SFT)", 59.5, "us2", [0, 0, 0], "Same 600 episodes."],
+    ["RLinf π0.5", "π0.5 (RL fine-tuned)", 56.2, "v", [0, 1, 1], ""],
+    ["RACaP", "GPT-5.5", 45.0, "f", [1, 0, 1], "T = 0, 30 episodes per cell."],
+    ["RATs", "Gemini 3.1 Pro", 43.8, "f", [1, 0, 1], "Test-time oracle / memory."],
+    ["Guava", "Qwen3.5-4B (SFT+GRPO)", 41.0, "o", [0, 0, 0], "≈41.0 as published; 13.8% when run in CaPtain-Harness."],
+    ["CaP-Agent0", "3-model ensemble", 18.2, "f", [1, 0, 0], "50 trials per task."],
+    ["π0.5", "π0.5 (SFT)", 12.8, "v", [0, 1, 1], "50 trials per task."]
+  ];
+  var COL = { us: "var(--b3)", us2: "var(--b2)", f: "var(--s2)", v: "var(--s7)", o: "var(--s3)", h: "var(--s4)" };
+  add("<h2>LIBERO-PRO (Pos + Task, 3 suites): success (%)</h2><p class='sub'>CaPtain-4B is the best entry that uses no frontier API, no VLA skill and no LIBERO demonstrations, and it beats GPT-6 Astra run in its own harness. Almost every row uses a different protocol (hover).</p>");
+  add("<div class='legend'><span><i style='background:var(--b3)'></i>CaPtain (RL / SFT lighter)</span><span><i style='background:var(--s2)'></i>Frontier-API agent</span><span><i style='background:var(--s7)'></i>VLA or VLA-assisted</span><span><i style='background:var(--s3)'></i>Open-weight agent</span><span><i style='background:var(--s4)'></i>GPT-6 Astra in CaPtain-Harness</span></div>");
+  var host = add("");
+  var W = 740, rowH = 19, T = 6, L = 250, Rr = 40, H = T + rowH * S.length + 22, iw = W - L - Rr;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var x = L + t / 100 * iw; el("line", { x1: x, x2: x, y1: T, y2: T + rowH * S.length }, g); txt(svg, x, T + rowH * S.length + 14, t, { "text-anchor": "middle" }); });
+  S.forEach(function (s, i) {
+    var y = T + rowH * i, w = s[2] / 100 * iw, bold = s[3] === "us" || s[3] === "us2";
+    var fl = ["API", "VLA", "demos"].filter(function (_, k) { return s[4][k]; }).join(" · ");
+    txt(svg, L - 8, y + 13, s[0] + (fl ? "  [" + fl + "]" : ""), { "text-anchor": "end", style: "font-size:11px;" + (bold ? "fill:var(--text-primary);font-weight:600" : "") });
+    el("path", { d: hbar(L, y + 3, w, rowH - 7, 4), fill: COL[s[3]] }, svg);
+    txt(svg, L + w + 4, y + 13, (s[0] === "Guava" ? "≈" : "") + s[2].toFixed(1), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg),
+      "<b>" + s[0] + "</b>" + s[1] + "<br>" + s[2].toFixed(1) + "% (3 suites)<br>Frontier API: " + (s[4][0] ? "yes" : "no") + " · VLA skill: " + (s[4][1] ? "yes" : "no") + " · LIBERO demos/dev states: " + (s[4][2] ? "yes" : "no") + (s[5] ? "<br>" + s[5] : ""));
+  });
+  add("<p class='src'>Paper Table 1 and Appendix D.1 protocol notes. Brackets = uses a frontier API at test time / a VLA skill / in-domain LIBERO data. Baselines are copied from their papers except GPT-6 Astra and Guava in CaPtain-Harness; only those rows share CaPtain's 600 episodes.</p>" +
+    table(S.map(function (s) { return [s[0], s[1], s[2].toFixed(1), s[4][0] ? "✓" : "", s[4][1] ? "✓" : "", s[4][2] ? "✓" : "", s[5]]; }), ["System", "Model", "3-suite %", "API", "VLA", "Demos", "Protocol note"]));
+};
+
+// ---------- RL ablations (Table 3) ----------
+R.abl = function () {
+  var A = [["CaPtain-4B\n(round 128)", 72.5, 66.2, "var(--b3)", "Full method at the same round as the ablations (32 optimizer updates)."],
+    ["w/o same-t", 69.6, 55.8, "var(--b2)", "Standard V(s_{t+1}, t+1) − V(s_t, t). 42.5% of episodes hit the request cap (vs 28.3%)."],
+    ["w/o critic\ncredit", 65.4, 59.2, "var(--b2)", "Critic kept only for early stopping; every request gets the group outcome term."],
+    ["w/o early\nstop", 62.9, 50.8, "var(--b2)", "Lost rollouts run to the request cap, putting negative weight on perception requests."],
+    ["SFT only\n(no RL)", 55.4, 52.1, "var(--neutral)", "CaPtain-4B-SFT, the starting point of every run."],
+    ["critic-free\n(GRPO)", 49.6, 34.2, "var(--s2)", "Removes critic credit, early stopping and sub-goal reward. Training success peaks at round 13 and declines; ends below SFT."],
+    ["policy value\nhead (MC)", 0.0, 0.0, "var(--s8)", "Success predictor on the policy's hidden state, A = R − V. Collapses: from round 70 the policy learns to stop without finish(); by round 128 every episode."]];
+  var mode = R._ablMode || "host";
+  add("<h2>RL ablations on held-out LIBERO (240 episodes, round 128): success (%)</h2><p class='sub'>The physics critic is what makes RL work here: critic-free GRPO ends below its SFT start, and a value head on the policy's own hidden state collapses to 0%.</p>");
+  var row = add("<div class='row'><div class='seg' id='am'></div></div>"), seg = row.querySelector("#am");
+  [["host", "Host"], ["strict", "Strict"]].forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === mode) b.className = "on"; b.addEventListener("click", function () { R._ablMode = p[0]; show("abl"); }); seg.appendChild(b); });
+  var host = add("");
+  var W = 740, H = 240, L = 36, Rr = 6, T = 16, B = 40, ih = H - T - B, iw = W - L - Rr, slot = iw / A.length, bw = 26;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75].forEach(function (t) { var y = T + ih - t / 80 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  A.forEach(function (a, i) {
+    var v = mode === "host" ? a[1] : a[2], cx = L + slot * i + slot / 2, h = v / 80 * ih, y = T + ih - h;
+    el("path", { d: vbar(cx - bw / 2, y, bw, h, 4), fill: a[3] }, svg);
+    txt(svg, cx, y - 4, v.toFixed(1), { "text-anchor": "middle", "class": "val" });
+    a[0].split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), "<b>" + a[0].replace("\n", " ") + "</b>Host " + a[1].toFixed(1) + "% · strict " + a[2].toFixed(1) + "%<br>" + a[4]);
+  });
+  add("<p class='src'>Paper Table 3 and Section 4.3 / Appendix C. Each variant is one 128-round RL run from CaPtain-4B-SFT (one seed). Shades of blue = variants that keep the physics critic in some form.</p>" +
+    table(A.map(function (a) { return [a[0].replace("\n", " "), a[1].toFixed(1), a[2].toFixed(1), a[4]]; }), ["Variant", "Host %", "Strict %", "Note"]));
+};
+
+// ---------- Speed (Fig. 5, Appendix G) ----------
+R.speed = function () {
+  var S = [["CaPtain-4B (local, 2× RTX 4090)", 24, "var(--s1)", "Median over its successful episodes; 1.22 s robot time per request (0.76 s model). Re-grasp after the object moves: 11.7, 13.8, 15.0, 69.0 s on four layouts."],
+    ["DeepSeek-V4.1-Flash (Codex harness)", 101, "var(--s2)", "Thinking enabled. Re-grasp 71.9–84.5 s."],
+    ["GPT-6.1-Sol low (Codex harness)", 151, "var(--s4)", "Re-grasp test not run."],
+    ["GPT-6.1-Sol high (Codex harness)", 357, "var(--s7)", "Re-grasp 235.5–889.5 s."]];
+  add("<h2>Median robot time to success on the simulated SO-101 twin (s, log scale)</h2><p class='sub'>A local 4B model making ~1 s calls finishes 4–15× faster than frontier models deliberating in the Codex harness. Robot time = simulator time minus sim-only work plus commanded motion time.</p>");
+  var host = add("");
+  var W = 740, rowH = 34, T = 6, L = 240, Rr = 50, H = T + rowH * S.length + 24, iw = W - L - Rr, lo = Math.log10(10), hi = Math.log10(1000);
+  function X(v) { return L + (Math.log10(v) - lo) / (hi - lo) * iw; }
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [10, 30, 100, 300, 1000].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rowH * S.length }, g); txt(svg, X(t), T + rowH * S.length + 14, t, { "text-anchor": "middle" }); });
+  S.forEach(function (s, i) {
+    var y = T + rowH * i;
+    txt(svg, L - 8, y + rowH / 2 + 4, s[0], { "text-anchor": "end", style: "font-size:11px;" + (i === 0 ? "fill:var(--text-primary);font-weight:600" : "") });
+    el("path", { d: hbar(L, y + 8, X(s[1]) - L, rowH - 16, 4), fill: s[2] }, svg);
+    txt(svg, X(s[1]) + 5, y + rowH / 2 + 4, s[1] + " s", { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), "<b>" + s[0] + "</b>Median time to success: " + s[1] + " s<br>" + s[3]);
+  });
+  add("<p class='src'>Paper Fig. 5, Section 4.6, Appendix G. Same tasks, layouts, control rate and speed limits on the simulated SO-101 twin with realistic perception. Bars start at 10 s (log axis). No success rates are given for this comparison.</p>" +
+    table(S.map(function (s) { return [s[0], s[1], s[3]]; }), ["System", "Median s", "Notes"]));
+};
+
+// ---------- vs library items ----------
+R.lib = function () {
+  var C = { same: ["var(--ok)", "roughly comparable"], diff: ["var(--warn)", "different protocol"], none: ["var(--bad)", "not comparable"] };
+  var rows = [
+    ["Base model / size", "Qwen3.5-4B", "Qwen3.8-27B", "Qwen3.8-27B", "none", "CaPtain is ~7× smaller. Fast-RUA's own SFT-only Qwen3.5-4B scores 18.3% on RoboLab-120; CaPtain has no RoboLab number."],
+    ["Interface", "Python over 22 low-level primitives; policy computes grasp poses", "Python over find / measure / goto (3D tools)", "JSON end-effector pose deltas, no tools", "none", "CaPtain's harness is deliberately lower-level than Fast-RUA's and exposes force/contact receipts."],
+    ["Recipe", "SFT (GPT-6 Astra-heavy) → RL with physics critic, 75 updates", "SFT (GPT-6 Astra) → GRPO, 30 updates", "GRPO-style RL only, 340 steps", "none", "CaPtain is the only one of the three with a learned critic and per-request credit."],
+    ["LIBERO", "73.8% host (240 eps, held-out initial states 11–16)", "88.76% (training curve)", "74.4% (2,000 eval eps)", "diff", "All three train RL on the LIBERO tasks. CaPtain and PEAR are both evaluation numbers but on different episode sets; Fast-RUA's is a training-curve value. 73.8 vs 74.4 is a tie at best."],
+    ["LIBERO-PRO", "78.5 (3 suites) / 68.6 (4 suites), Pos+Task", "— (used as SFT data)", "62.1 (mean of 4 perturbations)", "diff", "Different aggregations of LIBERO-PRO; no shared table."],
+    ["LIBERO-Plus", "66.1 (700-case stratified sample)", "—", "37.9 on the worst perturbation (robot init state)", "none", "PEAR reports per-perturbation values; CaPtain a stratified sample average."],
+    ["RoboDojo", "Score 1.7 (0.8% SR), zero-shot, 42 tasks", "90.0% on General Pickup after SFT", "5.50 full benchmark", "diff", "CaPtain (zero-shot, 42 tasks, 15 layouts each) and PEAR (54 task settings, after RL on 2 RoboDojo tasks) both score near the floor on the full benchmark; the GPT-6 Astra RoboDojo agent scores 29.0. Fast-RUA reports one in-domain task only."],
+    ["Per-decision latency", "≈1.2 s robot time / request (0.76 s model)", "<1 s", "~4.3 s (PEAR) / ≈14.6 s (per Fast-RUA)", "diff", "Different hardware and serving stacks; CaPtain uses 4-bit weights + MTP speculative decoding on two RTX 4090s."],
+    ["RL compute", "1,290 H100-h RL + 120 SFT", "≈650 GPU-h RL", "~50,000 H100-eq. (PEAR's own)", "diff", "CaPtain is the only one to report SFT compute too."],
+    ["Real robot", "SO-101: 38/40 over 4 tasks (10 each); XR1 qualitative", "FR3: 35/50", "YAM: 18/30", "none", "Different robots and tasks. CaPtain adapts in a simulated twin of each arm first."]];
+  var h = "<h2>CaPtain vs Fast-RUA and PEAR: what lines up</h2><p class='sub'>Three ways to post-train an open VLM into a robot-use agent. Only LIBERO is reported by all three, and none of the numbers share a protocol. Hover a row for details.</p>";
+  h += "<table class='h2h'><tr><th>Aspect</th><th style='color:var(--s1)'>CaPtain</th><th>Fast-RUA</th><th>PEAR</th><th>Comparable?</th></tr>";
+  rows.forEach(function (r, i) { h += "<tr data-i='" + i + "'><td>" + r[0] + "</td><td class='us'>" + r[1] + "</td><td>" + r[2] + "</td><td>" + r[3] + "</td><td><span class='pill' style='--c:" + C[r[4]][0] + "'>" + C[r[4]][1] + "</span></td></tr>"; });
+  h += "</table><p class='src'>CaPtain: paper Tables 1–4, 14, 16; Sections 4.1–4.6; Appendices B.5, G. Fast-RUA and PEAR: from their notes in this library. CaPtain cites neither paper. Pills are Claude's judgement.</p>";
+  panel.innerHTML = h;
+  Array.prototype.forEach.call(panel.querySelectorAll(".h2h tr[data-i]"), function (tr) { var r = rows[+tr.getAttribute("data-i")]; hover(tr, "<b>" + r[0] + "</b>" + r[5]); });
+};
+
+show("fam");
+</script>
+</body></html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CaPtain · Harness, post-training and the physics critic</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s1-soft: #e6f0fc; --s2: #f47230; --s2-soft: #fdeee6; --s3: #00b894; --s3-soft: #e2f6f1;
+  --s7: #6a4ce2; --s7-soft: #eeeafc; --s4: #f2a600; --s4-soft: #fdf3dc; --s8: #ec4647; --neutral: #aca89f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s1-soft: #1d2f45; --s2: #e76624; --s2-soft: #3a2518; --s3: #00a888; --s3-soft: #15302a;
+    --s7: #9887ef; --s7-soft: #27223f; --s4: #d28e05; --s4-soft: #352a12; --s8: #eb6263; --neutral: #6b6862;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 4px; }
+.row { display: grid; grid-template-columns: 1fr 16px 1fr 16px 1fr 16px 1fr; align-items: stretch; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.box { border: 1.5px solid var(--c); background: var(--soft); border-radius: 10px; padding: 6px 8px; cursor: pointer; min-width: 0; transition: transform .1s; }
+.box:hover, .box.on, .box:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--c) inset; outline: none; }
+.box b { font-size: 12px; color: var(--c); display: block; }
+.box span { font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; display: block; }
+.loopnote { font-size: 11px; color: var(--text-tertiary); text-align: center; margin-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 138px; overflow-y: auto; font-size: 12.5px; line-height: 1.55; box-sizing: border-box; }
+.detail b.h { display: block; }
+.detail .hint { color: var(--text-tertiary); }
+.detail pre { background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin: 4px 0; font-size: 11px; line-height: 1.4; white-space: pre-wrap; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.ctl { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.sum { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.sum b { color: var(--text-primary); }
+details { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); height: 16px; }
+  .detail { height: auto; max-height: 260px; }
+}
+</style></head>
+<body><div class="viz-root">
+<h2>CaPtain: low-level code harness → in-harness SFT → RL with a privileged physics critic</h2>
+<p class="sub">A 4B open VLM writes every grasp pose itself; RL credits each of its ~30 requests by how much it changed the simulator's physical state. Hover or click a box for details.</p>
+
+<div class="tag">1 · One request in CaPtain-Harness (≤ 60 per episode, ends with finish())</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="ctx" style="--c:var(--s7);--soft:var(--s7-soft)"><b>History h<sub>t</sub></b><span>Instruction + TASK.md, head/wrist images, own past code, receipts</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="policy" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Qwen3.5-4B (thinking on)</b><span>Reasoning + one Python cell, ≤ 4,096 tokens</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="api" style="--c:var(--s2);--soft:var(--s2-soft)"><b>22 low-level primitives</b><span>observe · segment · mark_point · measure · move_to · hold · release. No grasp(), no VLA</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="receipt" style="--c:var(--s2);--soft:var(--s2-soft)"><b>Receipt + images</b><span>Stop reason, distance, peak force, jaw opening; ≤ 4 images</span></div>
+</div>
+<div class="loopnote">↺ appended to history; variables persist in the Python session. Deployed: ≈1.2 s of robot time per request on two RTX 4090s (Appendix G).</div>
+
+<div class="tag">2 · Post-training</div>
+<div class="row">
+  <div class="box" tabindex="0" data-k="data" style="--c:var(--s4);--soft:var(--s4-soft)"><b>Synthetic episodes</b><span>Mainly GPT-6 Astra in the same harness; 26k rows, 0.86B tokens</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="sft" style="--c:var(--s3);--soft:var(--s3-soft)"><b>In-harness SFT</b><span>0% → 55.4% held-out LIBERO; 120 H100-h</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="rl" style="--c:var(--s3);--soft:var(--s3-soft)"><b>Multi-turn RL + physics critic</b><span>40 LIBERO tasks, G=4, 1,024 episodes/step; → 73.8%; 1.3k H100-h</span></div>
+  <div class="arrow">→</div>
+  <div class="box" tabindex="0" data-k="test" style="--c:var(--s1);--soft:var(--s1-soft)"><b>Test (critic removed)</b><span>LIBERO family, 4 transfer benchmarks, SO-101 + XR1 via sim twins</span></div>
+</div>
+
+<div class="detail" id="detail"><span class="hint">Hover or click a box. Numbers are from the paper (Sections 3–4, Appendices A, B, G).</span></div>
+
+<div class="tag">3 · Why "same-t" credit? Illustrative · not paper data</div>
+<p class="sub" id="ctake" style="margin-bottom:4px"></p>
+<div class="ctl">
+  <div class="seg" id="mode"></div>
+  <label>time decay of V per request: <input type="range" id="decay" min="0" max="4" step="0.5" value="2"> <span id="dval"></span></label>
+</div>
+<div class="legend"><span><i style="background:var(--neutral)"></i>perceive / measure / check</span><span><i style="background:var(--s1)"></i>physical action</span><span><i style="background:var(--s3)"></i>finish (terminal)</span></div>
+<div id="chart"></div>
+<div class="sum" id="sum"></div>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<p class="src">A hand-made 14-request pick-and-place episode loosely following Appendix A.6, with made-up success probabilities. The rule (Eq. 4): δ<sub>t</sub> = V(s<sub>t+1</sub>, t) − V(s<sub>t</sub>, t), versus the standard V(s<sub>t+1</sub>, t+1) − V(s<sub>t</sub>, t). Costs c<sub>t</sub>, GAE (λ = 0.9) and the group term of Eq. 5 are left out. The paper's measured version: perception-only requests are 59% of requests but get 0.95% of one-step credit with same-t, 19.6% with the standard difference (Section 4.3).</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var D = {
+  ctx: "<b class='h'>History h<sub>t</sub></b>Task instruction with initial head and wrist images, a TASK.md (API, coordinate frames, success criteria), then every earlier request and what the harness returned. Context window 65,536 tokens; beyond 60k, old turns are compacted into a notice listing the commands they ran. Only the 12 most recent images are kept. Variables live in the Python session, so detections and helper functions survive compaction.",
+  policy: "<b class='h'>Policy: Qwen3.5-4B</b>Sampled at temperature 1 with thinking enabled, in training and evaluation alike. One request = one chat completion with calls to a single <code>python</code> tool. The model writes its own helpers (the SFT data was normalised onto four: <code>val, need, downq, go</code>). An episode averages 32.6 requests, 16.6 physical actions and 7.3k output tokens on LIBERO (Appendix D.2).",
+  api: "<b class='h'>Low-level primitives only</b>Perception (SAM 3 segmentation, Molmo2 pointing, <code>mark_point</code> back-projects a pixel the model chose), measurement (object centre, extents, yaw, offset to destination), read-only checks (<code>check_motion</code>, <code>inspect_contact_geometry</code>), and guarded motion (<code>move_to</code> = straight Cartesian sweep with IK, self-collision check and force monitoring). Measurement tools never return a grasp pose: the policy computes position, orientation, approach height and when to close the jaw.<pre>g = measure_object_geometry(bowl)\nmove_to(position=g.center+dz, quaternion=q)\nmove_to(gripper=\"close\")</pre>",
+  receipt: "<b class='h'>Receipts</b>Every robot call returns a structured dict and a ≤300-character text receipt: for motions the stop reason, executed distance, peak force and jaw opening before/after; for perception the detection id, metric position and offset to the destination. A completion gate checks the agent's own recorded measurements (never simulator state) and may reject <code>finish()</code> twice. <b>Host success</b> = benchmark predicate; <b>strict success</b> also requires <code>finish()</code>.",
+  data: "<b class='h'>SFT data (Table 7)</b>25,961 rows, 861M tokens. Generators: GPT-6 Astra 654M tokens, GPT-6.1 Sol 63M, GPT-6 Sol 14M, plus 52M from successful RL rollouts. 9.2% is visual QA (loss weight 0.5). 226 variants of the same 'preview then move' helper were rewritten onto one four-function library and checked against a mock robot. Collected on wide-layout starts (object position s.d. ≈15 cm vs ≈1.4 cm in official LIBERO states) because models trained on official states memorised positions instead of looking.",
+  sft: "<b class='h'>In-harness SFT</b>Same chat template, TASK.md, tool schema and receipt format as RL and test. Loss on agent tokens only, including reasoning; turns with repeated failures or recovery loops are masked (≈3.6% of requests). Earlier <code>mark_point</code> pixel coordinates are masked with p = 0.2 so the model looks at the image. Full fine-tuning of the language model, vision tower frozen, 2,435 steps (1.5 epochs). Qwen3.5-4B: 0% → 55.4% host success on held-out LIBERO.",
+  rl: "<b class='h'>Multi-turn RL with a physics critic</b>Critic: ensemble of five MLPs on 36 privileged features (EEF and jaw state, goal bookkeeping, object–goal distances, lift, articulated joints, held flags) + request index + task. Warm-started on 1,000 episodes, co-trained online. Credit δ<sub>t</sub> = c<sub>t</sub> + V(s<sub>t+1</sub>, t) − V(s<sub>t</sub>, t), GAE λ = 0.9, plus a group-relative outcome term over G = 4 rollouts. Streaming SAO-style update with token masking (keep 0.2 &lt; ratio &lt; 4), KL to SFT (β = 0.002), 1,024 episodes per optimizer step. Returns: 1 success+finish, 0.25 missed finish, 0 fail, −0.1 budget, −0.3 false finish. Critic also stops hopeless rollouts early (24–26% cut). 300 rounds = 75 updates = 76.8k episodes, 1,290 H100-hours.",
+  test: "<b class='h'>Test</b>Critic removed; object coordinates from RGB-D online. LIBERO held-out initial states 11–16 (240 episodes) and three perturbation suites never trained on (LIBERO-PRO, LIBERO-Plus, LIBERO-MAX). Zero-shot transfer to RoboTwin 2.0, SimplerEnv WidowX, CaP-Bench, RoboDojo with backend adapters (some benchmark-specific, Table 6). Real SO-101 and XR1 after fine-tuning on episodes from each arm's simulated twin only."
+};
+var det = document.getElementById("detail"), boxes = [];
+function pick(node) { boxes.forEach(function (n) { n.classList.toggle("on", n === node); }); det.innerHTML = D[node.getAttribute("data-k")]; }
+Array.prototype.forEach.call(document.querySelectorAll(".box"), function (node) {
+  boxes.push(node);
+  node.addEventListener("click", function () { pick(node); });
+  node.addEventListener("mouseenter", function () { pick(node); });
+  node.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(node); } });
+});
+
+// ---------- Illustrative credit demo ----------
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+// [label, kind (p = perceive, a = action, f = finish), physical success prob AFTER this request]
+var EP = [["observe", "p", .30], ["segment", "p", .30], ["measure", "p", .30], ["check_motion", "p", .30], ["move above", "a", .33], ["descend", "a", .37],
+  ["close jaw", "a", .60], ["lift", "a", .68], ["observe", "p", .68], ["measure offset", "p", .68], ["carry", "a", .78], ["release", "a", .92], ["re-measure", "p", .92], ["finish()", "f", 1]];
+var P0 = .30, mode = "same";
+var MODES = [["same", "same-t (CaPtain)"], ["std", "standard TD"], ["grpo", "outcome only (GRPO)"]];
+var segEl = document.getElementById("mode");
+MODES.forEach(function (m) { var b = document.createElement("button"); b.textContent = m[1]; b.setAttribute("data-m", m[0]); b.addEventListener("click", function () { mode = m[0]; draw(); }); segEl.appendChild(b); });
+var dec = document.getElementById("decay");
+dec.addEventListener("input", draw);
+function V(p, t, d) { return Math.max(0, p * (1 - d / 100 * t)); } // illustrative: success chance shrinks as the request budget is used
+function credits() {
+  var d = +dec.value, out = [];
+  for (var t = 1; t <= EP.length; t++) {
+    var before = t === 1 ? P0 : EP[t - 2][2], after = EP[t - 1][2], c;
+    if (mode === "grpo") c = 1 - 0.5;            // every request gets the episode's group-relative return (success 1 vs group mean 0.5)
+    else if (EP[t - 1][1] === "f") c = 1 - V(before, t, d);  // terminal: R − V(s_T, T)
+    else if (mode === "same") c = V(after, t, d) - V(before, t, d);
+    else c = V(after, t + 1, d) - V(before, t, d);
+    out.push(c);
+  }
+  return out;
+}
+var TAKE = {
+  same: "Holding the request index fixed, a request that only looks or measures leaves the physical state unchanged and gets ≈0 one-step credit; the grasp gets the most.",
+  std: "With the usual V(s<sub>t+1</sub>, t+1), the clock ticking down makes every perception request look slightly harmful: time leaks into credit. Drag the decay slider to 0 and the two rules agree.",
+  grpo: "Outcome-only GRPO hands the same advantage to every request of a successful episode, so 'observe' and 'close jaw' are reinforced equally."
+};
+function draw() {
+  Array.prototype.forEach.call(segEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-m") === mode); });
+  document.getElementById("dval").textContent = dec.value + "% / request";
+  dec.disabled = mode === "grpo";
+  document.getElementById("ctake").innerHTML = TAKE[mode];
+  var C = credits(), host = document.getElementById("chart"); host.innerHTML = "";
+  var W = 760, H = 190, L = 44, R = 8, T = 14, B = 44, iw = W - L - R, ih = H - T - B, lo = -0.1, hi = 0.75;
+  function Y(v) { return T + (hi - v) / (hi - lo) * ih; }
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "per-request credit" }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [-0.1, 0, 0.25, 0.5, 0.75].forEach(function (v) { el("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }, g); txt(svg, L - 6, Y(v) + 4, v.toFixed(2), { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), "class": "base" }, svg);
+  var slot = iw / EP.length, bw = Math.min(22, slot * .55);
+  C.forEach(function (c, i) {
+    var e = EP[i], cx = L + slot * i + slot / 2, col = e[1] === "a" ? "var(--s1)" : e[1] === "f" ? "var(--s3)" : "var(--neutral)";
+    var y0 = Y(Math.max(c, 0)), h = Math.max(Math.abs(Y(c) - Y(0)), 0.5);
+    var r = Math.min(4, h, bw / 2), x = cx - bw / 2, d;
+    if (c >= 0) d = "M" + x + "," + (y0 + h) + "V" + (y0 + r) + "Q" + x + "," + y0 + " " + (x + r) + "," + y0 + "H" + (x + bw - r) + "Q" + (x + bw) + "," + y0 + " " + (x + bw) + "," + (y0 + r) + "V" + (y0 + h) + "Z";
+    else { var yb = Y(0) + h; d = "M" + x + "," + Y(0) + "V" + (yb - r) + "Q" + x + "," + yb + " " + (x + r) + "," + yb + "H" + (x + bw - r) + "Q" + (x + bw) + "," + yb + " " + (x + bw) + "," + (yb - r) + "V" + Y(0) + "Z"; }
+    el("path", { d: d, fill: col }, svg);
+    txt(svg, cx, H - B + 14, String(i + 1), { "text-anchor": "middle" });
+    txt(svg, cx, H - B + 27, e[0].length > 9 ? e[0].slice(0, 8) + "…" : e[0], { "text-anchor": "middle", style: "font-size:9.5px" });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg),
+      "<b>Request " + (i + 1) + ": " + e[0] + "</b>" + (e[1] === "a" ? "physical action" : e[1] === "f" ? "finish (terminal return R = 1)" : "perception / measurement only") + "<br>success chance after: " + e[2].toFixed(2) + "<br>credit: " + (c >= 0 ? "+" : "") + c.toFixed(3));
+  });
+  txt(svg, L, H - 4, "request index (illustrative episode)", { style: "font-size:10px;fill:var(--text-tertiary)" });
+  var perc = 0, tot = 0; C.forEach(function (c, i) { tot += Math.abs(c); if (EP[i][1] === "p") perc += Math.abs(c); });
+  document.getElementById("sum").innerHTML = "Share of |one-step credit| on the 7 perception requests (half of all requests): <b>" + (100 * perc / tot).toFixed(1) + "%</b>";
+  document.getElementById("tbl").innerHTML = "<table><tr><th>#</th><th>Request</th><th>Kind</th><th>Success chance after</th><th>Credit</th></tr>" +
+    C.map(function (c, i) { return "<tr><td>" + (i + 1) + "</td><td>" + EP[i][0] + "</td><td>" + ({ p: "perceive", a: "action", f: "finish" })[EP[i][1]] + "</td><td>" + EP[i][2].toFixed(2) + "</td><td>" + c.toFixed(3) + "</td></tr>"; }).join("") + "</table>";
+}
+draw();
+</script>
+</body></html>
