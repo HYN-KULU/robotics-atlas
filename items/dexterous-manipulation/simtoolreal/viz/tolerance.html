@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimToolReal · What "within 2 cm" allows</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .lbl { font-weight: 600; font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.ctl { font-size: 12.5px; color: var(--text-secondary); display: flex; gap: 10px; align-items: center; margin: 4px 0; }
+.ctl input { flex: 1; max-width: 360px; }
+.read { font-size: 12.5px; display: grid; grid-template-columns: auto auto auto; gap: 2px 16px; max-width: 520px; }
+.read .h { color: var(--text-tertiary); font-size: 11.5px; }
+.ok { color: var(--s3); font-weight: 600; } .no { color: var(--s2); font-weight: 600; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data: how much rotation error passes the keypoint tolerance</h2>
+<p class="sub">Takeaway: with the paper's keypoint layout, a 2 cm tolerance accepts ~56° of roll about the tool's long axis but only ~16° of pitch or yaw. "Goal reached" is loose for spinning a screwdriver.</p>
+<div class="legend">
+  <span><i style="background:var(--s1)"></i>pitch or yaw error (about y or z)</span>
+  <span><i style="background:var(--s2)"></i>roll error (about the long x-axis)</span>
+  <span><i style="background:var(--text-tertiary)"></i>tolerances: 1 cm (training), 2 cm (evaluation)</span>
+</div>
+<svg id="chart" viewBox="0 0 700 280"></svg>
+<div class="ctl">Rotation error θ <input type="range" id="ang" min="0" max="90" step="1" value="30"><b id="angv">30°</b></div>
+<div class="read" id="read"></div>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="note">Computed by Claude from the paper's distance d = max<sub>i</sub>‖o<sub>i</sub> − g<sub>i</sub>‖ over 4 keypoints at (±s<sub>x</sub>/2, ±s<sub>y</sub>/2, ±s<sub>z</sub>/2) with s = [0.14, 0.03, 0.03] m (Appendix A, Eq. 9). Pure rotation about the object centre, no translation error. Tolerances: Table I (1 cm, training) and Sec. IV (2 cm, Task Progress). Assumes Task Progress uses these fixed reward keypoints, as Appendix C.3 implies.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(t, a = {}, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+// keypoint radii (mm) from the rotation axis
+const sx = 140, sy = 30, sz = 30;
+const rRoll = Math.hypot(sy / 2, sz / 2);   // about x
+const rPitch = Math.hypot(sx / 2, sz / 2);  // about y (same for yaw about z since sy = sz)
+const d = (r, deg) => 2 * r * Math.sin((deg * Math.PI) / 180 / 2); // chord length, mm
+const inv = (r, mm) => (2 * Math.asin(mm / (2 * r)) * 180) / Math.PI;
+
+const svg = document.getElementById("chart");
+const W = 700, H = 280, L = 46, R = 70, T = 12, B = 244;
+const X = (deg) => L + (deg / 90) * (W - L - R);
+const Y = (mm) => B - (mm / 110) * (B - T);
+const g = el("g", { class: "grid" }, svg);
+[0, 20, 40, 60, 80, 100].forEach((v) => { el("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }, g); txt(svg, L - 6, Y(v) + 4, v / 10 + " cm", { "text-anchor": "end" }); });
+[0, 15, 30, 45, 60, 75, 90].forEach((v) => txt(svg, X(v), B + 16, v + "°", { "text-anchor": "middle" }));
+txt(svg, (L + W - R) / 2, B + 32, "rotation error θ", { "text-anchor": "middle" });
+[[10, "1 cm (train ε)"], [20, "2 cm (eval ε)"]].forEach(([mm, s]) => {
+  el("line", { x1: L, x2: W - R, y1: Y(mm), y2: Y(mm), stroke: "var(--text-tertiary)", "stroke-dasharray": "4 3" }, svg);
+  txt(svg, W - R + 4, Y(mm) + 4, s);
+});
+function curve(r, color, name) {
+  let dd = "";
+  for (let a = 0; a <= 90; a += 1) dd += (a ? "L" : "M") + X(a) + "," + Y(d(r, a));
+  el("path", { d: dd, fill: "none", stroke: color, "stroke-width": 2.2 }, svg);
+  txt(svg, X(90) + 4, Y(d(r, 90)) + 4, name, { class: "lbl", fill: color, style: `fill:${color}` });
+}
+curve(rPitch, "var(--s1)", "pitch / yaw");
+curve(rRoll, "var(--s2)", "roll");
+const cursor = el("line", { y1: T, y2: B, stroke: "var(--text-primary)", "stroke-width": 1, opacity: 0.4 }, svg);
+const dotP = el("circle", { r: 4.5, fill: "var(--s1)" }, svg), dotR = el("circle", { r: 4.5, fill: "var(--s2)" }, svg);
+const tip = document.getElementById("tip");
+const hit = el("rect", { x: L, y: T, width: W - L - R, height: B - T, fill: "transparent" }, svg);
+hit.addEventListener("mousemove", (e) => {
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const a = Math.max(0, Math.min(90, Math.round(((loc.x - L) / (W - L - R)) * 90)));
+  set(a);
+  tip.innerHTML = `θ = ${a}°<br>pitch/yaw: d = ${(d(rPitch, a) / 10).toFixed(2)} cm<br>roll: d = ${(d(rRoll, a) / 10).toFixed(2)} cm`;
+  tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + "px"; tip.style.top = e.clientY + 12 + "px";
+});
+hit.addEventListener("mouseleave", () => (tip.hidden = true));
+const ang = document.getElementById("ang");
+function pass(mm, tol) { return mm < tol ? `<span class="ok">passes ${tol / 10} cm</span>` : `<span class="no">fails ${tol / 10} cm</span>`; }
+function set(a) {
+  ang.value = a; document.getElementById("angv").textContent = a + "°";
+  cursor.setAttribute("x1", X(a)); cursor.setAttribute("x2", X(a));
+  dotP.setAttribute("cx", X(a)); dotP.setAttribute("cy", Y(d(rPitch, a)));
+  dotR.setAttribute("cx", X(a)); dotR.setAttribute("cy", Y(d(rRoll, a)));
+  const p = d(rPitch, a), r = d(rRoll, a);
+  document.getElementById("read").innerHTML = `<span class="h">axis</span><span class="h">keypoint distance d</span><span class="h">verdict</span>
+    <span>pitch / yaw</span><span>${(p / 10).toFixed(2)} cm</span><span>${pass(p, 10)} · ${pass(p, 20)}</span>
+    <span>roll</span><span>${(r / 10).toFixed(2)} cm</span><span>${pass(r, 10)} · ${pass(r, 20)}</span>`;
+}
+ang.oninput = () => set(+ang.value);
+set(30);
+document.getElementById("tbl").innerHTML = "<tr><th>Axis</th><th>Keypoint radius</th><th>Max error under 1 cm</th><th>Max error under 2 cm</th></tr>" +
+  [["Pitch / yaw (y, z)", rPitch], ["Roll (long x-axis)", rRoll]].map(([n, r]) => `<tr><td>${n}</td><td>${(r / 10).toFixed(2)} cm</td><td>${inv(r, 10).toFixed(1)}°</td><td>${inv(r, 20).toFixed(1)}°</td></tr>`).join("");
+</script>
+</body></html>

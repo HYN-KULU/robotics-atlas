@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimToolReal · Real-world results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --seq-1: #b5d3f7; --seq-2: #6aabf1; --seq-3: #257de0; --seq-4: #1757ac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --seq-1: #173f73; --seq-2: #2370cd; --seq-3: #4d9af0; --seq-4: #9cc8f6;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; width: 8px; height: 8px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .cat { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 280 > innerWidth) x = ev.clientX - 282; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// Paper Table II: per-rollout Task Progress (%), 5 rollouts each
+const T2 = [
+  ["Hammer", "Claw", "Swing Down", [100, 100, 100, 100, 100], 100],
+  ["Hammer", "Claw", "Swing Side", [100, 100, 77.5, 100, 100], 95.5],
+  ["Hammer", "Mallet", "Swing Down", [100, 100, 33.3, 100, 88.9], 84.4],
+  ["Hammer", "Mallet", "Swing Side", [65.6, 81.3, 100, 78.1, 62.5], 77.5],
+  ["Marker", "Sharpie", "Draw Smile", [100, 100, 100, 100, 0.0], 80.0],
+  ["Marker", "Sharpie", "Write C", [100, 100, 100, 32.0, 56.0], 77.6],
+  ["Marker", "Staples", "Draw Smile", [100, 53.1, 100, 100, 100], 90.6],
+  ["Marker", "Staples", "Write C", [31.0, 0.0, 100, 100, 100], 66.2],
+  ["Eraser", "Handle", "Wipe Smile", [100, 100, 100, 100, 100], 100],
+  ["Eraser", "Handle", "Wipe C", [100, 100, 100, 100, 100], 100],
+  ["Eraser", "Flat", "Wipe Smile", [100, 100, 100, 100, 100], 100],
+  ["Eraser", "Flat", "Wipe C", [100, 100, 100, 100, 100], 100],
+  ["Brush", "Blue", "Sweep Fwd", [47.8, 47.8, 40.0, 60.0, 60.0], 51.1],
+  ["Brush", "Blue", "Sweep Right", [100, 100, 100, 100, 100], 100],
+  ["Brush", "Red", "Sweep Fwd", [100, 100, 13.5, 100, 100], 82.7],
+  ["Brush", "Red", "Sweep Right", [43.2, 62.2, 100, 42.2, 59.5], 61.4],
+  ["Spatula", "Spoon", "Serve Plate", [100, 76.5, 100, 48.5, 100], 85.0],
+  ["Spatula", "Spoon", "Flip Over", [77.5, 100, 100, 100, 100], 95.5],
+  ["Spatula", "Flat", "Serve Plate", [100, 75.0, 78.1, 56.3, 78.1], 77.5],
+  ["Spatula", "Flat", "Flip Over", [0.0, 52.2, 0.0, 78.3, 100], 46.1],
+  ["Screwdriver", "Long", "Spin Vert", [20.9, 72.1, 53.5, 74.4, 58.1], 55.8],
+  ["Screwdriver", "Long", "Spin Horiz", [48.4, 86.7, 83.3, 3.3, 86.7], 61.7],
+  ["Screwdriver", "Short", "Spin Vert", [15.4, 61.5, 12.8, 100, 0.0], 37.9],
+  ["Screwdriver", "Short", "Spin Horiz", [100, 100, 100, 77.8, 0.0], 75.6],
+];
+
+function realTab(p) {
+  p.innerHTML = `<h2>Zero-shot real-world Task Progress on 24 DexToolBench tasks</h2>
+  <p class="sub">Takeaway: erasers (translation only) are perfect; tasks needing in-hand rotation of thin or heavy tools vary a lot run to run. By Claude's count, 70 of 120 rollouts hit 100% and 6 hit 0%.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>mean of 5 rollouts</span><span><i class="dot" style="background:var(--text-primary)"></i>single rollout</span></div>`;
+  const W = 720, L = 150, R = 50, rowH = 17, gapCat = 8;
+  const cats = [...new Set(T2.map((r) => r[0]))];
+  const H = 24 + T2.length * rowH + (cats.length - 1) * gapCat + 20;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const x = (v) => L + (v / 100) * (W - L - R);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 14, y2: H - 18 }, g); txt(svg, x(v), H - 4, v + "%", { "text-anchor": "middle" }); });
+  let y = 18, prev = null;
+  T2.forEach((r) => {
+    if (prev && prev !== r[0]) y += gapCat;
+    if (prev !== r[0]) txt(svg, 4, y + 12, r[0], { class: "cat" });
+    prev = r[0];
+    txt(svg, L - 6, y + 12, `${r[1]} · ${r[2]}`, { "text-anchor": "end" });
+    el("path", { d: hbar(L, y + 5, Math.max(x(r[4]) - L, 1), 7), fill: "var(--s1)", opacity: 0.85 }, svg);
+    r[3].forEach((v, i) => el("circle", { cx: x(v), cy: y + 8.5 + (i - 2) * 1.2, r: 2.6, fill: "var(--text-primary)", opacity: 0.55 }, svg));
+    txt(svg, W - R + 6, y + 12, r[4].toFixed(1), { class: "val" });
+    const hit = el("rect", { x: 0, y: y, width: W, height: rowH, fill: "transparent" }, svg);
+    hover(hit, `<b>${r[0]}: ${r[1]} · ${r[2]}</b>Mean ${r[4]}%<br>Rollouts: ${r[3].join(", ")}`);
+    y += rowH;
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table II (per-rollout) and Fig. 4. The 120-rollout mean of 79.3% is computed by Claude; the paper does not report an overall average.</p>` +
+    table(T2.map((r) => [r[0], r[1], r[2], ...r[3], r[4]]), ["Category", "Instance", "Task", "R1", "R2", "R3", "R4", "R5", "Avg"]));
+}
+
+const BASE = [
+  { v: "Variation #1: brush starts top-down (no tool rotation needed)", vals: [["SimToolReal", 98.0, "var(--s1)", "Arm + hand motion to sweep"], ["Fixed Grasp", 61.0, "var(--s2)", "Only uses arm motion to sweep"], ["Kinematic Retargeting", 8.1, "var(--s3)", "Fails to maintain contact with brush"]] },
+  { v: "Variation #2: brush starts sideways (90° tool rotation needed)", vals: [["SimToolReal", 82.7, "var(--s1)", "In-hand rotation to use tool"], ["Fixed Grasp", 10.8, "var(--s2)", "Arm collides with table during rotation"], ["Kinematic Retargeting", 0, "var(--s3)", "Fails to grasp the brush"]] },
+];
+function baseTab(p) {
+  p.innerHTML = `<h2>Baselines on one task: red brush · sweep forward (real, 5 rollouts each)</h2>
+  <p class="sub">Takeaway: a fixed grasp is fine until the tool must be rotated, then it collapses (61.0 → 10.8). The headline "+37%" is 98.0 − 61.0 on the easy variation.</p>
+  <div class="legend">${BASE[0].vals.map((m) => `<span><i style="background:${m[2]}"></i>${m[0]}</span>`).join("")}</div>`;
+  const W = 720, H = 290, L = 40, B = 250, T = 20;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / 100) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - 10, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const groupW = (W - L - 20) / 2, bw = 34;
+  BASE.forEach((grp, gi) => {
+    const cx = L + 10 + groupW * gi + groupW / 2;
+    txt(svg, cx, B + 18, gi === 0 ? "Variation #1 (no rotation)" : "Variation #2 (90° rotation)", { "text-anchor": "middle", class: "cat" });
+    grp.vals.forEach((m, i) => {
+      const bx = cx + (i - 1) * 70 - bw / 2;
+      const h = Math.max(B - y(m[1]), 1.5);
+      const bar = el("path", { d: vbar(bx, B - h, bw, h), fill: m[2] }, svg);
+      txt(svg, bx + bw / 2, B - h - 5, m[1].toFixed(1), { "text-anchor": "middle", class: "val" });
+      hover(bar, `<b>${m[0]} · ${gi === 0 ? "Variation #1" : "Variation #2"}</b>${m[1]}% Task Progress<br>${m[3]}`);
+    });
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 5 (numbers in the figure). Fixed Grasp uses SimToolReal to grasp and lift, then freezes the hand and plans the arm with collision-free trajectory optimization (Appendix I).</p>` +
+    table(BASE.flatMap((g, gi) => g.vals.map((m) => [`#${gi + 1}`, m[0], m[1], m[3]])), ["Variation", "Method", "Task Progress (%)", "Paper's description"]));
+}
+
+const FAIL = [["Pose tracking loss", 43.7, "var(--s2)", "FoundationPose loses the object: occlusion by the hand (small screwdriver), rotational symmetry (marker), low contrast (dark bristles)"],
+  ["Object drop", 34.5, "var(--s4)", "Mostly heavy tools: 331 g mallet, 325 g blue brush; during reorientation or contact"],
+  ["Incomplete in-hand rotation", 18.2, "var(--s3)", "Mostly thin tools, e.g. ~1 cm flat spatula; policy keeps retrying"],
+  ["Grasp failure", 3.6, "var(--s1)", "Rare; marker rolls off the table"]];
+function failTab(p) {
+  p.innerHTML = `<h2>Why real rollouts fail: share of failures by cause</h2>
+  <p class="sub">Takeaway: the largest failure source is perception (pose tracking), not the policy's grasp. Grasping is almost never the problem.</p>
+  <div class="legend">${FAIL.map((f) => `<span><i style="background:${f[2]}"></i>${f[0]}</span>`).join("")}</div>`;
+  const W = 720, H = 200, L = 190, R = 60;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const x = (v) => L + (v / 50) * (W - L - R);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 10, 20, 30, 40, 50].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 6, y2: H - 22 }, g); txt(svg, x(v), H - 6, v + "%", { "text-anchor": "middle" }); });
+  FAIL.forEach((f, i) => {
+    const yy = 14 + i * 40;
+    txt(svg, L - 8, yy + 15, f[0], { "text-anchor": "end", class: "cat" });
+    const b = el("path", { d: hbar(L, yy + 4, x(f[1]) - L, 16), fill: f[2] }, svg);
+    txt(svg, x(f[1]) + 6, yy + 16, f[1] + "%", { class: "val" });
+    hover(b, `<b>${f[0]}: ${f[1]}% of failures</b>${f[3]}`);
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Sec. IV-A and Appendix G. Shares sum to 100%; the paper does not state how many failures they are computed over.</p>` +
+    table(FAIL.map((f) => [f[0], f[1], f[3]]), ["Cause", "% of failures", "Paper's explanation"]));
+}
+
+const TABS = [["Real-world 24 tasks", realTab], ["vs baselines", baseTab], ["Failure modes", failTab]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { [...tabs.children].forEach((c) => c.classList.remove("on")); b.classList.add("on"); tip.hidden = true; fn(panel); };
+  tabs.appendChild(b); if (i === 0) { b.classList.add("on"); fn(panel); }
+});
+</script>
+</body></html>
