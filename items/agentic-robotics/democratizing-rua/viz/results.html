@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>uni-robot-agent · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --neutral: #aca89f; --neutral2: #d3d0c9; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --neutral: #6b6862; --neutral2: #4a4844; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.seg { font-size: 12px; margin: 2px 0 4px; color: var(--text-secondary); }
+.seg a { color: var(--s1); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lbl { fill: var(--text-primary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function vbar(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s[1] + "'></i>" + s[0] + "</span>"; }).join("") + "</div>"; }
+// horizontal bars: rows [label, value, colour, tip]
+function hbars(rows, opt) {
+  var W = 720, L = opt.left || 230, Rr = 44, T = 6, rh = opt.rh || 21, H = T + rh * rows.length + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, panel);
+  var X = function (v) { return L + v / opt.max * (W - L - Rr); };
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rh * rows.length }, g); txt(svg, X(t), T + rh * rows.length + 14, t, { "text-anchor": "middle" }); });
+  rows.forEach(function (r, i) {
+    var y = T + rh * i;
+    if (r[0] === null) return;
+    txt(svg, L - 8, y + rh / 2 + 4, r[0], { "text-anchor": "end", "class": "lbl", style: "font-size:11px" });
+    el("path", { d: hbar(X(0), y + 4, Math.max(X(r[1]) - X(0), 1), rh - 8, 4), fill: r[2] }, svg);
+    txt(svg, X(r[1]) + 5, y + rh / 2 + 4, r[1].toFixed(2), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg), r[3]);
+  });
+}
+// grouped vertical bars
+function grouped(groups, series, opt) {
+  var W = 720, H = opt.h || 240, L = 40, Rr = 8, T = 16, B = opt.bottom || 32, ih = H - T - B, iw = W - L - Rr, slot = iw / groups.length;
+  var n = series.length, bw = Math.min(opt.bw || 26, (slot - 16) / n - 3);
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var y = T + ih - t / opt.max * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - (n * (bw + 3) - 3) / 2;
+    gr.vals.forEach(function (v, j) {
+      var x = x0 + j * (bw + 3), h = v / opt.max * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, Math.max(h, 0.5), 4), fill: series[j][1] }, svg);
+      txt(svg, x + bw / 2, y - 4, opt.fmt ? opt.fmt(v) : v, { "text-anchor": "middle", "class": "val" });
+    });
+    gr.label.split("\n").forEach(function (ln, k) { txt(svg, cx, T + ih + 14 + k * 12, ln, { "text-anchor": "middle", "class": "lbl", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), gr.tip);
+  });
+}
+
+var tabs = [
+  { id: "dojo", name: "RoboDojo" },
+  { id: "gen", name: "Across models" },
+  { id: "info", name: "Depth & skills" },
+  { id: "real", name: "Real world" },
+  { id: "cost", name: "Cost & speed" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+R.dojo = function () {
+  var N = "var(--neutral)", O = "var(--s2)";
+  // label, SR, Score, colour, note
+  var T = [
+    ["GPT-6 Astra · uni-robot-agent + depth", 52.36, 56.76, "var(--b1)", "Depth shown for reference only (gray in the paper)."],
+    ["GPT-6 Astra · uni-robot-agent", 46.67, 51.90, "var(--b2)", "Medium reasoning effort; no depth, no verifier feedback."],
+    ["GPT-6 Astra · RoboProbe (official)", 22.48, 28.97, O, "The RoboDojo team's published result; same model, their harness."],
+    ["Qwen3.8-Flash-Next · uni-robot-agent + depth", 29.58, 35.89, "var(--b1)", "Reference only."],
+    ["Qwen3.8-Flash-Next · uni-robot-agent", 25.00, 31.39, "var(--b3)", "Headline: open-weight model, xhigh effort, no depth, no verifier feedback."],
+    ["DeepSeek-V4.1-Flash · uni-robot-agent", 21.39, 27.11, "var(--b2)", "Open-weight, max effort."],
+    ["Qwen3.8-Flash-Next · GAP (Hybrid, + π0.5)", 16.11, 21.01, "var(--s7)", "Same model, GPT-as-Policy harness directing π0.5."],
+    ["Qwen3.8-Flash-Next · RPent", 4.31, 7.75, "var(--s7)", "Same model, RPent default config."],
+    ["Qwen3.8-Flash-Next · RoboProbe", 0.83, 1.90, "var(--s7)", "Same model, the RoboDojo team's harness."],
+    ["Xiaomi-Robotics-1", 13.93, 20.07, N, "Leaderboard VLA/WAM."],
+    ["OpenWAM-α", 11.92, 17.18, N, "Leaderboard WAM."],
+    ["Hy-Embodied-0.5-VLA", 8.80, 13.07, N, "Leaderboard VLA."],
+    ["π0.5", 6.93, 11.44, N, "Leaderboard VLA."]
+  ];
+  var m = R.dojo.m || "score", k = m === "score" ? 2 : 1;
+  panel.innerHTML = "<h2>RoboDojo, 42 tasks: " + (m === "score" ? "Score (0–100)" : "success rate (%)") + ", macro-average over 5 dimensions</h2><p class='sub'>Same model, different harness is the real story: Qwen3.8-Flash-Next goes from 1.90 (RoboProbe) to 31.39, and GPT-6 Astra from 28.97 to 51.90. The open-model vs official-Astra margin (31.39 vs 28.97) is within this paper's own 6-rollout sampling range.</p>";
+  var s = add("<div class='seg'>Metric: <a href='#' data-m='score'>Score</a> · <a href='#' data-m='sr'>success rate</a></div>" +
+    legend([["uni-robot-agent (shade: model / depth)", "var(--b3)"], ["Other harness, same Qwen model", "var(--s7)"], ["Official Astra–RoboProbe", "var(--s2)"], ["VLA / WAM (leaderboard)", "var(--neutral)"]]));
+  Array.prototype.forEach.call(s.querySelectorAll("a"), function (a) {
+    if (a.getAttribute("data-m") === m) a.style.fontWeight = "700";
+    a.addEventListener("click", function (e) { e.preventDefault(); R.dojo.m = a.getAttribute("data-m"); show("dojo"); });
+  });
+  hbars(T.map(function (r) { return [r[0], r[k], r[3], "<b>" + r[0] + "</b>SR " + r[1].toFixed(2) + "% · Score " + r[2].toFixed(2) + "<br>" + r[4]]; }), { max: 60, ticks: [0, 20, 40, 60], left: 270, rh: 20 });
+  add("<p class='src'>Paper Table 1. uni-robot-agent rows: 3 seeds × 2 layouts = 6 episodes per task (252 total), up to 3 h per episode, RGB + camera calibration + proprioception, brief rule clarifications added to two task instructions. App. G: with 6 rollouts per task, the central 95% subsampling range of the (depth-enabled) Qwen Score is 30.65–38.51.</p>" +
+    table(T.map(function (r) { return [r[0], r[1].toFixed(2), r[2].toFixed(2)]; }), ["Model · harness", "SR (%)", "Score"]));
+};
+
+R.gen = function () {
+  var G = [
+    ["Qwen3.5 Flash", 0, 0, false], ["Qwen3.5 122B-A10B", 0, 0, false], ["Qwen3.6 Flash", 0, 0, false], ["Qwen3.6 Plus", 0, 0.38, false],
+    ["Qwen3.7 Flash", 0, 0, false], ["Qwen3.7 Plus", 0, 0, false], ["Qwen3.8 27B", 8.06, 9.61, false], ["Qwen3.8 Flash 125B", 25.00, 31.39, false],
+    ["DeepSeek V4.1 Flash", 21.39, 27.11, false], ["GLM-5.3 Flash", 0, 0, false], ["GPT-5.6 Sol", 19.17, 24.04, true], ["GPT-6.1 Sol", 37.50, 45.63, true], ["GPT-6 Astra", 46.67, 51.90, true]
+  ];
+  var m = R.gen.m || "score", k = m === "score" ? 2 : 1;
+  panel.innerHTML = "<h2>RoboDojo " + (m === "score" ? "Score" : "success rate (%)") + " with uni-robot-agent, by model</h2><p class='sub'>Every Qwen before 3.8 (including 122B and >150B models) and GLM-5.3 Flash scores zero; GPT-5.6 Sol already works. Generation and training data matter more than size.</p>";
+  var s = add("<div class='seg'>Metric: <a href='#' data-m='score'>Score</a> · <a href='#' data-m='sr'>success rate</a></div>" +
+    legend([["Qwen", "var(--s1)"], ["DeepSeek", "var(--s3)"], ["GLM", "var(--s4)"], ["GPT (closed)", "var(--s2)"]]));
+  Array.prototype.forEach.call(s.querySelectorAll("a"), function (a) {
+    if (a.getAttribute("data-m") === m) a.style.fontWeight = "700";
+    a.addEventListener("click", function (e) { e.preventDefault(); R.gen.m = a.getAttribute("data-m"); show("gen"); });
+  });
+  function col(n) { return n.indexOf("Qwen") === 0 ? "var(--s1)" : n.indexOf("DeepSeek") === 0 ? "var(--s3)" : n.indexOf("GLM") === 0 ? "var(--s4)" : "var(--s2)"; }
+  hbars(G.map(function (g) {
+    var note = (g[0] === "Qwen3.8 Flash 125B" || g[0] === "DeepSeek V4.1 Flash" || g[0] === "GPT-6 Astra") ? "From Table 1 (3 seeds × 2 layouts)." : "Archived cohort: 1 seed × 1 layout per task.";
+    return [g[0], g[k], col(g[0]), "<b>" + g[0] + (g[3] ? " (closed)" : "") + "</b>SR " + g[1].toFixed(2) + "% · Score " + g[2].toFixed(2) + "<br>" + note];
+  }), { max: 60, ticks: [0, 20, 40, 60], left: 170, rh: 19 });
+  add("<p class='src'>Paper Fig. 7. Qwen3.8-Flash-Next, DeepSeek and Astra values are reused from Table 1; the other models are one seed and one layout per task, so their numbers rest on 42 episodes each. Reasoning effort: Astra medium, GPT Sol high, Qwen xhigh, DeepSeek max.</p>" +
+    table(G.map(function (g) { return [g[0], g[1].toFixed(2), g[2].toFixed(2)]; }), ["Model", "SR (%)", "Score"]));
+};
+
+R.info = function () {
+  var D = [["RGB + depth\n+ calibration", 55.83, 35.89], ["RGB + calibration\n(main setting)", 55.04, 31.39], ["RGB only", 31.29, 9.13]];
+  var S = [["GPT-6 Astra (1 seed × 1 layout)", "var(--s2)"], ["Qwen3.8-Flash-Next (3 seeds × 2 layouts)", "var(--s1)"]];
+  panel.innerHTML = "<h2>RoboDojo Score with less geometric information, and without skills</h2><p class='sub'>Depth barely matters once camera calibration is available (Astra keeps 98.6%, Qwen 87.5%): the models triangulate in their own code. Without calibration Qwen collapses to 9.1. Removing the skill library costs Qwen ~1 point.</p>";
+  add(legend(S.concat([["Qwen, skill library disabled", "var(--b1)"]])));
+  var groups = D.map(function (d) { return { label: d[0], vals: [d[1], d[2]], tip: "<b>" + d[0].replace("\n", " ") + "</b>GPT-6 Astra " + d[1] + "<br>Qwen3.8-Flash-Next " + d[2] }; });
+  groups.push({ label: "RGB + calibration\nno skills (Qwen)", vals: [0, 30.31], tip: "<b>Skill library and skill writing disabled</b>Qwen3.8-Flash-Next: Score 30.31 (vs 31.39), SR 24.58% (vs 25.00%). Not run for Astra." });
+  var W = 720, H = 240, L = 40, Rr = 8, T = 16, B = 34, ih = H - T - B, iw = W - L - Rr, slot = iw / groups.length, bw = 32;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Depth and skill ablation" }, panel);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 20, 40, 60].forEach(function (t) { var y = T + ih - t / 60 * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var cx = L + slot * i + slot / 2;
+    var bars = i < 3 ? [[gr.vals[0], "var(--s2)", -1], [gr.vals[1], "var(--s1)", 1]] : [[gr.vals[1], "var(--b1)", 0]];
+    bars.forEach(function (b) {
+      var x = b[2] < 0 ? cx - bw - 2 : b[2] > 0 ? cx + 2 : cx - bw / 2, h = b[0] / 60 * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: b[1] }, svg);
+      txt(svg, x + bw / 2, y - 4, b[0].toFixed(1), { "text-anchor": "middle", "class": "val" });
+    });
+    gr.label.split("\n").forEach(function (ln, k) { txt(svg, cx, T + ih + 14 + k * 12, ln, { "text-anchor": "middle", "class": "lbl", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), gr.tip);
+  });
+  add("<p class='src'>Paper Fig. 10 (skills enabled) and Section 5.2 / Fig. 11. Astra's ablation uses 1 seed × 1 layout, so its 55.04 differs from its Table 1 score of 51.90 (3 × 2).</p>" +
+    table(D.map(function (d) { return [d[0].replace("\n", " "), d[1], d[2]]; }).concat([["RGB + calibration, no skills", "—", 30.31]]), ["Input", "GPT-6 Astra", "Qwen3.8-Flash-Next"]));
+};
+
+R.real = function () {
+  var C = [["Spatial\nunderstanding", 11.25, 6.50, 17.00, 9.00], ["Object\ngeneralization", 12.50, 13.50, 17.50, 10.00], ["Instruction\nfollowing", 14.00, 9.50, 18.00, 13.50], ["Compositional\ngeneralization", 6.00, 10.00, 20.00, 13.00], ["Unseen\ntasks", 4.00, 4.00, 8.00, 8.00]];
+  var S = [["π0.5 (fine-tuned, 10 h demos/task)", "var(--neutral2)"], ["Dream-1 (zero-shot WAM)", "var(--neutral)"], ["GPT-6 Astra + uni-robot-agent", "var(--s2)"], ["Qwen3.8-Flash-Next + uni-robot-agent", "var(--s1)"]];
+  panel.innerHTML = "<h2>Real dual-arm ARX X5: rubric points per capability (out of 20; total out of 100)</h2><p class='sub'>Totals: Astra 80.50, Qwen 53.50, π0.5 47.75, Dream-1 43.50. Qwen beats π0.5 and Dream-1 on compositional and unseen tasks but trails fine-tuned π0.5 on spatial understanding and object generalization. Agents also get D405 depth; the VLA/WAM get RGB only.</p>";
+  add(legend(S));
+  grouped(C.map(function (c) { return { label: c[0], vals: [c[1], c[2], c[3], c[4]], tip: "<b>" + c[0].replace("\n", " ") + "</b>π0.5 " + c[1] + " · Dream-1 " + c[2] + "<br>Astra " + c[3] + " · Qwen " + c[4] + " (of 20)" }; }), S,
+    { max: 20, ticks: [0, 5, 10, 15, 20], h: 240, bottom: 40, bw: 20, fmt: function (v) { return v % 1 ? v.toFixed(1) : v; } });
+  add("<p class='src'>Paper Table 2 / Table 4 (19 tasks, rubric scoring with partial credit, not success rates). Number of trials per task is not stated explicitly.</p>" +
+    table(C.map(function (c) { return [c[0].replace("\n", " "), c[1], c[2], c[3], c[4]]; }).concat([["Total (of 100)", 47.75, 43.50, 80.50, 53.50]]), ["Capability", "π0.5", "Dream-1", "GPT-6 Astra", "Qwen3.8-Flash-Next"]));
+};
+
+R.cost = function () {
+  var M = [["GPT-6 Astra", 51.90, 16.78, 21.29, 7.4, 42.6, "var(--s2)"], ["Qwen3.8-Flash-Next", 31.39, 37.67, 1.09, 23.5, 95.5, "var(--s1)"], ["DeepSeek-V4.1-Flash", 27.11, 48.76, 0.94, 49.9, 99.2, "var(--s3)"]];
+  var P = [["Swap T blocks", 12.5, 34.7], ["Press by number", 13.7, 25.0], ["Conveyor pickup", 15.7, 59.7], ["Align blocks", 20.2, 30.2], ["Solve equation", 22.0, 23.1]];
+  panel.innerHTML = "<h2>Cost per episode and the effect of pipelining</h2><p class='sub'>Qwen reaches 60% of Astra's score at ~1/20 of its API cost, while using 2.2× as many tokens per episode. Overlapping reasoning with motion shortens GPT-6 Astra episodes by 4.8–73.7% (one episode each).</p>";
+  // left: cost bars (horizontal)
+  add("<div class='legend'><b style='color:var(--text-primary);font-weight:600'>API cost per RoboDojo episode (USD)</b></div>");
+  hbars(M.map(function (m) { return [m[0] + " · Score " + m[1].toFixed(2), m[3], m[6], "<b>" + m[0] + "</b>Score " + m[1] + " · $" + m[3] + " per episode · " + m[2] + "M tokens per episode<br>Score 25 reached after " + m[4] + "M tokens / " + m[5] + " min"]; }), { max: 25, ticks: [0, 5, 10, 15, 20, 25], left: 250, rh: 22 });
+  add("<div class='legend' style='margin-top:8px'><span><i style='background:var(--s1)'></i>Pipelined</span><span><i style='background:var(--neutral)'></i>Serial</span><span>— episode duration (min), GPT-6 Astra, medium effort</span></div>");
+  var W = 720, L = 250, Rr = 44, T = 6, rh = 30, H = T + rh * P.length + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Pipelined vs serial" }, panel);
+  var X = function (v) { return L + v / 60 * (W - L - Rr); };
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 15, 30, 45, 60].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rh * P.length }, g); txt(svg, X(t), T + rh * P.length + 14, t, { "text-anchor": "middle" }); });
+  P.forEach(function (p, i) {
+    var y = T + rh * i;
+    txt(svg, L - 8, y + rh / 2 + 4, p[0], { "text-anchor": "end", "class": "lbl", style: "font-size:11px" });
+    el("path", { d: hbar(X(0), y + 3, X(p[1]) - X(0), 11, 4), fill: "var(--s1)" }, svg);
+    el("path", { d: hbar(X(0), y + 16, X(p[2]) - X(0), 11, 4), fill: "var(--neutral)" }, svg);
+    txt(svg, X(p[1]) + 4, y + 12, p[1], { "class": "val" });
+    txt(svg, X(p[2]) + 4, y + 25, p[2], { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg), "<b>" + p[0] + "</b>Pipelined " + p[1] + " min · serial " + p[2] + " min<br>Reduction " + (100 * (1 - p[1] / p[2])).toFixed(1) + "% (one episode each)");
+  });
+  add("<p class='src'>Paper Figs. 12, 13, 15 and App. C (public API rates archived Oct 2026; CNY converted at 6.6729/USD). Costs cover the model API only. Pipelining comparison: one episode per configuration and task, same seed and layout.</p>" +
+    table(M.map(function (m) { return [m[0], m[1], m[2], "$" + m[3], m[4], m[5]]; }), ["Model", "Score", "Tokens/ep. (M)", "$/episode", "M tokens to Score 25", "Minutes to Score 25"]) +
+    table(P.map(function (p) { return [p[0], p[1], p[2]]; }), ["Task", "Pipelined (min)", "Serial (min)"]));
+};
+
+show("dojo");
+</script>
+</body></html>
