@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive World Simulator · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --s1-soft: #eef5fd; --s2-soft: #fef1ea; --s3-soft: #e6f8f4; --s4-soft: #fef7e5; --s7-soft: #f0edfc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --s1-soft: #1c2836; --s2-soft: #33231a; --s3-soft: #15302a; --s4-soft: #322914; --s7-soft: #262238;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+h4 { font-size: 13px; margin: 14px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 4px; }
+.row { display: grid; gap: 6px; align-items: stretch; grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr; }
+.arr { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 7px 8px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 6px 7px; }
+.card h3 { margin: 0 0 3px; font-size: 12px; color: var(--c); }
+.card p { margin: 0; font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 4px; font-size: 10.3px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.c1 { --c: var(--s1); --soft: var(--s1-soft); }
+.c2 { --c: var(--s2); --soft: var(--s2-soft); }
+.c3 { --c: var(--s3); --soft: var(--s3-soft); }
+.c4 { --c: var(--s4); --soft: var(--s4-soft); }
+.c7 { --c: var(--s7); --soft: var(--s7-soft); }
+.win { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px; }
+.lt { width: 34px; height: 28px; border-radius: 6px; font-size: 10.5px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); color: var(--text-tertiary); background: var(--surface-1); }
+.lt.ctx { background: var(--s1-soft); border-color: var(--s1); color: var(--text-primary); }
+.lt.real { background: var(--s4-soft); border-color: var(--s4); color: var(--text-primary); }
+.lt.noisy { background: repeating-linear-gradient(45deg, var(--s2-soft), var(--s2-soft) 3px, var(--surface-1) 3px, var(--surface-1) 6px); border: 2px dashed var(--s2); color: var(--text-primary); font-weight: 600; }
+.ctrl { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-secondary); }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-secondary); margin: 2px 0; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--border); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 760px; }
+details table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Interactive World Simulator: a small 2D-latent consistency model, rolled out frame by frame</h2>
+<p class="sub">Takeaway: speed and stability come from doing everything in a compact 2D latent, with 1 consistency step per dynamics prediction and 3 per decoded frame, and from training on noisy context. Click a block for details.</p>
+
+<div class="tag">Stage 1 · autoencoder &nbsp;→&nbsp; Stage 2 · dynamics (autoencoder frozen) &nbsp;→&nbsp; uses</div>
+<div class="row">
+  <div class="card c2" tabindex="0" data-k="ae"><h3>CNN encoder + consistency decoder</h3><p>RGB frame → 2D latent; decoder denoises the image conditioned on z</p><div class="io">decoder: 3 steps · ~6 h on 1 H200</div></div>
+  <div class="arr">→</div>
+  <div class="card c1" tabindex="0" data-k="dyn"><h3>Action-conditioned consistency dynamics</h3><p>3D conv + FiLM + spatial/temporal attention, noise only on the last frame</p><div class="io">1 step · ~12 h on 1 H200</div></div>
+  <div class="arr">→</div>
+  <div class="card c7" tabindex="0" data-k="inf"><h3>Sliding-window rollout</h3><p>Append a noisy latent, denoise it with the action, drop the oldest</p><div class="io">15 FPS on 1 RTX 4090, &gt;10 min</div></div>
+  <div class="arr">→</div>
+  <div class="card c3" tabindex="0" data-k="use"><h3>Data generation &amp; policy evaluation</h3><p>Humans teleoperate inside the model; policies run closed-loop in it</p><div class="io">DP · ACT · π0 · π0.5</div></div>
+</div>
+<div class="detail" id="detail"></div>
+
+<h4>Rollout window (Illustrative · not paper data)</h4>
+<p class="sub" style="margin-bottom:2px">The paper does not state the context length; 4 frames here is only for the picture. Step through to see why compute per frame stays constant.</p>
+<div class="legend"><span><i style="background:var(--s4-soft);border-color:var(--s4)"></i>Encoded real first frame</span><span><i style="background:var(--s1-soft);border-color:var(--s1)"></i>Predicted latent in context</span><span><i style="background:var(--s2-soft);border:2px dashed var(--s2)"></i>Noisy latent being denoised</span><span><i></i>Dropped</span></div>
+<div class="win" id="win"></div>
+<div class="ctrl"><button id="step">Step →</button><button id="reset">Reset</button><span id="stat"></span></div>
+
+<details><summary>Table view: design and cost facts</summary>
+<table>
+<tr><th>Item</th><th>Value</th><th>Source</th></tr>
+<tr><td>Input</td><td>RGB 128 × 128 (default) + low-dim action (4–14 D)</td><td>Sec. IV-A; Supp. Table II</td></tr>
+<tr><td>Decoder denoising steps</td><td>3</td><td>Supp. I-C</td></tr>
+<tr><td>Dynamics denoising steps</td><td>1</td><td>Supp. I-C</td></tr>
+<tr><td>Speed</td><td>15 FPS, stable &gt; 10 min, one RTX 4090</td><td>Abstract</td></tr>
+<tr><td>Model size (Mug Grasping)</td><td>176.02 MB</td><td>Sec. IV-A</td></tr>
+<tr><td>Training time</td><td>~6 h stage 1 + ~12 h stage 2, one H200</td><td>Sec. IV-A</td></tr>
+<tr><td>Data per real task</td><td>~600 play episodes × 200 steps (~6 h, one person)</td><td>Sec. IV-A</td></tr>
+<tr><td>Data, sim T Pushing</td><td>10,000 scripted random episodes</td><td>Sec. IV-A</td></tr>
+<tr><td>Control rate</td><td>10 Hz</td><td>Supp. II-B</td></tr>
+</table></details>
+<p class="src">Source: Paper Sec. III–IV, Fig. 2; Supplementary Secs. I–III. Diagram drawn by Claude.</p>
+</div>
+<script>
+var D = {
+  ae: ["Stage 1: autoencoder", ["CNN encoder E maps an RGB frame to a C × H' × W' latent; each spatial latent vector is L2-normalized to unit norm.", "The decoder is a consistency model (CTM-style training for stability): it maps a noisier image to a less-noisy one, conditioned on z.", "3 denoising steps at inference. The supplement credits this short sampler for both the 15 FPS and less error build-up over long rollouts."]],
+  dyn: ["Stage 2: action-conditioned consistency dynamics", ["Latents of a clip form a C × T × H' × W' tensor; only the last frame gets full noise, history stays (nearly) clean.", "Blocks: Conv3D with FiLM on action and noise-level embeddings, then spatial and temporal attention, × N.", "Key trick: inject small noise into the context during training so the model tolerates its own imperfect predictions at rollout time.", "Consistency model chosen because it can represent multimodal futures yet needs only 1 step."]],
+  inf: ["Inference: autoregressive sliding window", ["Encode the first real frame, append a noisy latent, denoise it with the action → next latent.", "Append the prediction to the context; drop the oldest once the window is full, so cost per frame is constant.", "Decode each predicted latent to an image with the 3-step decoder.", "Reported: 15 FPS on one RTX 4090, stable for more than 10 minutes."]],
+  use: ["Uses: data generation and policy evaluation", ["Data generation: a person teleoperates in the simulator (keyboard or a low-cost kinematic device) from a real first frame; the (frame, action) pairs train DP / ACT / π0 / π0.5 unchanged.", "Policy evaluation: policy actions go into the model, predicted frames go back to the policy, from 20 initial configurations per task.", "Scores: T pushing = max IoU to target in 600 steps; rope routing = clips passed; mug = grasp + place points; pile = pieces swept."]]
+};
+function show(k) {
+  document.querySelectorAll(".card").forEach(function (c) { c.classList.toggle("on", c.dataset.k === k); });
+  var d = D[k];
+  document.getElementById("detail").innerHTML = "<b class='h'>" + d[0] + "</b><ul>" + d[1].map(function (s) { return "<li>" + s + "</li>"; }).join("") + "</ul>";
+}
+document.querySelectorAll(".card").forEach(function (c) {
+  c.addEventListener("click", function () { show(c.dataset.k); });
+  c.addEventListener("mouseenter", function () { show(c.dataset.k); });
+  c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(c.dataset.k); } });
+});
+show("dyn");
+var WIN = 4, t = 1;
+function drawWin() {
+  var w = document.getElementById("win"); w.innerHTML = "";
+  var start = Math.max(0, t - WIN);
+  for (var i = 0; i <= t; i++) {
+    var d = document.createElement("div"); d.className = "lt";
+    if (i === t) { d.className += " noisy"; d.textContent = "z" + i + "~"; }
+    else if (i >= start) { d.className += i === 0 ? " real" : " ctx"; d.textContent = "z" + i; }
+    else { d.textContent = "z" + i; d.style.opacity = .45; }
+    w.appendChild(d);
+  }
+  var n = t - start;
+  document.getElementById("stat").textContent = "Predicting z" + t + " from " + n + " context latent" + (n > 1 ? "s" : "") + " + action a" + (t - 1) + (t > WIN ? " · z0…z" + (start - 1) + " already dropped" : "");
+}
+document.getElementById("step").onclick = function () { if (t < 12) { t++; drawWin(); } };
+document.getElementById("reset").onclick = function () { t = 1; drawWin(); };
+drawWin();
+</script>
+</body></html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive World Simulator · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s1l: #9cc4f2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s1l: #1f4a78;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 720px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function css(v) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim(); }
+function table(rows) { return "<table>" + rows.map(function (r, i) { var t = i ? "td" : "th"; return "<tr>" + r.map(function (x) { return "<" + t + ">" + x + "</" + t + ">"; }).join("") + "</tr>"; }).join("") + "</table>"; }
+function rbar(svg, x, y, w, h, fill) { // horizontal bar, 4px rounded right end
+  var r = Math.min(4, w / 2, h / 2);
+  return el("path", { d: "M" + x + "," + y + "h" + (w - r) + "a" + r + "," + r + " 0 0 1 " + r + "," + r + "v" + (h - 2 * r) + "a" + r + "," + r + " 0 0 1 " + (-r) + "," + r + "h" + (r - w) + "z", fill: fill }, svg);
+}
+function vbar(svg, x, y0, w, hgt, fill) { // vertical bar with 4px rounded top
+  var r = Math.min(4, w / 2, hgt); var y = y0 - hgt;
+  return el("path", { d: "M" + x + "," + y0 + "v" + (r - hgt) + "a" + r + "," + r + " 0 0 1 " + r + "," + (-r) + "h" + (w - 2 * r) + "a" + r + "," + r + " 0 0 1 " + r + "," + r + "v" + (hgt - r) + "z", fill: fill }, svg);
+}
+
+/* ---------- data ---------- */
+var METHODS = ["Ours (IWS)", "Dreamer4", "Cosmos", "UVA", "DINO-WM"];
+var TASKS = ["All tasks (Table I)", "PushT (Sim)", "PushT (Real)", "Pile Sweeping", "Rope Routing", "Mug Grasping", "Rope Collecting", "Box Packing"];
+// per metric: rows = METHODS, cols = TASKS. Col 0 = main-paper Table I aggregate; cols 1-7 = Supp. Table I.
+var V = {
+  "PSNR ↑": { d: 2, v: [[25.82, 20.29, 27.16, 29.11, 25.95, 25.17, 28.40, 24.63], [20.81, 16.00, 21.65, 23.30, 20.00, 21.28, 22.60, 20.80], [18.91, 15.58, 17.48, 19.59, 18.89, 20.35, 21.14, 19.33], [17.87, 13.30, 16.80, 19.00, 17.91, 18.36, 21.02, 18.74], [17.79, 11.21, 17.59, 19.52, 17.36, 19.87, 19.52, 19.43]] },
+  "LPIPS ↓": { d: 3, v: [[0.051, 0.0879, 0.0447, 0.0249, 0.0451, 0.0416, 0.0451, 0.0683], [0.163, 0.2678, 0.1542, 0.0909, 0.1852, 0.1562, 0.1202, 0.1684], [0.224, 0.2835, 0.3267, 0.1596, 0.2005, 0.1676, 0.1778, 0.2523], [0.272, 0.4160, 0.3513, 0.2049, 0.2455, 0.2424, 0.1789, 0.2673], [0.270, 0.4596, 0.3025, 0.1455, 0.2340, 0.1919, 0.2991, 0.2608]] },
+  "SSIM ↑": { d: 3, v: [[0.831, 0.8018, 0.8755, 0.8502, 0.8439, 0.8143, 0.8732, 0.7580], [0.693, 0.6262, 0.7564, 0.7303, 0.6766, 0.7173, 0.7087, 0.6361], [0.647, 0.6187, 0.6543, 0.6174, 0.6555, 0.7012, 0.6986, 0.5857], [0.650, 0.5628, 0.6468, 0.6209, 0.6597, 0.6942, 0.7573, 0.6054], [0.652, 0.5397, 0.7055, 0.6319, 0.6349, 0.7378, 0.6764, 0.6406]] },
+  "FID ↓": { d: 1, v: [[63.50, 37.77, 67.62, 65.60, 69.13, 52.90, 65.66, 85.81], [239.97, 200.31, 189.97, 213.97, 275.02, 214.62, 258.19, 327.72], [200.74, 162.08, 164.26, 238.43, 188.85, 189.25, 213.97, 248.35], [142.55, 246.27, 119.62, 89.99, 98.19, 142.69, 128.61, 172.47], [200.77, 288.69, 159.57, 96.31, 136.87, 146.41, 309.39, 268.12]] },
+  "FVD ↓": { d: 0, v: [[243.20, 446.86, 82.46, 194.31, 255.34, 195.55, 296.46, 231.41], [1747.26, 1968.52, 1516.29, 1389.06, 2173.55, 1666.13, 1682.37, 1834.86], [799.34, 989.28, 470.96, 835.93, 686.70, 546.79, 968.78, 1096.97], [2213.29, 3072.00, 1684.14, 1604.86, 2060.48, 1832.06, 2467.76, 2771.76], [1752.57, 2839.01, 1297.73, 948.87, 1236.43, 884.23, 2158.40, 2903.30]] },
+  "MSE ↓": { d: 4, v: [[0.005, 0.0183, 0.0028, 0.0016, 0.0032, 0.0046, 0.0020, 0.0046], [0.012, 0.0339, 0.0087, 0.0054, 0.0119, 0.0100, 0.0059, 0.0094], [0.019, 0.0413, 0.0236, 0.0149, 0.0174, 0.0138, 0.0105, 0.0151], [0.023, 0.0590, 0.0242, 0.0151, 0.0190, 0.0175, 0.0094, 0.0150], [0.028, 0.1069, 0.0199, 0.0125, 0.0205, 0.0135, 0.0126, 0.0124]] }
+};
+var MIX = [["DP", 0.879, 0.903], ["ACT", 0.762, 0.736], ["π0.5", 0.731, 0.888]];
+var CORR = [["T Pushing", 0.8553, 0.859], ["Rope Routing", 0.8455, null], ["Mug Grasping", 0.8869, null], ["Pile Sweeping", 0.9908, null], ["Part Assembly", null, 0.958], ["Cloth Folding", null, 0.965]];
+var X = [["PSNR ↑", "25.82", "12.59", "23.24"], ["LPIPS ↓", "0.051", "0.562", "0.240"], ["Horizon", "192 steps", "200 steps", "200 steps"], ["Tasks", "IWS's 6 real + 1 sim", "3DWS's 6 ALOHA tasks", "3DWS's 6 ALOHA tasks"], ["Output", "RGB, one view per latent", "RGB + depth, multi-view latents (retrained)", "RGB-D any view, particles, touch"]];
+
+var TABS = [["Video prediction", tv], ["Data mixture", tm], ["Sim–real correlation", tc], ["IWS in the 3DWS paper", tx]];
+var cur = 0, metric = "PSNR ↑", task = 0;
+function drawTabs() {
+  var t = document.getElementById("tabs"); t.innerHTML = "";
+  TABS.forEach(function (d, i) { var b = document.createElement("button"); b.textContent = d[0]; if (i === cur) b.className = "on"; b.onclick = function () { cur = i; drawTabs(); }; t.appendChild(b); });
+  document.getElementById("panel").innerHTML = ""; TABS[cur][1](document.getElementById("panel"));
+}
+function segs(p, items, val, set) {
+  var s = document.createElement("div"); s.className = "seg";
+  items.forEach(function (it, i) { var b = document.createElement("button"); b.textContent = it; if ((typeof val === "number" ? i : it) === val) b.className = "on"; b.onclick = function () { set(typeof val === "number" ? i : it); drawTabs(); }; s.appendChild(b); });
+  p.appendChild(s); p.appendChild(document.createElement("br"));
+}
+function tv(p) {
+  p.innerHTML = "<h2>IWS wins every metric on every task over 192-step rollouts</h2><p class='sub'>Takeaway: averaged over 7 tasks, FVD is 243 vs 799 for the next best (Cosmos) and PSNR 25.8 vs 20.8 (Dreamer4). Dreamer4 is usually second on pixel metrics, Cosmos on FVD.</p>";
+  segs(p, Object.keys(V), metric, function (v) { metric = v; });
+  segs(p, TASKS, task, function (v) { task = v; });
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s1") + "'></i>This paper (IWS)</span><span><i style='background:" + css("--s2") + "'></i>Baselines</span>";
+  p.appendChild(lg);
+  var m = V[metric], W = 700, L = 110, R = 70, bh = 16, gap = 10, H = METHODS.length * (bh + gap) + 24;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var col = m.v.map(function (r) { return r[task]; }), mx = Math.max.apply(null, col) * 1.08;
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 4; k++) { var gx = L + (W - L - R) * k / 4; el("line", { x1: gx, x2: gx, y1: 0, y2: H - 20 }, g); txt(svg, gx, H - 6, (mx * k / 4).toFixed(m.d > 2 ? 3 : m.d === 0 ? 0 : 1), { "text-anchor": "middle", "font-size": "10" }); }
+  METHODS.forEach(function (nm, i) {
+    var y = i * (bh + gap) + 4, v = col[i], w = (W - L - R) * v / mx;
+    txt(svg, L - 8, y + bh - 3, nm, { "text-anchor": "end", "class": i === 0 ? "ours" : "" });
+    var b = rbar(svg, L, y, w, bh, i === 0 ? css("--s1") : css("--s2"));
+    txt(svg, L + w + 5, y + bh - 3, v.toFixed(m.d), { "class": "val" });
+    hover(b, "<b>" + nm + " · " + TASKS[task] + "</b>" + metric + ": " + v.toFixed(m.d));
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view (" + metric + ", all tasks)</summary>" + table([["Method"].concat(TASKS)].concat(METHODS.map(function (nm, i) { return [nm].concat(m.v[i].map(function (x) { return x.toFixed(m.d); })); })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>The aggregate column is the main paper's Table I (mean, its ± std not shown). UIQI is omitted here. Baselines were trained by the authors on the same data: DINO-WM and Dreamer4 (community implementation) from scratch, UVA from pretrained VAE + MAR, Cosmos fine-tuned with default settings.</p><p class='src'>Source: Paper Table I; Supplementary Table I (per task).</p>");
+}
+function tm(p) {
+  p.innerHTML = "<h2>100 simulated demos ≈ 100 real demos for DP and ACT; π0.5 prefers real data</h2><p class='sub'>Takeaway: at the two ends of the mixture sweep, the average task score differs by 2–3 points for DP and ACT, but by 15.7 points for π0.5.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s1") + "'></i>100% world-simulator data</span><span><i style='background:" + css("--s2") + "'></i>100% real data</span>";
+  p.appendChild(lg);
+  var W = 700, H = 240, L = 40, B = 30, top = 14, ph = H - B - top;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 5; k++) { var gy = H - B - ph * k / 5; el("line", { x1: L, x2: W, y1: gy, y2: gy }, g); txt(svg, L - 6, gy + 4, (k * 20) + "%", { "text-anchor": "end", "font-size": "10" }); }
+  var gw = (W - L) / MIX.length;
+  MIX.forEach(function (r, i) {
+    var cx = L + gw * i + gw / 2, bw = 34;
+    [[r[1], css("--s1"), "100% world-simulator data"], [r[2], css("--s2"), "100% real data"]].forEach(function (s, j) {
+      var x = cx - bw - 3 + j * (bw + 6), h = ph * s[0];
+      var b = vbar(svg, x, H - B, bw, h, s[1]);
+      txt(svg, x + bw / 2, H - B - h - 4, (s[0] * 100).toFixed(1) + "%", { "text-anchor": "middle", "class": "val" });
+      hover(b, "<b>" + r[0] + " · " + s[2] + "</b>Average task score " + (s[0] * 100).toFixed(1) + "%");
+    });
+    txt(svg, cx, H - 10, r[0], { "text-anchor": "middle" });
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view</summary>" + table([["Policy", "100% world-sim data", "100% real data"]].concat(MIX.map(function (r) { return [r[0], (r[1] * 100).toFixed(1) + "%", (r[2] * 100).toFixed(1) + "%"]; })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>Only the two end points are given as numbers in the text, as an &ldquo;average task score&rdquo; (which tasks it averages is not stated; Fig. 5 has an &ldquo;Average [Real]&rdquo; panel); the 20/40/60/80% mixtures and π0 appear only as violins in Fig. 5, so they are not plotted. Real-world settings: 10 trials per point; MuJoCo: 100. 100 episodes per policy and mixture.</p><p class='src'>Source: Paper Sec. IV-C text and Fig. 5.</p>");
+}
+function tc(p) {
+  p.innerHTML = "<h2>Sim–real correlation: IWS and its 3D successor land in the same range</h2><p class='sub'>Takeaway: Pearson r is 0.85–0.99 for IWS across four tasks and 0.86–0.97 for 3D World Simulator across three. On the one shared task name, T Pushing, both are ≈0.86 (different setups and policies).</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s1") + "'></i>IWS (this paper)</span><span><i style='background:" + css("--s2") + "'></i>3D World Simulator (Wang et al., 2611.04492)</span>";
+  p.appendChild(lg);
+  var W = 700, L = 120, R = 70, bh = 13, gap = 14, H = CORR.length * (2 * bh + gap) + 24;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 5; k++) { var gx = L + (W - L - R) * k / 5; el("line", { x1: gx, x2: gx, y1: 0, y2: H - 20 }, g); txt(svg, gx, H - 6, (k / 5).toFixed(1), { "text-anchor": "middle", "font-size": "10" }); }
+  CORR.forEach(function (r, i) {
+    var y = i * (2 * bh + gap) + 4;
+    txt(svg, L - 8, y + bh + 4, r[0], { "text-anchor": "end" });
+    [[r[1], css("--s1"), "IWS"], [r[2], css("--s2"), "3D World Simulator"]].forEach(function (s, j) {
+      var yy = y + j * bh;
+      if (s[0] === null) { txt(svg, L + 4, yy + bh - 2, "–", { "font-size": "10" }); return; }
+      var w = (W - L - R) * s[0], b = rbar(svg, L, yy, w, bh - 1, s[1]);
+      txt(svg, L + w + 5, yy + bh - 2, String(s[0]), { "class": "val" });
+      hover(b, "<b>" + r[0] + " · " + s[2] + "</b>Pearson r = " + s[0]);
+    });
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view</summary>" + table([["Task", "IWS r", "3DWS r"]].concat(CORR.map(function (r) { return [r[0], r[1] === null ? "–" : r[1], r[2] === null ? "–" : r[2]]; })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>IWS: DP, ACT, π0, π0.5 checkpoints, 20 initial configurations per task. 3DWS: ACT, DP, π0.5, Cosmos Policy checkpoints, 20 configurations. r over few checkpoints is fragile; the per-checkpoint values are only in the scatter plots.</p><p class='src'>Source: IWS Fig. 7; 3D World Simulator (arXiv 2611.04492) Fig. 7.</p>");
+}
+function tx(p) {
+  p.innerHTML = "<h2>The same model family scores very differently in its successor's benchmark</h2><p class='sub'>Takeaway: IWS reports PSNR 25.82 on its own tasks; retrained by the 3D World Simulator authors for depth and multi-view on their tasks, it scores 12.59, the worst of all video baselines. Setups differ, so this is not a contradiction, but it shows how much these numbers depend on who trains the baseline and what it must output.</p>";
+  var W = 700, L = 230, R = 70, bh = 20, gap = 12, rows = [["IWS, own paper (Table I)", 25.82, css("--s1")], ["IWS, as a 3DWS baseline", 12.59, css("--s2")], ["3D World Simulator (Table 1)", 23.24, css("--s3")]];
+  var H = rows.length * (bh + gap) + 24, svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p), mx = 30;
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 6; k++) { var gx = L + (W - L - R) * k / 6; el("line", { x1: gx, x2: gx, y1: 0, y2: H - 20 }, g); txt(svg, gx, H - 6, k * 5, { "text-anchor": "middle", "font-size": "10" }); }
+  rows.forEach(function (r, i) {
+    var y = i * (bh + gap) + 4, w = (W - L - R) * r[1] / mx;
+    txt(svg, L - 8, y + bh - 5, r[0], { "text-anchor": "end", "class": i === 0 ? "ours" : "" });
+    var b = rbar(svg, L, y, w, bh, r[2]);
+    txt(svg, L + w + 5, y + bh - 5, "PSNR " + r[1].toFixed(2), { "class": "val" });
+    hover(b, "<b>" + r[0] + "</b>PSNR " + r[1].toFixed(2));
+  });
+  p.insertAdjacentHTML("beforeend", "<p class='note'>PSNR is not comparable across different tasks, cameras and resolutions; the point is the ranking flip, not the gap.</p>");
+  var d = document.createElement("details"); d.open = false;
+  d.innerHTML = "<summary>Table view</summary>" + table([["", "IWS (own paper)", "IWS (in 3DWS)", "3D World Simulator"]].concat(X));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='src'>Source: IWS Table I; 3D World Simulator (arXiv 2611.04492) Table 1 and Appendix C.3.</p>");
+}
+drawTabs();
+</script>
+</body></html>
