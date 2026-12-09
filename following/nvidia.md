@@ -33,4 +33,6 @@ models_in:
   note: Cosmos tokenizer for the vision latents
 - id: worldlabs-r2s2r
   note: GR00T N1.6 checkpoints ranked in sim vs real
+- id: 3d-world-simulator
+  note: Cosmos baseline and Cosmos Policy evaluated
 ## My Notes

@@ -28,6 +28,10 @@ models_in:
   note: π0.5 checkpoints ranked in sim vs real
 - id: real2sim-eval
   note: Pi-0 checkpoints evaluated in the Gaussian-splatting sim
+- id: interactive-world-sim
+  note: π0 / π0.5 policies trained and evaluated in the simulator
+- id: 3d-world-simulator
+  note: π0.5 among the evaluated policies
 added: '2026-12-09'
 ---
 

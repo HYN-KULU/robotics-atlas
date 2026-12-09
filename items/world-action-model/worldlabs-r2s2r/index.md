@@ -22,6 +22,15 @@ related:
     note: Another real-to-sim route; recovers a scene as executable MuJoCo code with an agent, where R2S2R uses a proprietary generative system
   - id: cleo
     note: Also rebuilds the real scene in simulation and trains a π0.5 policy there, but keeps real DAgger rounds; R2S2R claims zero real training data
+  - id: real2sim-eval
+    note: Same team (partly done at SceniX); Gaussian-splatting + spring-mass sim with quantified sim–real correlation, the closest published look at what the engine may contain
+  - id: agentic-real2sim2real
+    note: Kaifeng Zhang's World Labs internship work; a coding agent builds the sim from one demo and trains a zero-shot policy
+  - id: interactive-world-sim
+    note: Yunzhu Li's lab; learned per-task world model used for policy training and evaluation
+  - id: 3d-world-simulator
+    note: Yunzhu Li's lab; multimodal 3D world model (vision + touch) with sim–real policy correlation
+
 ---
 
 ## Summary

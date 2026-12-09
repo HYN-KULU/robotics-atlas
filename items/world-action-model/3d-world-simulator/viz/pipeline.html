@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D World Simulator · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --s1-soft: #eef5fd; --s2-soft: #fef1ea; --s3-soft: #e6f8f4; --s4-soft: #fef7e5; --s7-soft: #f0edfc;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --s1-soft: #1c2836; --s2-soft: #33231a; --s3-soft: #15302a; --s4-soft: #322914; --s7-soft: #262238;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin: 0 0 8px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.tag { font-size: 10.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 4px; }
+.row { display: grid; gap: 6px; align-items: stretch; }
+.row.a { grid-template-columns: 1fr 14px 1fr 14px 1fr 14px 1fr 14px 1fr; }
+.row.b { grid-template-columns: 1fr 14px 1.3fr 14px 1fr 14px 1fr; }
+.arr { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 15px; }
+.card { border: 1.5px solid var(--c); background: var(--soft); border-radius: 11px; padding: 7px 8px; cursor: pointer; min-width: 0; transition: transform .1s, box-shadow .1s; }
+.card:hover, .card.on, .card:focus-visible { transform: translateY(-2px); box-shadow: 0 3px 10px rgba(0,0,0,.10); outline: none; }
+.card.on { border-width: 2.5px; padding: 6px 7px; }
+.card h3 { margin: 0 0 3px; font-size: 12px; color: var(--c); }
+.card p { margin: 0; font-size: 10.8px; color: var(--text-secondary); line-height: 1.35; }
+.card .io { margin-top: 4px; font-size: 10.3px; color: var(--text-tertiary); border-top: 1px dashed var(--border); padding-top: 3px; }
+.loop { font-size: 10.5px; color: var(--text-tertiary); margin-top: 3px; }
+.detail { margin-top: 10px; background: var(--surface-2); border-radius: 10px; padding: 9px 13px; height: 168px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; box-sizing: border-box; }
+.detail b.h { display: block; margin-bottom: 2px; }
+.detail ul { margin: 3px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 760px; }
+details table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+.c1 { --c: var(--s1); --soft: var(--s1-soft); }
+.c2 { --c: var(--s2); --soft: var(--s2-soft); }
+.c3 { --c: var(--s3); --soft: var(--s3-soft); }
+.c4 { --c: var(--s4); --soft: var(--s4-soft); }
+.c7 { --c: var(--s7); --soft: var(--s7-soft); }
+</style></head>
+<body><div class="viz-root">
+<h2>3D World Simulator: one voxel latent in, every modality out</h2>
+<p class="sub">Takeaway: the dynamics model never sees pixels. It steps a small 3D latent grid forward; images, depth, particles and touch are all decoded from that one grid. Click a block for details.</p>
+<div class="seg" id="ds"><button data-k="aloha" class="on">ALOHA (6 tasks)</button><button data-k="d360">Deform360</button></div>
+
+<div class="tag">(a) Hybrid particle-voxel autoencoder · trained first</div>
+<div class="row a">
+  <div class="card c4" tabindex="0" data-k="pc"><h3>Input point cloud</h3><p>Fused RGB-D from 3 static stereo + 2 wrist cams, plus tactile points</p><div class="io" data-f="pts"></div></div>
+  <div class="arr">→</div>
+  <div class="card c2" tabindex="0" data-k="enc"><h3>Sparse voxel encoder</h3><p>Average points per voxel, strided sparse 3D convs</p><div class="io">widths 8·16·32·64</div></div>
+  <div class="arr">→</div>
+  <div class="card c1" tabindex="0" data-k="lat"><h3>3D latent z<sub>t</sub></h3><p>Unit-normalized per voxel; the only state</p><div class="io" data-f="grid"></div></div>
+  <div class="arr">→</div>
+  <div class="card c2" tabindex="0" data-k="dec"><h3>Coarse-to-fine decoder</h3><p>Voxel occupancy at 3 resolutions → 2 particle stages</p><div class="io" data-f="decw"></div></div>
+  <div class="arr">→</div>
+  <div class="card c3" tabindex="0" data-k="out"><h3>Outputs</h3><p>Gaussian particles (RGB-D, any view) + tactile particles</p><div class="io" data-f="tac"></div></div>
+</div>
+
+<div class="tag">(b) 3D latent dynamics · trained second, on frozen latents</div>
+<div class="row b">
+  <div class="card c1" tabindex="0" data-k="hist"><h3>History z<sub>t−4..t</sub> + action</h3><p>5 latent frames, per-frame action, noise level σ</p><div class="io">history noise σ ~ U(0, 0.4)</div></div>
+  <div class="arr">→</div>
+  <div class="card c7" tabindex="0" data-k="unet"><h3>3D U-Net + factorized attention</h3><p>3D convs down ×2, then 4 pairs of spatial + causal temporal attention</p><div class="io" data-f="att"></div></div>
+  <div class="arr">→</div>
+  <div class="card c1" tabindex="0" data-k="next"><h3>ẑ<sub>t+1</sub> (one pass)</h3><p>Direct regression, no diffusion or flow steps</p><div class="io">fed back as history</div></div>
+  <div class="arr">→</div>
+  <div class="card c3" tabindex="0" data-k="comp"><h3>Compose &amp; render</h3><p>Decode, add scanned background and kinematic robot Gaussians</p><div class="io">wrist view: fine-tuned head</div></div>
+</div>
+<div class="loop">↺ Autoregressive open-loop rollout: each predicted latent replaces the oldest history frame.</div>
+
+<div class="detail" id="detail"></div>
+<details><summary>Table view: configuration by dataset</summary><div id="tb"></div></details>
+<p class="src">Source: Paper Sec. 3, Fig. 2, Appendix B (Tables 3–4), Appendix C (cameras). Speed: project page ("50+ FPS ... on an RTX 5090"); the paper says 50 Hz. Diagram drawn by Claude.</p>
+</div>
+<script>
+var CFG = {
+  aloha: { pts: "≤ 300,000 points", grid: "32 × 16 × 32 × 8 ch", decw: "widths 256·128·64", tac: "tactile supervision on", att: "attention grid 8 × 4 × 8", extent: "0.52 × 0.32 × 0.28 m", content: "Robot, object, table and tactile points in a cropped workspace" },
+  d360:  { pts: "≤ 50,000 points", grid: "32 × 32 × 32 × 8 ch", decw: "widths 320·160·80", tac: "tactile supervision off", att: "attention grid 8 × 8 × 8 (512 tokens)", extent: "0.515 × 0.525 × 0.38 m", content: "Object points only (dataset has object-centric depth)" }
+};
+var ds = "aloha";
+var D = {
+  pc: ["Input point cloud", ["Each point: xyz, RGB, plus one tactile channel (7 values).", "ALOHA: FoundationStereo on 3 RealSense D455 stereo pairs and 2 wrist D405s, back-projected and cropped to a hand-set box.", "Tactile points: FlexiTac pad positions from forward kinematics, value = pressure reading.", "No point tracking is needed, unlike the PGND / PointWorld baselines."]],
+  enc: ["Sparse voxel encoder", ["Points in a voxel are averaged; only occupied voxels carry features.", "Strided sparse 3D convolutions (widths 8, 16, 32, 64) downsample to the latent grid, skipping empty space.", "Consistency loss (coefficient 100): two random subsamples of the same cloud must encode to the same latent."]],
+  lat: ["3D latent z_t", ["An 8-channel voxel grid; each latent voxel is unit-normalized along channels.", "This grid is the whole world state: no object slots, no correspondences.", "Because every voxel has a fixed location, the dynamics model predicts fixed targets (the project page's reason for voxels over free particles)."]],
+  dec: ["Coarse-to-fine particle-voxel decoder", ["(i) Transposed 3D convs upsample the latent; occupancy is predicted at 3 resolutions (BCE), colour at the finest.", "(ii) A small MLP turns each occupied voxel into particles over 2 refinement stages (local Chamfer + colour L1).", "Each particle carries a 3D Gaussian: anisotropic scale, rotation, opacity, degree-1 spherical harmonics."]],
+  out: ["Outputs", ["RGB-D from any camera: Gaussians are rasterized; rendering loss = 4·L1 + 0.5·SSIM + LPIPS on RGB, L1 on depth.", "Tactile: predicted as particles at the fingertip pads, so touch stays spatially aligned with the contacted surface.", "Training: 10 epochs voxel AE, 10 epochs particle/render heads on a frozen AE, then joint. About 16 h on one RTX 5090."]],
+  hist: ["History + action conditioning", ["H = 5 latent frames are encoded per frame by a shared 3D CNN.", "An MLP embeds action, relative timestamp and history-noise level and injects them into the feature blocks.", "Optional: 4 spatial action channels per frame (a position heatmap and an opening-modulated heatmap per gripper).", "Each history frame gets Gaussian noise with σ ~ U(0, 0.4), and σ is given to the model, for rollout robustness."]],
+  unet: ["3D U-Net with factorized attention", ["Two spatial downsampling stages reach the attention grid.", "4 pairs of spatial attention (all coarse voxels in a frame) and causal temporal attention (one voxel across frames); 8 heads × 64 dims.", "Skip connections come from the latest history frame, which may itself be a prediction during rollout.", "Trained with a K-step autoregressive loss, discount γ = 0.95, K grown by curriculum. About 16 h on one RTX 5090."]],
+  next: ["Next latent", ["One network evaluation per step, a direct latent regression (MSE).", "The project page stresses: no diffusion or flow matching. Compare Interactive World Simulator, which uses a 1-step consistency model for dynamics and a 3-step decoder."]],
+  comp: ["Compose and render", ["The model only covers a fixed workspace, so a room scan (as Gaussians) is composed in as background.", "Kinematic Gaussian robot models fill in arm parts outside the workspace; with a fine-tuned label head, unseen arms (e.g. SO-101 on the project page) can be swapped in.", "Wrist-camera views during rollout use a separately fine-tuned decoder head."]]
+};
+function show(k) {
+  document.querySelectorAll(".card").forEach(function (c) { c.classList.toggle("on", c.dataset.k === k); });
+  var d = D[k], c = CFG[ds];
+  var extra = k === "pc" || k === "lat" ? "<li>" + (ds === "aloha" ? "ALOHA" : "Deform360") + ": " + c.content + "; workspace " + c.extent + ".</li>" : "";
+  document.getElementById("detail").innerHTML = "<b class='h'>" + d[0] + "</b><ul>" + d[1].map(function (s) { return "<li>" + s + "</li>"; }).join("") + extra + "</ul>";
+}
+function fill() {
+  var c = CFG[ds];
+  document.querySelectorAll("[data-f]").forEach(function (n) { n.textContent = c[n.dataset.f]; });
+  var rows = [["Setting", "ALOHA", "Deform360"], ["Latent grid", CFG.aloha.grid, CFG.d360.grid], ["Workspace", CFG.aloha.extent, CFG.d360.extent], ["Max input points", "300,000", "50,000"], ["Decoder widths", "256, 128, 64", "320, 160, 80"], ["Tactile supervision", "Enabled", "Disabled"], ["Attention grid", "8 × 4 × 8", "8 × 8 × 8"], ["History frames", "5", "5"], ["Spatial–temporal block pairs", "4", "4"], ["Rollout discount γ", "0.95", "0.95"], ["Max history-noise σ", "0.4", "0.4"]];
+  document.getElementById("tb").innerHTML = "<table>" + rows.map(function (r, i) { var t = i ? "td" : "th"; return "<tr>" + r.map(function (x) { return "<" + t + ">" + x + "</" + t + ">"; }).join("") + "</tr>"; }).join("") + "</table>";
+}
+document.querySelectorAll(".card").forEach(function (c) {
+  c.addEventListener("click", function () { show(c.dataset.k); });
+  c.addEventListener("mouseenter", function () { show(c.dataset.k); });
+  c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(c.dataset.k); } });
+});
+document.querySelectorAll("#ds button").forEach(function (b) {
+  b.addEventListener("click", function () { ds = b.dataset.k; document.querySelectorAll("#ds button").forEach(function (x) { x.classList.toggle("on", x === b); }); fill(); var on = document.querySelector(".card.on"); show(on ? on.dataset.k : "lat"); });
+});
+fill(); show("lat");
+</script>
+</body></html>

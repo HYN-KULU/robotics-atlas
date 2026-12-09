@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D World Simulator · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s1l: #9cc4f2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s1l: #1f4a78;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-wrap: wrap; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 700px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .ours { fill: var(--text-primary); font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 720px; overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 270 > innerWidth) x = ev.clientX - 272; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function css(v) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim(); }
+function table(rows) { return "<table>" + rows.map(function (r, i) { var t = i ? "td" : "th"; return "<tr>" + r.map(function (x) { return "<" + t + ">" + x + "</" + t + ">"; }).join("") + "</tr>"; }).join("") + "</table>"; }
+function rbar(svg, x, y, w, h, fill) { // horizontal bar, 4px rounded right end
+  var r = Math.min(4, w / 2, h / 2);
+  return el("path", { d: "M" + x + "," + y + "h" + (w - r) + "a" + r + "," + r + " 0 0 1 " + r + "," + r + "v" + (h - 2 * r) + "a" + r + "," + r + " 0 0 1 " + (-r) + "," + r + "h" + (r - w) + "z", fill: fill }, svg);
+}
+function vbar(svg, x, y0, w, hgt, fill) { // vertical bar with 4px rounded top
+  var r = Math.min(4, w / 2, hgt); var y = y0 - hgt;
+  return el("path", { d: "M" + x + "," + y0 + "v" + (r - hgt) + "a" + r + "," + r + " 0 0 1 " + r + "," + (-r) + "h" + (w - 2 * r) + "a" + r + "," + r + " 0 0 1 " + r + "," + r + "v" + (hgt - r) + "z", fill: fill }, svg);
+}
+
+/* ---------- data ---------- */
+var T1 = { // Paper Table 1, ALOHA, mean of 6 tasks over 200-step open-loop rollouts
+  methods: [["Ours (3D World Simulator)", "ours"], ["Cosmos", "video"], ["Robot4DGen", "video"], ["IWS", "video"], ["PGND", "particle"], ["PointWorld", "particle"], ["ParticleFormer", "particle"]],
+  metrics: [
+    ["PSNR", "↑", [23.24, 18.51, 20.59, 12.59, null, null, null], 2],
+    ["LPIPS", "↓", [0.240, 0.441, 0.340, 0.562, null, null, null], 3],
+    ["Depth Abs Rel", "↓", [0.097, 0.147, 0.172, 0.163, null, null, null], 3],
+    ["Depth δ<1.25", "↑", [0.913, 0.833, 0.790, 0.791, null, null, null], 3],
+    ["Scene CD", "↓", [7.72, 12.43, 10.43, 10.81, 17.11, 15.32, 13.78], 2],
+    ["Object CD", "↓", [11.52, 16.64, 15.97, 17.69, 25.48, 21.74, 20.23], 2],
+    ["Tactile L1", "↓", [0.081, 0.135, 0.128, 0.207, 0.208, 0.148, 0.151], 3]
+  ]
+};
+var T2 = { // Paper Table 2, Deform360, 150-step open-loop rollouts
+  methods: ["Ours", "PGND", "PointWorld", "ParticleFormer"],
+  metrics: [["PSNR", "↑", [18.6, 14.9, 16.8, 18.0], [14.8, 12.3, 15.0, 15.6], 1], ["LPIPS", "↓", [0.26, 0.41, 0.34, 0.30], [0.43, 0.50, 0.58, 0.31], 2], ["CD (mm)", "↓", [9.6, 18.6, 12.4, 10.5], [12.1, 25.2, 14.5, 13.4], 1]]
+};
+var F6 = [["Assembly (with tactile)", 0.81, 0.68], ["Assembly (no tactile)", 0.17, 0.18], ["Cloth Folding", 0.95, 1.00], ["T Pushing (novel view)", 0.84, 0.68]]; // read off Fig. 6, ±0.02
+var F7 = [["Part Assembly", 0.958], ["Cloth Folding", 0.965], ["T Pushing", 0.859]];
+
+var TABS = [["Prediction (ALOHA)", t1], ["Deform360", t2], ["Policy training", f6], ["Sim–real correlation", f7]];
+var cur = 0, metric = 0, m2 = 0;
+function drawTabs() {
+  var t = document.getElementById("tabs"); t.innerHTML = "";
+  TABS.forEach(function (d, i) { var b = document.createElement("button"); b.textContent = d[0]; if (i === cur) b.className = "on"; b.onclick = function () { cur = i; drawTabs(); }; t.appendChild(b); });
+  document.getElementById("panel").innerHTML = ""; TABS[cur][1](document.getElementById("panel"));
+}
+function famColor(f) { return f === "ours" ? css("--s1") : f === "video" ? css("--s2") : css("--s3"); }
+
+function t1(p) {
+  p.innerHTML = "<h2>3D World Simulator beats 2D video and 3D particle baselines on every metric</h2><p class='sub'>Takeaway: the biggest gap is in geometry and touch (object Chamfer 11.52 vs 15.97 for the next best; tactile L1 0.081 vs 0.128). Particle baselines cannot render images, so they have no image or depth scores.</p>";
+  var seg = document.createElement("div"); seg.className = "seg";
+  T1.metrics.forEach(function (m, i) { var b = document.createElement("button"); b.textContent = m[0] + " " + m[1]; if (i === metric) b.className = "on"; b.onclick = function () { metric = i; drawTabs(); }; seg.appendChild(b); });
+  p.appendChild(seg);
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s1") + "'></i>This paper</span><span><i style='background:" + css("--s2") + "'></i>2D video baselines</span><span><i style='background:" + css("--s3") + "'></i>3D particle baselines</span>";
+  p.appendChild(lg);
+  var m = T1.metrics[metric], W = 700, L = 190, R = 70, bh = 16, gap = 10, H = T1.methods.length * (bh + gap) + 24;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var vals = m[2].filter(function (v) { return v !== null; }), mx = Math.max.apply(null, vals) * 1.08;
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 4; k++) { var gx = L + (W - L - R) * k / 4; el("line", { x1: gx, x2: gx, y1: 0, y2: H - 20 }, g); txt(svg, gx, H - 6, (mx * k / 4).toFixed(m[3] > 2 ? 2 : 1), { "text-anchor": "middle", "font-size": "10" }); }
+  T1.methods.forEach(function (mm, i) {
+    var y = i * (bh + gap) + 4, v = m[2][i];
+    txt(svg, L - 8, y + bh - 3, mm[0], { "text-anchor": "end", "class": mm[1] === "ours" ? "ours" : "" });
+    if (v === null) { txt(svg, L + 4, y + bh - 3, "– (no image output)", { "font-size": "11" }); return; }
+    var w = (W - L - R) * v / mx, b = rbar(svg, L, y, w, bh, famColor(mm[1]));
+    txt(svg, L + w + 5, y + bh - 3, v.toFixed(m[3]), { "class": "val" });
+    hover(b, "<b>" + mm[0] + "</b>" + m[0] + " " + m[1] + ": " + v.toFixed(m[3]));
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view (all metrics)</summary>" + table([["Method"].concat(T1.metrics.map(function (m) { return m[0] + " " + m[1]; }))].concat(T1.methods.map(function (mm, i) { return [mm[0]].concat(T1.metrics.map(function (m) { return m[2][i] === null ? "–" : m[2][i].toFixed(m[3]); })); })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>Averaged over 6 ALOHA tasks and 200 open-loop steps. CD units are not stated for Table 1. IWS here was retrained by these authors to also predict depth and multiple views.</p><p class='src'>Source: Paper Table 1.</p>");
+}
+
+function t2(p) {
+  p.innerHTML = "<h2>On Deform360, geometry generalizes to held-out objects but appearance does not</h2><p class='sub'>Takeaway: on held-out objects the model keeps the best Chamfer distance (12.1 mm) but drops to third on PSNR and LPIPS, because it must generate appearance while particle baselines move pre-fitted Gaussian splats.</p>";
+  var seg = document.createElement("div"); seg.className = "seg";
+  T2.metrics.forEach(function (m, i) { var b = document.createElement("button"); b.textContent = m[0] + " " + m[1]; if (i === m2) b.className = "on"; b.onclick = function () { m2 = i; drawTabs(); }; seg.appendChild(b); });
+  p.appendChild(seg);
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s1") + "'></i>Training objects</span><span><i style='background:" + css("--s1l") + ";outline:1px solid " + css("--s1") + "'></i>Held-out objects</span>";
+  p.appendChild(lg);
+  var m = T2.metrics[m2], W = 700, H = 250, L = 40, B = 30, top = 14;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var mx = Math.max.apply(null, m[2].concat(m[3])) * 1.12, ph = H - B - top;
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 4; k++) { var gy = H - B - ph * k / 4; el("line", { x1: L, x2: W, y1: gy, y2: gy }, g); txt(svg, L - 6, gy + 4, (mx * k / 4).toFixed(m[4] === 2 ? 2 : 0), { "text-anchor": "end", "font-size": "10" }); }
+  var gw = (W - L) / T2.methods.length;
+  T2.methods.forEach(function (nm, i) {
+    var cx = L + gw * i + gw / 2, bw = 26;
+    [[m[2][i], css("--s1"), "Training objects"], [m[3][i], css("--s1l"), "Held-out objects"]].forEach(function (s, j) {
+      var x = cx - bw - 3 + j * (bw + 6), h = ph * s[0] / mx;
+      var b = vbar(svg, x, H - B, bw, h, s[1]); if (j) b.setAttribute("stroke", css("--s1"));
+      txt(svg, x + bw / 2, H - B - h - 4, s[0].toFixed(m[4]), { "text-anchor": "middle", "class": "val" });
+      hover(b, "<b>" + nm + " · " + s[2] + "</b>" + m[0] + " " + m[1] + ": " + s[0].toFixed(m[4]));
+    });
+    txt(svg, cx, H - 10, nm, { "text-anchor": "middle", "class": i === 0 ? "ours" : "" });
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view</summary>" + table([["Method", "PSNR ↑ (train)", "LPIPS ↓ (train)", "CD mm ↓ (train)", "PSNR ↑ (held-out)", "LPIPS ↓ (held-out)", "CD mm ↓ (held-out)"]].concat(T2.methods.map(function (nm, i) { return [nm, T2.metrics[0][2][i], T2.metrics[1][2][i], T2.metrics[2][2][i], T2.metrics[0][3][i], T2.metrics[1][3][i], T2.metrics[2][3][i]]; })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>Averaged over 150-step open-loop rollouts. Deform360: 198 objects, 1,980 sequences, 215+ hours, 41 cameras. Only object particles are modelled (no robot, no scene).</p><p class='src'>Source: Paper Table 2 (Appendix A).</p>");
+}
+
+function f6(p) {
+  p.innerHTML = "<h2>Policies trained only on simulator data: close on 2 of 3 tasks, 16 points short on T Pushing</h2><p class='sub'>Takeaway: real-world success with 100 simulated demos roughly matches 100 real demos on Cloth Folding and on Assembly without touch, but trails on Assembly with touch (≈0.68 vs ≈0.81) and T Pushing (≈0.68 vs ≈0.84). Touch itself matters: Assembly without tactile input drops to ≈0.17.</p>";
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = "<span><i style='background:" + css("--s2") + "'></i>Trained on real data</span><span><i style='background:" + css("--s1") + "'></i>Trained on 3D World Simulator data</span>";
+  p.appendChild(lg);
+  var W = 700, H = 260, L = 40, B = 34, top = 14, ph = H - B - top;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 5; k++) { var gy = H - B - ph * k / 5; el("line", { x1: L, x2: W, y1: gy, y2: gy }, g); txt(svg, L - 6, gy + 4, (k / 5).toFixed(1), { "text-anchor": "end", "font-size": "10" }); }
+  var gw = (W - L) / F6.length;
+  F6.forEach(function (r, i) {
+    var cx = L + gw * i + gw / 2, bw = 30;
+    [[r[1], css("--s2"), "Real data"], [r[2], css("--s1"), "Simulator data"]].forEach(function (s, j) {
+      var x = cx - bw - 3 + j * (bw + 6), h = ph * s[0];
+      var b = vbar(svg, x, H - B, bw, h, s[1]);
+      txt(svg, x + bw / 2, H - B - h - 4, "≈" + s[0].toFixed(2), { "text-anchor": "middle", "class": "val" });
+      hover(b, "<b>" + r[0] + " · " + s[2] + "</b>Real-world success ≈ " + s[0].toFixed(2) + " (read off the figure, ±0.02)");
+    });
+    txt(svg, cx, H - 14, r[0], { "text-anchor": "middle" });
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view</summary>" + table([["Task", "Real data", "Simulator data"]].concat(F6.map(function (r) { return [r[0], "≈" + r[1].toFixed(2), "≈" + r[2].toFixed(2)]; })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>Values are read by eye from Fig. 6 (the paper gives no table); treat them as ±0.02. Each bar is the mean over ACT, DP, π0.5 and Cosmos Policy, 100 demos each (90 train / 10 held out). Error bars in the figure are not reproduced.</p><p class='src'>Source: Paper Fig. 6 and Appendix D.</p>");
+}
+
+function f7(p) {
+  p.innerHTML = "<h2>Policy scores in the simulator track real-world scores</h2><p class='sub'>Takeaway: Pearson r is 0.96–0.97 on Part Assembly and Cloth Folding and 0.86 on T Pushing, over checkpoints of four policies with 20 trials each in sim and real.</p>";
+  var W = 700, L = 130, R = 60, bh = 20, gap = 14, H = F7.length * (bh + gap) + 26;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  var g = el("g", { "class": "grid" }, svg);
+  for (var k = 0; k <= 5; k++) { var gx = L + (W - L - R) * k / 5; el("line", { x1: gx, x2: gx, y1: 0, y2: H - 20 }, g); txt(svg, gx, H - 6, (k / 5).toFixed(1), { "text-anchor": "middle", "font-size": "10" }); }
+  F7.forEach(function (r, i) {
+    var y = i * (bh + gap) + 4, w = (W - L - R) * r[1];
+    txt(svg, L - 8, y + bh - 5, r[0], { "text-anchor": "end" });
+    var b = rbar(svg, L, y, w, bh, css("--s1"));
+    txt(svg, L + w + 5, y + bh - 5, "r = " + r[1].toFixed(3), { "class": "val" });
+    hover(b, "<b>" + r[0] + "</b>Pearson r = " + r[1].toFixed(3) + "<br>Policies: ACT, DP, π0.5, Cosmos Policy");
+  });
+  var d = document.createElement("details");
+  d.innerHTML = "<summary>Table view</summary>" + table([["Task", "Pearson r"]].concat(F7.map(function (r) { return [r[0], r[1].toFixed(3)]; })));
+  p.appendChild(d);
+  p.insertAdjacentHTML("beforeend", "<p class='note'>Each point in the paper's scatter is one checkpoint; the paper does not list per-checkpoint values or the fit line, so only r is shown. Error bars there are Clopper-Pearson intervals.</p><p class='src'>Source: Paper Fig. 7 (r values printed in the panels) and Sec. 4.4.</p>");
+}
+drawTabs();
+</script>
+</body></html>
