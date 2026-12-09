@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2610.01939
 website: https://dagroup-pku.github.io/PyRUA-Lean/
 code: https://github.com/DAGroup-PKU/PyRUA-Lean
-categories: [agentic-robotics, reinforcement-learning]
+categories: [agentic-robotics]
 keywords: [robot-use agent, code as policies, tool use, CodeAct, token efficiency, VLA, GRPO, RoboDojo, LIBERO-Pro, frontier VLM]
 tldr: PyRUA-Lean lets a GPT-6 Astra robot agent compose RPent's primitives (VLA calls included) in Python cells that check, retry and return only what they print or request. Against tool calling with the same planner and primitives on 700 sim instances, success rises 63.1% → 71.7% with 49% fewer LLM calls and 65% fewer input tokens on jointly solved instances. With a few geometric primitives and no VLA it reaches 51.6% on RoboDojo, 19.4 points above the leaderboard's top entry, and GRPO on 45 instances turns Qwen3.5-4B into a planner that goes 18.8% → 44.1% on unseen instances.
 status: to-read

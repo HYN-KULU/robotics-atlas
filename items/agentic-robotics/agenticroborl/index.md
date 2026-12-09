@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2610.28589
 website: https://xinxinliu-ai.github.io/AgenticRoboRL/
 code: https://github.com/xinxinliu-ai/AgenticRoboRL
-categories: [agentic-robotics, reinforcement-learning]
+categories: [agentic-robotics]
 keywords: [robot-use agent, robot harness, VLA, supervised fine-tuning, reinforcement learning, RLOO, teacher-student distillation, external memory, LIBERO-Pro]
 tldr: A harness-agnostic recipe for post-training only the planner of an agentic robot system. A proxy records every model call, small adapters attach episode outcomes, then SFT on a 27B teacher's successful trajectories is followed by multi-turn RLOO with a 0/1 task reward. In the Harness VLA "RPent" harness (frozen RL-tuned π0.5 as the skill), Qwen3.5-9B goes 18.1% → 65.1% (SFT) → 71.0% (RL) on LIBERO-PRO without memory, vs 72.1% for Codex GPT-5.5 with memory, and 19.2% → 72.2% on untrained LIBERO-Plus. In the code-writing CaP-X harness it goes 2.7% → 28.5%.
 status: to-read

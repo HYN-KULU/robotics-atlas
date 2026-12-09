@@ -7,7 +7,7 @@ year: 2026
 venue: arXiv
 arxiv: https://arxiv.org/abs/2610.35817
 website: https://zero-real.github.io/
-categories: [agentic-robotics, reinforcement-learning]
+categories: [agentic-robotics]
 keywords: [robot-use agent, VLM, supervised fine-tuning, GRPO, reward shaping, compositional generalization, sim-to-real, cross-embodiment, zero-shot transfer, real-time control]
 tldr: Luma AI's Zero-real Agent Policy (ZAP) argues that a small open VLM already has the semantic reasoning for robot tasks and only lacks motion control. It teaches the latter to Qwen 3.6 27B entirely in simulation, on 40 simple tasks, from the model's own successes (GRPO warm-up + prefix-tree search → SFT → GRPO with a dense reward ladder), with no frontier teacher and no real data. Correct motion calls rise from 36% to 85%. It scores 74.0% on a bimanual RoboLab-120 port (GPT-6 Astra 72.2%), 29/30 real-robot trials (same as Astra, 3× faster and 17× cheaper), and 55.9% on single-arm Franka RoboLab-120 without training on that robot.
 status: to-read
