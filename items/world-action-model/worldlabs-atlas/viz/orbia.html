@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Orbia generation benchmark and scaling</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c8: #ec4647;
+  --c1-1: #9cc5f2; --c1-2: #6aa6ea; --c1-3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2c2b29;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.tabs button, .seg button { background: none; border: 0; padding: 4px 11px; font: inherit; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.tabs button.on, .seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.legend span.off { opacity: .35; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.legend i.sq { border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+svg { display: block; width: 100%; height: auto; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none; z-index: 5; max-width: 260px; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+details { margin-top: 6px; font-size: 12px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+th, td { padding: 2px 7px; border-bottom: 1px solid var(--border); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button data-v="orbia" class="on">Orbia tiers</button><button data-v="scale">Over pretraining</button></div>
+
+<section id="p-orbia">
+<h2>Orbia: Atlas leads on control and persistence, not on looks</h2>
+<p class="sub">Atlas has the top overall score (85.8 vs 80.9), but a video that just repeats the input frame beats every model on three tiers.</p>
+<div class="legend" id="lg"></div>
+<svg id="dots" viewBox="0 0 720 300" role="img" aria-label="Dot plot of Orbia tier scores per model"></svg>
+<div class="note"><b>Read the tiers together.</b> "Static input" repeats the input image for every frame (camera control 19.0). It scores 98.9 on content persistence, 93.0 on 3D consistency and 80.2 on visual quality, above every model. Text-to-video models with little camera motion benefit the same way.</div>
+<details><summary>Table view</summary><div id="t1"></div></details>
+<p class="src">Source: paper Tab. F1 (Tab. 1 in the main text shows a subset). 720 cases, 1280×720, 16 fps. ∗ = leaderboard score, no videos released; the paper says these likely underestimate 3D consistency (evaluator fix in App. F). Others re-scored by the authors with the fixed evaluator.</p>
+</section>
+
+<section id="p-scale" hidden>
+<h2>Both tasks keep improving with pretraining tokens</h2>
+<p class="sub" id="scsub"></p>
+<div><span class="seg" id="sm"><button data-v="orbia" class="on">Orbia overall ↑</button><button data-v="mip">Mip-NeRF 360 mean LPIPS ↓</button><button data-v="dl">DL3DV mean LPIPS ↓</button></span></div>
+<svg id="sc" viewBox="0 0 720 270" role="img" aria-label="Bar chart of scores at pretraining checkpoints"></svg>
+<details><summary>Table view</summary><div id="t2"></div></details>
+<p class="src">Source: paper Tab. K2 (Orbia, 20 sampling steps) and Tab. K1 (mean LPIPS over 2–128 input views). Each intermediate checkpoint is finetuned 2,000 steps with the phase-3 recipe before evaluation; the 100% checkpoint is evaluated as is. "Post-trained" = final model distilled to 8 steps. Only these 7 checkpoints exist; no curve is interpolated.</p>
+</section>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const root=document.querySelector('.viz-root'); const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+const tip=document.getElementById('tip');
+function showTip(ev,html){tip.innerHTML=html;tip.style.display='block';tip.style.left=Math.min(ev.clientX+12,window.innerWidth-270)+'px';tip.style.top=(ev.clientY+12)+'px';}
+function hideTip(){tip.style.display='none';}
+const TIERS=['Camera control','Visual quality','Input preservation','Content persistence','3D consistency','Temporal stability','Overall'];
+const MODELS=[
+ {k:'Atlas (ours)',g:'camera',c:'--c1',v:[93.3,77.0,83.6,90.9,75.3,91.1,85.8]},
+ {k:'WorldCrafter-Fast',g:'camera',c:'--c2',v:[85.8,73.3,78.2,84.8,74.7,86.8,80.9]},
+ {k:'Seedance2.5∗',g:'text',c:'--c3',v:[43.2,77.0,72.8,67.7,72.5,80.4,67.4]},
+ {k:'Genie3∗',g:'action',c:'--c4',v:[55.3,74.4,61.0,54.4,61.3,83.2,66.7]},
+ {k:'Cosmos3-Super',g:'text',c:'--c5',v:[27.9,79.0,66.2,69.6,79.2,79.3,64.1]},
+ {k:'Static input',g:'baseline',c:'--c8',v:[19.0,80.2,81.0,98.9,93.0,84.4,69.0],sq:true},
+];
+const hid=new Set();
+function lg(){const el=document.getElementById('lg');el.innerHTML='';MODELS.forEach(m=>{const s=document.createElement('span');if(hid.has(m.k))s.className='off';s.innerHTML=`<i class="${m.sq?'sq':''}" style="background:var(${m.c})"></i>${m.k} <span style="color:var(--text-tertiary)">· ${m.g}</span>`;s.onclick=()=>{if(m.k.startsWith('Atlas'))return;hid.has(m.k)?hid.delete(m.k):hid.add(m.k);lg();dots();};el.appendChild(s);});}
+function dots(){const svg=document.getElementById('dots');const W=720,L=140,R=20,T=10,rowH=38,x=v=>L+v/100*(W-L-R);let s='';
+ for(let g=0;g<=100;g+=20){s+=`<line x1="${x(g)}" x2="${x(g)}" y1="${T}" y2="${T+rowH*TIERS.length}" stroke="${css('--grid')}"/><text x="${x(g)}" y="${T+rowH*TIERS.length+14}" text-anchor="middle" font-size="11" fill="${css('--text-tertiary')}">${g}</text>`;}
+ TIERS.forEach((t,i)=>{const cy=T+rowH*i+rowH/2;
+  if(t==='Overall') s+=`<line x1="0" x2="${W}" y1="${cy-rowH/2}" y2="${cy-rowH/2}" stroke="${css('--border')}"/>`;
+  s+=`<text x="${L-10}" y="${cy+4}" text-anchor="end" font-size="12" fill="${css('--text-primary')}" font-weight="${t==='Overall'?700:400}">${t}</text>`;
+  const vs=MODELS.filter(m=>!hid.has(m.k)).map(m=>m.v[i]);s+=`<line x1="${x(Math.min(...vs))}" x2="${x(Math.max(...vs))}" y1="${cy}" y2="${cy}" stroke="${css('--border')}" stroke-width="2"/>`;
+  MODELS.slice().reverse().forEach(m=>{if(hid.has(m.k))return;const col=css(m.c),cx=x(m.v[i]);
+   s+= m.sq?`<rect x="${cx-5}" y="${cy-5}" width="10" height="10" transform="rotate(45 ${cx} ${cy})" fill="${col}" data-m="${m.k}" data-i="${i}"/>`:`<circle cx="${cx}" cy="${cy}" r="${m.k.startsWith('Atlas')?6.5:5}" fill="${col}" stroke="${css('--surface-1')}" stroke-width="1.5" data-m="${m.k}" data-i="${i}"/>`;});
+  const a=MODELS[0].v[i]; s+=`<text x="${x(a)}" y="${cy-9}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${css('--c1')}">${a}</text>`;
+ });
+ svg.setAttribute('viewBox',`0 0 720 ${T+rowH*TIERS.length+22}`);svg.innerHTML=s;
+ svg.querySelectorAll('[data-m]').forEach(el=>{el.style.cursor='pointer';el.addEventListener('mousemove',ev=>{const m=MODELS.find(q=>q.k===el.dataset.m),i=+el.dataset.i;const rank=MODELS.map(q=>q.v[i]).filter(v=>v>m.v[i]).length+1;showTip(ev,`<b>${m.k}</b> (${m.g})<br>${TIERS[i]}: <b>${m.v[i]}</b><br><span style="color:var(--text-tertiary)">rank ${rank} of the ${MODELS.length} shown</span>`);});el.addEventListener('mouseleave',hideTip);});
+}
+let t='<table><tr><th>Model</th><th>Control</th>'+TIERS.map(x=>`<th>${x.replace(' ','<br>')}</th>`).join('')+'</tr>';MODELS.forEach(m=>{t+=`<tr><td>${m.k}</td><td>${m.g}</td>${m.v.map(v=>`<td>${v}</td>`).join('')}</tr>`;});document.getElementById('t1').innerHTML=t+'</table>';
+
+// scaling
+const CK=['2.49%','4.98%','9.96%','19.9%','39.8%','74.5%','100%','Post-trained'];
+const SD={orbia:{v:[67.2,69.8,75.9,77.5,80.3,83.7,83.4,85.8],hi:true,lab:'Orbia overall',ref:[['WorldCrafter-Fast',80.9]],sub:'Orbia overall climbs from 67.2 to 83.7 by 74.5% of tokens; the last checkpoint (83.4) is flat, and distillation/post-training adds 2.4.'},
+ mip:{v:[.484,.428,.373,.344,.316,.263,.254,.261],hi:false,lab:'Mip-NeRF 360 mean LPIPS',ref:[],sub:'Mean LPIPS over 2–128 views falls at every checkpoint (.484 → .254); the 8-step post-trained model gives a little back (.261).'},
+ dl:{v:[.404,.344,.288,.262,.243,.205,.197,.201],hi:false,lab:'DL3DV-140 mean LPIPS',ref:[],sub:'Same on DL3DV-140: .404 → .197 at the final checkpoint, .201 after 8-step distillation.'}};
+let sm='orbia';
+function sc(){const d=SD[sm];const svg=document.getElementById('sc');const W=720,H=270,L=48,R=16,T=14,B=40;const n=CK.length;const bw=(W-L-R)/n;
+ let lo=d.hi?60:0, hi=d.hi?90:Math.ceil(Math.max(...d.v)*10)/10; const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ let s='';const step=d.hi?5:.1;for(let g=lo;g<=hi+1e-9;g+=step){s+=`<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="${css('--grid')}"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end" font-size="11" fill="${css('--text-tertiary')}">${d.hi?g:g.toFixed(1)}</text>`;}
+ d.v.forEach((v,i)=>{const cx=L+bw*i+bw/2, w=Math.min(26,bw*.42), top=y(v), base=y(lo);const post=i===n-1;
+  const col=css('--c1'); const op= post?1:(0.35+i*0.1).toFixed(2);
+  s+=`<path d="M${cx-w/2},${base} V${top+4} Q${cx-w/2},${top} ${cx-w/2+4},${top} H${cx+w/2-4} Q${cx+w/2},${top} ${cx+w/2},${top+4} V${base} Z" fill="${col}" fill-opacity="${op}" ${post?`stroke="${css('--text-primary')}" stroke-width="1"`:''} data-i="${i}" style="cursor:pointer"/>`;
+  s+=`<text x="${cx}" y="${top-5}" text-anchor="middle" font-size="11" fill="${css('--text-secondary')}">${v}</text>`;
+  s+=`<text x="${cx}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="${css('--text-tertiary')}">${CK[i]}</text>`;});
+ s+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="${css('--text-tertiary')}">share of pretraining tokens (checkpoints roughly double; not to scale)</text>`;
+ d.ref.forEach(([k,v])=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--c2')}" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${L+4}" y="${y(v)-5}" font-size="11" fill="${css('--c2')}">${k} ${v} (best baseline)</text>`;});
+ svg.innerHTML=s;document.getElementById('scsub').textContent=d.sub;
+ svg.querySelectorAll('path').forEach(p=>{p.addEventListener('mousemove',ev=>{const i=+p.dataset.i;showTip(ev,`<b>${CK[i]}</b>${i<n-1?' of pretraining tokens':' (8-step distilled final model)'}<br>${d.lab}: <b>${d.v[i]}</b>`);});p.addEventListener('mouseleave',hideTip);});
+ let t='<table><tr><th>Checkpoint</th><th>Orbia overall</th><th>Mip-NeRF 360 LPIPS</th><th>DL3DV LPIPS</th></tr>';CK.forEach((c,i)=>{t+=`<tr><td>${c}</td><td>${SD.orbia.v[i]}</td><td>${SD.mip.v[i]}</td><td>${SD.dl.v[i]}</td></tr>`;});document.getElementById('t2').innerHTML=t+'</table>';
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(o=>o.classList.remove('on'));b.classList.add('on');document.getElementById('p-orbia').hidden=b.dataset.v!=='orbia';document.getElementById('p-scale').hidden=b.dataset.v!=='scale';});
+document.querySelectorAll('#sm button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#sm button').forEach(o=>o.classList.remove('on'));b.classList.add('on');sm=b.dataset.v;sc();});
+lg();dots();sc();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{dots();sc();});
+</script>
+</body></html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Rollout order and context beyond the 128-view window</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c5: #ee7fac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2c2b29;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c5: #e24d8b;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.tabs, .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.tabs { margin-bottom: 8px; }
+.tabs button, .seg button { background: none; border: 0; padding: 4px 11px; font: inherit; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.tabs button.on, .seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.orders { display: grid; grid-template-columns: 140px 1fr; gap: 5px 10px; align-items: center; margin: 4px 0 10px; font-size: 12px; }
+.orders .nm { color: var(--text-secondary); }
+.strip { display: flex; gap: 4px; flex-wrap: wrap; }
+.strip span { min-width: 22px; height: 22px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--border); }
+.strip span.kf { background: var(--c1); color: #fff; border-color: var(--c1); }
+.strip .sep { min-width: 8px; background: none; border: 0; color: var(--text-tertiary); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--text-secondary); margin: 6px 0 2px; }
+.legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none; z-index: 5; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+details { margin-top: 6px; font-size: 12px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+th, td { padding: 2px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button data-v="ctx" class="on">Orbits past 128 views</button><button data-v="zip">Large Zip-NeRF scenes</button></div>
+
+<div class="orders">
+  <div class="nm">Sequential</div><div class="strip" id="o1"></div>
+  <div class="nm">Bit-reversal</div><div class="strip" id="o2"></div>
+  <div class="nm">Hierarchical</div><div class="strip" id="o3"></div>
+</div>
+
+<section id="p-ctx">
+<h2>Which views stay in context decides whether long rollouts survive</h2>
+<p class="sub">Trained on at most 128 views, Atlas keeps image quality to 1024 views only with the hierarchical context (keyframes first, then segments), which is also the cheapest per view.</p>
+<span class="seg" id="mt"><button data-v="q" class="on">Q-SiT quality ↑</button><button data-v="rot">Rotation error ° ↓ (log)</button><button data-v="s">Seconds per view ↓</button></span>
+<div class="legend"><span><i style="background:var(--c2)"></i>Full context (cache every prior view)</span><span><i style="background:var(--c3)"></i>Sliding window, 64 views</span><span><i style="background:var(--c1)"></i>Hierarchical, 64 keyframes</span></div>
+<svg id="ch" viewBox="0 0 720 250" role="img" aria-label="Grouped bar chart of rollout context strategies at 256, 512 and 1024 views"></svg>
+<div class="note" id="nt"></div>
+<details><summary>Table view</summary><div id="t1"></div></details>
+<p class="src">Source: paper Tab. A4. One input view, 360° orbit ending at the input camera, five outdoor Mip-NeRF 360 scenes, all in bit-reversal order. Rotation error from VGGT-Ω poses of the generated views; Q-SiT is a no-reference image-quality score in [0, 1].</p>
+</section>
+
+<section id="p-zip" hidden>
+<h2>Hierarchical rollouts cut drift on scenes with ~1,000–1,800 output views</h2>
+<p class="sub">MIND (distance between generated and real frame distributions, lower is better) from 32 input views; the hierarchical rollout is lowest on all four scenes.</p>
+<div class="legend"><span><i style="background:var(--c5)"></i>SEVA</span><span><i style="background:var(--c3)"></i>Atlas, sequential</span><span><i style="background:var(--c1)"></i>Atlas, hierarchical</span></div>
+<svg id="zc" viewBox="0 0 720 250" role="img" aria-label="Grouped bar chart of MIND per Zip-NeRF scene"></svg>
+<details><summary>Table view</summary><div id="t2"></div></details>
+<p class="src">Source: paper Fig. 9b. Zip-NeRF scenes NYC (958 output views), Berlin (1479), Alameda (1702), London (1842).</p>
+</section>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const root=document.querySelector('.viz-root'); const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+const tip=document.getElementById('tip');
+function showTip(ev,h){tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.min(ev.clientX+12,window.innerWidth-230)+'px';tip.style.top=(ev.clientY+12)+'px';}
+function hideTip(){tip.style.display='none';}
+// orders from paper Fig. 4 (views A–G)
+const strip=(id,arr)=>{document.getElementById(id).innerHTML=arr.map(a=>a==='|'?'<span class="sep">|</span>':`<span class="${a.endsWith('*')?'kf':''}">${a.replace('*','')}</span>`).join('');};
+strip('o1',['A','B','C','D','E','F','G']);
+strip('o2',['A','B','F','D','C','G','E']);
+strip('o3',['A*','D*','G*','|','B','C','|','E','F']);
+document.querySelector('.orders').insertAdjacentHTML('beforeend','<div></div><div style="font-size:11px;color:var(--text-tertiary)">Generation order of the same 7 views A–G (paper Fig. 4). Blue = keyframes; segments B–C and E–F only see inputs, keyframes and their own prior views, so they can run in parallel.</div>');
+
+const N=[256,512,1024];
+const C=[{k:'Full context',c:'--c2',q:[.973,.808,.718],rot:[.483,3.13,69.2],s:[.886,1.46,2.60]},
+ {k:'Sliding window',c:'--c3',q:[.962,.907,.771],rot:[.408,.437,.493],s:[1.86,2.07,2.17]},
+ {k:'Hierarchical',c:'--c1',q:[.973,.971,.970],rot:[.417,.416,.463],s:[.514,.567,.580]}];
+const NOTES={q:'Full context collapses past the training length (Q-SiT .973 → .718); the sliding window forgets old views and drifts (.962 → .771); hierarchical stays at .970–.973.',
+ rot:'Full context stops following the camera at 1024 views (69.2° rotation error, log axis). Sliding window and hierarchical stay under 0.5°.',
+ s:'Full context gets slower as the cache grows (quadratic total cost). The sliding window re-commits ~48–60 views per generated view because evicting a view invalidates the cache. Hierarchical commits each view once: ~0.5–0.6 s per view.'};
+let mt='q';
+function bars(svgId,groups,series,getV,opts){const svg=document.getElementById(svgId);const W=720,H=250,L=52,R=12,T=18,B=34;
+ const all=series.flatMap(s=>groups.map((g,i)=>getV(s,i)));
+ let y,ticks;
+ if(opts.log){const lo=0.1,hi=100;y=v=>T+(Math.log10(hi)-Math.log10(v))/(Math.log10(hi)-Math.log10(lo))*(H-T-B);ticks=[0.1,1,10,100];}
+ else{const lo=opts.lo??0,hi=opts.hi??Math.max(...all)*1.12;y=v=>T+(hi-v)/(hi-lo)*(H-T-B);ticks=[];const st=opts.step;for(let g=lo;g<=hi+1e-9;g+=st)ticks.push(+g.toFixed(3));}
+ let s='';ticks.forEach(g=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="${css('--grid')}"/><text x="${L-6}" y="${y(g)+4}" text-anchor="end" font-size="11" fill="${css('--text-tertiary')}">${g}</text>`;});
+ const gw=(W-L-R)/groups.length, bw=Math.min(30,gw/(series.length+1.6));const base=y(opts.log?0.1:(opts.lo??0));
+ groups.forEach((g,i)=>{const gx=L+gw*i+gw/2;s+=`<text x="${gx}" y="${H-B+16}" text-anchor="middle" font-size="11.5" fill="${css('--text-secondary')}">${g}</text>`;
+  series.forEach((se,j)=>{const v=getV(se,i);const cx=gx+(j-(series.length-1)/2)*(bw+5);const top=Math.max(T-6,y(v));const w=bw;
+   s+=`<path d="M${cx-w/2},${base} V${top+4} Q${cx-w/2},${top} ${cx-w/2+4},${top} H${cx+w/2-4} Q${cx+w/2},${top} ${cx+w/2},${top+4} V${base} Z" fill="${css(se.c)}" data-j="${j}" data-i="${i}" style="cursor:pointer"/>`;
+   s+=`<text x="${cx}" y="${top-4}" text-anchor="middle" font-size="10.5" fill="${css('--text-secondary')}">${v}</text>`;});});
+ if(opts.xlab) s+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle" font-size="11" fill="${css('--text-tertiary')}">${opts.xlab}</text>`;
+ svg.innerHTML=s;svg.querySelectorAll('path').forEach(p=>{p.addEventListener('mousemove',ev=>{const se=series[+p.dataset.j],i=+p.dataset.i;showTip(ev,opts.tip(se,i));});p.addEventListener('mouseleave',hideTip);});}
+function ctx(){const key=mt;const lab={q:'Q-SiT',rot:'Rotation error (°)',s:'Seconds per view'}[key];
+ bars('ch',N.map(n=>n+' views'),C,(s,i)=>s[key][i],{log:key==='rot',lo:key==='q'?0.6:0,hi:key==='q'?1.0:3,step:key==='q'?0.1:0.5,xlab:'orbit length (training context = 128 views)',
+  tip:(s,i)=>`<b>${s.k}</b> · ${N[i]} views<br>Q-SiT ${s.q[i]} · rot ${s.rot[i]}° · ${s.s[i]} s/view`});
+ document.getElementById('nt').textContent=NOTES[key];}
+let t='<table><tr><th>Context</th><th>Views</th><th>Rot. °</th><th>Q-SiT</th><th>s/view</th></tr>';C.forEach(c=>N.forEach((n,i)=>{t+=`<tr><td>${c.k}</td><td>${n}</td><td>${c.rot[i]}</td><td>${c.q[i]}</td><td>${c.s[i]}</td></tr>`;}));document.getElementById('t1').innerHTML=t+'</table>';
+const Z=['NYC (958)','Berlin (1479)','Alameda (1702)','London (1842)'];
+const ZS=[{k:'SEVA',c:'--c5',v:[23.4,20.6,24.2,31.1]},{k:'Atlas, sequential',c:'--c3',v:[6.6,7.1,12.8,15.9]},{k:'Atlas, hierarchical',c:'--c1',v:[5.2,3.6,4.7,7.7]}];
+function zip(){bars('zc',Z,ZS,(s,i)=>s.v[i],{lo:0,hi:35,step:5,xlab:'Zip-NeRF scene (number of output views)',tip:(s,i)=>`<b>${s.k}</b><br>${Z[i]}: MIND <b>${s.v[i]}</b>`});}
+let t2='<table><tr><th>Method</th>'+Z.map(z=>`<th>${z}</th>`).join('')+'</tr>';ZS.forEach(s=>{t2+=`<tr><td>${s.k}</td>${s.v.map(v=>`<td>${v}</td>`).join('')}</tr>`;});document.getElementById('t2').innerHTML=t2+'</table>';
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(o=>o.classList.remove('on'));b.classList.add('on');document.getElementById('p-ctx').hidden=b.dataset.v!=='ctx';document.getElementById('p-zip').hidden=b.dataset.v!=='zip';});
+document.querySelectorAll('#mt button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#mt button').forEach(o=>o.classList.remove('on'));b.classList.add('on');mt=b.dataset.v;ctx();});
+ctx();zip();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ctx();zip();});
+</script>
+</body></html>

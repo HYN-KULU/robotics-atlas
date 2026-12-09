@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Sparse-to-dense reconstruction</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2c2b29;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 6px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 4px 10px; font: inherit; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.lab { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+.legend span.off { opacity: .35; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.dot { border-top-style: dotted; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+.axis text { fill: var(--text-tertiary); font-size: 11px; }
+.gl { stroke: var(--grid); stroke-width: 1; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none; z-index: 5; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; }
+details { margin-top: 6px; font-size: 12px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+th, td { padding: 2px 8px; border-bottom: 1px solid var(--border); text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+td.best { font-weight: 700; }
+</style></head>
+<body><div class="viz-root">
+<h2>Sparse to dense: one model from 2 to 128 input views</h2>
+<p class="sub" id="takeaway"></p>
+<div class="controls">
+  <div><span class="lab">Dataset</span><span class="seg" id="ds"><button data-v="mip" class="on">Mip-NeRF 360</button><button data-v="dl3dv">DL3DV-140</button></span></div>
+  <div><span class="lab">Metric</span><span class="seg" id="mt"><button data-v="lpips" class="on">LPIPS ↓</button><button data-v="psnr">PSNR ↑</button></span></div>
+</div>
+<div class="legend" id="legend"></div>
+<svg id="chart" viewBox="0 0 720 300" role="img" aria-label="Line chart of novel view synthesis quality versus number of input views"></svg>
+<div class="note" id="note"></div>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<p class="src">Source: paper Tab. E6 (LPIPS, mean over scenes) and Tabs. E7/E8 (PSNR). Mip-NeRF 360 has 9 scenes, DL3DV-140 has 140. Atlas row = the final 14B model distilled to 8 steps. Subset of the 15 baselines shown; style marks the family (solid = Atlas, dashed = single-scene optimization, dotted = regression, dash-dot = diffusion).</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const V = [2,4,8,16,32,64,128];
+const M = [
+  {k:'Atlas (ours)', fam:'Atlas', c:'--c1', d:''},
+  {k:'Mip-Splatting', fam:'SSO', c:'--c2', d:'6 4'},
+  {k:'Zip-NeRF', fam:'SSO', c:'--c4', d:'6 4'},
+  {k:'LaCT', fam:'Regression', c:'--c3', d:'2 3'},
+  {k:'LagerNVS', fam:'Regression', c:'--c6', d:'2 3'},
+  {k:'SEVA', fam:'Diffusion', c:'--c5', d:'8 3 2 3'},
+  {k:'GenRec', fam:'Diffusion', c:'--c7', d:'8 3 2 3'},
+];
+const D = {
+ mip: {
+  lpips: {'Atlas (ours)':[.437,.354,.284,.232,.196,.172,.149],'Mip-Splatting':[.704,.678,.614,.434,.300,.218,.162],'Zip-NeRF':[.693,.661,.620,.546,.405,.262,.218],'LaCT':[.695,.617,.518,.425,.361,.340,.326],'LagerNVS':[.556,.500,.452,.414,.390,.379,.372],'SEVA':[.554,.509,.478,.443,.434,.423,.426],'GenRec':[.469,.426,.427,.441,.451,.471,.499]},
+  psnr: {'Atlas (ours)':[15.5,17.5,19.8,21.7,23.6,24.9,26.4],'Mip-Splatting':[12.2,12.6,14.1,17.7,21.5,24.7,27.5],'Zip-NeRF':[13.2,13.7,14.2,15.5,18.3,20.9,20.8],'LaCT':[14.6,15.9,17.8,19.6,21.3,22.1,22.6],'LagerNVS':[16.8,18.4,19.7,20.7,21.4,21.7,21.7],'SEVA':[14.1,15.3,15.9,16.5,16.9,17.2,17.2],'GenRec':[16.1,17.3,17.6,17.3,17.2,16.7,16.3]}
+ },
+ dl3dv: {
+  lpips: {'Atlas (ours)':[.355,.273,.217,.174,.146,.128,.114],'Mip-Splatting':[.663,.586,.466,.341,.252,.195,.162],'Zip-NeRF':[.636,.573,.475,.338,.220,.173,.147],'LaCT':[.608,.475,.325,.236,.199,.185,.182],'LagerNVS':[.502,.442,.401,.369,.351,.345,.355],'SEVA':[.496,.433,.377,.324,.276,.251,.251],'GenRec':[.471,.405,.374,.363,.369,.383,.398]},
+  psnr: {'Atlas (ours)':[17.4,20.0,22.3,24.5,26.3,27.7,29.0],'Mip-Splatting':[11.7,13.8,16.8,20.4,23.7,26.5,28.7],'Zip-NeRF':[12.6,13.7,16.1,20.1,24.8,27.9,30.2],'LaCT':[14.6,16.9,20.6,23.9,25.9,27.0,27.5],'LagerNVS':[17.7,19.4,20.7,21.7,22.3,22.2,21.3],'SEVA':[14.4,15.7,16.9,18.1,19.6,20.7,21.1],'GenRec':[16.0,18.2,19.2,19.4,19.2,18.7,18.2]}
+ }
+};
+const NOTES = {
+ 'mip-lpips': 'Atlas has the lowest LPIPS at every view count. GenRec, the best baseline at 2 views (.469), stops improving after 4 views and then gets <b>worse</b> (.499 at 128). Mip-Splatting only gets close at 128 (.162 vs .149).',
+ 'dl3dv-lpips': 'Same picture on 140 scenes: Atlas leads at all 7 counts. Generative baselines (SEVA, GenRec) and LagerNVS flatten or degrade as views are added; Zip-NeRF reaches .147 at 128 vs .114 for Atlas.',
+ 'mip-psnr': 'Under PSNR the ends flip: LagerNVS and GenRec beat Atlas at 2 views (16.8, 16.1 vs 15.5), LagerNVS also at 4 (18.4 vs 17.5), and Mip-Splatting at 128 (27.5 vs 26.4). The paper argues PSNR rewards blurry averages, so it uses LPIPS as the main metric.',
+ 'dl3dv-psnr': 'Under PSNR, LagerNVS edges Atlas at 2 views (17.7 vs 17.4) and Zip-NeRF beats it at 64 and 128 (27.9 vs 27.7, 30.2 vs 29.0). Atlas leads from 4 to 32 views.'
+};
+const TAKE = {lpips: 'Atlas improves at every added view, while generative baselines stall and per-scene optimizers only catch up when views are dense.', psnr: 'PSNR tells a softer story: Atlas wins the middle of the range but not the sparsest or densest settings.'};
+let ds='mip', mt='lpips'; const hidden=new Set();
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const svg = document.getElementById('chart'), tip=document.getElementById('tip');
+const W=720,H=300,L=46,R=110,T=10,B=34;
+function x(i){return L+i*(W-L-R)/(V.length-1);}
+function draw(){
+  const data=D[ds][mt]; const vals=M.filter(m=>!hidden.has(m.k)).flatMap(m=>data[m.k]);
+  let lo=Math.min(...vals), hi=Math.max(...vals); const pad=(hi-lo)*.08; lo-=pad; hi+=pad;
+  if(mt==='lpips'){lo=Math.max(0,Math.floor(lo*20)/20); hi=Math.ceil(hi*20)/20;} else {lo=Math.floor(lo); hi=Math.ceil(hi);}
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let s='';
+  const step = mt==='lpips'?0.1:2; for(let g=Math.ceil(lo/step)*step; g<=hi+1e-9; g+=step){ s+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}"/><text class="axis" x="${L-6}" y="${y(g)+4}" text-anchor="end" fill="var(--text-tertiary)" font-size="11">${mt==='lpips'?g.toFixed(1):g.toFixed(0)}</text>`; }
+  V.forEach((v,i)=>{ s+=`<text x="${x(i)}" y="${H-B+16}" text-anchor="middle" fill="${css('--text-tertiary')}" font-size="11">${v}</text>`; });
+  s+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" fill="${css('--text-tertiary')}" font-size="11">input views (log scale)</text>`;
+  s+=`<text x="12" y="${(T+H-B)/2}" transform="rotate(-90 12 ${(T+H-B)/2})" text-anchor="middle" fill="${css('--text-tertiary')}" font-size="11">${mt==='lpips'?'LPIPS (lower is better)':'PSNR dB (higher is better)'}</text>`;
+  // end labels, avoid overlap
+  const ends=M.filter(m=>!hidden.has(m.k)).map(m=>({m, yy:y(data[m.k][6])})).sort((a,b)=>a.yy-b.yy);
+  for(let i=1;i<ends.length;i++){ if(ends[i].yy-ends[i-1].yy<12) ends[i].yy=ends[i-1].yy+12; }
+  M.slice().reverse().forEach(m=>{ if(hidden.has(m.k))return; const col=css(m.c); const pts=data[m.k].map((v,i)=>`${x(i)},${y(v)}`).join(' ');
+    s+=`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${m.fam==='Atlas'?3:1.8}" stroke-dasharray="${m.d}" stroke-linejoin="round"/>`;
+    data[m.k].forEach((v,i)=>{ s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${m.fam==='Atlas'?4:3}" fill="${col}" data-m="${m.k}" data-i="${i}" style="cursor:pointer"/>`; });
+  });
+  ends.forEach(e=>{ s+=`<text x="${W-R+8}" y="${e.yy+4}" fill="${css(e.m.c)}" font-size="11" font-weight="${e.m.fam==='Atlas'?700:400}">${e.m.k}</text>`; });
+  svg.innerHTML=s;
+  svg.querySelectorAll('circle').forEach(c=>{
+    c.addEventListener('mousemove',ev=>{ const m=c.dataset.m,i=+c.dataset.i; const v=data[m][i]; const a=data['Atlas (ours)'][i];
+      const fam=M.find(q=>q.k===m).fam;
+      tip.innerHTML=`<b>${m}</b> <span style="color:var(--text-tertiary)">(${fam})</span><br>${V[i]} input views · ${mt.toUpperCase()} <b>${v}</b>${m!=='Atlas (ours)'?`<br>Atlas at ${V[i]} views: ${a}`:''}`;
+      tip.style.display='block'; tip.style.left=Math.min(ev.clientX+12, window.innerWidth-200)+'px'; tip.style.top=(ev.clientY+12)+'px'; });
+    c.addEventListener('mouseleave',()=>tip.style.display='none');
+  });
+  document.getElementById('note').innerHTML=NOTES[ds+'-'+mt];
+  document.getElementById('takeaway').textContent=TAKE[mt];
+  // table
+  const better = mt==='lpips' ? (a,b)=>a<b : (a,b)=>a>b;
+  let t=`<table><tr><th>Method</th><th>Family</th>${V.map(v=>`<th>${v}</th>`).join('')}</tr>`;
+  M.forEach(m=>{ t+=`<tr><td>${m.k}</td><td>${m.fam}</td>${data[m.k].map((v,i)=>{ const best=M.every(o=>o.k===m.k||!better(data[o.k][i],v)); return `<td class="${best?'best':''}">${v}</td>`;}).join('')}</tr>`; });
+  t+='</table><div style="color:var(--text-tertiary);margin-top:3px">Bold = best among the methods shown (not among all 15 baselines in the paper).</div>';
+  document.getElementById('tbl').innerHTML=t;
+}
+function legend(){ const el=document.getElementById('legend'); el.innerHTML='';
+  M.forEach(m=>{ const s=document.createElement('span'); if(hidden.has(m.k)) s.className='off';
+    const cls = m.fam==='SSO'?'dash':(m.fam==='Regression'?'dot':(m.fam==='Diffusion'?'dash':''));
+    s.innerHTML=`<i class="${cls}" style="border-color:var(${m.c})"></i>${m.k} <span style="color:var(--text-tertiary)">· ${m.fam}</span>`;
+    s.onclick=()=>{ if(m.fam==='Atlas')return; hidden.has(m.k)?hidden.delete(m.k):hidden.add(m.k); legend(); draw(); };
+    el.appendChild(s); }); }
+function seg(id,cb){ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#'+id+' button').forEach(o=>o.classList.remove('on')); b.classList.add('on'); cb(b.dataset.v); draw(); }); }
+seg('ds',v=>ds=v); seg('mt',v=>mt=v);
+legend(); draw();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+</script>
+</body></html>

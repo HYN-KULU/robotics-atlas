@@ -23,6 +23,8 @@ models_in:
   note: Explains the Qwen3.8-27B post-training in Fast-RUA and PEAR
 - id: robota-rsi
   note: PEAR (Qwen3.8-27B) as a transfer controller
+- id: worldlabs-atlas
+  note: Qwen3-4B-FP8 as the text encoder
 added: '2026-12-09'
 ---
 
