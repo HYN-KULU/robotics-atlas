@@ -26,7 +26,7 @@ related: [vpp, ctrl-world, vpp2, fast-rua]
 - [ ] [[vpp]]: Video Prediction Policy (ICML 2025 Spotlight)
 - [ ] [[ctrl-world]]: Ctrl-World, controllable generative world model (ICLR 2026)
 - [ ] [[vpp2]]: Video Prediction Policy 2 (2026)
-- [ ] [[fast-rua]]: Fast-RUA, real-time robot-use agent (Dec 2026)
+- [x] [[fast-rua]]: Fast-RUA, real-time robot-use agent (Dec 2026)
 
 ## Elsewhere in the library
 

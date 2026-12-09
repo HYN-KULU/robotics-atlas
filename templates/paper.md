@@ -12,7 +12,6 @@ categories: []
 keywords: []
 tldr: 
 status: read
-rating: 
 added: 
 reviewed: 
 cover: 

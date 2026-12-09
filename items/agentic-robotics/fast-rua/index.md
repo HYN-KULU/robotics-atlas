@@ -11,8 +11,7 @@ code: https://github.com/roboterax/Fast-RUA
 categories: [agentic-robotics, foundation-model]
 keywords: [robot-use agent, VLM, tool use, 3D perception, supervised fine-tuning, reinforcement learning, GRPO, concise reasoning, real-time control, sim-to-real]
 tldr: Post-trains Qwen3.8-27B into a robot-use agent that writes short Python tool calls (3D perception and motion tools) instead of long chains of thought. It first does SFT on concise GPT-6 Astra traces from four simulators, then binary-reward GRPO on LIBERO. The LIBERO training curve reaches 88.76% after 30 RL updates (≈650 GPU-hours, ~106 tokens and <1 s per decision vs PEAR's ~4.7k tokens), held-out RoboLab-120 rises from 20.0% (base + harness) to 50.8%, and a real Franka succeeds in 35/50 trials vs 9/50 for the base model with the same harness.
-status: to-read
-rating:
+status: read
 added: 2026-12-07
 reviewed:
 cover: figs/fig1-overview.webp
@@ -118,6 +117,7 @@ Headline claims: the LIBERO training curve hits **88.76% after 30 RL updates (~1
 ## Discussion Log
 
 - **2026-12-07**: Initial write-up.
+- **2026-12-09**: Finished reading. Verdict: interesting but low-hanging fruit. The ingredients (tool harness, concise teacher-distilled SFT, short binary-reward GRPO) are each standard, and the controlled harness-vs-no-harness RL comparison is the most informative result. Background on SFT/GRPO for this paper: [[sft-grpo-primer]].
 
 ## My Notes
 

@@ -12,7 +12,6 @@ categories: [world-action-model, foundation-model]
 keywords: [world action model, video prediction policy, video foundation model, world model, detailed captions, consistency distillation, mixture of transformers, inverse dynamics, bimanual manipulation, LIBERO-Pro, RoboDojo]
 tldr: "A world action model built by continuing to pretrain Wan2.1-I2V-14B on curated manipulation video with detailed captions to predict whole events, then post-training and distilling it into a one-step 8 s chunk predictor, and finally attaching a 0.9B action expert (mixture-of-transformers). Its video predictions follow instructions better than Cosmos3-64B (0.85 vs 0.74 GPT-judged success), it reaches 58.5% zero-shot on 10 real ALOHA task categories (π0.5 40.0%), and after benchmark post-training it scores 45.0% on LIBERO-Pro (best listed VLA: 11.0%) and 32.26% on RoboDojo (top of the leaderboard; GPT-6-Astra 22.48%)."
 status: to-read
-rating:
 added: 2026-12-07
 reviewed:
 cover: figs/fig1-overview.webp

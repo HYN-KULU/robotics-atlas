@@ -12,7 +12,6 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [coding agent, robot agent, online exploration, code as policy, skill library, continual learning, multi-embodiment, peg-in-hole, demonstration-free, LIBERO-Pro]
 tldr: A frozen coding agent (Claude Code / Codex) controls robots through tool calls, explores a task for a fixed budget of episodes, and compiles what worked into a standalone Python program (agent-written 3D perception, IK planning, per-stage checks) that is rehearsed and then evaluated on unseen scenes. Without action demonstrations it beats the strongest learned policies by +37.4 points on average over five simulation benchmarks (e.g. 84.4% vs 42.3% on LIBERO-Pro position perturbation) and solves real Franka/RB-Y1 tasks including 0.1 mm-clearance peg insertion, at a total API cost of over $100k.
 status: to-read
-rating:
 added: 2026-12-06
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,7 +12,6 @@ categories: [world-action-model, foundation-model]
 keywords: [video diffusion model, video prediction, predictive visual representation, Stable Video Diffusion, inverse dynamics, diffusion policy, generalist robot policy, CALVIN, MetaWorld, dexterous hand]
 tldr: Fine-tunes Stable Video Diffusion into a text-guided manipulation video predictor, then uses a single forward pass of it (no denoising loop) as the vision encoder for a Video Former + DiT diffusion policy, running at 7–10 Hz. It reaches 4.33 Avg. Len on CALVIN ABC→D (best baseline RoboUniview 3.65; 3.25 with 10% of the data) and 60.5% vs 32.8% for the best baseline on unseen dexterous-hand tasks.
 status: to-read
-rating:
 added: 2026-12-07
 reviewed:
 cover: figs/fig2-architecture.webp

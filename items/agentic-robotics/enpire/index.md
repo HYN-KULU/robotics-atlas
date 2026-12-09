@@ -12,7 +12,6 @@ categories: [agentic-robotics]
 keywords: [physical autoresearch, coding agents, real-world RL, automatic reset, reward synthesis, code as policies, robot fleet, tight insertion, RLPD, BC regularization]
 tldr: A harness that lets coding agents (Codex, Claude Code, Kimi Code) run robot-learning research on real hardware. Agents first build a frozen environment (safety limits, binary success detector, scripted reset) with human feedback, then autonomously edit training code, run rollouts and share ideas over Git across up to 8 robots. Pin insertion into 4 mm holes reaches near-perfect success in about 40 min with 8 agents versus over 1.5 h with one, and policies reach 99% success within 8 in-context retries on the showcased tasks.
 status: to-read
-rating:
 added: 2026-12-06
 reviewed:
 cover: figs/fig2-overview.webp

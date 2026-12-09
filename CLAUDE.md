@@ -106,7 +106,6 @@ categories: [dexterous-manipulation]    # The first one is the primary category 
 keywords: [5–10 English keywords, using standard field terminology; reuse existing keywords where possible]
 tldr: 2–3 sentences in English: what was done, how, and the most important number or conclusion
 status: read                # to-read | skimmed | reading | read | revisit
-rating: 4                   # 1–5, I decide; suggest a value first
 added: 2026-12-05
 reviewed: 2026-12-05        # Update after each review
 cover: figs/fig1-overview.png   # Card cover; can be a URL

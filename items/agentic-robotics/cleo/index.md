@@ -12,7 +12,6 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [robot-dev agent, robot-use agent, coding agent, real-to-sim, teacher-student distillation, DAgger, sim-to-real, VLA, frontier VLM, real-time control]
 tldr: Argues that frontier agents should build the robot stack rather than be the controller. A coding agent (GPT-6 Astra or Claude Opus 5.5) rebuilds the real scene in simulation, writes privileged-state teachers (scripts or RL), distills them into a π0.5 student with sim and real DAgger loops, and leaves a fast policy (~45 ms per step) running on the robot. Real pickup on six objects rises from 18.3% to 88.3% over six rounds; in sim the agent-as-controller baseline (Astra) gets 65.7% and needs 74.2 s of inference per success vs ~0.3 s for the VLA. Everything else is shown as 1× demo videos without success rates.
 status: to-read
-rating:
 added: 2026-12-07
 reviewed:
 cover: figs/fig1-teaser.webp
