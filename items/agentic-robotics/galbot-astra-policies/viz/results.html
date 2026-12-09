@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galbot · GPT-6 Astra across six domains</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); }
+svg .lab2 { fill: var(--text-tertiary); font-size: 10.5px; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--surface-2); fill-opacity: .5; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function hbar(x, y, w, h, r) {
+  r = Math.min(r || 4, w, h / 2);
+  if (w <= 0) return "M" + x + "," + y + "V" + (y + h);
+  return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+// Grouped horizontal bars. groups: [{label, sub, bars:[{name, v, col, tip, txt}]}]
+function groupChart(host, groups, opt) {
+  var W = 720, L = 190, R = 60, T = 4, barH = 12, gap = 3, gGap = 14, axisH = 22;
+  var H = T + axisH; groups.forEach(function (g) { H += g.bars.length * (barH + gap) + gGap; });
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "grouped bar chart" }, host);
+  var iw = W - L - R, bottom = H - axisH;
+  function X(v) { return L + Math.max(0, v) / opt.max * iw; }
+  var g0 = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { var x = X(t); el("line", { x1: x, x2: x, y1: T, y2: bottom }, g0); txt(svg, x, bottom + 14, opt.tickFmt ? opt.tickFmt(t) : t, { "text-anchor": "middle" }); });
+  el("line", { x1: L, x2: L, y1: T, y2: bottom, "class": "base" }, svg);
+  var y = T + gGap / 2;
+  groups.forEach(function (g) {
+    var gh = g.bars.length * (barH + gap);
+    txt(svg, L - 10, y + gh / 2 - (g.sub ? 2 : -4), g.label, { "text-anchor": "end", "class": "lab" });
+    if (g.sub) txt(svg, L - 10, y + gh / 2 + 11, g.sub, { "text-anchor": "end", "class": "lab2" });
+    var html = "<b>" + g.label + "</b>" + (g.sub ? g.sub + "<br>" : "");
+    g.bars.forEach(function (b, i) {
+      var by = y + i * (barH + gap), w = X(b.v) - L;
+      el("path", { d: hbar(L, by, Math.max(w, 1.5), barH, 4), fill: b.col }, svg);
+      txt(svg, L + w + 5, by + barH - 2, b.txt || (opt.fmt ? opt.fmt(b.v) : b.v), { "class": "val" });
+      html += b.name + ": " + (b.txt || (opt.fmt ? opt.fmt(b.v) : b.v)) + (b.tip ? " (" + b.tip + ")" : "") + "<br>";
+    });
+    hover(el("rect", { x: 0, y: y - gap, width: W, height: gh + gap, "class": "hit" }, svg), html + (g.note ? "<i>" + g.note + "</i>" : ""));
+    y += gh + gGap;
+  });
+}
+
+var tabs = [
+  { id: "dh", name: "Direct vs Hybrid" },
+  { id: "nav", name: "Navigation" },
+  { id: "lim", name: "Where Astra fails" },
+  { id: "xp", name: "Cross-paper check" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+var D = "var(--b2)", HY = "var(--b3)", P = "var(--s2)", O = "var(--neutral)";
+function legend(items) {
+  var lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = items.map(function (i) { return "<span><i style='background:" + i[0] + "'></i>" + i[1] + "</span>"; }).join("");
+  panel.appendChild(lg);
+}
+
+// ---------- Direct vs Hybrid ----------
+R.dh = function () {
+  var G = [
+    { label: "RoboDojo, 10 tasks", sub: "success %, 50 instances", bars: [
+      { name: "Astra Direct", v: 26, col: D, txt: "26.0%", tip: "13/50; Score 37.81" },
+      { name: "Astra + π0.5 (Hybrid)", v: 48, col: HY, txt: "48.0%", tip: "24/50; Score 62.60" },
+      { name: "π0.5 alone (published, reweighted)", v: 15.67, col: P, txt: "15.7%", tip: "task-finetuned; published scores reweighted to the same task mixture" } ],
+      note: "Paired Direct/Hybrid starts, xhigh reasoning. Hybrid wins on sequence imitation, tower, Mahjong, folding, bottles; Direct wins both classification tasks." },
+    { label: "RoboLab, 10 tasks", sub: "success %, 50 trials", bars: [
+      { name: "Astra Direct", v: 98, col: D, txt: "98%", tip: "49/50" },
+      { name: "Astra + π0.5 (Hybrid)", v: 92, col: HY, txt: "92%", tip: "46/50" },
+      { name: "π0.5 alone (DROID, zero-shot)", v: 36, col: P, txt: "36%", tip: "18/50" },
+      { name: "Cosmos3-Nano-Policy", v: 36, col: O, txt: "36%", tip: "18/50" },
+      { name: "DreamZero", v: 34, col: O, txt: "34%", tip: "17/50" } ],
+      note: "Single-arm pick-and-place; a weak zero-shot policy is not a useful prior, so Hybrid trails Direct." },
+    { label: "Dexterous, 10 tasks", sub: "subgoal score 0–100, 50 cases", bars: [
+      { name: "Astra Direct", v: 16.6, col: D, txt: "16.6" },
+      { name: "Astra + π0.5 (Hybrid)", v: 61.6, col: HY, txt: "61.6", tip: "Astra edits 11.98% of executed steps" },
+      { name: "π0.5 alone (100 demos/task)", v: 44.2, col: P, txt: "44.2" } ],
+      note: "Two Sharpa hands; custom simulation benchmark." },
+    { label: "DexJoCo Hanoi", sub: "success %, bimanual Allegro", bars: [
+      { name: "Astra + π0.5 (Hybrid)", v: 50, col: HY, txt: "50%", tip: "5/10 experience-guided trials, guidance refined between pairs" },
+      { name: "DP-T (best published)", v: 24.7, col: O, txt: "24.7%", tip: "published, 3 × 50 rand-obj episodes" },
+      { name: "π0.5 (published)", v: 23.3, col: P, txt: "23.3%" } ],
+      note: "Not a fixed-configuration evaluation: written guidance is refined between pairs of trials." },
+    { label: "RoboCasa365, 15 tasks", sub: "success %, 75 episodes", bars: [
+      { name: "Astra Direct", v: 33.3, col: D, txt: "33.3%", tip: "25/75" },
+      { name: "Astra + π0.5 (Hybrid)", v: 38.7, col: HY, txt: "38.7%", tip: "29/75; 44.8% of steps Astra-authored" },
+      { name: "π0.5 alone (multitask)", v: 22.7, col: P, txt: "22.7%", tip: "17/75" } ],
+      note: "Hybrid vs Direct McNemar p = 0.52; Hybrid vs π0.5 p = 0.023 (unadjusted). Direct is better on unseen compositions (56% vs 36%)." }
+  ];
+  panel.innerHTML = "<h2>Astra alone vs Astra supervising a learned policy</h2><p class='sub'>Hybrid control (Astra reviews and corrects π0.5 proposals) wins where the policy is a good motion prior (RoboDojo, dexterous, RoboCasa seen tasks); where the policy is weak zero-shot (RoboLab), Astra alone is better.</p>";
+  legend([[D, "Astra Direct"], [HY, "Astra + π0.5 (Hybrid)"], [P, "π0.5 alone"], [O, "Other baselines"]]);
+  var host = document.createElement("div"); panel.appendChild(host);
+  groupChart(host, G, { max: 100, ticks: [0, 25, 50, 75, 100] });
+  var rows = []; G.forEach(function (g) { g.bars.forEach(function (b) { rows.push([g.label + " (" + g.sub + ")", b.name, b.txt, b.tip || ""]); }); });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Fig. 2, Tables 2–3, 6, 14–15, 34–35, Fig. 4. Metrics differ by row: compare bars within a study, not across studies.</p>" + table(rows, ["Study", "Condition", "Value", "Note"]);
+  panel.appendChild(d);
+};
+
+// ---------- Navigation ----------
+var navM = "sr";
+var NAV = [
+  ["Astra", 1, [78, 65.27], [92, 77.25], [56, 22.43], [82, 43.69]],
+  ["LightNav-0", 1, [58, 54.14], [72, 64.08], [20, 8.39], [66, 37.75]],
+  ["Uni-NaVid 7B", 1, [30, 27.76], [34, 25.67], [8, 5.46], [30, 20.48]],
+  ["OmniNav Flow", 3, [56, 53.89], [72, 56.29], [4, 2.96], [6, 2.90]],
+  ["NavFoM", 3, [44, 40.04], [58, 51.79], [18, 13.01], [42, 30.38]],
+  ["SPAN-Nav", 3, [70, 61.71], [72, 56.19], null, null]
+];
+R.nav = function () {
+  var k = navM === "sr" ? 0 : 1, DS = ["VLN-CE R2R", "VLN-CE RxR", "ObjectNav MP3D", "ObjectNav HM3D"];
+  var cols = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s7)", "var(--neutral)"];
+  panel.innerHTML = "<h2>Navigation on four 50-episode subsets: " + (navM === "sr" ? "success rate" : "SPL") + " (%)</h2><p class='sub'>" +
+    (navM === "sr" ? "Astra, with one RGB view and no map or pose, has the highest success on all four subsets; the gap is largest on object search (MP3D +36 points over LightNav-0)." :
+      "Path efficiency tells a different story on object search: Astra finds the object but wanders (MP3D SPL 22.4 at 56% success).") + "</p>";
+  var row = document.createElement("div"); row.className = "row";
+  var seg = document.createElement("div"); seg.className = "seg";
+  [["sr", "Success rate"], ["spl", "SPL"]].forEach(function (p) {
+    var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === navM) b.className = "on";
+    b.addEventListener("click", function () { navM = p[0]; R.nav(); }); seg.appendChild(b);
+  });
+  row.appendChild(seg); panel.appendChild(row);
+  legend(NAV.map(function (n, i) { return [cols[i], n[0] + (n[1] > 1 ? " (3 views)" : "")]; }));
+  var host = document.createElement("div"); panel.appendChild(host);
+  groupChart(host, DS.map(function (ds, j) {
+    return { label: ds, sub: "50 episodes", bars: NAV.filter(function (n) { return n[2 + j]; }).map(function (n) {
+      var i = NAV.indexOf(n), v = n[2 + j][k]; return { name: n[0], v: v, col: cols[i], txt: v.toFixed(v % 1 ? 1 : 0), tip: n[1] + " RGB view" + (n[1] > 1 ? "s" : "") };
+    }) };
+  }), { max: 100, ticks: [0, 25, 50, 75, 100] });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Tables 7–8. All systems run locally on the same episode lists, scoring and 500-primitive budget; camera views and action adapters differ. SPAN-Nav has no ObjectNav result.</p>" +
+    table(NAV.map(function (n) { return [n[0], n[1]].concat([2, 3, 4, 5].map(function (j) { return n[j] ? n[j][0] + " / " + n[j][1] : "—"; })); }), ["System", "Views", "R2R SR / SPL", "RxR SR / SPL", "MP3D SR / SPL", "HM3D SR / SPL"]);
+  panel.appendChild(d);
+};
+
+// ---------- Limits ----------
+R.lim = function () {
+  var G = [
+    { label: "In-hand rotation, cylinder", sub: "% of steps at goal, 5 starts", bars: [
+      { name: "Astra Direct", v: 0.51, col: D, txt: "0.51%", tip: "3/5 reach horizon, 1 drop, 1 budget-out" },
+      { name: "Task-specific RL", v: 76.9, col: O, txt: "76.9%" } ] },
+    { label: "In-hand rotation, cuboid", sub: "% of steps at goal, 5 starts", bars: [
+      { name: "Astra Direct", v: 4.4, col: D, txt: "4.4%", tip: "holds the object in all 5 runs, but rotates too slowly" },
+      { name: "Task-specific RL", v: 63.5, col: O, txt: "63.5%" } ] },
+    { label: "In-hand translation", sub: "success, 5 starts", bars: [
+      { name: "Astra Direct", v: 20, col: D, txt: "1/5", tip: "mean terminal error 59.05 mm" },
+      { name: "Task-specific RL", v: 80, col: O, txt: "4/5", tip: "17.29 mm" } ] },
+    { label: "Translation + rotation", sub: "success, 5 starts", bars: [
+      { name: "Astra Direct", v: 0, col: D, txt: "0/5", tip: "after its 120-decision budget" },
+      { name: "Task-specific RL (matched steps)", v: 80, col: O, txt: "4/5" } ] },
+    { label: "Humanoid locomotion", sub: "progress to goal, % of PASSAGE", bars: [
+      { name: "Astra, best of 5 attempts", v: 2.598 / 8.622 * 100, col: D, txt: "2.60 m", tip: "attempt 5 of one adaptation sequence; 250 calls × 39.86 s" },
+      { name: "PASSAGE", v: 100, col: O, txt: "8.62 m", tip: "reaches the goal in 13.18 s" } ] }
+  ];
+  panel.innerHTML = "<h2>Where direct control breaks: contact-rich and dense body motion</h2><p class='sub'>Given a stable grasp, Astra keeps the object but barely moves it; RL policies trained for the task are an order of magnitude better. Dense motion references for a humanoid never reach the goal in five tries.</p>";
+  legend([[D, "GPT-6 Astra (Direct)"], [O, "Learned task-specific controller"]]);
+  var host = document.createElement("div"); panel.appendChild(host);
+  groupChart(host, G, { max: 100, ticks: [0, 25, 50, 75, 100], tickFmt: function (t) { return t + "%"; } });
+  var rows = []; G.forEach(function (g) { g.bars.forEach(function (b) { rows.push([g.label, b.name, b.txt, b.tip || ""]); }); });
+  var d = document.createElement("div");
+  d.innerHTML = "<p class='src'>Paper Tables 4, 5, 9. Bar length = % for the first four groups (success shown as k/5); for locomotion, progress toward the goal as a share of PASSAGE's 8.622 m (bar scale computed by Claude). Astra uses xhigh reasoning; Astra and RL see different observations and act at different rates.</p>" + table(rows, ["Study", "Controller", "Result", "Note"]);
+  panel.appendChild(d);
+};
+
+// ---------- Cross-paper ----------
+R.xp = function () {
+  var C = { same: ["var(--ok)", "same tasks"], diff: ["var(--warn)", "partly comparable"], none: ["var(--bad)", "not comparable"] };
+  var rows = [
+    ["RoboLab, same 10 tasks", "Direct 98% (49/50) · Hybrid 92%", "Astranomy Agentic 98% · Direct 88% (my average of its Table A1 on these 10 tasks)", "diff", "Galbot's 'Direct' keeps execution history and holds one EEF target for 1–5 steps, like Astranomy's Agentic Policy, and the two land at the same 98%. Astranomy's stateless Direct Policy is 88% on the same tasks. Galbot used xhigh reasoning and allowed two Blocks-in-Bin attempts with a 500-decision budget."],
+    ["RoboLab baselines, same 10 tasks", "π0.5 36% · Cosmos3 36%", "Astranomy table: π0.5 33% · Cosmos3 42% (my average)", "diff", "Leaderboard runs vs Galbot's first five runs per task; small samples."],
+    ["RoboDojo", "Direct 26.0% · Hybrid 48.0% (10-task subset)", "VPP2's table: GPT-6-Astra 22.48% (full benchmark)", "none", "Galbot picks ten tasks mostly where π0.5 is weakest and reweights published scores; VPP2's number is over the whole leaderboard. Different task mixtures."],
+    ["LIBERO", "—", "PEAR: Astra max effort 80.6%", "none", "Galbot does not evaluate LIBERO."],
+    ["Latency", "39.86 s per call (dense locomotion)", "Astranomy 18.56 s (Direct, medium) · Cléo 74.2 s per successful pickup", "none", "Different outputs (1,625 numbers per locomotion call), effort levels and units."]
+  ];
+  var h = "<h2>Do the Astra numbers agree across papers?</h2><p class='sub'>On the 10 RoboLab tasks shared with Astranomy, the history-keeping Astra controllers in both papers score 98%. Everything else uses different task sets or protocols.</p>";
+  h += "<table class='h2h'><tr><th>Setting</th><th style='color:var(--s1)'>This paper</th><th>Other library item</th><th>Comparable?</th></tr>";
+  rows.forEach(function (r, i) { h += "<tr data-i='" + i + "'><td>" + r[0] + "</td><td class='us'>" + r[1] + "</td><td>" + r[2] + "</td><td><span class='pill' style='--c:" + C[r[3]][0] + "'>" + C[r[3]][1] + "</span></td></tr>"; });
+  h += "</table><p class='src'>Sources: this paper (Tables 2, 13–15, Appendix A.1, B.2); Astranomy Table A1; VPP2 Table 3; PEAR Table 2; Cléo Fig. 6b. Averages marked 'my average' and pills are Claude's.</p>";
+  panel.innerHTML = h;
+  Array.prototype.forEach.call(panel.querySelectorAll(".h2h tr[data-i]"), function (tr) { var r = rows[+tr.getAttribute("data-i")]; hover(tr, "<b>" + r[0] + "</b>" + r[4]); });
+};
+
+show("dh");
+</script>
+</body></html>
