@@ -8,7 +8,7 @@ venue: CoRL 2026 (late-breaking results)
 arxiv:
 website: https://agentic-real2sim2real.github.io/
 code:
-categories: [agentic-robotics, code-as-representation]
+categories: [agentic-robotics, code-as-representation, simulation-real2sim]
 keywords: [coding agent, harness, real-to-sim, sim-to-real, MuJoCo, domain randomization, data generation, imitation learning, zero-shot transfer, deformable object manipulation]
 tldr: "A harness with two skills lets a coding agent (GPT-6 Astra, low effort) turn one real demo per task into a MuJoCo scene, a scripted expert, randomized demos and an ACT policy, all in sim. Zero-shot real success on 5 tasks (25 trials each): mug 88%, cups 80%, cable 76%, tape 72%, whiteboard 52%. The agent was good at scene building and weak at data and training choices."
 status: to-read

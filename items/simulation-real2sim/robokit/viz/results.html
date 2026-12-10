@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboKit · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 130 > innerHeight) y = ev.clientY - 120; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+
+// ---------- data (all from the paper) ----------
+// q: "better" = RoboKit matches or beats the baseline on the task's quality metrics; "mixed" = trade-off; "nc" = baseline did not converge
+const SPEED = [
+  { g: "Kinematics", t: "IK, batch 2000 vs PyRoKi", b: 86.20, o: 7.12, u: "ms", q: "better", d: "Success 99.91 vs 99.89%; pos. err 3.3e-4 vs 1.6e-3 mm", src: "Tab. 2a" },
+  { g: "Kinematics", t: "IK, batch 2000 vs cuRobo", b: 50.27, o: 7.12, u: "ms", q: "better", d: "Success 99.91 vs 99.96%; pos. err 3.3e-4 vs 4.3e-3 mm", src: "Tab. 7" },
+  { g: "Kinematics", t: "Motion planning vs cuRobo", b: 56.6, o: 16.3, u: "ms", q: "mixed", d: "Success 99.65 vs 99.57%; lower jerk, shorter path; motion time 1.189 vs 1.181 s (slightly longer)", src: "Tab. 2b" },
+  { g: "Kinematics", t: "Hand retargeting vs PyRoKi", b: 33.19, o: 1.25, u: "ms", q: "better", d: "Pos. err 6.05 vs 10.76 mm; pinch 99.7 vs 35.7%", src: "Tab. 2c" },
+  { g: "Kinematics", t: "Hand retargeting vs DexPilot", b: 15.71, o: 1.25, u: "ms", q: "better", d: "Pos. err 6.05 vs 15.69 mm; pinch 99.7 vs 96.9%; open 92.3 vs 85.2%", src: "Tab. 2c" },
+  { g: "Kinematics", t: "Humanoid retargeting vs GMR", b: 7.91, o: 2.00, u: "ms", q: "better", d: "MPJPE 8.08 vs 9.26 cm; WA-MPJPE 5.57 vs 9.21 cm", src: "Tab. 2d" },
+  { g: "Geometry & rendering", t: "Grasp synthesis (4,096) vs Dex1B", b: 178.45, o: 2.97, u: "s", q: "mixed", d: "Success 46.83 vs 23.63%; penetration 0.70 vs 1.06 mm; but Q1 0.077 vs 0.109 (lower)", src: "Tab. 2e" },
+  { g: "Geometry & rendering", t: "Calibration, easy split vs EasyHEC", b: 70.4, o: 1.23, u: "s", q: "better", d: "Both under 0.3 cm error", src: "Sec. 4.2(f)" },
+  { g: "Geometry & rendering", t: "Calibration, realistic vs EasyHEC", b: 458.5, o: 2.0, u: "s", q: "nc", d: "EasyHEC does not converge (96.43 cm, 12.66°); RoboKit 1.10 cm, 0.54°", src: "Tab. 2f" },
+  { g: "Physics", t: "Physics retargeting, OakInk vs SPIDER", b: 610, o: 109, u: "ms/frame", q: "better", d: "ADD-AUC 65.8 vs 51.3; success 86 vs 59%", src: "Tab. 2g" },
+  { g: "Physics", t: "Physics retargeting, GigaHands vs SPIDER", b: 125, o: 57, u: "ms/frame", q: "mixed", d: "ADD-AUC 63.7 vs 50.3; success 84 vs 77%; pos. err 4.11 vs 4.05 cm", src: "Tab. 2g" },
+  { g: "Physics", t: "Go2 crate climb vs DIAL-MPC", b: 1354, o: 163, u: "ms/step", q: "better", d: "Success 80 vs 75%", src: "Tab. 10" },
+  { g: "Physics", t: "Go2 trot vs DIAL-MPC", b: 74.4, o: 34.8, u: "ms/step", q: "better", d: "Tracking err 0.0025 vs 0.0030", src: "Tab. 10" },
+  { g: "Physics", t: "RL, Go1 flat vs mjlab (to 100%)", b: 37.6, o: 17.7, u: "min", q: "better", d: "Minutes to reach 100% of mjlab's final score (median over seeds)", src: "Tab. 4" },
+  { g: "Physics", t: "RL, G1 rough vs mjlab (to 100%)", b: 102.1, o: 74.6, u: "min", q: "better", d: "Minutes to reach 100% of mjlab's final score", src: "Tab. 4" },
+];
+const DIST = [
+  { t: "Trajectory optimization", o: 150.61, p: 0.63, q: "Success 96.72 → 95.90%; smoothness 0.256 → 0.588 (worse)", k: "mixed" },
+  { t: "Hand retargeting", o: 5.22, p: 0.44, q: "Pos. err 7.79 → 4.80 mm (better)", k: "better" },
+  { t: "Humanoid retargeting", o: 10.86, p: 0.72, q: "Pos. err 7.15 → 9.92 cm (worse)", k: "worse" },
+  { t: "Grasp synthesis", o: 14.87, p: 1.71, q: "Success 31.25 → 71.3%; penetration 0.99 → 0.18 cm (better)", k: "better" },
+];
+const IK = { b: [1, 10, 100, 1000, 2000], PyRoKi: [9.08, 14.52, 16.04, 48.19, 86.20], cuRobo: [7.43, 6.73, 8.36, 28.48, 50.27], RoboKit: [0.65, 0.61, 0.81, 3.41, 7.12] };
+const ABL = [
+  { g: "Solver (Franka IK)", rows: [["Full", "1.82 ms · 100%"], ["w/o Warp (PyTorch kernels)", "139.59 ms · 100%"], ["w/o analytic Jacobian", "17.93 ms · 100%"], ["w/o particle multi-seed", "1.64 ms · 72.6%"]], src: "Tab. 6" },
+  { g: "Distillation, grasp (success %)", bars: [["Offline, unfiltered", 23.83], ["Offline, filtered", 57.91], ["Offline + online", 65.48]], src: "Tab. 5b, 5c" },
+  { g: "Distillation, hand retargeting (pos. err, mm; lower is better)", bars: [["Offline", 4.71], ["Online (supervised)", 4.34], ["Online (direct grad.)", 2.71]], low: true, src: "Tab. 5a" },
+];
+
+const tabs = [["speed", "Speedup vs baselines"], ["ik", "IK batch scaling"], ["dist", "Distilled policies"], ["abl", "Ablations"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "speed";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() { [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur)); panel.innerHTML = ""; tip.hidden = true; ({ speed: speedTab, ik: ikTab, dist: distTab, abl: ablTab })[cur](); }
+const QC = { better: "var(--s1)", mixed: "var(--b1)", nc: "var(--s4)", worse: "var(--s8)" };
+const QL = { better: "Equal or better quality", mixed: "Faster, with a quality trade-off", nc: "Baseline did not converge" };
+
+function speedTab() {
+  head("Faster on every task, but the size of the win depends on the task", "Speedup = baseline time ÷ RoboKit (optimizer) time, log scale. Bar colour says whether quality also held. Hover for the quality numbers.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${Object.keys(QL).map(k => `<span><i style="background:${QC[k]}"></i>${QL[k]}</span>`).join("")}</div>`);
+  const W = 760, L = 250, R = 60, rowH = 21, gapG = 18;
+  const groups = [...new Set(SPEED.map(r => r.g))];
+  const H = SPEED.length * rowH + groups.length * gapG + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Speedup per task" }, panel);
+  const lx = v => L + (W - L - R) * Math.log10(v) / Math.log10(300);
+  const g0 = el("g", { class: "grid" }, svg);
+  [1, 2, 5, 10, 20, 50, 100, 200].forEach(v => { el("line", { x1: lx(v), x2: lx(v), y1: 0, y2: H - 22 }, g0); txt(svg, lx(v), H - 8, v + "×", { "text-anchor": "middle" }); });
+  let y = 0;
+  groups.forEach(gn => {
+    y += gapG; txt(svg, 4, y - 4, gn, { class: "grp" });
+    SPEED.filter(r => r.g === gn).forEach(r => {
+      const s = r.b / r.o;
+      txt(svg, L - 8, y + 13, r.t, { class: "cat", "text-anchor": "end" });
+      const b = hbar(svg, L, y + 4, lx(s) - L, 12, QC[r.q]);
+      txt(svg, lx(s) + 5, y + 14, s.toFixed(1) + "×", { class: "val" });
+      hover(b, `<b>${r.t}</b>${r.b} → ${r.o} ${r.u} (${s.toFixed(1)}×)<br>${r.d}<br><i>${r.src}</i>`);
+      y += rowH;
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Comparison</th><th>Baseline</th><th>RoboKit</th><th>Unit</th><th>Speedup</th><th>Quality</th><th>Source</th></tr>${SPEED.map(r => `<tr><td>${r.t}</td><td>${r.b}</td><td>${r.o}</td><td>${r.u}</td><td>${(r.b / r.o).toFixed(1)}×</td><td>${r.d}</td><td>${r.src}</td></tr>`).join("")}</table></details><p class="note">Source: paper Tables 2, 4, 7, 10 and Sec. 4.2. Speedups are computed here from the reported times. Main comparisons on one RTX 4090; RL rows show only 2 of the 6 mjlab tasks (all 6: 1.3–2.1× to 100%).</p>`);
+}
+
+function ikTab() {
+  head("IK: RoboKit stays ~7–14× below PyRoKi and ~7–12× below cuRobo at every batch size", "Wall-clock time for the whole batch on a 7-DoF Franka Panda (log–log). Only the five measured batch sizes are plotted; lines just connect them.");
+  const C = { PyRoKi: "var(--s2)", cuRobo: "var(--s3)", RoboKit: "var(--s1)" };
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${Object.keys(C).map(k => `<span><i style="background:${C[k]}"></i>${k}</span>`).join("")}</div>`);
+  const W = 640, H = 300, L = 60, R = 80, T = 10, B = 40;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "IK batch scaling" }, panel);
+  const x = b => L + (W - L - R) * Math.log10(b) / Math.log10(2000);
+  const y = v => T + (H - T - B) * (1 - (Math.log10(v) - Math.log10(0.5)) / (Math.log10(100) - Math.log10(0.5)));
+  const g = el("g", { class: "grid" }, svg);
+  [0.5, 1, 2, 5, 10, 20, 50, 100].forEach(v => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  IK.b.forEach(b => txt(svg, x(b), H - B + 16, b, { "text-anchor": "middle" }));
+  txt(svg, (L + W - R) / 2, H - 6, "batch size", { "text-anchor": "middle" });
+  txt(svg, 12, T + 4, "ms", {});
+  Object.keys(C).forEach(k => {
+    const pts = IK.b.map((b, i) => [x(b), y(IK[k][i])]);
+    el("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: C[k], "stroke-width": 2 }, svg);
+    pts.forEach((p, i) => { const c = el("circle", { cx: p[0], cy: p[1], r: 4, fill: C[k], stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg); hover(c, `<b>${k}, batch ${IK.b[i]}</b>${IK[k][i]} ms`); });
+    const lp = pts[pts.length - 1]; txt(svg, lp[0] + 8, lp[1] + 4, k, { class: "val" });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Batch</th><th>PyRoKi (ms)</th><th>cuRobo (ms)</th><th>RoboKit (ms)</th></tr>${IK.b.map((b, i) => `<tr><td>${b}</td><td>${IK.PyRoKi[i]}</td><td>${IK.cuRobo[i]}</td><td>${IK.RoboKit[i]}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 7 (means over 5 runs; all three methods reach ≥99.8% success). Same LM settings as PyRoKi: 64 seeds refined to 4, 16 iterations.</p>`);
+}
+
+function distTab() {
+  head("Distilled policies run 9–240× faster; accuracy goes both ways", "Per-query time of the optimizer vs the offline-distilled policy (log scale). Measured on an RTX A5000 with each policy's own protocol, so the optimizer times differ from the speedup tab.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s2)"></i>RoboKit optimizer</span><span><i style="background:var(--s1)"></i>Distilled policy</span></div>`);
+  const W = 760, L = 170, R = 250, rowH = 46, H = DIST.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Distilled policy speed" }, panel);
+  const lx = v => L + (W - L - R) * (Math.log10(v) + 0.5) / (Math.log10(300) + 0.5);
+  const g = el("g", { class: "grid" }, svg);
+  [0.5, 1, 5, 10, 50, 100].forEach(v => { el("line", { x1: lx(v), x2: lx(v), y1: 0, y2: H - 22 }, g); txt(svg, lx(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "ms", { "text-anchor": "end" });
+  DIST.forEach((r, i) => {
+    const y0 = i * rowH + 4;
+    txt(svg, L - 8, y0 + 20, r.t, { class: "cat", "text-anchor": "end" });
+    const a = hbar(svg, L, y0 + 4, lx(r.o) - L, 12, "var(--s2)"); txt(svg, lx(r.o) + 4, y0 + 14, r.o, { class: "val" });
+    const b = hbar(svg, L, y0 + 20, lx(r.p) - L, 12, "var(--s1)"); txt(svg, lx(r.p) + 4, y0 + 30, r.p + "  (" + Math.round(r.o / r.p) + "× faster)", { class: "val" });
+    const qc = r.k === "better" ? "var(--s6)" : r.k === "worse" ? "var(--s8)" : "var(--text-secondary)";
+    txt(svg, W - R + 70, y0 + 22, r.k === "better" ? "accuracy ↑" : r.k === "worse" ? "accuracy ↓" : "mixed", { style: `fill:${qc};font-weight:600` });
+    [a, b].forEach(n => hover(n, `<b>${r.t}</b>Optimizer ${r.o} ms → policy ${r.p} ms<br>${r.q}`));
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Task</th><th>Optimizer (ms)</th><th>Policy (ms)</th><th>Speedup</th><th>Accuracy change</th></tr>${DIST.map(r => `<tr><td>${r.t}</td><td>${r.o}</td><td>${r.p}</td><td>${(r.o / r.p).toFixed(1)}×</td><td>${r.q}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 3. Grasp: learned baselines Dex1B 63.7% and UGG 43.6% success; the optimizer row here (31.25%) is far below the 46.83% in Table 2e because the protocol differs.</p>`);
+}
+
+function ablTab() {
+  head("What matters: Warp kernels, multi-seed sampling, and filtering the demos", "Three ablations from the paper. Bars on the right show success (or error) for the distillation recipes.");
+  const s = ABL[0];
+  panel.insertAdjacentHTML("beforeend", `<p class="sub" style="margin-top:6px"><b>${s.g}</b> (${s.src})</p><table>${s.rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><p class="note">PyTorch kernels: 77× slower; numerical Jacobians: 10× slower; dropping multi-seed sampling saves little time but success falls to 72.6%.</p>`);
+  ABL.slice(1).forEach(a => {
+    panel.insertAdjacentHTML("beforeend", `<p class="sub" style="margin-top:10px"><b>${a.g}</b> (${a.src})</p>`);
+    const W = 700, L = 190, R = 60, rowH = 22, H = a.bars.length * rowH + 4;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": a.g }, panel);
+    const mx = Math.max(...a.bars.map(b => b[1])) * 1.1, x = v => L + (W - L - R) * v / mx;
+    a.bars.forEach((b, i) => {
+      const y0 = i * rowH;
+      const best = a.low ? b[1] === Math.min(...a.bars.map(q => q[1])) : b[1] === Math.max(...a.bars.map(q => q[1]));
+      txt(svg, L - 8, y0 + 14, b[0], { class: "cat", "text-anchor": "end" });
+      const n = hbar(svg, L, y0 + 4, x(b[1]) - L, 13, best ? "var(--s1)" : "var(--b1)");
+      txt(svg, x(b[1]) + 5, y0 + 15, b[1], { class: "val" });
+      hover(n, `<b>${b[0]}</b>${b[1]}${a.low ? " mm" : "%"}`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Ablation</th><th>Variant</th><th>Value</th></tr>${ABL.slice(1).flatMap(a => a.bars.map(b => `<tr><td>${a.g}</td><td>${b[0]}</td><td>${b[1]}</td></tr>`)).join("")}</table></details><p class="note">Source: paper Tables 5 and 6. Grasp: unfiltered offline demos train a policy (23.83%) worse than the optimizer itself; pure online training diverges on grasping, so the hybrid warm-starts offline.</p>`);
+}
+render();
+</script>
+</body></html>

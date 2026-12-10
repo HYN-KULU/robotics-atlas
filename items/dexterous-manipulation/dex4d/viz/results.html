@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dex4D · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s8: #ec4647; --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s8: #eb6263; --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 8px 6px 0; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 9px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1.5); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function vbar(g, x, y, w, h, fill) { h = Math.max(h, 1.5); const r = Math.min(4, w / 2, h); return el("path", { d: `M${x},${y + h} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill }, g); }
+
+// ---------- data (all from the paper) ----------
+const M = [["Dex4D (ours)", "var(--s1)"], ["NovaFlow-CL", "var(--s2)"], ["NovaFlow", "var(--s3)"], ["LVP", "var(--s4)"]];
+// Table 1: task -> [SR, TP] per method in M order
+const SIM = [
+  ["Apple2Plate", [0.86, 0.91], [0.58, 0.76], [0.44, 0.57], [0.26, 0.64]],
+  ["Pour", [0.86, 0.92], [0.73, 0.85], [0.66, 0.76], [0.39, 0.42]],
+  ["Hammer", [0.28, 0.31], [0.27, 0.30], [0.12, 0.16], [0.00, 0.00]],
+  ["StackCup", [0.60, 0.82], [0.44, 0.73], [0.42, 0.59], [0.10, 0.61]],
+  ["RotateBox", [0.44, 0.69], [0.33, 0.60], [0.25, 0.32], [0.00, 0.16]],
+  ["Sponge2Bowl", [0.56, 0.62], [0.27, 0.41], [0.18, 0.29], [0.11, 0.41]],
+  ["Average", [0.600, 0.712], [0.437, 0.608], [0.345, 0.448], [0.143, 0.373]],
+];
+// Table 3: successes out of 20
+const RM = [["Dex4D (ours)", "var(--s1)"], ["NovaFlow-CL", "var(--s2)"], ["LVP", "var(--s4)"], ["π0.5-DROID* (gripper)", "var(--s5)"]];
+const REAL = [["LiftToy", 14, 10, 9, 5], ["Broccoli2Plate", 10, 7, 6, 6], ["Meat2Bowl", 13, 7, 7, 9], ["Pour", 8, 0, 0, 0]];
+const CI = { LiftToy: "[0.48, 0.86]", Broccoli2Plate: "[0.30, 0.70]", Meat2Bowl: "[0.43, 0.82]", Pour: "[0.22, 0.61]" };
+// Table 2
+const ABL = [
+  { m: "MLP point encoding", sr: 0.057, tp: 0.172, c: "var(--s4)" },
+  { m: "Decoupled point encoding", sr: 0.203, tp: 0.363, c: "var(--s4)", d: "Separate PointNets for current and target points: correspondence lost" },
+  { m: "w/o self-attention", sr: 0.490, tp: 0.675, c: "var(--s4)" },
+  { m: "w/o dynamics modeling", sr: 0.570, tp: 0.683, c: "var(--s4)" },
+  { m: "Dex4D (paired points)", sr: 0.600, tp: 0.712, c: "var(--s1)" },
+];
+// Fig. 5 Sankey: 80 real trials
+const FUN = [
+  { s: "All real trials", n: 80 },
+  { s: "Video plan OK", n: 72, fail: ["Video hallucination", 8] },
+  { s: "Grasp OK", n: 58, fail: ["Grasp failure", 14] },
+  { s: "Task success", n: 45, fail: ["Online tracking lost", 10, "Execution failure", 3] },
+];
+
+const tabs = [["sim", "Simulation"], ["real", "Real robot"], ["abl", "Ablations"], ["fail", "Where it fails"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "sim", simM = 0;
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ sim: simTab, real: realTab, abl: ablTab, fail: failTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function seg(opts, val, set) {
+  const d = document.createElement("div"); d.className = "seg";
+  opts.forEach(([l, v]) => { const b = document.createElement("button"); b.textContent = l; if (v === val) b.className = "on"; b.onclick = () => { set(v); render(); }; d.appendChild(b); });
+  panel.appendChild(d);
+}
+function legend(items) { panel.insertAdjacentHTML("beforeend", `<div class="legend">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`); }
+
+function simTab() {
+  head("Ours wins every simulated task, but Hammer is a tie with closed-loop NovaFlow (0.28 vs 0.27)", "Six unseen tasks, 100 trials each. All baselines use Dex4D's own policy for the initial grasp, so the gap is post-grasp control.");
+  seg([["Success rate", 0], ["Task progress", 1]], simM, v => simM = v);
+  legend(M);
+  const W = 740, L = 34, B = 36, T = 14, H = 250, gw = (W - L) / SIM.length, bw = 15;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Simulation results" }, panel);
+  const y = v => T + (H - T - B) * (1 - v);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  SIM.forEach((r, k) => {
+    const gx = L + k * gw + (gw - 4 * bw - 6) / 2;
+    M.forEach(([m, c], j) => {
+      const v = r[j + 1][simM], x = gx + j * (bw + 2);
+      const b = vbar(svg, x, y(v), bw, y(0) - y(v), c);
+      hover(b, `<b>${r[0]} · ${m}</b>SR ${r[j + 1][0]} · TP ${r[j + 1][1]}`);
+    });
+    txt(svg, gx + bw / 2, y(r[1][simM]) - 4, r[1][simM].toFixed(2), { class: "val", "text-anchor": "middle" });
+    txt(svg, L + k * gw + gw / 2, H - B + 18, r[0], { class: "cat", "text-anchor": "middle", "font-weight": r[0] === "Average" ? 700 : 400 });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Task</th>${M.map(m => `<th>${m[0]} SR / TP</th>`).join("")}</tr>${SIM.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${v[0]} / ${v[1]}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table 1. Goal poses come from hand-defined waypoints plus Gaussian noise (not from generated videos). SR = last waypoint reached; TP = average fraction of waypoints reached. NovaFlow and LVP are open-loop.</p>`);
+}
+
+function realTab() {
+  head("Real robot: 45/80 vs 24/80 for the best baseline; on Pour every baseline gets 0/20, ours 8/20", "Four zero-shot tasks, 20 trials each, same initial configurations for all methods. No real demonstrations.");
+  legend(RM);
+  const W = 740, L = 34, B = 36, T = 14, H = 240, gw = (W - L) / (REAL.length + 1), bw = 22;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Real robot successes" }, panel);
+  const y = v => T + (H - T - B) * (1 - v / 20);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 5, 10, 15, 20].forEach(v => { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  const rows = [...REAL, ["Total ÷ 4", ...[1, 2, 3, 4].map(j => REAL.reduce((s, r) => s + r[j], 0) / 4)]];
+  rows.forEach((r, k) => {
+    const gx = L + k * gw + (gw - 4 * bw - 6) / 2;
+    RM.forEach(([m, c], j) => {
+      const v = r[j + 1], x = gx + j * (bw + 2);
+      const b = vbar(svg, x, y(v), bw, y(0) - y(v), c);
+      txt(svg, x + bw / 2, y(v) - 4, k === 4 ? String(v * 4) : String(v), { class: "val", "text-anchor": "middle" });
+      hover(b, k === 4 ? `<b>Total · ${m}</b>${v * 4}/80` : `<b>${r[0]} · ${m}</b>${v}/20${j === 0 ? `<br>Wilson 95% CI ${CI[r[0]]}` : ""}`);
+    });
+    txt(svg, L + k * gw + gw / 2, H - B + 18, k === 4 ? "Total (/80, bar = ÷4)" : r[0], { class: "cat", "text-anchor": "middle" });
+  });
+  txt(svg, W, 8, "successes / 20", { "text-anchor": "end" });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Task</th>${RM.map(m => `<th>${m[0]}</th>`).join("")}</tr>${REAL.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${v}/20</td>`).join("")}</tr>`).join("")}<tr><td>Total</td>${[1, 2, 3, 4].map(j => `<td>${REAL.reduce((s, r) => s + r[j], 0)}/80</td>`).join("")}</tr></table></details><p class="note">Source: paper Table 3; Wilson 95% intervals for Dex4D from appendix F (overall 45/80 = 0.56 [0.45, 0.67]). The paper reports intervals only for Dex4D. *π0.5-DROID runs on a Franka + Robotiq parallel gripper, not the LEAP hand.</p>`);
+}
+
+function ablTab() {
+  head("Keeping point correspondence is the single biggest design choice: 0.06 → 0.20 → 0.60 SR", "Student-policy ablations, success rate averaged over the six simulated tasks (bars). Ticks = task progress.");
+  legend([["Dex4D", "var(--s1)"], ["Ablations", "var(--s4)"], ["Task progress", "var(--text-primary)"]]);
+  const W = 720, L = 190, R = 70, rowH = 30, H = ABL.length * rowH + 34;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablations" }, panel);
+  const x = v => L + (W - L - R) * v;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  ABL.forEach((r, k) => {
+    const yy = k * rowH + 4;
+    txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, yy + 4, x(r.sr) - L, 15, r.c);
+    el("line", { x1: x(r.tp), x2: x(r.tp), y1: yy + 1, y2: yy + 22, stroke: "var(--text-primary)", "stroke-width": 2 }, svg);
+    txt(svg, Math.max(x(r.sr), x(r.tp)) + 6, yy + 15, `${r.sr} / ${r.tp}`, { class: "val" });
+    hover(b, `<b>${r.m}</b>SR ${r.sr} · TP ${r.tp}${r.d ? "<br>" + r.d : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Variant</th><th>SR</th><th>TP</th></tr>${ABL.map(r => `<tr><td>${r.m}</td><td>${r.sr}</td><td>${r.tp}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 2. The teacher-side ablation of the same encodings is only shown as reward curves (appendix Fig. 10), not numbers.</p>`);
+}
+
+function failTab() {
+  head("Of 35 real failures, 17 are the policy itself (grasp + execution); only 8 come from the video model", "All 80 real trials of Dex4D, followed stage by stage.");
+  legend([["Trials still alive", "var(--s1)"], ["Lost at this stage", "var(--s8)"]]);
+  const W = 720, L = 130, R = 20, rowH = 52, H = FUN.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Failure funnel" }, panel);
+  const x = v => L + (W - L - R) * v / 80;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60, 80].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "trials", { "text-anchor": "end" });
+  FUN.forEach((r, k) => {
+    const yy = k * rowH + 6;
+    txt(svg, L - 8, yy + 16, r.s, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, yy + 4, x(r.n) - L, 18, "var(--s1)");
+    txt(svg, x(r.n) - 6, yy + 17, r.n, { class: "val", "text-anchor": "end", fill: "#fff", style: "fill:#fff" });
+    hover(b, `<b>${r.s}</b>${r.n}/80 trials`);
+    if (r.fail) {
+      let xs = x(r.n); const labels = [];
+      for (let i = 0; i < r.fail.length; i += 2) {
+        const n = r.fail[i + 1], w = x(n) - L;
+        const fb = hbar(svg, xs + 3, yy + 4, w, 18, "var(--s8)");
+        hover(fb, `<b>${r.fail[i]}</b>${n} trials lost here`);
+        labels.push(`${r.fail[i]} (${n})`); xs += w + 3;
+      }
+      txt(svg, Math.min(x(r.n) + 3, W - R - 300), yy + 36, "lost: " + labels.join(" · "), { class: "val", fill: "var(--s8)", style: "fill:var(--s8)" });
+    }
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Stage</th><th>Remaining</th><th>Lost</th></tr>${FUN.map(r => `<tr><td>${r.s}</td><td>${r.n}</td><td>${r.fail ? r.fail.filter((_, i) => i % 2 === 0).map((f, i) => `${f}: ${r.fail[2 * i + 1]}`).join(", ") : "–"}</td></tr>`).join("")}</table></details><p class="note">Source: paper Fig. 5 (Sankey of Dex4D's real-world trials; counts read from the figure labels). Video failures are hallucinated plans; tracking failures are CoTracker3 losing the object online.</p>`);
+}
+render();
+</script>
+</body></html>

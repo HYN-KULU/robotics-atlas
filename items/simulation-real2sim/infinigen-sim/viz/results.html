@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infinigen-Sim · Results explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --muted: #b9b4aa;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --muted: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.ctl button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 11px; fill: var(--text-primary); }
+svg .name { font-size: 12px; fill: var(--text-primary); }
+svg .grp { font-size: 11px; fill: var(--text-tertiary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 600; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+summary { cursor: pointer; }
+.pane[hidden] { display: none; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panes"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 280 > innerWidth) x = e.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+// bar from x0 to x1 (either direction), rounded at the far end
+function hbar(g, x0, x1, y, h, fill) {
+  const dir = x1 >= x0 ? 1 : -1, w = Math.max(Math.abs(x1 - x0), 0.5), r = Math.min(4, w, h / 2), xe = x0 + dir * w;
+  return el("path", { d: "M" + x0 + "," + y + "H" + (xe - dir * r) + "Q" + xe + "," + y + " " + xe + "," + (y + r) + "V" + (y + h - r) + "Q" + xe + "," + (y + h) + " " + (xe - dir * r) + "," + (y + h) + "H" + x0 + "Z", fill: fill }, g);
+}
+function tableHTML(head, rows, sm) { return "<details><summary>" + (sm || "Table view") + "</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function ctl(host, label, items, on, cb) {
+  const d = document.createElement("div"); d.className = "ctl"; d.innerHTML = "<span>" + label + "</span>"; host.appendChild(d);
+  items.forEach(function (it, i) { const b = document.createElement("button"); b.textContent = it; if (i === on) b.className = "on"; b.onclick = function () { [].forEach.call(d.querySelectorAll("button"), function (x) { x.className = ""; }); b.className = "on"; cb(i); }; d.appendChild(b); });
+}
+
+// Paper Table I: mAP per movable part, mean of 3 seeds; [object, part, P15k, P30k, P15k+I, small part?]
+const T1 = [
+  ["Door", "Frame", 57.41, 59.21, 59.64, 0], ["Door", "Body", 71.87, 74.65, 73.17, 0], ["Door", "Handle", 41.08, 40.31, 44.97, 1],
+  ["Toaster", "Body", 96.96, 97.15, 96.87, 0], ["Toaster", "Lever", 59.76, 59.05, 64.31, 1], ["Toaster", "Knob", 55.31, 57.50, 54.69, 1], ["Toaster", "Button", 4.20, 3.70, 5.82, 1],
+  ["Refrigerator", "Body", 81.35, 82.76, 84.37, 0], ["Refrigerator", "Door", 66.37, 69.00, 67.82, 0],
+  ["Dishwasher", "Body", 84.23, 85.14, 86.59, 0], ["Dishwasher", "Door", 73.32, 75.14, 75.31, 0], ["Dishwasher", "Shelf", 0.13, 0.21, 0.17, 1], ["Dishwasher", "Button", 24.59, 21.31, 31.01, 1], ["Dishwasher", "Knob", 0.00, 0.00, 0.02, 1],
+  ["Lamp", "Base", 54.75, 51.72, 55.40, 0], ["Lamp", "Rod", 7.27, 7.22, 7.03, 0], ["Lamp", "Head", 78.09, 77.86, 77.63, 0], ["Lamp", "Switch", 11.45, 10.45, 17.44, 1],
+  ["All", "Overall mAP", 48.23, 48.46, 50.13, 0]
+];
+// Paper Table II: zero-shot sim-to-real successes out of 30
+const T2 = [["Open door", 3, 18], ["Push toaster lever", 0, 11], ["Pull fridge door", 0, 10]];
+
+const TABS = [{ k: "Part segmentation", f: tabSeg }, { k: "Sim-to-real", f: tabReal }];
+const tabsEl = document.getElementById("tabs"), panes = document.getElementById("panes");
+TABS.forEach(function (t, i) {
+  const b = document.createElement("button"); b.textContent = t.k; tabsEl.appendChild(b);
+  const p = document.createElement("div"); p.className = "pane"; panes.appendChild(p); t.f(p);
+  b.onclick = function () { [].forEach.call(tabsEl.children, function (x) { x.className = ""; }); b.className = "on"; [].forEach.call(panes.children, function (x) { x.hidden = true; }); p.hidden = false; };
+  if (i) p.hidden = true; else b.className = "on";
+});
+
+function tabSeg(p) {
+  p.innerHTML = "<h2>Movable-part segmentation on unseen PartNet assets: change vs 15k PartNet images</h2><p class='sub'>Doubling PartNet images (orange) barely moves overall mAP (+0.23); swapping the extra 15k for procedural images (blue) gives +1.90. The biggest gains are on small parts (dishwasher button +6.4, lamp switch +6.0, toaster lever +4.6, door handle +3.9), exactly where more PartNet images lose ground.</p>";
+  p.insertAdjacentHTML("beforeend", "<div class='legend'><span style='--c:var(--s1)'>P15k + 15k Infinigen images</span><span style='--c:var(--s2)'>P30k (30k PartNet images)</span></div>");
+  let only = 0;
+  ctl(p, "Show:", ["all parts", "small parts only"], 0, function (i) { only = i; draw(); });
+  const host = document.createElement("div"); p.appendChild(host);
+  function draw() {
+    host.innerHTML = "";
+    const rows = T1.filter(function (r) { return !only || r[5] || r[0] === "All"; });
+    const W = 720, L = 170, R = 40, bh = 7, rowH = 22, T = 8;
+    const H = T + rows.length * rowH + 26;
+    const lo = -4, hi = 10;
+    const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+    const sx = function (v) { return L + (W - L - R) * (v - lo) / (hi - lo); };
+    const g = el("g", { class: "grid" }, svg);
+    [-4, -2, 0, 2, 4, 6, 8, 10].forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: T - 4, y2: H - 20 }, g); tx(svg, sx(t), H - 6, (t > 0 ? "+" : "") + t + (t === 10 ? " mAP" : ""), { "text-anchor": "middle" }); });
+    rows.forEach(function (r, i) {
+      const y = T + i * rowH, d30 = r[3] - r[2], dI = r[4] - r[2];
+      if (r[0] === "All") el("line", { x1: 0, x2: W - R, y1: y - 3, y2: y - 3, stroke: "var(--border)" }, svg);
+      tx(svg, L - 8, y + 12, r[0] === "All" ? "Overall mAP" : r[0] + " · " + r[1], { "text-anchor": "end", class: "name" });
+      hbar(svg, sx(0), sx(dI), y + 1, bh, "var(--s1)");
+      hbar(svg, sx(0), sx(d30), y + bh + 2, bh, "var(--s2)");
+      tx(svg, sx(Math.max(dI, d30, 0)) + 5, y + 12, (dI >= 0 ? "+" : "") + dI.toFixed(2), { class: "val" });
+      const hit = el("rect", { x: 0, y: y - 2, width: W, height: rowH, fill: "transparent" }, svg);
+      hv(hit, "<b>" + r[0] + " · " + r[1] + (r[5] ? " (small part)" : "") + "</b>P15k: " + r[2].toFixed(2) + "<br>P30k: " + r[3].toFixed(2) + " (" + (d30 >= 0 ? "+" : "") + d30.toFixed(2) + ")<br>P15k+I: " + r[4].toFixed(2) + " (" + (dI >= 0 ? "+" : "") + dI.toFixed(2) + ")");
+    });
+    el("line", { x1: sx(0), x2: sx(0), y1: T - 4, y2: H - 20, class: "base" }, svg);
+  }
+  draw();
+  p.insertAdjacentHTML("beforeend", "<p class='src'>Source: paper Table I (Mask R-CNN R50-FPN, 50 epochs, mAP averaged over 3 seeds; evaluated only on unseen PartNet-Mobility assets). Value label = blue bar. \"Small part\" tags are Claude's grouping. Absolute values are near zero for dishwasher shelf/knob and toaster button, so deltas there mean little.</p>");
+  p.insertAdjacentHTML("beforeend", tableHTML(["Object", "Part", "P15k", "P30k", "P15k+I"], T1.map(function (r) { return [r[0], r[1], r[2].toFixed(2), r[3].toFixed(2), r[4].toFixed(2)]; })));
+}
+
+function tabReal(p) {
+  p.innerHTML = "<h2>Zero-shot sim-to-real, ACT policy on a Franka (successes / 30)</h2><p class='sub'>Same scripted-demo recipe, only the training assets change: PartNet-Mobility gets 3 of 90 real trials, Infinigen-Articulated 39 of 90.</p>";
+  p.insertAdjacentHTML("beforeend", "<div class='legend'><span style='--c:var(--s1)'>Infinigen-Articulated assets</span><span style='--c:var(--muted)'>PartNet-Mobility assets</span></div>");
+  const W = 720, L = 150, R = 60, bh = 14, T = 6, gH = 48;
+  const H = T + T2.length * gH + 22;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, p);
+  const sx = function (v) { return L + (W - L - R) * v / 30; };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 5, 10, 15, 20, 25, 30].forEach(function (t) { el("line", { x1: sx(t), x2: sx(t), y1: T - 2, y2: H - 20 }, g); tx(svg, sx(t), H - 6, t, { "text-anchor": "middle" }); });
+  T2.forEach(function (r, i) {
+    const y = T + i * gH;
+    tx(svg, L - 8, y + bh + 6, r[0], { "text-anchor": "end", class: "name" });
+    hbar(svg, L, sx(r[2]), y, bh, "var(--s1)"); tx(svg, sx(r[2]) + 5, y + bh - 3, r[2] + "/30", { class: "val" });
+    hbar(svg, L, sx(r[1]), y + bh + 4, bh, "var(--muted)"); tx(svg, sx(r[1]) + 5, y + 2 * bh + 1, r[1] + "/30", { class: "val" });
+    const hit = el("rect", { x: 0, y: y - 3, width: W, height: gH - 6, fill: "transparent" }, svg);
+    hv(hit, "<b>" + r[0] + "</b>Infinigen-Articulated: " + r[2] + "/30 (" + Math.round(100 * r[2] / 30) + "%)<br>PartNet-Mobility: " + r[1] + "/30 (" + Math.round(100 * r[1] / 30) + "%)");
+  });
+  el("line", { x1: L, x2: L, y1: T - 2, y2: H - 20, class: "base" }, svg);
+  p.insertAdjacentHTML("beforeend", "<p class='src'>Source: paper Table II. Demos are cuRobo/OSC scripted trajectories in IsaacGym using ground-truth joints; ACT gets a shoulder-camera RGB image + fingertip pose. Real success thresholds differ from the RL ones (real fridge: 45°, RL fridge: 9°). The RL comparison (2.86× average success over PartNet-Mobility) exists only as learning curves (Fig. 5), so it is not plotted.</p>");
+  p.insertAdjacentHTML("beforeend", tableHTML(["Task", "PartNet-Mobility", "Infinigen-Articulated"], T2.map(function (r) { return [r[0], r[1] + "/30", r[2] + "/30"]; })));
+}
+</script>
+</body></html>

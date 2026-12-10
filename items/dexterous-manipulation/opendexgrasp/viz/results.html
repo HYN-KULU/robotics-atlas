@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenDexGrasp · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 8px 6px 0; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 9px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .sep { stroke: var(--text-tertiary); stroke-dasharray: 3 3; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function vbar(g, x, y, w, h, fill) { h = Math.max(h, 1); const r = Math.min(4, w / 2, h); return el("path", { d: `M${x},${y + h} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill }, g); }
+function niceStep(max) { const raw = max / 5, p = Math.pow(10, Math.floor(Math.log10(raw))); const m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function fmt(v) { return Number.isInteger(v) ? String(v) : String(+v.toFixed(2)); }
+
+// ---------- data (all from the paper) ----------
+// metric key -> [label, lowerIsBetter]
+const MET = { sr: ["SR (%)", false], siv: ["SIV (cm³)", true], pd: ["PD (cm)", true], sd: ["SD (cm)", true], div: ["Style Div.", false], gpt: ["GPT-5 score", false], hum: ["Human score", false], t: ["Time (s/grasp)", true] };
+// Table 2: [SIV, PD, SD, SR, StyleDiv, GPT-5, Human]
+const T2 = [
+  { g: "Functional · seen", b: [5.12, 1.04, 1.51, 50.88, 0.95, 6.48, 6.10], o: [1.28, 0.39, 1.37, 68.07, 1.39, 7.43, 7.85] },
+  { g: "Functional · unseen", b: [6.86, 1.62, 4.29, 43.22, 0.81, 5.87, 5.37], o: [1.39, 0.48, 1.80, 62.96, 1.41, 6.98, 6.62] },
+  { g: "Non-func · seen", b: [4.98, 0.87, 2.53, 63.27, 1.14, null, null], o: [1.33, 0.42, 0.94, 75.46, 1.55, null, null] },
+  { g: "Non-func · unseen", b: [5.16, 0.99, 3.87, 54.49, 1.03, null, null], o: [1.30, 0.44, 2.29, 66.73, 1.25, null, null] },
+];
+const T2K = ["siv", "pd", "sd", "sr", "div", "gpt", "hum"];
+// Table 3 + Table 7: [SIV, PD, SD, SR, StyleDiv, GPT-5, Human, Time]
+const ABL = [
+  { m: "OpenDexGrasp (full)", v: [1.31, 0.41, 1.20, 71.65, 1.47, 7.37, 7.68, 0.93], c: "var(--s1)" },
+  { m: "w/o affordance grounding", v: [1.37, 0.39, 1.33, 67.49, 1.26, 6.82, 6.63, null], c: "var(--s4)" },
+  { m: "w/o OpenDex-Align", v: [1.58, 0.53, 1.44, 69.38, 1.52, 5.96, 6.04, null], c: "var(--s4)" },
+  { m: "reduced OpenDex-Scale", v: [2.03, 0.85, 9.76, 60.52, 1.06, 6.51, 6.79, null], c: "var(--s4)", d: "The paper does not say how much the scale was reduced." },
+  { m: "w/o pretrained VLM (CLIP)", v: [5.15, 0.98, 2.32, 57.26, 1.05, 6.22, 6.16, null], c: "var(--s4)", d: "Qwen3-VL replaced by CLIP text + image encoders" },
+  { m: "Affordance + optimization", v: [3.22, 0.73, 8.87, 49.15, 0.83, 5.57, 5.10, 2.84], c: "var(--s3)", sep: true, d: "Appendix Table 7: same predicted affordance, but the grasp is optimized at test time (Adam, ≤300 steps) instead of generated" },
+];
+const ABLK = ["siv", "pd", "sd", "sr", "div", "gpt", "hum", "t"];
+// Table 4: object, split, SR base, SR ours, GPT base, GPT ours, Human base, Human ours
+const REAL = [
+  ["Rice Paddle", "unseen", 40, 60, 6.2, 8.1, 6.5, 7.7], ["Dustpan", "unseen", 60, 70, 7.1, 7.2, 6.9, 7.9],
+  ["Bouquet", "unseen", 40, 50, 5.5, 6.3, 4.8, 7.1], ["Pitcher", "unseen", 50, 80, 6.7, 7.5, 6.1, 8.0],
+  ["Small Bucket", "unseen", 50, 50, 7.4, 7.3, 7.9, 7.1], ["Bottle", "seen", 70, 100, 7.6, 8.6, 8.0, 9.3],
+  ["Umbrella", "seen", 80, 90, 6.8, 7.2, 5.9, 7.6], ["Shampoo", "seen", 60, 60, 6.4, 6.7, 4.8, 6.8],
+  ["Hammer", "seen", 80, 90, 7.0, 8.3, 7.6, 8.1], ["Brush", "seen", 60, 70, 6.1, 7.4, 6.8, 7.6],
+];
+const REALK = [["SR (%)", 2], ["GPT-5 score", 4], ["Human score", 6]];
+
+const tabs = [["sim", "Simulation (Table 2)"], ["abl", "Ablations"], ["real", "Real robot"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "sim", simM = "sr", ablM = "sr", realM = 2;
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ sim: simTab, abl: ablTab, real: realTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function seg(opts, val, set) {
+  const d = document.createElement("div"); d.className = "seg";
+  opts.forEach(([l, v]) => { const b = document.createElement("button"); b.textContent = l; if (v === val) b.className = "on"; b.onclick = () => { set(v); render(); }; d.appendChild(b); });
+  panel.appendChild(d);
+}
+function legend(items) { panel.insertAdjacentHTML("beforeend", `<div class="legend">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`); }
+
+function simTab() {
+  head("Penetration drops ~4× and grasp-hold SR rises 12–20 points over the adapted baseline", "Four test splits (81 categories, 243 instances). SR here is a MuJoCo hold test with the hand frozen, not task execution.");
+  seg(T2K.map(k => [MET[k][0], k]), simM, v => simM = v);
+  legend([["OpenDexGrasp", "var(--s1)"], ["DexGraspNet 2.0* (CLIP-conditioned, same data)", "var(--s2)"]]);
+  const i = T2K.indexOf(simM), rows = T2.filter(r => r.o[i] !== null);
+  const W = 740, L = 40, B = 36, T = 14, H = 250, gw = (W - L) / rows.length, bw = 34;
+  const max = Math.max(...rows.flatMap(r => [r.o[i], r.b[i]])) * 1.15;
+  const step = niceStep(max);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Simulation results" }, panel);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += step) { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, fmt(+v.toFixed(2)), { "text-anchor": "end" }); }
+  rows.forEach((r, k) => {
+    const gx = L + k * gw + (gw - 2 * bw - 6) / 2;
+    [["o", "var(--s1)", "OpenDexGrasp"], ["b", "var(--s2)", "DexGraspNet 2.0*"]].forEach(([key, c, name], j) => {
+      const v = r[key][i], x = gx + j * (bw + 6);
+      const b = vbar(svg, x, y(v), bw, y(0) - y(v), c);
+      txt(svg, x + bw / 2, y(v) - 4, fmt(v), { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${r.g} · ${name}</b>${MET[simM][0]}: ${v}${MET[simM][1] ? " (lower is better)" : " (higher is better)"}`);
+    });
+    txt(svg, L + k * gw + gw / 2, H - B + 18, r.g, { class: "cat", "text-anchor": "middle" });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Split</th><th>Method</th>${T2K.map(k => `<th>${MET[k][0]}</th>`).join("")}</tr>${T2.map(r => `<tr><td>${r.g}</td><td>Ours</td>${r.o.map(v => `<td>${v ?? "–"}</td>`).join("")}</tr><tr><td></td><td>DGN 2.0*</td>${r.b.map(v => `<td>${v ?? "–"}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table 2. SIV, PD, SD: lower is better. Perceptual scores (0–10) only for functional splits. SR: object displaced &lt; 0.2 m after 2 s under gravity, 0.1 kg, μ = 1.0, 10 samples per test case.</p>`);
+}
+
+function ablTab() {
+  head("Dropping Align barely moves SR (−2.3) but costs 1.4 human-score points; test-time optimization is worst", "Weighted average over all four splits (perceptual: functional splits only).");
+  seg(ABLK.map(k => [MET[k][0], k]), ablM, v => ablM = v);
+  legend([["Full model", "var(--s1)"], ["Ablations (Table 3)", "var(--s4)"], ["Affordance → optimization (Table 7)", "var(--s3)"]]);
+  const i = ABLK.indexOf(ablM), rows = ABL.filter(r => r.v[i] !== null);
+  const W = 720, L = 200, R = 60, rowH = 28, H = rows.length * rowH + 40;
+  const max = Math.max(...rows.map(r => r.v[i])) * 1.1, step = niceStep(max);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablations" }, panel);
+  const x = v => L + (W - L - R) * v / max;
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += step) { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, fmt(+v.toFixed(2)), { "text-anchor": "middle" }); }
+  txt(svg, L - 8, H - 8, MET[ablM][0] + (MET[ablM][1] ? " ↓" : " ↑"), { "text-anchor": "end" });
+  let off = 0;
+  rows.forEach((r, k) => {
+    if (r.sep) { off = 8; }
+    const yy = k * rowH + 4 + off;
+    if (r.sep) el("line", { class: "sep", x1: 0, x2: W - R, y1: yy - 4, y2: yy - 4 }, svg);
+    txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const v = r.v[i];
+    const b = hbar(svg, L, yy + 4, x(v) - L, 15, r.c);
+    txt(svg, x(v) + 6, yy + 15, fmt(v), { class: "val" });
+    hover(b, `<b>${r.m}</b>${ABLK.map((kk, j) => r.v[j] === null ? "" : `${MET[kk][0]}: ${r.v[j]}`).filter(Boolean).join(" · ")}${r.d ? "<br>" + r.d : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Variant</th>${ABLK.map(k => `<th>${MET[k][0]}</th>`).join("")}</tr>${ABL.map(r => `<tr><td>${r.m}</td>${r.v.map(v => `<td>${v ?? "–"}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table 3 (ablations) and appendix Table 7 (affordance + optimization; inference time is reported only for these two rows).</p>`);
+}
+
+function realTab() {
+  head("Real robot: 72% vs 59% grasp-and-lift over 10 objects, 10 trials each", "Sharpa Wave hand on a Franka. Success = grasp and lift; poses colliding with the table were discarded by hand before counting.");
+  seg(REALK.map(([l, k]) => [l, k]), realM, v => realM = v);
+  legend([["OpenDexGrasp", "var(--s1)"], ["DexGraspNet 2.0*", "var(--s2)"]]);
+  const W = 740, L = 34, B = 52, T = 14, H = 260, gw = (W - L) / REAL.length, bw = 16;
+  const max = realM === 2 ? 100 : 10;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Real-robot results" }, panel);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += max / 5) { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); }
+  REAL.forEach((o, k) => {
+    const gx = L + k * gw + (gw - 2 * bw - 3) / 2;
+    if (k === 5) el("line", { class: "sep", x1: L + k * gw, x2: L + k * gw, y1: T - 6, y2: H - B + 30 }, svg);
+    [[o[realM + 1], "var(--s1)", "OpenDexGrasp"], [o[realM], "var(--s2)", "DexGraspNet 2.0*"]].forEach(([v, c, n], j) => {
+      const b = vbar(svg, gx + j * (bw + 3), y(v), bw, y(0) - y(v), c);
+      hover(b, `<b>${o[0]} (${o[1]}) · ${n}</b>${REALK.find(r => r[1] === realM)[0]}: ${v}`);
+    });
+    txt(svg, gx + bw / 2, y(o[realM + 1]) - 4, o[realM + 1], { class: "val", "text-anchor": "middle" });
+    txt(svg, L + k * gw + gw / 2, H - B + 16, o[0], { class: "cat", "text-anchor": "middle" });
+  });
+  txt(svg, L + 2.5 * gw, H - 8, "unseen categories", { "text-anchor": "middle" });
+  txt(svg, L + 7.5 * gw, H - 8, "seen categories", { "text-anchor": "middle" });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Object</th><th>Split</th><th>SR base</th><th>SR ours</th><th>GPT-5 base</th><th>GPT-5 ours</th><th>Human base</th><th>Human ours</th></tr>${REAL.map(o => `<tr>${o.map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}<tr><td>Average</td><td></td><td>59.0</td><td>72.0</td><td>6.7</td><td>7.5</td><td>6.5</td><td>7.7</td></tr></table></details><p class="note">Source: paper Table 4 (labels above groups are OpenDexGrasp). 10 trials per object (n = 10), so a one-trial difference is 10 points. Small Bucket is the only object where the baseline scores higher on perceptual scores.</p>`);
+}
+render();
+</script>
+</body></html>

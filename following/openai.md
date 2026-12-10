@@ -2,6 +2,8 @@
 title: OpenAI
 group: company
 models_in:
+- id: robosimstudio
+  note: GPT-6 Astra in Codex builds the sponge-wiping multi-physics sim from a phone video (one of two agents, about 1 h)
 - id: stage
   note: GPT-6 Astra (low effort) as the stage planner
 - id: solve
@@ -42,6 +44,8 @@ models_in:
   note: GPT-6 Astra as the planner in the platform's ManiSkill runs
 - id: touchwam
   note: GPT-6 Astra / GPT-6.2 Astra / GPT-6 leaderboard results quoted as agent baselines (Bench2Dex, HandsOn)
+- id: opendexgrasp
+  note: A GPT model labels OpenDex-Scale grasps (functional yes/no, descriptions, instructions); GPT-5 scores grasp-task alignment
 added: '2026-12-09'
 ---
 

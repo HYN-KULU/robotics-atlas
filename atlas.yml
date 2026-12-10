@@ -30,6 +30,9 @@ categories:
   - slug: code-as-representation
     name: Code as Representation
     desc: Representing policies, environments, rewards and worlds as code
+  - slug: simulation-real2sim
+    name: Simulation & Real2Sim
+    desc: Simulators and physics/optimization toolkits, sim-ready asset and scene generation, real-to-sim and sim-to-real pipelines
   - slug: datasets-benchmarks
     name: Datasets & Benchmarks
     desc: Datasets, benchmarks and simulation environments

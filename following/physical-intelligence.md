@@ -6,6 +6,10 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: tempo
+  note: π0.5 is the backbone of all compared policies, and PI's Real-Time Chunking (RTC) is a baseline; adding TEMPO's two temporal inputs lifts Bottle Handover π0.5 26 → 56%, RTC 44 → 80%
+- id: gap
+  note: LIBERO-finetuned π0.5 as baseline (0.20 on "mixed all") and staged by a GaP pre-grasp move (0.39)
 - id: robocodeverse
   note: π0.5 LoRA-fine-tuned on MimicGen demos over generated assets, 0.3% → 45.4% on held-out RoboCasa fixtures (10 → 100 assets per task)
 - id: ode-policy
@@ -50,6 +54,10 @@ models_in:
   note: π0 / π0.5 policies trained and evaluated in the simulator
 - id: 3d-world-simulator
   note: π0.5 among the evaluated policies
+- id: dex4d
+  note: π0.5-DROID is a zero-shot real-world reference baseline on a parallel gripper (20/80 vs 45/80)
+- id: opendexgrasp
+  note: Action expert follows the π0-style VLM + flow-matching architecture
 added: '2026-12-09'
 ---
 

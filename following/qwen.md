@@ -39,6 +39,8 @@ models_in:
   note: Qwen3VL-2B backbone for the latent and action experts
 - id: flashrobo
   note: Qwen3.8-27B (PEAR) post-trained for shorter reasoning, with a Qwen3.8-27B DFlash2 drafter
+- id: opendexgrasp
+  note: Qwen3-VL-4B-Instruct is the vision-language backbone; replacing it with CLIP costs 14.4 SR points
 added: '2026-12-09'
 ---
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEMPO · State aliasing (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.ctrl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 6px; }
+.ctrl input[type=range] { flex: 1; min-width: 200px; accent-color: var(--s1); }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); }
+.cards { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.card { flex: 1; min-width: 220px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; }
+.card b { font-size: 13px; }
+</style></head>
+<body><div class="viz-root">
+<h2>Same frame, opposite actions: what TEMPO_ACT's 10 bucket means add · Illustrative · not paper data</h2>
+<p class="sub">A made-up one-joint episode (gripper extension toward a plate: reach → grasp → carry/track → put back → retract). At A and B the current observation is identical, but the next action is opposite. The bucket summary of the last 10 s (K = 10 buckets × L = 30 commands at 30 Hz, the paper's setting) tells them apart.</p>
+<div class="ctrl"><span>time</span><input type="range" id="t" min="0" max="590" value="60"><span id="tl"></span>
+<button id="bA">Jump to A</button><button id="bB">Jump to B</button></div>
+<svg id="traj" viewBox="0 0 760 170" role="img" aria-label="Episode trajectory"></svg>
+<div class="legend"><span><i style="background:var(--s1)"></i>Bucket mean (oldest → newest)</span><span><i style="background:var(--grid);border:1px dashed var(--text-tertiary)"></i>Pad (before episode start)</span><span><i style="background:var(--s2)"></i>Current command</span></div>
+<svg id="buck" viewBox="0 0 760 150" role="img" aria-label="Bucket summary"></svg>
+<div class="cards"><div class="card" id="cardObs"></div><div class="card" id="cardAct"></div></div>
+<details><summary>Table view (current bucket means)</summary><table id="tbl"></table></details>
+<p class="note">Synthetic trajectory drawn by Claude to illustrate Eq. (2) of the paper (bucketed mean of the last H = K·L proprioceptive commands, zero-padded with a pad flag before the episode start). The paper's evidence that this matters: on untrimmed Flick Catch / Wine Pour, RTC and VLASH score 0% while TEMPO scores 68% / 97.6% (Table 1).</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+const HZ = 30, N = 600, K = 10, L = 30;
+const sm = u => u * u * (3 - 2 * u);
+function ext(i) { const s = i / HZ;
+  if (s < 4) return sm(s / 4);
+  if (s < 5) return 1;
+  if (s < 14) return 1 - 0.12 * Math.sin((s - 5) / 9 * Math.PI * 3) ** 2;
+  if (s < 15) return 1;
+  if (s < 19) return 1 - sm((s - 15) / 4);
+  return 0; }
+const E = Array.from({ length: N }, (_, i) => ext(i));
+const A = 60, B = 510; // t = 2 s (reaching), t = 17 s (retracting); E[A] == E[B] == 0.5
+const phase = i => { const s = i / HZ; return s < 4 ? "reach" : s < 5 ? "grasp" : s < 14 ? "carry / track" : s < 15 ? "put back" : s < 19 ? "retract" : "done"; };
+const nextAct = i => { const d = E[Math.min(i + 15, N - 1)] - E[i]; return Math.abs(d) < 0.01 ? "hold" : d > 0 ? "extend toward plate" : "pull back"; };
+function buckets(i) { const out = []; for (let k = 0; k < K; k++) { const lo = i - (K - k) * L, hi = lo + L; if (hi <= 0) { out.push(null); continue; } let s = 0; for (let j = lo; j < hi; j++) s += j < 0 ? 0 : E[j]; out.push(s / L); } return out; }
+const T = document.getElementById("traj"), Bk = document.getElementById("buck"), slider = document.getElementById("t");
+function draw() {
+  const i = +slider.value; document.getElementById("tl").textContent = (i / HZ).toFixed(1) + " s";
+  document.getElementById("bA").classList.toggle("on", i === A); document.getElementById("bB").classList.toggle("on", i === B);
+  T.innerHTML = ""; const W = 760, Lp = 40, R = 20, H = 170, Tp = 10, Bt = 28;
+  const x = j => Lp + (W - Lp - R) * j / N, y = v => Tp + (H - Tp - Bt) * (1 - v);
+  const g = el("g", { class: "grid" }, T);
+  [0, 0.5, 1].forEach(v => { el("line", { x1: Lp, x2: W - R, y1: y(v), y2: y(v) }, g); txt(T, Lp - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  [0, 5, 10, 15, 20].forEach(s => txt(T, x(s * HZ), H - 10, s + " s", { "text-anchor": "middle" }));
+  el("rect", { x: x(Math.max(0, i - K * L)), y: Tp, width: x(i) - x(Math.max(0, i - K * L)), height: H - Tp - Bt, fill: "var(--s1)", opacity: 0.08 }, T);
+  el("polyline", { points: E.map((v, j) => x(j) + "," + y(v)).join(" "), fill: "none", stroke: "var(--text-tertiary)", "stroke-width": 1.5 }, T);
+  el("polyline", { points: E.slice(0, i + 1).map((v, j) => x(j) + "," + y(v)).join(" "), fill: "none", stroke: "var(--s1)", "stroke-width": 2.2 }, T);
+  [[A, "A"], [B, "B"]].forEach(([j, n]) => { el("circle", { cx: x(j), cy: y(E[j]), r: 4, fill: "none", stroke: "var(--text-primary)", "stroke-width": 1.2 }, T); txt(T, x(j) + 6, y(E[j]) - 6, n, { class: "val" }); });
+  el("line", { x1: x(i), x2: x(i), y1: Tp, y2: H - Bt, stroke: "var(--s2)", "stroke-width": 1.5 }, T);
+  el("circle", { cx: x(i), cy: y(E[i]), r: 5, fill: "var(--s2)" }, T);
+  txt(T, Lp + 4, Tp + 10, "gripper extension (shaded = the 10 s window TEMPO_ACT summarizes)", { class: "grp" });
+  // buckets
+  Bk.innerHTML = ""; const bs = buckets(i), bw = 44, gap = 14, L0 = 60, Hb = 150, Tb = 10, Bb = 26;
+  const yb = v => Tb + (Hb - Tb - Bb) * (1 - v);
+  const g2 = el("g", { class: "grid" }, Bk);
+  [0, 0.5, 1].forEach(v => { el("line", { x1: L0 - 10, x2: L0 + (K + 1) * (bw + gap), y1: yb(v), y2: yb(v) }, g2); txt(Bk, L0 - 14, yb(v) + 4, v, { "text-anchor": "end" }); });
+  bs.forEach((v, k) => { const bx = L0 + k * (bw + gap);
+    if (v === null) el("rect", { x: bx, y: yb(1), width: bw, height: yb(0) - yb(1), fill: "var(--grid)", stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3", rx: 4 }, Bk);
+    else { const h = Math.max(yb(0) - yb(v), 1); el("path", { d: `M${bx},${yb(0)} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z`, fill: "var(--s1)" }, Bk); txt(Bk, bx + bw / 2, yb(v) - 4, v.toFixed(2), { class: "val", "text-anchor": "middle" }); }
+    txt(Bk, bx + bw / 2, Hb - 8, "b" + (k + 1), { "text-anchor": "middle" }); });
+  const cx = L0 + K * (bw + gap); const h = Math.max(yb(0) - yb(E[i]), 1);
+  el("path", { d: `M${cx},${yb(0)} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z`, fill: "var(--s2)" }, Bk);
+  txt(Bk, cx + bw / 2, yb(E[i]) - 4, E[i].toFixed(2), { class: "val", "text-anchor": "middle" }); txt(Bk, cx + bw / 2, Hb - 8, "now", { "text-anchor": "middle" });
+  document.getElementById("cardObs").innerHTML = `<b>Single-frame view</b><br>extension = ${E[i].toFixed(2)}<br>true phase (invisible to a one-frame policy): ${phase(i)}<br>${(i === A || i === B) ? "<i>A and B look identical here.</i>" : "&nbsp;"}`;
+  const trend = bs.filter(v => v !== null); const rising = trend.length > 1 && trend[trend.length - 1] > trend[0];
+  document.getElementById("cardAct").innerHTML = `<b>Correct next action: ${nextAct(i)}</b><br>history ${trend.length < 2 ? "too short to show a trend" : rising ? "rises toward now → still reaching" : "is high then falls → already done, retracting"}`;
+  document.getElementById("tbl").innerHTML = `<tr>${bs.map((_, k) => `<th>b${k + 1}</th>`).join("")}<th>now</th></tr><tr>${bs.map(v => `<td>${v === null ? "pad" : v.toFixed(2)}</td>`).join("")}<td>${E[i].toFixed(2)}</td></tr>`;
+}
+slider.oninput = draw; document.getElementById("bA").onclick = () => { slider.value = A; draw(); }; document.getElementById("bB").onclick = () => { slider.value = B; draw(); };
+draw();
+</script>
+</body></html>

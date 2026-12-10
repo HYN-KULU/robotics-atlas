@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboSimStudio · Agentic Real2Sim2Real</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647; --neutral: #b4b0a7;
+  --ok: #257de0; --part: #b9d6f7; --no: #f3f1ec;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263; --neutral: #6b6862;
+    --ok: #338ced; --part: #1f4a7e; --no: #262624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--border); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.stages { display: flex; gap: 6px; flex-wrap: wrap; max-width: 740px; }
+.stage { flex: 1 1 120px; border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; cursor: pointer; background: var(--surface-1); font-size: 12px; color: var(--text-secondary); position: relative; }
+.stage b { display: block; color: var(--text-primary); font-size: 12.5px; margin-bottom: 2px; }
+.stage.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.stage.fail b { color: var(--s8); }
+.stage .n { position: absolute; top: 6px; right: 8px; font-size: 11px; color: var(--text-tertiary); }
+.detail { max-width: 740px; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-2); font-size: 13px; line-height: 1.5; min-height: 150px; box-sizing: border-box; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail svg { display: block; width: 100%; max-width: 520px; margin-top: 6px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 4px 8px 4px 0; text-align: left; }
+.mx td.c { text-align: center; padding: 3px; }
+.mx td.c span { display: inline-block; width: 46px; border-radius: 4px; padding: 2px 0; font-size: 11px; }
+.mx th { font-size: 11.5px; color: var(--text-tertiary); font-weight: 600; text-align: center; padding: 3px; }
+.mx th.rss { color: var(--s1); }
+.mx tr.sec td { font-weight: 600; color: var(--text-tertiary); font-size: 11px; padding-top: 8px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs">
+  <button class="on" data-t="loop">Sponge-wiping pilot</button>
+  <button data-t="cmp">How it differs from other simulators</button>
+</div>
+
+<section id="loop">
+  <h2>One phone video → verified multi-physics sim in 56 min → GaP policy → real robot → sim fix</h2>
+  <p class="sub">The paper's only end-to-end study, a single bimanual sponge-wiping task. Click a stage. All sim-vs-real agreement is judged qualitatively.</p>
+  <div class="stages" id="stages"></div>
+  <div class="detail" id="detail"></div>
+  <p class="src">Source: paper §4.3 and Fig. 7. Times and completion percentages are the only numbers the paper reports for this study; points are plotted only where reported (no curve is interpolated between them).</p>
+</section>
+
+<section id="cmp" hidden>
+  <h2>The claimed gap is the agent/human loop, not the physics</h2>
+  <p class="sub">Per the authors' own comparison, every listed simulator already handles rigid bodies and all but ManiSkill3 fully handle deformables; RoboSimStudio's ✓s are in agent feedback and Real2Sim workflows, which the others leave as "Custom" or unsupported. This is a self-assessment, not a benchmark.</p>
+  <div class="legend"><span><i style="background:var(--ok)"></i>built-in (✓)</span><span><i style="background:var(--part)"></i>partial (∼)</span><span><i style="background:var(--no)"></i>Custom / none</span></div>
+  <div id="matrix"></div>
+  <p class="src">Source: paper Table 1.</p>
+</section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.t);
+});
+const tip = document.getElementById('tip');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text){ const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; parent && parent.appendChild(n); return n; }
+
+function pointChart(pts, xLab, yLab, xMax, yMax, fmtY){
+  const svg = el('svg', {viewBox: '0 0 520 150'});
+  const L = 50, W = 440, T = 12, H = 100;
+  const g = el('g', {class: 'grid'}, svg);
+  for (let i = 0; i <= 4; i++){ const y = T + H - i / 4 * H; el('line', {x1: L, x2: L + W, y1: y, y2: y}, g); el('text', {x: L - 6, y: y + 4, 'text-anchor': 'end'}, svg, fmtY(i / 4 * yMax)); }
+  el('line', {x1: L, x2: L + W, y1: T + H, y2: T + H, class: 'base'}, svg);
+  el('text', {x: L + W / 2, y: T + H + 30, 'text-anchor': 'middle'}, svg, xLab);
+  el('text', {x: 12, y: T + H / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${T + H / 2})`}, svg, yLab);
+  pts.forEach(([x, y, lab]) => {
+    const cx = L + x / xMax * W, cy = T + H - y / yMax * H;
+    el('text', {x: cx, y: T + H + 14, 'text-anchor': 'middle'}, svg, x);
+    const c = el('circle', {cx, cy, r: 5, fill: 'var(--s1)'}, svg);
+    el('text', {x: cx, y: cy - 9, 'text-anchor': 'middle', class: 'val'}, svg, lab);
+    c.onmousemove = e => { tip.innerHTML = `${xLab} ${x}: ${lab}`; tip.hidden = false; tip.style.left = Math.min(e.clientX + 12, innerWidth - 300) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; };
+    c.onmouseleave = () => tip.hidden = true;
+  });
+  return svg;
+}
+
+const stages = [
+  {t: 'Input', d: 'phone video', body: 'A smartphone video of the real task: one arm holds a bar, the other wipes a marker stripe off it with a foam sponge. <b>No CAD models, no calibrated cameras.</b>'},
+  {t: 'Agentic Real2Sim', d: '56 min', body: 'Two off-the-shelf coding agents (Claude Fable 5.1 in Claude Code, GPT-6 Astra in Codex) each built the simulation independently, in about an hour. Simulator feedback exposed wrong robot kinematics and missing sponge–bar contact. Milestones of the agent that finished verified at 56 min:',
+   chart: () => pointChart([[14, 1, 'arms, bar'], [42, 2, 'first wipe'], [51, 3, 'scenery'], [56, 4, 'verified']], 'minutes', 'milestone', 60, 4, v => '')},
+  {t: 'Multi-physics', d: 'MuJoCo-Warp + SuperDex', body: 'Robots and rigid bodies run in MuJoCo-Warp inside Newton; the sponge is a soft body in SuperDex, co-simulated by exchanging poses and contact wrenches. This exposes contact forces and pressure maps during the wipe.'},
+  {t: 'Variation', d: 'E = 6/20/100 kPa · 30 layouts', body: 'Sponge stiffness (Young\'s modulus 6, 20 and 100 kPa) and 30 spatial layouts of bar and sponge are generated for robustness. The paper does not report per-stiffness results.'},
+  {t: 'GaP self-learning', d: '0 → 100% wiped', body: 'Graph-as-Policy (see GaP) refines its computation graph using RoboSimStudio\'s spatial-temporal feedback. Simulated wiped area at the four iterations the paper reports:',
+   chart: () => pointChart([[0, 0, '0%'], [9, 29, '29%'], [11, 71, '71%'], [14, 100, '100%']], 'iteration', 'wiped area', 14, 100, v => v + '%')},
+  {t: 'Sim2Real', d: 'deployed', body: 'The improved policy ran on the real bimanual robot and wiped the stripe. <b>No real success rate or trial count is reported.</b>'},
+  {t: 'Real failure', d: 'unmodeled physics', fail: true, body: 'In one real rollout the wipe pushed a bar support that the simulation had <b>fixed to the world</b>; the bar moved and the sponge lost contact.'},
+  {t: 'Sim refinement', d: 'fixed → free body', body: 'Given the failure video plus a description, the agent found the bad constraint and replaced it with a free rigid body. The revised sim reproduces bar displacement and tipping under off-centre wiping. Re-training on the revised sim is not reported.'},
+];
+let cur = 4;
+const sWrap = document.getElementById('stages'), det = document.getElementById('detail');
+stages.forEach((s, i) => { const d = document.createElement('div'); d.className = 'stage' + (s.fail ? ' fail' : ''); d.innerHTML = `<span class="n">${i + 1}</span><b>${s.t}</b>${s.d}`; d.onclick = () => { cur = i; draw(); }; sWrap.appendChild(d); });
+function draw(){
+  [...sWrap.children].forEach((d, i) => d.classList.toggle('on', i === cur));
+  const s = stages[cur];
+  det.innerHTML = `<h3>${cur + 1}. ${s.t}</h3><div>${s.body}</div>`;
+  if (s.chart) det.appendChild(s.chart());
+}
+draw();
+
+const F = ['MuJoCo', 'IsaacLab', 'ManiSkill3', 'Genesis', 'Newton', 'RoboSimStudio'];
+const rows = [
+  ['Physics simulation'],
+  ['Rigid/articulated bodies', 'y y y y y y'],
+  ['Deformable objects', 'y y p y y y'],
+  ['Coupled multi-physics solvers', 'n p n y p y'],
+  ['Interactive interfaces'],
+  ['Interactive scene inspection', 'y y y y y y'],
+  ['Physics parameter tuning', 'p y p p p y'],
+  ['Structured feedback for coding agents', 'c c c c c y'],
+  ['Shared human-agent refinement', 'c c c c c y'],
+  ['Real2Sim workflows'],
+  ['Video-driven agentic Real2Sim', 'n n n n n y'],
+  ['Force-feedback Real2Sim', 'n p n n n y'],
+  ['Failure-driven simulation refinement', 'n n n n n y'],
+];
+const sym = {y: ['✓', 'var(--ok)', '#fff'], p: ['∼', 'var(--part)', 'var(--text-primary)'], c: ['Custom', 'var(--no)', 'var(--text-tertiary)'], n: ['–', 'var(--no)', 'var(--text-tertiary)']};
+document.getElementById('matrix').innerHTML = '<table class="mx"><tr><th></th>' + F.map(f => `<th class="${f === 'RoboSimStudio' ? 'rss' : ''}">${f}</th>`).join('') + '</tr>' +
+  rows.map(r => r.length === 1 ? `<tr class="sec"><td colspan="7">${r[0]}</td></tr>` : `<tr><td>${r[0]}</td>` + r[1].split(' ').map(k => `<td class="c"><span style="background:${sym[k][1]};color:${sym[k][2]}">${sym[k][0]}</span></td>`).join('') + '</tr>').join('') + '</table>';
+</script>
+</body></html>

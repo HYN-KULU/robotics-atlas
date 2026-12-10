@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GRAIL · Pipeline (drawn by Claude)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 740px; }
+.flow { display: flex; gap: 4px; align-items: stretch; flex-wrap: wrap; }
+.stage { flex: 1 1 100px; border: 1px solid var(--border); border-top: 4px solid var(--c); border-radius: 8px; background: var(--surface-2); padding: 8px 10px; cursor: pointer; font-size: 12.5px; min-width: 0; }
+.stage b { display: block; font-size: 13px; margin-bottom: 3px; }
+.stage span { color: var(--text-secondary); }
+.stage.on { outline: 2px solid var(--c); }
+.arrow { align-self: center; color: var(--text-tertiary); font-size: 14px; }
+.known { margin: 10px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+.known code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; font-size: 12px; color: var(--text-primary); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; max-width: 760px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2>GRAIL pipeline: specify the 3D scene first, then let the video model act in it (Illustrative · not paper data)</h2>
+<p class="sub">Click a stage. The point of the design: everything that is usually ambiguous when reconstructing a video is fixed before the video is generated.</p>
+<div class="flow" id="flow"></div>
+<p class="known">Known by construction and reused during reconstruction: <code>object mesh + texture</code> <code>camera K, E</code> <code>metric scale</code> <code>background depth</code> <code>G1-proportioned body shape</code> <code>first-frame object pose</code></p>
+<div class="detail" id="detail"></div>
+<p class="src">Drawn by Claude from paper Sec. 3, Figs. 2–3 and Appendices A–B.</p>
+</div>
+<script>
+const S = [
+  { k: "1 · Scene", c: "var(--s4)", s: "Infinigen room + 3D object + G1-shaped human", h: "Assemble a fully specified 3D scene", d: ["Two Infinigen templates: a floor-only room or a furnished room with a table; a VLM picks which based on the object (sofa → floor, frypan → table).", "1,000 object assets from RoboCasa, ComAsset, OMOMO and Hunyuan3D; 1,000 procedural terrains.", "A human character pre-fitted to the Unitree G1's proportions; XPBD rigid-body sim settles the object.", "Render the first frame in Blender with known intrinsics and extrinsics."] },
+  { k: "2 · Video", c: "var(--s2)", s: "VLM prompt → Kling image-to-video", h: "Let a video model roll out the interaction", d: ["A VLM (ChatGPT) writes the interaction prompt from the rendered frame.", "Kling 2.5 Turbo Pro generates a 5 or 10 s static-camera video at 24 fps, 1920×1080; longer clips are chained autoregressively.", "Human video, not robot video: the paper's argument is that video models have stronger priors for human manipulation and human reconstruction tools are more mature."] },
+  { k: "3 · 4D HOI", c: "var(--s7)", s: "GENMO + WiLoR + FoundationPose, then joint optimization", h: "Reconstruct metric human–object motion", d: ["Body pose from GENMO (shape fixed to the pre-fitted G1-proportioned character); hands from WiLoR, attached via wrist IK.", "Object: FoundationPose fine-tuned RGB-only, initialized from the known first-frame pose.", "Joint optimization of residuals with keypoint, projection, depth (MoGe-2 aligned to the known background depth), VLM-labelled contact and foot/velocity/smoothness losses.", "Filter: drop sequences whose SAM2 mask is >20% uncovered by the tracked object."] },
+  { k: "4 · Trackers", c: "var(--s3)", s: "GMR retarget → RL on top of SONIC", h: "Turn references into robot actions", d: ["GMR retargets SMPL-X motion to the G1; the object trajectory becomes the object reference.", "Object-aware: a small MLP adaptor adds a 64-d residual to SONIC's frozen latent tokens and emits 2 binary hand open/close signals (7 finger joints per hand).", "Scene-aware: fine-tune SONIC with an 11×11 height-map encoder for stairs, curbs, slopes and chairs.", "PPO in Isaac Lab, 64 L40 GPUs, one policy per task family (2,000–4,000 motions per run)."] },
+  { k: "5 · Real G1", c: "var(--s1)", s: "Distill to egocentric RGB policies", h: "Sim-to-real", d: ["Distill the trackers into egocentric visual policies (head-camera RGB → SONIC latent tokens) with domain randomization.", "Runs at 10 Hz from an off-board RTX 5090 desktop, OAK-D W camera on the G1.", "84% pick-up on seen objects, 80% on unseen ones, 90% stair-climbing."] }
+];
+const flow = document.getElementById("flow"), det = document.getElementById("detail");
+S.forEach(function (st, i) {
+  if (i) { const a = document.createElement("div"); a.className = "arrow"; a.textContent = "→"; flow.appendChild(a); }
+  const d = document.createElement("div"); d.className = "stage"; d.style.setProperty("--c", st.c);
+  d.innerHTML = "<b>" + st.k + "</b><span>" + st.s + "</span>";
+  d.onclick = function () { show(i); };
+  flow.appendChild(d);
+});
+function show(i) {
+  [].forEach.call(document.querySelectorAll(".stage"), function (x, j) { x.classList.toggle("on", j === i); });
+  det.innerHTML = "<h3>" + S[i].h + "</h3><ul>" + S[i].d.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
+}
+show(0);
+</script>
+</body></html>

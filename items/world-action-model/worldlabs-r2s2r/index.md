@@ -6,7 +6,7 @@ authors: []
 source: World Labs blog
 url: https://www.worldlabs.ai/blog/real-to-sim-to-real
 date: 2026-07-28
-categories: [world-action-model, datasets-benchmarks]
+categories: [world-action-model, datasets-benchmarks, simulation-real2sim]
 keywords: [real-to-sim, sim-to-real, world model, policy evaluation, domain randomization, deformable object manipulation, bimanual manipulation, cross-embodiment, sim-and-real evaluation]
 tldr: World Labs' R2S2R engine (from SceniX) reconstructs one real task as an aligned simulation, varies it, and trains policies with zero real-world data; five ran one hour without intervention. On ALOHA cube handover, sim evaluation (2,000 trials per checkpoint) preserves the real (100-trial) ranking of π0.5 and GR00T N1.6 checkpoints.
 status: to-read

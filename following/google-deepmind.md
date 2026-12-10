@@ -5,6 +5,8 @@ works:
 - id: code-as-policies
   note: Robotics at Google
 models_in:
+- id: gap
+  note: Gemini-3.1-Flash-Lite runs all GaP (and CaP-X baseline) agents; graph generation <30 calls, about $0.01
 - id: robocodeverse
   note: Gemini 3.8 Flash and Gemini 4 Argon (plus Hydrogen/Neon/Carbon) write the articulated-asset programs and judge them (Argon 51.0% verified delivered assets)
 - id: frs

@@ -8,7 +8,7 @@ venue: ICRA 2026
 arxiv: https://arxiv.org/abs/2511.04665
 website: https://real2sim-eval.github.io/
 code: https://github.com/kywind/real2sim-eval
-categories: [datasets-benchmarks]
+categories: [datasets-benchmarks, simulation-real2sim]
 keywords: [policy evaluation, real-to-sim, Gaussian splatting, digital twin, spring-mass simulation, deformable object manipulation, system identification, sim-and-real evaluation, diffusion policy, pi0]
 tldr: "Builds a per-task simulator from a phone scan (Gaussian Splatting, aligned in pose and color to the robot cameras) and PhysTwin spring-mass twins fit to one interaction video, then scores real-trained ACT, DP, SmolVLA and Pi-0 checkpoints in it. Sim and real success correlate at Pearson r = 0.944 / 0.901 / 0.915 on toy packing, rope routing and push-T. An IsaacLab baseline reaches 0.237 on rope."
 status: to-read

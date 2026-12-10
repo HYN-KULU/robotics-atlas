@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEMPO · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 130 > innerHeight) y = ev.clientY - 120; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+
+
+// ---------- data (all from the paper) ----------
+const MC = { "RTC": "var(--s2)", "VLASH": "var(--s3)", "TEMPO": "var(--s1)", "TEMPO+UVT": "var(--s7)", "π0.5": "var(--s4)" };
+const MAIN = { tasks: ["Bottle Handover", "Drop Catch", "Flick Catch*", "Wine Pour*"], m: { "RTC": [44, 80, 48, 80.8], "VLASH": [38, 38, 20, 94.0], "TEMPO": [74, 66, 66, 98.1], "TEMPO+UVT": [88, 88, 76, 96.7] } };
+const FULL = { tasks: ["Flick Catch (full)", "Wine Pour (full)"], m: { "RTC": [0, 0], "VLASH": [0, 0], "TEMPO": [68, 97.6] } };
+const FAIL = [
+  { task: "Bottle Handover", cats: ["Success", "Near catch", "Gripper miss", "Complete miss"], d: { "TEMPO": [37, 0, 3, 10], "VLASH": [19, 5, 8, 18], "RTC": [22, 4, 0, 24] }, src: "Fig. 5" },
+  { task: "Flick Catch (trimmed)", cats: ["Success", "Failed to catch ball", "Failed to track hand", "Failed to grab plate"], d: { "TEMPO": [33, 4, 9, 4], "VLASH": [10, 0, 37, 3], "RTC": [24, 19, 7, 0] }, src: "Fig. A2" },
+  { task: "Drop Catch", cats: ["Success", "Lagged behind hand", "Overshoot", "Premature move"], d: { "TEMPO": [33, 4, 7, 6], "VLASH": [19, 2, 6, 23], "RTC": [40, 6, 4, 0] }, src: "Fig. A3" },
+];
+const BACK = [["π0.5", 26, 56], ["RTC", 44, 80], ["VLASH", 38, 74]];
+const ABL = [["VLASH baseline", 38, "base"], ["TEMPO_ACT only", 52, "abl"], ["TEMPO_MOT only", 56, "abl"], ["TEMPO (full)", 74, "ours"]];
+const ENC = [["VLASH baseline (no motion encoder)", 38, "base"], ["VideoLaVIT", 52, "abl"], ["VidTwin", 60, "abl"], ["SAM 2.1-Tiny (default)", 74, "ours"], ["Reducio", 76, "abl"]];
+const PROBE = { tasks: ["Bottle Handover", "Drop Catch", "Flick Catch", "Wine Pour"], m: { "RTC": [0.46, 0.31, -0.07, 0.06], "VLASH": [0.43, 0.28, 0.03, 0.09], "TEMPO": [0.52, 0.33, 0.57, 0.44] } };
+
+const tabs = [["main", "Success by task"], ["fail", "Failure modes"], ["plug", "Backbones & ablations"], ["probe", "Motion probe"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "main";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() { [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur)); panel.innerHTML = ""; tip.hidden = true; ({ main: mainTab, fail: failTab, plug: plugTab, probe: probeTab })[cur](); }
+function legend(keys) { panel.insertAdjacentHTML("beforeend", `<div class="legend">${keys.map(k => `<span><i style="background:${MC[k]}"></i>${k}</span>`).join("")}</div>`); }
+
+// grouped horizontal bars: data = {tasks, m:{method:[...]}}
+function grouped(data, max, unit, aria, fmt = v => v + unit) {
+  const ms = Object.keys(data.m), W = 740, L = 140, R = 60, bh = 11, gap = 3, gH = ms.length * (bh + gap) + 14;
+  const H = data.tasks.length * gH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria }, panel);
+  const x = v => L + (W - L - R) * v / max;
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += max / 4) { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, unit === "%" ? v : v.toFixed(2), { "text-anchor": "middle" }); }
+  data.tasks.forEach((t, i) => {
+    const y0 = i * gH + 4;
+    txt(svg, L - 8, y0 + gH / 2 - 2, t, { class: "cat", "text-anchor": "end" });
+    ms.forEach((m, j) => {
+      const v = data.m[m][i], y = y0 + j * (bh + gap);
+      const n = hbar(svg, L, y, x(Math.max(v, 0)) - L, bh, MC[m]);
+      txt(svg, x(Math.max(v, 0)) + 4, y + 9.5, fmt(v), { class: "val" });
+      hover(n, `<b>${m} · ${t}</b>${fmt(v)}`);
+    });
+  });
+  return ms;
+}
+function table(data, unit) {
+  const ms = Object.keys(data.m);
+  return `<table><tr><th>Task</th>${ms.map(m => `<th>${m}</th>`).join("")}</tr>${data.tasks.map((t, i) => `<tr><td>${t}</td>${ms.map(m => `<td>${data.m[m][i]}${unit}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+
+function mainTab() {
+  head("TEMPO wins where motion or task phase is the bottleneck; RTC still wins the timing-bound Drop Catch", "Success over 50 real rollouts per cell (Wine Pour = % of bead mass retained). *Flick Catch and Wine Pour here are trimmed: the release-and-retract phase was cut so the baselines score above zero.");
+  legend(Object.keys(MAIN.m));
+  grouped(MAIN, 100, "%", "Success by task");
+  panel.insertAdjacentHTML("beforeend", `<p class="sub" style="margin-top:12px"><b>Untrimmed tasks</b> (release-and-retract kept, so state aliasing is present): both asynchronous baselines fail every rollout.</p>`);
+  legend(Object.keys(FULL.m));
+  grouped(FULL, 100, "%", "Untrimmed tasks");
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(MAIN, "%")}${table(FULL, "%")}</details><p class="note">Source: paper Table 4 (trimmed, 50 rollouts each) and Table 1 (untrimmed). All methods share the π0.5 backbone; TEMPO is built on VLASH. Averages: RTC 63.2, VLASH 47.5, TEMPO 76.0, TEMPO+UVT 87.2%.</p>`);
+}
+
+function failTab() {
+  head("Baselines mostly reach to the wrong place; TEMPO's residual failures are spread out", "Each of 50 rollouts per method labelled as success or one failure mode. Hover a segment.");
+  const CC = ["var(--s1)", "var(--s4)", "var(--s5)", "var(--s8)"];
+  FAIL.forEach(f => {
+    panel.insertAdjacentHTML("beforeend", `<p class="sub" style="margin-top:8px"><b>${f.task}</b> (${f.src})</p><div class="legend">${f.cats.map((c, i) => `<span><i style="background:${CC[i]}"></i>${c}</span>`).join("")}</div>`);
+    const W = 700, L = 70, R = 20, rowH = 20, H = 3 * rowH + 4;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": f.task }, panel);
+    const x = v => L + (W - L - R) * v / 50;
+    Object.keys(f.d).forEach((m, i) => {
+      const y = i * rowH; let acc = 0;
+      txt(svg, L - 8, y + 13, m, { class: "cat", "text-anchor": "end" });
+      const vals = f.d[m]; const last = vals.map((v, j) => v ? j : -1).filter(j => j >= 0).pop();
+      vals.forEach((v, j) => {
+        if (!v) return;
+        const seg = j === last ? hbar(svg, x(acc), y + 3, x(acc + v) - x(acc), 13, CC[j]) : el("rect", { x: x(acc), y: y + 3, width: x(acc + v) - x(acc), height: 13, fill: CC[j] }, svg);
+        if (x(acc + v) - x(acc) > 16) txt(svg, (x(acc) + x(acc + v)) / 2, y + 13.5, v, { "text-anchor": "middle", style: "fill:#fff;font-size:10px;font-weight:600", "pointer-events": "none" });
+        hover(seg, `<b>${m} · ${f.task}</b>${f.cats[j]}: ${v} / 50`);
+        acc += v;
+      });
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${FAIL.map(f => `<table><tr><th>${f.task}</th>${f.cats.map(c => `<th>${c}</th>`).join("")}</tr>${Object.keys(f.d).map(m => `<tr><td>${m}</td>${f.d[m].map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}</table>`).join("")}</details><p class="note">Source: paper Fig. 5, A2, A3 (counts and colours read from the stacked bars; 0 = segment absent).</p>`);
+}
+
+function plugTab() {
+  head("Adding TEMPO helps every backbone tried; each signal alone gets about half the gain", "Bottle Handover success, 50 rollouts each.");
+  panel.insertAdjacentHTML("beforeend", `<p class="sub"><b>Same two inputs on three backbones</b> (Table 5)</p><div class="legend"><span><i style="background:var(--b1)"></i>Backbone alone</span><span><i style="background:var(--s1)"></i>+ TEMPO</span></div>`);
+  {
+    const W = 700, L = 90, R = 60, rowH = 34, H = BACK.length * rowH + 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Backbones" }, panel);
+    const x = v => L + (W - L - R) * v / 100;
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 20 }, g); txt(svg, x(v), H - 6, v, { "text-anchor": "middle" }); });
+    BACK.forEach((b, i) => {
+      const y = i * rowH + 2;
+      txt(svg, L - 8, y + 17, b[0], { class: "cat", "text-anchor": "end" });
+      const a = hbar(svg, L, y, x(b[1]) - L, 11, "var(--b1)"); txt(svg, x(b[1]) + 4, y + 9.5, b[1] + "%", { class: "val" });
+      const c = hbar(svg, L, y + 14, x(b[2]) - L, 11, "var(--s1)"); txt(svg, x(b[2]) + 4, y + 23.5, b[2] + "%  (+" + (b[2] - b[1]) + ")", { class: "val" });
+      [a, c].forEach(n => hover(n, `<b>${b[0]}</b>${b[1]}% → ${b[2]}% with TEMPO`));
+    });
+  }
+  const simple = (title, rows) => {
+    panel.insertAdjacentHTML("beforeend", `<p class="sub" style="margin-top:10px"><b>${title}</b></p>`);
+    const W = 700, L = 220, R = 60, rowH = 20, H = rows.length * rowH + 4;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title }, panel);
+    const x = v => L + (W - L - R) * v / 100;
+    rows.forEach((r, i) => {
+      const y = i * rowH;
+      txt(svg, L - 8, y + 13, r[0], { class: "cat", "text-anchor": "end" });
+      const n = hbar(svg, L, y + 3, x(r[1]) - L, 12, r[2] === "ours" ? "var(--s1)" : r[2] === "abl" ? "var(--b1)" : "var(--s3)");
+      txt(svg, x(r[1]) + 4, y + 13, r[1] + "%", { class: "val" });
+      hover(n, `<b>${r[0]}</b>${r[1]}% Bottle Handover`);
+    });
+  };
+  simple("Remove one signal (Table 6)", ABL);
+  simple("Swap the frozen motion encoder (Table 2)", ENC);
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Backbone</th><th>Alone</th><th>+ TEMPO</th></tr>${BACK.map(b => `<tr><td>${b[0]}</td><td>${b[1]}%</td><td>${b[2]}%</td></tr>`).join("")}</table><table><tr><th>Variant</th><th>Success</th></tr>${ABL.concat(ENC.slice(1)).map(r => `<tr><td>${r[0]}</td><td>${r[1]}%</td></tr>`).join("")}</table></details><p class="note">Source: paper Tables 2, 5, 6. Blue = full TEMPO with its default SAM 2.1-Tiny encoder; teal = VLASH baseline. Reducio scores slightly higher but SAM 2.1-Tiny was kept for streaming speed.</p>`);
+}
+
+function probeTab() {
+  head("Only TEMPO's hidden state encodes object velocity on Flick Catch and Wine Pour", "R² of an MLP probe from each trained policy's hidden state to the annotated object velocity (TEMPO-Bench, >50k frames). Higher is better; RTC is slightly negative on Flick Catch.");
+  legend(Object.keys(PROBE.m));
+  grouped(PROBE, 0.6, "", "Motion probe", v => v.toFixed(2));
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(PROBE, "")}<p>Linear probe on the frozen encoders alone (Fig. A5, average R²): object position 0.08, VideoLaVIT 0.34, Reducio 0.39, SAM 2 0.46, VidTwin 0.48.</p></details><p class="note">Source: paper Table 7. RTC's Flick Catch value (−0.07) is drawn at 0. All three policies share the π0.5 backbone and pretraining.</p>`);
+}
+render();
+</script>
+</body></html>

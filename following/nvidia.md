@@ -3,6 +3,10 @@ title: NVIDIA
 group: company
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: gap
+  note: NVIDIA GEAR/SRL co-authors (Yuke Zhu, Jim Fan) with UC Berkeley and Bosch
+- id: robosimstudio
+  note: NVIDIA Newton team (Heiden, Coumans, Macklin) with UC Berkeley; built on Newton
 - id: aspire
   note: NVIDIA GEAR
 - id: enpire
@@ -25,8 +29,12 @@ works:
   note: NVIDIA GEAR co-authors (with UC Berkeley, Stanford)
 - id: solve
   note: NVIDIA with Tsinghua University
+- id: grail
+  note: NVIDIA (with UCLA); builds on NVIDIA's SONIC controller and Isaac Lab
 added: '2026-12-09'
 models_in:
+- id: robokit
+  note: The whole solver is written in NVIDIA Warp (with MuJoCo Warp for physics); swapping Warp kernels for PyTorch makes IK 77× slower (1.82 → 139.59 ms)
 - id: ode-policy
   note: GR00T N1.7 on a Unitree G1 with its action head replaced by a ~5M vector field (60% / 70% vs 35% / 30% on two loco-manipulation tasks)
 - id: dexforesight

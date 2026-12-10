@@ -2,6 +2,8 @@
 title: Anthropic
 group: company
 models_in:
+- id: robosimstudio
+  note: Claude Fable 5.1 in Claude Code builds the sponge-wiping multi-physics sim from a phone video (one of two agents, about 1 h)
 - id: dap
   note: Claude Opus 5.5 as the coding agent (DaP and the RAX baseline)
 - id: aspire
