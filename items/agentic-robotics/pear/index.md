@@ -106,6 +106,7 @@ Main claims: LIBERO 1.6% → **74.4%** (near GPT-6.1 Sol / GPT-6 Astra at max ef
   - **Relative actions.** Actions are deltas from the current pose (cm and rad). Routines learned from home (e.g. "down 10 cm, close") aim at the wrong place from another start, unless the model works out absolute target positions.
   - **Orientation and kinematics.** A rotated wrist forces the model to compute roll/pitch/yaw deltas in its head. The state contains only the end-effector pose, not joint angles, so it can't see a joint limit or a configuration where IK fails ("blocked short of a target").
   - **A test to separate these:** prepend one "move to the home pose" step. If success comes back to about 74%, the model relies on habits learned from home. If it doesn't, the cause is perception or kinematics.
+- **2026-12-09**: Is PEAR's only algorithmic contribution GRPO post-training? Agreed: no new RL algorithm. Every piece is borrowed: REINFORCE (no clipping, KL or entropy bonus), GRPO's group-normalised advantage, DAPO's group filter, and score centering for asynchronous off-policy lag. The contributions are the interface (a pose-delta JSON protocol), the systems work (async RL over 256k-token multimodal episodes), the curriculum, and the empirical findings: RL from ~2% base success works, general capabilities are kept, and it trades in-distribution accuracy for robustness to new tasks compared with SFT VLAs.
 
 ## My Notes
 
