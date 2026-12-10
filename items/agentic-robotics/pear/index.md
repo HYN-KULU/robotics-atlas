@@ -101,6 +101,11 @@ Main claims: LIBERO 1.6% → **74.4%** (near GPT-6.1 Sol / GPT-6 Astra at max ef
 ## Discussion Log
 
 - **2026-12-06**: Initial write-up.
+- **2026-12-09**: Why is the robot's initial state the worst LIBERO-Plus perturbation (74.4 → 37.9)? The paper only reports it (App. C, Fig. 10c) and gives no explanation. Claude's hypotheses, all unverified:
+  - **Never seen in training.** GRPO groups share "a task and an initial state", and LIBERO starts the arm from a fixed home pose. RL therefore only ever saw one starting pose. Lighting, background and camera shifts are pixel changes that the VLM's pretraining already covers.
+  - **Relative actions.** Actions are deltas from the current pose (cm and rad). Routines learned from home (e.g. "down 10 cm, close") aim at the wrong place from another start, unless the model works out absolute target positions.
+  - **Orientation and kinematics.** A rotated wrist forces the model to compute roll/pitch/yaw deltas in its head. The state contains only the end-effector pose, not joint angles, so it can't see a joint limit or a configuration where IK fails ("blocked short of a target").
+  - **A test to separate these:** prepend one "move to the home pose" step. If success comes back to about 74%, the model relies on habits learned from home. If it doesn't, the cause is perception or kinematics.
 
 ## My Notes
 
