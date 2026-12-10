@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: dexforesight
+  note: π0.5 is a DexJoCo baseline (35.1% vs 60.5%)
 - id: sala
   note: π0.5 is the strongest robot-pretrained RoboTwin 2.0 baseline (58.7% vs 64.4% average)
 - id: shape

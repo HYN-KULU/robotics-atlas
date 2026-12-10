@@ -27,6 +27,8 @@ works:
   note: NVIDIA with Tsinghua University
 added: '2026-12-09'
 models_in:
+- id: dexforesight
+  note: GR00T N1.7 is the simulation base policy (49.4% → 60.5% on 11 DexJoCo tasks) and a real-robot baseline (48.3% vs 58.3%)
 - id: sala
   note: GR00T N1.7 is a real-robot baseline (41.25% vs 72.50%)
 - id: shape

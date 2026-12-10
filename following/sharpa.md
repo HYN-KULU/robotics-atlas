@@ -3,6 +3,8 @@ title: Sharpa
 group: company
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
+- id: dexforesight
+  note: Sharpa Robotics + SJTU / CUHK / FDU; real tasks on Sharpa North with two 22-DoF Sharpa Wave hands, ~370 h of teleop data
 - id: sala
   note: Sharpa Robotics + SJTU; Sharpa North with two 22-DoF Sharpa Wave hands, 888 h of teleop + 2,678 h of human video
 - id: shape
