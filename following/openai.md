@@ -2,6 +2,8 @@
 title: OpenAI
 group: company
 models_in:
+- id: solve
+  note: GPT-6 Astra and GPT-6.1 Sol as the keypose-writing robot agent
 - id: astranomy
   note: GPT-6 Astra as the robot policy
 - id: galbot-astra-policies
@@ -34,6 +36,8 @@ models_in:
   note: GPT6-Astra evaluated; also proposed dataset routes
 - id: agentic-real2sim2real
   note: GPT-6 Astra as the coding agent building the sim and training the policy
+- id: roboagentlab
+  note: GPT-6 Astra as the planner in the platform's ManiSkill runs
 added: '2026-12-09'
 ---
 

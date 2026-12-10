@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEX-X · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: stretch; }
+.stage { border: 1px solid var(--border); border-radius: 10px; padding: 8px 9px; cursor: pointer; background: var(--surface-2); position: relative; transition: border-color .15s; }
+.stage:hover, .stage.on { border-color: var(--c); box-shadow: inset 0 3px 0 var(--c); }
+.stage .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--c); font-weight: 700; }
+.stage .t { font-size: 13px; font-weight: 600; margin: 2px 0 4px; }
+.stage .d { font-size: 11.5px; color: var(--text-secondary); line-height: 1.35; }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: -9px; top: 40%; color: var(--text-tertiary); font-size: 13px; }
+.where { display: flex; gap: 8px; margin: 6px 0 0; font-size: 11px; color: var(--text-tertiary); }
+.where span { flex: 1; text-align: center; border-top: 2px solid var(--border); padding-top: 2px; }
+.detail { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.5; min-height: 150px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.detail li { margin: 2px 0; }
+.detail .num { font-weight: 600; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 8px; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr 1fr; } .stage::after { display: none; } .where { display: none; } }
+</style></head>
+<body><div class="viz-root">
+<h2>DEX-X pipeline: from a monocular human video to a 30 Hz visual-tactile policy</h2>
+<p class="sub">Takeaway: touch never comes from the video. It appears only in stage 3, when the retargeted motion is re-enacted with physics in IsaacLab. Click a stage for details.</p>
+<div class="flow" id="flow"></div>
+<div class="where"><span style="flex:2">offline, per demo (kinematic)</span><span style="flex:2">simulation (physics, contact)</span><span style="flex:1">real robot</span></div>
+<div class="detail" id="detail"></div>
+<p class="note">Source: paper Sec. 3, Appendix C–J, Tables 5–8. Platform: Franka FR3 + 22-DoF Sharpa Wave hand (29 DoF per arm), fixed RealSense depth camera, fingertip tactile sensors.</p>
+</div>
+<script>
+const S = [
+  { k: "1 · Reconstruct", t: "Hand–object motion", c: "var(--s4)", d: "FoundationPose (object) + WiLoR → MANO (hand), 30 Hz",
+    h: `<h3>Hand–object reconstruction from one monocular RGB video</h3><ul>
+    <li>Object mesh prepared offline (3D scan or single-image reconstruction); per-frame 6-DoF pose from <b>FoundationPose</b>.</li>
+    <li>Hand: <b>WiLoR</b> initial estimate, then MANO fit to 21 detected 2D keypoints, then sequence-level temporal smoothing (AdamW, 5000 iterations).</li>
+    <li>Joint hand–object refinement: SDF penetration penalty switched on only after registration + smoothness terms converge.</li>
+    <li>Output: wrist trajectory, 3D MANO keypoints, object pose trajectory.</li></ul>` },
+  { k: "2 · Retarget", t: "Human → FR3 + Sharpa", c: "var(--s3)", d: "2-stage optimization, ±5 cm / ±10° spatial augmentation",
+    h: `<h3>Embodiment retargeting with spatial augmentation</h3><ul>
+    <li><b>Augment first</b>: one shared planar shift Δp ~ U([−5, 5] cm)² and yaw Δψ ~ U(−10°, 10°) about the arm base, applied to wrist, hand and object together (keeps their relative geometry).</li>
+    <li><b>Stage 1</b>: arm joints 2–7 track the wrist pose; hand held at a nominal pose.</li>
+    <li><b>Stage 2</b>: all 22 hand joints + arm optimized to match MANO keypoints; finger weights thumb 25, index 15, middle 10, ring 7, pinky 5; fingertips weighted most.</li>
+    <li>Hand limits tightened to the physical hand's measured range. Variants with mean end-effector error > <span class="num">8 cm</span> are discarded.</li></ul>` },
+  { k: "3 · Teacher RL", t: "Privileged state expert", c: "var(--s2)", d: "PPO, asymmetric actor-critic, 4096 envs; simulated fingertip forces",
+    h: `<h3>Stage 1: RL teacher in IsaacLab (where touch is "completed")</h3><ul>
+    <li>PPO + asymmetric actor-critic, <span class="num">4096</span> parallel envs at 30 Hz. Episodes start from states sampled along the retargeted reference.</li>
+    <li>Actor input <span class="num">557-d</span>: proprioception, next-step motion reference (311-d), target object pose, BPS shape code, a <i>noisy</i> object pose, and <b>5 fingertip force magnitudes</b> (averaged over the 2 latest samples).</li>
+    <li>Critic adds <span class="num">148-d</span> privileged state, incl. a 5-step future of target object states.</li>
+    <li>Action <span class="num">29-d</span>: 7 arm joint deltas (scale 0.2 rad) + 22 hand joint targets; random 0–3 step action delay.</li>
+    <li>Reward: wrist / hand / object tracking + fingertip-force, approach and no-slip shaping + terminal success.</li>
+    <li>Tactile DR: ×(1+0.2ε) force noise, 5% per-finger dropout, hold-last latency.</li></ul>` },
+  { k: "4 · Distill", t: "Visual-tactile student", c: "var(--s7)", d: "DAgger → one multi-task policy on a contact point cloud",
+    h: `<h3>Stage 2: DAgger distillation into a deployable student</h3><ul>
+    <li>Student drops BPS, tip-distance and noisy-pose blocks: 557 → <span class="num">417-d</span> vector (keeps the motion reference + target object pose + 5 forces).</li>
+    <li>Adds a <b>contact point cloud</b> 1055 × 5: 1024 depth scene points + 6 hand keypoints + 25 tactile points (5 per fingertip). Each point = xyz, type flag, force. Shared PointNet → 64-d.</li>
+    <li>DAgger: 30 iterations × 4096 steps, teacher/student mixing β = 0.85<sup>k</sup>, 200k-transition buffer, MSE to teacher action.</li>
+    <li>Representation borrowed from Robot Synesthesia (tactile points inside the scene cloud).</li></ul>` },
+  { k: "5 · Deploy", t: "Zero-shot on hardware", c: "var(--s1)", d: "30 Hz closed loop, no real-world fine-tuning",
+    h: `<h3>Real-world deployment</h3><ul>
+    <li>Runs at 30 Hz (~33 ms budget): depth ~5 ms, FK ~2 ms, policy ~3 ms, ROS 2 ~1 ms, Sharpa SDK ~1 ms.</li>
+    <li>Still conditioned on the retargeted motion reference r<sub>t+1</sub>: the policy corrects around the demo, it does not plan a new motion.</li>
+    <li>Arm damping for joints 1–3 calibrated in sim (~40% lower) until sim/real cross-correlation > 0.996, lag < 10 ms.</li>
+    <li>Results: cube 28/30, cup pour 24/30, cup lift 22/30, squeegee 16/30.</li></ul>` },
+];
+const flow = document.getElementById("flow"), det = document.getElementById("detail");
+S.forEach((s, i) => {
+  const d = document.createElement("div"); d.className = "stage"; d.style.setProperty("--c", s.c);
+  d.innerHTML = `<div class="k">${s.k}</div><div class="t">${s.t}</div><div class="d">${s.d}</div>`;
+  d.onclick = () => { [...flow.children].forEach((c) => c.classList.remove("on")); d.classList.add("on"); det.innerHTML = s.h; };
+  flow.appendChild(d); if (i === 2) d.onclick();
+});
+</script>
+</body></html>

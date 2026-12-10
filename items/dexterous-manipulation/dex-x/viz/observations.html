@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEX-X · Observation budget</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647; --mute: #c9c5bd;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263; --mute: #4a4844;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .cat { fill: var(--text-primary); font-weight: 600; font-size: 12px; }
+svg .seg { fill: #fff; font-size: 10px; font-weight: 600; pointer-events: none; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>What each network sees: input dimensions by block</h2>
+<p class="sub">Takeaway: over half of every policy input is the retargeted demo (311 of 557 dims). Touch is 5 active numbers, plus 25 force-carrying points in the student's cloud.</p>
+<div class="legend" id="lg"></div>
+<div id="chart"></div>
+<p class="note">Source: paper Appendix E, I, Tables 5, 9, 10. "Reserved" = channels kept for a fixed layout but zeroed in the reported configuration (3-d wrist position, 15-d contact position). The student's 64-d point-cloud feature encodes a 1055 × 5 cloud (1024 scene + 6 hand + 25 tactile points).</p>
+<details id="tv"><summary>Table view</summary></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+const B = {
+  prop: ["Proprioception", "var(--s7)"], ref: ["Motion reference (wrist 23 + hand 288)", "var(--s1)"], task: ["Target object pose + tip distances", "var(--s3)"],
+  geom: ["Object shape (BPS)", "var(--s4)"], tac: ["Fingertip force", "var(--s8)"], obj: ["Object state (noisy / ground truth)", "var(--s2)"],
+  fut: ["5-step future targets", "var(--s5)"], pc: ["Point-cloud feature (PointNet)", "var(--text-secondary)"], res: ["Reserved (zeroed)", "var(--mute)"],
+};
+const ROWS = [
+  ["Teacher actor", 557, [["prop", 76, "Hand joints, cos/sin, wrist quaternion and velocities"], ["res", 3, "Wrist-position slot, zeroed"], ["ref", 311, "Next-step retargeted wrist (23) and hand keypoint (288) reference"], ["task", 12, "Target object position + quaternion (7), fingertip-to-object distances (5)"], ["geom", 128, "Static BPS encoding of the object mesh"], ["tac", 5, "Five fingertip force magnitudes"], ["res", 15, "Contact-position channels, zeroed"], ["obj", 7, "Noisy current object pose"]]],
+  ["Critic extra (privileged)", 148, [["obj", 40, "Hand joint velocities, physical-parameter slots, ground-truth object pose and velocity"], ["fut", 90, "Five-step future target object states + fingertip distances"], ["task", 18, "Target-current object delta + current fingertip-object distances"]]],
+  ["Student (deployed)", 481, [["prop", 76, "Same proprioception"], ["res", 3, "Wrist-position slot, zeroed"], ["ref", 311, "Same motion reference"], ["task", 7, "Target object pose (tip distances removed)"], ["tac", 5, "Five fingertip force magnitudes"], ["res", 15, "Contact-position channels, zeroed"], ["pc", 64, "PointNet feature of the 1055-point visual-tactile cloud"]]],
+];
+document.getElementById("lg").innerHTML = Object.values(B).map((b) => `<span><i style="background:${b[1]}"></i>${b[0]}</span>`).join("");
+const W = 760, L = 160, R = 46, rowH = 46, H = ROWS.length * rowH + 26;
+const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, document.getElementById("chart"));
+const x = (v) => L + (v / 560) * (W - L - R);
+[0, 100, 200, 300, 400, 500].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 4, y2: H - 18, stroke: "var(--grid)" }, svg); txt(svg, x(v), H - 4, v, { "text-anchor": "middle" }); });
+ROWS.forEach(([name, tot, segs], i) => {
+  const y = 10 + i * rowH;
+  txt(svg, L - 8, y + 18, name, { "text-anchor": "end", class: "cat" });
+  let acc = 0;
+  segs.forEach(([k, d, desc]) => {
+    const r = el("rect", { x: x(acc), y: y + 4, width: Math.max(x(acc + d) - x(acc) - 0.6, 0.8), height: 22, fill: B[k][1], rx: 2 }, svg);
+    hover(r, `<b>${B[k][0]} · ${d} dims</b>${desc}`);
+    if (d >= 40) txt(svg, x(acc + d / 2), y + 19, d, { "text-anchor": "middle", class: "seg" });
+    acc += d;
+  });
+  txt(svg, x(acc) + 6, y + 19, tot, { class: "cat" });
+});
+document.getElementById("tv").insertAdjacentHTML("beforeend", `<table><tr><th>Input</th><th>Block</th><th>Dims</th><th>Content</th></tr>${ROWS.flatMap(([n, t, s]) => s.map(([k, d, desc]) => `<tr><td>${n}</td><td>${B[k][0]}</td><td>${d}</td><td>${desc}</td></tr>`)).join("")}</table>`);
+</script>
+</body></html>

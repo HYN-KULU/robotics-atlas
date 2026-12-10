@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboAgentLab · Where library items sit in the taxonomy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2;
+  --s1-bg: #e6f0fc; --s3-bg: #e0f6f0; --s2-bg: #fdeee5; --chip-ext: #f3f1ec;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef;
+    --s1-bg: #1b2c42; --s3-bg: #153a32; --s2-bg: #3a2419; --chip-ext: #2b2a28;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); font-weight: 600; }
+.tabs button.on[data-k="actor"] { border-bottom-color: var(--s1); }
+.tabs button.on[data-k="infra"] { border-bottom-color: var(--s3); }
+.tabs button.on[data-k="evolver"] { border-bottom-color: var(--s2); }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.chip { display: inline-block; font-size: 11.5px; padding: 2px 7px; border-radius: 10px; margin: 2px 3px 2px 0; cursor: pointer; line-height: 1.5; white-space: nowrap; }
+.chip.lib { font-weight: 600; color: #fff; }
+.chip.ext { background: var(--chip-ext); color: var(--text-secondary); cursor: default; }
+.actor .chip.lib { background: var(--s1); }
+.infra .chip.lib { background: var(--s3); }
+.evolver .chip.lib { background: var(--s2); }
+.chip.lib:hover, .chip.lib.sel { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.grid { display: grid; grid-template-columns: 120px repeat(3, 1fr); gap: 4px; max-width: 760px; }
+.grid .h { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); padding: 4px 6px; }
+.grid .h small { display: block; font-weight: 400; color: var(--text-tertiary); font-size: 10.5px; }
+.grid .cell { border: 1px solid var(--border); border-radius: 6px; padding: 5px 6px; min-height: 52px; background: var(--surface-1); }
+.actor .grid .cell.has { background: var(--s1-bg); }
+.cnt { float: right; font-size: 10.5px; color: var(--text-tertiary); }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; max-width: 760px; }
+.grp { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.infra .grp.has { background: var(--s3-bg); }
+.evolver .grp.has { background: var(--s2-bg); }
+.grp .t { font-size: 12.5px; font-weight: 600; margin-bottom: 1px; }
+.grp .d { font-size: 11px; color: var(--text-tertiary); margin-bottom: 3px; }
+.detail { max-width: 760px; margin-top: 8px; border-left: 3px solid var(--border); padding: 4px 10px; font-size: 12.5px; color: var(--text-secondary); min-height: 36px; }
+.detail b { color: var(--text-primary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 760px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<h2>Where the library's agentic-robotics items sit in RoboAgentLab's taxonomy</h2>
+<p class="sub" id="takeaway"></p>
+<div class="tabs" id="tabs"></div>
+<div class="legend"><span><span class="chip lib" style="background:var(--text-secondary);cursor:default">bold chip</span> item in this library (click for the paper's reason)</span><span><span class="chip ext">grey chip</span> other examples the paper discusses</span></div>
+<div id="panel"></div>
+<div class="detail" id="detail">Click a bold chip.</div>
+<details><summary>Table view (all library placements)</summary><div id="tbl"></div></details>
+<p class="src">Source: placements as stated in the RoboAgentLab paper (Fig. A1 taxonomy, Tables 2–4, 7, 13, 18 and Sections 3–5). Only works the paper itself places are shown; library items it does not classify (e.g. Cléo, Robota-RSI, STRING, Harness VLA) are left out. A work can occupy several cells, one per evaluated configuration.</p>
+</div>
+<script>
+const LIB = {
+  astranomy: 'Astranomy', pear: 'PEAR', openrua: 'OpenRUA', 'embodied-turing-machines': 'ETM', rax: 'RAX',
+  zap: 'ZAP', 'democratizing-rua': 'uni-robot-agent', robotuse: 'RobotUse', ora: 'ORA',
+  aspire: 'ASPIRE', hexashell: 'HexaShell', 'code-as-policies': 'Code as Policies', voxposer: 'VoxPoser',
+  captain: 'CaPtain', 'fewer-tokens': 'PyRUA-Lean', 'cap-x': 'CaP-X', robolab: 'RoboLab', 'robotwin-2': 'RoboTwin 2.0',
+  enpire: 'ENPIRE', 'scaffolding-dex': 'VLM Scaffolding'
+};
+// [id, why] pairs per cell; ext = other examples named in the paper
+const ACTOR = {
+  'O1|A1': { lib: [['astranomy','Fig. A1a, O1 · A1 (Code executor)'],['pear','Fig. A1a, O1 · A1 (Code executor)']], ext: ['PIVOT','TacZero','RoboICL','Astra-RoboMME','Hi Robot'] },
+  'O1|A2': { lib: [['astranomy','Fig. A1a also lists it under O1 · A2 tool orchestration']], ext: ['VoLo','Spotter','Recova','Contact Harness'] },
+  'O1|A3': { lib: [['openrua','Fig. A1a, O1 · A3'],['embodied-turing-machines','Deployed library estimates state from camera + proprioception (§3.3, Fig. A1a)'],['rax','Sensory configurations: generated programs recover geometry from images and depth; "agent-built" perception stays O1 (Table 2)']], ext: ['AGP','EmbodiedEvo','RoboFoundry'] },
+  'O2|A1': { lib: [], ext: ['SayCan','Inner Monologue','SayPlan','HUME','MotorMind'] },
+  'O2|A2': { lib: [['zap','Five tools, text-queried segmenter, no grasp macros; O2 "queries and geometry" (Tables 3, 6)'],['democratizing-rua','Fig. A1a, O2 · A2 (also O2 · A3)'],['robotuse','Fig. A1a, O2 · A2'],['ora','Fig. A1a, O2 · A2']], ext: ['RoboHarness','RegenHarness','DynaHarness','SEAR','ARNA'] },
+  'O2|A3': { lib: [['rax','Supplied-Gemini configuration: semantic localization as a service (Table 3)'],['aspire','Fig. A1a, O2 · A3'],['hexashell','Fig. A1a, O2 · A3'],['code-as-policies','Table 7: O2/O3, code generated during execution'],['voxposer','Table 7: O2/O3; its generated code composes value maps, which puts it in A3 (§3.6)'],['captain','Tables 3 and 7: O2 queries, code during execution'],['democratizing-rua','Fig. A1a, O2 · A3'],['fewer-tokens','Fig. A1a, O2 · A3 (PyRUA-Lean logo)']], ext: ['ProgPrompt','SetItUp','RAPID'] },
+  'O3|A1': { lib: [], ext: ['AutoTAMP','APPL','Navigent (Habitat)'] },
+  'O3|A2': { lib: [], ext: ['DynaHarness','RoboHarness','ALRM'] },
+  'O3|A3': { lib: [['cap-x','S1 tier supplies ground-truth masks and poses; privilege in development (Table 4)'],['embodied-turing-machines','Oracle state used while building and diagnosing the library (Table 4); 63% vs 83% measured vs oracle'],['code-as-policies','Table 7: O2/O3'],['voxposer','Table 7: O2/O3']], ext: ['EmbodiedSWE','ChatGPT for Robotics'] }
+};
+const OBS = [['O1','Sensory input','images, depth, touch'],['O2','Perception tools','supplied outputs / queries'],['O3','Privileged state','simulator oracle']];
+const ACT = [['A1','Behavior selection','fixed executor'],['A2','Tool orchestration','select APIs + args'],['A3','Code synthesis','write new logic']];
+const INFRA = [
+  ['Environment generation','§4.1 assets, scenes, real-to-sim, task programs', [['robolab','§4.1.2: solver/settling failures return to the agent during scene composition; the paper notes the policy benchmark itself is manually authored']], ['SceneSmith','Articulate-Anything','GenSim','Video2World','FATE']],
+  ['Dataset construction','§4.2 experts, physical collection, admission', [['robotwin-2','§4.2.1: execution logs + visual failure localization repair task programs across trials']], ['AutoRT','SOAR','GenSim2','EmbodiRSI','Tether']],
+  ['Training','§4.3 rewards, curricula, policy structure, experiments', [['enpire','§4.3.4: agents modify training code and test improvement hypotheses through human-established reset/verify/safety interfaces'],['captain','§4.3.1: coding agents produce trajectories used for SFT'],['scaffolding-dex','Fig. A1b, Learning and experiments ("Dexterity Scaffolding")']], ['Eureka','DrEureka','APPL','HARBOR','Nautilus']],
+  ['Evaluation','§4.4 design, orchestration, assessment', [['enpire','§4.4.1: synthesizes binary success checks from success/failure demos, refined with human feedback']], ['ManipEvalAgent','vla-eval','HALTER','ROVER']],
+  ['Diagnosis','§4.5 execution, system, sim, learning, spec', [['enpire','§4.5.4: learning bottlenecks, analyzing logged trajectories, video and rewards']], ['REFLECT','SPINE','RoboSimStudio','BenchMend']]
+];
+const EVOLVER = [
+  ['Programs & skills','§5.1 refine, acquire, reuse, validate', [['aspire','Table 13: trace-guided repair'],['rax','Table 13: exploration-time repair'],['cap-x','Table 13: extracts shared helper routines in one development pass'],['embodied-turing-machines','§5.1.4: default-off extensions, compatibility checks and old-task retests before retention']], ['RPG','SEAR','EmbodiedEvo','RAPID']],
+  ['Knowledge & memory','§5.2 lessons, guidance, rules', [['hexashell','Fig. A1c'],['aspire','Fig. A1c; stores validated repair knowledge as retrievable guidance (§5.1.2)'],['rax','Fig. A1c'],['robotuse','Fig. A1c']], ['MessyMem','KnowBody','Robo-COP','DROC']],
+  ['Rewards','§5.3', [], ['Eureka','REvolve','CRAFT','Demo2Reward']],
+  ['Environments & datasets','§5.4', [], ['Eurekaverse','BenchMend','Recova']],
+  ['Robot morphology','§5.5', [], ['RoboMorph','RoboMoRe','Auto-Robotist']],
+  ['Model trains model','§5.6.1', [], ['EmbodiRSI','ReCoVLA','Robo-COP','TacEvo']],
+  ['Model revises tool code','§5.6.2', [['hexashell','§5.6.2: area check fixed to count pixel footprints on the object plane, then fresh robot execution'],['embodied-turing-machines','Table 18: revises geometric checks in shared perception routines from estimated-vs-privileged discrepancies']], ['LITHE','SimEX','Navigent']],
+  ['Harness improves harness','§5.8 representation, state, tools, workflows', [], ['RoboFoundry','AdaHVLA','RPG','Zetta','AgentCanvas']],
+  ['Successor AI R&D','§5.7 (non-robotics only)', [], ['Self-Developing','DiscoveryRSI','PostTrainBench']]
+];
+const TAKE = {
+  actor: 'Almost every library item lands in the A2/A3 columns with supplied perception (O2): the library is heavy on harnesses and code-writing agents, and empty in O2/O3 behavior selection (SayCan-style).',
+  infra: 'Only a handful of library items are Infrastructure agents. ENPIRE is the one that spans training, evaluation design and diagnosis.',
+  evolver: 'Library Evolvers cluster in programs/skills and memory. No library item is placed in rewards, morphology, model training or harness-improves-harness.'
+};
+const tabs = [['actor','Agent as Actor'],['infra','Agent as Infrastructure'],['evolver','Agent as Evolver']];
+let cur = 'actor';
+const $ = s => document.querySelector(s);
+const det = $('#detail');
+function chip(id, why, where) {
+  return `<span class="chip lib" data-id="${id}" data-why="${why.replace(/"/g,'&quot;')}" data-where="${where}" title="${LIB[id]}: ${why.replace(/"/g,'&quot;')}">${LIB[id]}</span>`;
+}
+function ext(n) { return `<span class="chip ext">${n}</span>`; }
+function render() {
+  $('#tabs').innerHTML = tabs.map(([k,n]) => `<button data-k="${k}" class="${k===cur?'on':''}">${n}</button>`).join('');
+  $('#takeaway').textContent = TAKE[cur];
+  const p = $('#panel'); p.className = cur;
+  if (cur === 'actor') {
+    let h = '<div class="grid"><div class="h"></div>' + ACT.map(a => `<div class="h">${a[0]} ${a[1]}<small>${a[2]}</small></div>`).join('');
+    OBS.forEach(o => {
+      h += `<div class="h">${o[0]} ${o[1]}<small>${o[2]}</small></div>`;
+      ACT.forEach(a => {
+        const c = ACTOR[o[0]+'|'+a[0]];
+        h += `<div class="cell ${c.lib.length?'has':''}"><span class="cnt">${c.lib.length||''}</span>` + c.lib.map(([id,w]) => chip(id,w,`${o[0]} · ${a[0]}`)).join('') + c.ext.map(ext).join('') + '</div>';
+      });
+    });
+    p.innerHTML = h + '</div>';
+  } else {
+    const G = cur === 'infra' ? INFRA : EVOLVER;
+    p.innerHTML = '<div class="groups">' + G.map(([t,d,l,e]) => `<div class="grp ${l.length?'has':''}"><div class="t">${t}</div><div class="d">${d}</div>` + l.map(([id,w]) => chip(id,w,t)).join('') + e.map(ext).join('') + '</div>').join('') + '</div>';
+  }
+  det.innerHTML = 'Click a bold chip.';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.tabs button'); if (b) { cur = b.dataset.k; render(); return; }
+  const c = e.target.closest('.chip.lib'); if (!c) return;
+  document.querySelectorAll('.chip.sel').forEach(x => x.classList.remove('sel'));
+  document.querySelectorAll(`.chip.lib[data-id="${c.dataset.id}"]`).forEach(x => x.classList.add('sel'));
+  det.innerHTML = `<b>${LIB[c.dataset.id]}</b> · ${c.dataset.where}<br>${c.dataset.why}`;
+});
+// table view
+const rows = [];
+Object.entries(ACTOR).forEach(([k,c]) => c.lib.forEach(([id,w]) => rows.push(['Actor', k.replace('|',' · '), LIB[id], w])));
+INFRA.forEach(([t,,l]) => l.forEach(([id,w]) => rows.push(['Infrastructure', t, LIB[id], w])));
+EVOLVER.forEach(([t,,l]) => l.forEach(([id,w]) => rows.push(['Evolver', t, LIB[id], w])));
+$('#tbl').innerHTML = '<table><tr><th>Role</th><th>Cell</th><th>Library item</th><th>Paper\'s basis</th></tr>' + rows.map(r => '<tr>' + r.map(x => `<td>${x}</td>`).join('') + '</tr>').join('') + '</table>';
+render();
+</script>
+</body></html>

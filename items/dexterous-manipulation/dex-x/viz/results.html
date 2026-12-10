@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEX-X · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// ---------- Tab 1: Paper Table 1 (simulation, teacher vs baselines, overall success %)
+const M1 = [["DEX-X (teacher)", "var(--s1)"], ["DAPG-style", "var(--s2)"], ["ManipTrans-style", "var(--s3)"], ["Kin. retarget", "var(--s4)"]];
+const T1 = [
+  ["Pick Up", [89.6, 66.7, 1.5, 1.8]],
+  ["Peg Insertion*", [43.1, 52.8, null, 0.0]],
+  ["Tool Use", [74.3, 70.1, 35.0, 24.1]],
+  ["In-hand Rotation", [36.8, 0.7, 56.9, 0.0]],
+  ["In-hand Translation", [64.8, 12.5, 11.5, 0.0]],
+  ["Bimanual Handover", [86.6, null, 4.7, null]],
+  ["Average", [65.9, 40.6, 21.9, 5.2]],
+];
+function simTab(p) {
+  p.innerHTML = `<h2>Simulation: state-based teacher vs baselines, per task category</h2>
+  <p class="sub">Takeaway: the RL teacher wins on average (65.9 vs 21.9 ManipTrans-style) but not everywhere: DAPG-style wins peg insertion, ManipTrans-style wins in-hand rotation.</p>
+  <div class="legend">${M1.map((m) => `<span><i style="background:${m[1]}"></i>${m[0]}</span>`).join("")}<span>— = not evaluated</span></div>`;
+  const W = 760, H = 270, L = 40, B = 222, T = 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / 100) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - 6, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - L - 10) / T1.length, bw = 15;
+  T1.forEach((r, gi) => {
+    const cx = L + 5 + gw * gi + gw / 2;
+    if (r[0] === "Average") el("line", { x1: cx - gw / 2, x2: cx - gw / 2, y1: T, y2: B, stroke: "var(--border)", "stroke-dasharray": "3 3" }, svg);
+    const lab = r[0].split(" ");
+    txt(svg, cx, B + 15, lab.length > 1 && r[0].length > 9 ? lab.slice(0, -1).join(" ") : r[0], { "text-anchor": "middle", class: "cat" });
+    if (lab.length > 1 && r[0].length > 9) txt(svg, cx, B + 29, lab[lab.length - 1], { "text-anchor": "middle", class: "cat" });
+    r[1].forEach((v, i) => {
+      const bx = cx + (i - 1.5) * (bw + 3) - bw / 2;
+      if (v === null) { txt(svg, bx + bw / 2, B - 4, "—", { "text-anchor": "middle" }); return; }
+      const h = Math.max(B - y(v), 1.5);
+      const b = el("path", { d: vbar(bx, B - h, bw, h), fill: M1[i][1] }, svg);
+      txt(svg, bx + bw / 2, B - h - 4, v < 10 ? v.toFixed(1) : Math.round(v), { "text-anchor": "middle", class: "val" });
+      hover(b, `<b>${r[0]} · ${M1[i][0]}</b>${v}% overall success`);
+    });
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 1 ("Overall" columns). *Peg insertion uses a &lt;1 cm criterion. DAPG average is over its 5 single-hand categories (DEX-X on those 5: 61.7). Simulation teacher only, privileged state; not the deployed student. Bar labels rounded; hover or open the table for exact values.</p>` +
+    table(T1.map((r) => [r[0], ...r[1].map((v) => (v === null ? "—" : v))]), ["Category", ...M1.map((m) => m[0])]));
+}
+
+// ---------- Tab 2: Paper Fig. 4 (student scene/force ablation, strict / relaxed %)
+const M2 = [["PCD + force (3D)", "var(--s1)"], ["PCD, no force", "var(--s2)"], ["Depth + force", "var(--s3)"], ["Depth, no force", "var(--s4)"]];
+// [task, [[strict, relaxed] x 4 in M2 order]]
+const F4 = [
+  ["Pick Up Cup", [[92, 97], [30, 46], [43, 86], [19, 49]]],
+  ["Pick Up Cube", [[92, 94], [75, 80], [55, 71], [42, 62]]],
+  ["Manip Cup", [[34, 62], [27, 39], [33, 46], [34, 56]]],
+  ["Manip Squeegee", [[58, 87], [49, 71], [41, 62], [49, 68]]],
+  ["Manip Hammer", [[18, 35], [27, 38], [30, 48], [29, 40]]],
+  ["Peg Insertion", [[18, 30], [21, 34], [19, 32], [17, 31]]],
+  ["Rotate Squeegee", [[34, 34], [28, 28], [23, 23], [23, 23]]],
+  ["Trans Squeegee", [[7, 29], [5, 24], [15, 49], [24, 44]]],
+  ["Average", [[44, 58], [33, 45], [32, 52], [30, 47]]],
+];
+function ablTab(p) {
+  p.innerHTML = `<h2>Simulation: what the student sees (point cloud vs depth, with vs without force)</h2>
+  <p class="sub">Takeaway: the average gain of point cloud + force (44% strict) comes mostly from the two pick-up tasks. On hammer it is the worst of the four, and on squeegee translation it trails both depth variants.</p>
+  <div class="legend">${M2.map((m) => `<span><i style="background:${m[1]}"></i>${m[0]}</span>`).join("")}<span><i style="background:var(--text-tertiary);opacity:.3"></i>faint extension = relaxed metric</span></div>`;
+  const W = 760, H = 280, L = 40, B = 222, T = 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / 100) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - 6, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - L - 10) / F4.length, bw = 14;
+  F4.forEach((r, gi) => {
+    const cx = L + 5 + gw * gi + gw / 2;
+    if (r[0] === "Average") el("line", { x1: cx - gw / 2, x2: cx - gw / 2, y1: T, y2: B, stroke: "var(--border)", "stroke-dasharray": "3 3" }, svg);
+    const parts = r[0].split(" ");
+    txt(svg, cx, B + 15, parts[0], { "text-anchor": "middle", class: "cat" });
+    if (parts[1]) txt(svg, cx, B + 29, parts.slice(1).join(" "), { "text-anchor": "middle", class: "cat" });
+    r[1].forEach(([s, rel], i) => {
+      const bx = cx + (i - 1.5) * (bw + 2) - bw / 2;
+      const hr = Math.max(B - y(rel), 1.5), hs = Math.max(B - y(s), 1.5);
+      el("path", { d: vbar(bx, B - hr, bw, hr), fill: M2[i][1], opacity: 0.28 }, svg);
+      const b = el("path", { d: vbar(bx, B - hs, bw, hs), fill: M2[i][1] }, svg);
+      if (r[0] === "Average") txt(svg, bx + bw / 2, B - hr - 4, s, { "text-anchor": "middle", class: "val" });
+      const hit = el("rect", { x: bx, y: T, width: bw, height: B - T, fill: "transparent" }, svg);
+      hover(hit, `<b>${r[0]} · ${M2[i][0]}</b>Strict: ${s}%<br>Relaxed: ${rel}%`);
+    });
+  });
+  txt(svg, W - 8, H - 4, "strict % labeled on Average", { "text-anchor": "end" });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 4 (bar labels) and Sec. 4.3. Strict = object within 3 cm of target, relaxed = 5 cm; peg uses 1 cm / 2 cm, rotation uses &lt;30°. The ablation uses 3D force; the deployed policy uses scalar force (paper: "similar performance").</p>` +
+    table(F4.map((r) => [r[0], ...r[1].map(([s, rel]) => `${s} / ${rel}`)]), ["Task", ...M2.map((m) => m[0] + " (strict / relaxed)")]));
+}
+
+// ---------- Tab 3: real world (Tables 2, 3 and Sec. 4.4), all out of 30 trials
+const R = [
+  ["Zero-shot deployment (Sec. 4.4)", [["Cube picking", 28], ["Cup pouring", 24], ["Cup lifting", 22], ["Squeegee (clean table)", 16]], "var(--s1)"],
+  ["Modality ablation, cube (Table 2)", [["Full visual-tactile", 28], ["No vision", 14], ["No tactile", 11], ["Proprioception only", 8]], "var(--s2)"],
+  ["Unseen objects, cube task (Table 3)", [["Training cube", 28], ["Thin cube", 23], ["Square cube", 8], ["Big duck", 8], ["Small duck", 7]], "var(--s3)"],
+];
+function realTab(p) {
+  p.innerHTML = `<h2>Real world: successes out of 30 trials (Franka FR3 + Sharpa Wave)</h2>
+  <p class="sub">Takeaway: cube picking is near-solved (28/30), but drop touch and it falls to 11/30, below dropping vision (14/30). New shapes beyond a thinner cube fall to 7–8/30.</p>
+  <div class="legend">${R.map((g) => `<span><i style="background:${g[2]}"></i>${g[0]}</span>`).join("")}</div>`;
+  const W = 760, L = 180, Rm = 80, rowH = 19, gap = 14;
+  const n = R.reduce((a, g) => a + g[1].length, 0);
+  const H = 10 + n * rowH + R.length * (gap + 14) + 18;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const x = (v) => L + (v / 30) * (W - L - Rm);
+  const gg = el("g", { class: "grid" }, svg);
+  [0, 6, 12, 18, 24, 30].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 6, y2: H - 18 }, gg); txt(svg, x(v), H - 4, v + "/30", { "text-anchor": "middle" }); });
+  let yy = 6;
+  R.forEach((g, gi) => {
+    yy += gi ? gap : 0;
+    txt(svg, 0, yy + 11, g[0], { class: "cat" }); yy += 14;
+    g[1].forEach(([name, v], i) => {
+      txt(svg, L - 8, yy + 13, name, { "text-anchor": "end" });
+      const b = el("path", { d: hbar(L, yy + 4, x(v) - L, 11), fill: g[2], opacity: i === 0 && gi > 0 ? 1 : (gi > 0 ? 0.6 : 1) }, svg);
+      txt(svg, x(v) + 6, yy + 13, `${v}/30 (${(v / 30 * 100).toFixed(1)}%)`, { class: "val" });
+      hover(b, `<b>${g[0]}</b>${name}: ${v}/30 = ${(v / 30 * 100).toFixed(1)}%`);
+      yy += rowH;
+    });
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Sec. 4.4, Table 2, Table 3. Ablation variants are distilled from the same teacher. In each ablation group the full-opacity bar is the reference condition. No real-world baseline method is reported.</p>` +
+    table(R.flatMap((g) => g[1].map(([nm, v]) => [g[0], nm, `${v}/30`])), ["Group", "Condition", "Success"]));
+}
+
+// ---------- Tab 4: Fig. 5a cumulative stage reach (%)
+const ST = ["G1 grasp w/o collision", "G2 object grasped", "G3 no post-grasp collision/drop", "G4 final success"];
+const FUN = [["Cube picking", [97, 97, 93, 93], "var(--s1)"], ["Squeegee", [93, 67, 53, 53], "var(--s2)"]];
+function funTab(p) {
+  p.innerHTML = `<h2>Real world: where trials are lost, stage by stage (30 trials each)</h2>
+  <p class="sub">Takeaway: squeegee loses trials at grasp acquisition (93 → 67%) and to post-grasp collisions or drops (67 → 53%). No trial that reaches G3 fails the final manipulation, for either task.</p>
+  <div class="legend">${FUN.map((f) => `<span><i style="background:${f[2]}"></i>${f[0]}</span>`).join("")}</div>`;
+  const W = 760, H = 250, L = 40, B = 200, T = 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / 100) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - 6, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - L - 10) / ST.length, bw = 30;
+  ST.forEach((s, si) => {
+    const cx = L + 5 + gw * si + gw / 2;
+    const w = s.split(" "); txt(svg, cx, B + 15, w.slice(0, 2).join(" "), { "text-anchor": "middle", class: "cat" }); txt(svg, cx, B + 29, w.slice(2).join(" "), { "text-anchor": "middle" });
+    FUN.forEach((f, i) => {
+      const v = f[1][si], bx = cx + (i - 0.5) * (bw + 6) - bw / 2, h = B - y(v);
+      const b = el("path", { d: vbar(bx, B - h, bw, h), fill: f[2] }, svg);
+      txt(svg, bx + bw / 2, B - h - 4, v, { "text-anchor": "middle", class: "val" });
+      hover(b, `<b>${f[0]} · ${s}</b>${v}% of trials reach this stage`);
+    });
+  });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Fig. 5a (manually annotated, values from bar labels). Percentages are cumulative: each stage includes only trials that passed earlier stages.</p>` +
+    table(FUN.map((f) => [f[0], ...f[1]]), ["Task", ...ST]));
+}
+
+const TABS = [["Sim: vs baselines", simTab], ["Sim: scene × force ablation", ablTab], ["Real world", realTab], ["Real: failure stages", funTab]];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { [...tabs.children].forEach((c) => c.classList.remove("on")); b.classList.add("on"); tip.hidden = true; fn(panel); };
+  tabs.appendChild(b); if (i === 0) { b.classList.add("on"); fn(panel); }
+});
+</script>
+</body></html>

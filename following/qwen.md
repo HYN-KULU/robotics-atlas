@@ -31,6 +31,8 @@ models_in:
   note: Qwen3.8-27B evaluated
 - id: t-rex
   note: Qwen3VL-2B backbone for the latent and action experts
+- id: flashrobo
+  note: Qwen3.8-27B (PEAR) post-trained for shorter reasoning, with a Qwen3.8-27B DFlash2 drafter
 added: '2026-12-09'
 ---
 

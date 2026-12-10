@@ -5,6 +5,8 @@ works:
 - id: code-as-policies
   note: Robotics at Google
 models_in:
+- id: solve
+  note: Gemini 4 Argon as an alternative agent model (30/49 on the public RoboDojo subset, no changes)
 - id: cap-x
   note: Gemini models evaluated on CaP-Bench
 - id: code-as-world

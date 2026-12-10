@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashRobo · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --b1: #cfe3f9; --b2: #9cc5f4; --b3: #5fa0ea; --o2: #f9b48f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --b1: #1b3c63; --b2: #2160ad; --b3: #2b78cf; --o2: #8a4520;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ttl { fill: var(--text-primary); font-weight: 600; font-size: 12.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 8px; font-size: 12.5px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 9px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 600; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="tok" class="on">Success vs tokens</button>
+  <button data-t="time">Where the time goes</button>
+  <button data-t="cmp">vs other policies</button>
+  <button data-t="demo">Demo speed-ups</button>
+</div>
+
+<section id="p-tok">
+  <h2>Fewer tokens at every budget; success gains shrink as the budget grows</h2>
+  <p class="sub">Each dot is one generation budget (64k → 128k → 256k tokens per episode). FlashRobo-27B's dots sit to the left of PEAR-27B's everywhere. The success gap is large at 64k and closes at 256k, where PEAR catches up (and leads on RoboDojo and RoboLab).</p>
+  <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>FlashRobo-27B</span><span><i class="dot" style="background:var(--s2)"></i>PEAR-27B (re-evaluated by FlashRobo authors)</span><span style="color:var(--text-tertiary)">dot size: small 64k · medium 128k · large 256k</span></div>
+  <svg id="c-tok" viewBox="0 0 720 470"></svg>
+  <p class="src">Source: Paper Table 4 (success rate %, generated tokens per episode, failures included, observation tokens excluded). 95% interval ≈ ±2.0 pts LIBERO, ±2.4 LIBERO-Pro, ±8 RoboLab-120 (paper Section 2).</p>
+  <details><summary>Table view</summary><table id="t-tok"></table></details>
+</section>
+
+<section id="p-time" hidden>
+  <h2>14× less thinking per LIBERO decision, from three separately measured factors</h2>
+  <p class="sub">t<sub>think</sub> = N<sub>tok</sub> × t<sub>step</sub> / a. Post-training cuts N<sub>tok</sub> (3.23k → 1.36k), the drafter raises a (3.2 → 4.06), the two-GPU megakernel cuts t<sub>step</sub> (8.2 → 4.6 ms). Against PEAR as published (already accelerated), the gain is 3.4×.</p>
+  <svg id="c-time" viewBox="0 0 720 250"></svg>
+  <svg id="c-hz" viewBox="0 0 720 150"></svg>
+  <p class="src">Source: Paper Fig. 6 (a: seconds of thinking per decision on LIBERO; b: median decisions per second, counting 0.3 s to first token + thinking). Speed-up labels are the paper's, relative to the top bar.</p>
+  <details><summary>Table view</summary><table id="t-time"></table></details>
+</section>
+
+<section id="p-cmp" hidden>
+  <h2>VLM policies lose badly on training tasks but lead once tasks or arm change</h2>
+  <p class="sub">At a 128k budget, FlashRobo-27B is 22.6 points behind π0.5 on LIBERO and ahead of it on LIBERO-Pro (+10.3) and RoboLab-120 (+5.3). The dashed light-orange bars are PEAR's own published numbers at its 256k budget, added by Claude for context.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>FlashRobo-27B (128k)</span><span><i style="background:var(--s2)"></i>PEAR-27B (128k, FlashRobo eval)</span><span><i style="background:var(--o2);outline:1px dashed var(--s2)"></i>PEAR, as published (256k)</span><span><i style="background:var(--s3)"></i>π0.5 (VLA)</span><span><i style="background:var(--s4)"></i>DreamZero (WAM)</span></div>
+  <svg id="c-cmp" viewBox="0 0 720 300"></svg>
+  <p class="src">Source: Paper Table 3 (π0.5 and DreamZero are published numbers collected by the FlashRobo authors; † DreamZero LIBERO-Pro is on four selected conditions, from Cycle WAM). "PEAR, as published": PEAR paper Table 2 / LIBERO-Pro mean of 4 perturbations / RoboLab-120, see the PEAR note.</p>
+  <details><summary>Table view</summary><table id="t-cmp"></table></details>
+</section>
+
+<section id="p-demo" hidden>
+  <h2>On the project-page demos, FlashRobo reasons 3.7–43× faster than frontier VLM policies</h2>
+  <p class="sub">Reasoning speed-up of FlashRobo over each baseline on the same task and initial state, one episode each, as shown on the project page. These are four hand-picked demo episodes, not a benchmark, and API model speed depends on the provider's serving.</p>
+  <div class="legend"><span><i style="background:var(--s7)"></i>vs GPT-6 Astra (xhigh)</span><span><i style="background:var(--s5)"></i>vs Claude Opus 5.5 (xhigh)</span><span><i style="background:var(--s2)"></i>vs PEAR + DFlash (accelerated)</span></div>
+  <svg id="c-demo" viewBox="0 0 720 300"></svg>
+  <p class="src">Source: project page Video Demos ("Reasoning speedup" overlay at the end of each FlashRobo replay; the page spells the GPT model "GPT 6 Astral", its episode files say GPT-6-Astra). FlashRobo's total episode time in parentheses.</p>
+  <details><summary>Table view</summary><table id="t-demo"></table></details>
+</section>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+const tip = document.getElementById('tip');
+function hover(node, html) {
+  node.style.cursor = 'default';
+  node.addEventListener('mousemove', ev => { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth; tip.style.left = Math.min(ev.clientX + 14, innerWidth - w - 6) + 'px'; tip.style.top = (ev.clientY + 14) + 'px'; });
+  node.addEventListener('mouseleave', () => tip.hidden = true);
+}
+function topRoundBar(g, x, y, w, h, fill, r = 4) { // rounded on the right end (horizontal bars)
+  r = Math.min(r, w / 2, h / 2);
+  return el('path', { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} -${r},${r} h-${w - r} z`, fill }, g);
+}
+function vBar(g, x, y, w, h, fill, r = 4) { // rounded top (vertical bars)
+  r = Math.min(r, w / 2, h);
+  return el('path', { d: `M${x},${y + h} v-${h - r} q0,-${r} ${r},-${r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill }, g);
+}
+function table(id, head, rows) { const t = document.getElementById(id); t.innerHTML = '<tr>' + head.map(h => `<th>${h}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join(''); }
+
+/* ---------- Tab 1: success vs tokens ---------- */
+const B = ['64k', '128k', '256k'];
+const T4 = [
+  { b: 'LIBERO', set: 'training tasks', pear: { s: [68.3, 71.6, 72.5], t: [25.9, 38.5, 48.5] }, fr: { s: [73.1, 74.3, 74.5], t: [17.3, 22.2, 23.0] } },
+  { b: 'RoboDojo', set: 'training tasks', pear: { s: [52.1, 71.3, 72.6], t: [38.7, 52.1, 55.1] }, fr: { s: [66.2, 69.5, 69.5], t: [25.0, 28.9, 28.9] } },
+  { b: 'LIBERO-Pro', set: 'unseen tasks', pear: { s: [57.9, 62.6, 63.4], t: [30.3, 45.8, 56.2] }, fr: { s: [62.8, 63.6, 63.7], t: [20.9, 26.3, 26.8] } },
+  { b: 'RoboLab-120', set: 'unseen arm + tasks', pear: { s: [20.0, 31.7, 36.7], t: [49.2, 89.0, 143.0] }, fr: { s: [27.9, 33.3, 35.4], t: [38.9, 66.3, 90.0] } },
+];
+function drawTok() {
+  const s = document.getElementById('c-tok'); s.innerHTML = '';
+  const pw = 320, ph = 165, ml = 42, mt = 24, gx = 50, gy = 62;
+  T4.forEach((d, i) => {
+    const ox = (i % 2) * (pw + gx) + ml, oy = Math.floor(i / 2) * (ph + gy) + mt;
+    const g = el('g', { transform: `translate(${ox},${oy})` }, s);
+    const all = [...d.pear.s, ...d.fr.s], allT = [...d.pear.t, ...d.fr.t];
+    const y0 = Math.floor((Math.min(...all) - 3) / 5) * 5, y1 = Math.ceil((Math.max(...all) + 2) / 5) * 5;
+    const x1 = Math.ceil(Math.max(...allT) * 1.08 / 20) * 20;
+    const X = v => v / x1 * pw, Y = v => ph - (v - y0) / (y1 - y0) * ph;
+    el('text', { x: 0, y: -10, class: 'ttl' }, g, d.b);
+    el('text', { x: pw, y: -10, 'text-anchor': 'end', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, d.set);
+    const gr = el('g', { class: 'grid' }, g);
+    const ys = (y1 - y0) > 30 ? 10 : 5;
+    for (let v = y0; v <= y1; v += ys) { el('line', { x1: 0, x2: pw, y1: Y(v), y2: Y(v) }, gr); el('text', { x: -6, y: Y(v) + 4, 'text-anchor': 'end' }, g, v + '%'); }
+    const xs = x1 > 100 ? 40 : 20;
+    for (let v = 0; v <= x1; v += xs) el('text', { x: X(v), y: ph + 15, 'text-anchor': 'middle' }, g, v + 'k');
+    el('line', { x1: 0, x2: pw, y1: ph, y2: ph, class: 'base' }, g);
+    if (i >= 2) el('text', { x: pw / 2, y: ph + 30, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, 'generated tokens per episode');
+    [['pear', '--s2', 'PEAR-27B'], ['fr', '--s1', 'FlashRobo-27B']].forEach(([k, c, name]) => {
+      const p = d[k];
+      el('polyline', { points: p.t.map((t, j) => X(t) + ',' + Y(p.s[j])).join(' '), fill: 'none', stroke: css(c), 'stroke-width': 1.3, 'stroke-dasharray': '3 3', opacity: .7 }, g);
+      p.t.forEach((t, j) => {
+        const c0 = el('circle', { cx: X(t), cy: Y(p.s[j]), r: 3.5 + j * 1.8, fill: css(c), stroke: css('--surface-1'), 'stroke-width': 1.5 }, g);
+        const other = k === 'fr' ? d.pear : d.fr;
+        hover(c0, `<b>${name} · ${d.b} · ${B[j]} budget</b>Success ${p.s[j]}%<br>${p.t[j]}k tokens / episode<br><span style="color:var(--text-tertiary)">${k === 'fr' ? 'vs PEAR' : 'vs FlashRobo'}: ${other.s[j]}%, ${other.t[j]}k</span>`);
+      });
+      const j = 2; el('text', { x: X(p.t[j]) + 9, y: Y(p.s[j]) + (k === 'fr' ? -6 : 13), class: 'val', style: `fill:${css(c)}` }, g, k === 'fr' ? 'FlashRobo' : 'PEAR');
+    });
+  });
+  table('t-tok', ['Benchmark', 'Policy', 'Succ 64k', '128k', '256k', 'Tok 64k', '128k', '256k'],
+    T4.flatMap(d => [[d.b, 'PEAR-27B', ...d.pear.s, ...d.pear.t.map(v => v + 'k')], [d.b, 'FlashRobo-27B', ...d.fr.s, ...d.fr.t.map(v => v + 'k')]]));
+}
+
+/* ---------- Tab 2: time ---------- */
+const W = [
+  { l: 'PEAR-27B, plain decoding', s: 18.23, x: null, c: '--s2', n: '3.23k tokens/decision at 177 tok/s (no drafter, no custom kernels)' },
+  { l: 'PEAR-27B, as published', s: 4.32, x: '4.2×', c: '--s2', n: 'DFlash2 drafter + PEAR megakernel on GB300, 747 tok/s' },
+  { l: '+ ① efficient-reasoning RL', s: 1.82, x: '10.0×', c: '--b2', n: '1.36k tokens/decision (mean over 26,435 LIBERO decisions; median 454) at the same 747 tok/s' },
+  { l: '+ ② own-rollout drafter', s: 1.43, x: '12.7×', c: '--b3', n: 'Acceptance length 3.2 → 4.06' },
+  { l: '+ ③ MegaKernel-TP2 (= FlashRobo)', s: 1.29, x: '14.1×', c: '--s1', n: '1,054 tok/s measured at 15k context on 2× B300, NVFP4 weights' },
+];
+const HZ = [{ b: 'LIBERO', p: 0.53, f: 1.37 }, { b: 'RoboDojo', p: 0.34, f: 0.78 }];
+function drawTime() {
+  const s = document.getElementById('c-time'); s.innerHTML = '';
+  const ml = 230, w = 400, cut = 5, bh = 26, gap = 14, mt = 18;
+  const X = v => Math.min(v, cut) / cut * w;
+  const g = el('g', { transform: `translate(${ml},${mt})` }, s);
+  const gr = el('g', { class: 'grid' }, g);
+  for (let v = 0; v <= cut; v++) { el('line', { x1: X(v), x2: X(v), y1: -4, y2: W.length * (bh + gap) - gap + 4 }, gr); el('text', { x: X(v), y: W.length * (bh + gap) + 10, 'text-anchor': 'middle' }, g, v + ' s'); }
+  el('text', { x: w / 2, y: W.length * (bh + gap) + 25, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, 'seconds of thinking per LIBERO decision (axis cut at 5 s)');
+  W.forEach((d, i) => {
+    const y = i * (bh + gap);
+    el('text', { x: -10, y: y + bh / 2 + 4, 'text-anchor': 'end', style: 'fill:var(--text-primary)' }, g, d.l);
+    const b = topRoundBar(g, 0, y, X(d.s), bh, css(d.c));
+    if (d.s > cut) { el('path', { d: `M${X(cut) - 22},${y + bh + 2} l8,-${bh + 4} M${X(cut) - 14},${y + bh + 2} l8,-${bh + 4}`, stroke: css('--surface-1'), 'stroke-width': 4 }, g); }
+    el('text', { x: X(d.s) + 7, y: y + bh / 2 + 4, class: 'val' }, g, d.s.toFixed(2) + ' s' + (d.x ? '  ' + d.x : ''));
+    hover(b, `<b>${d.l}</b>${d.s} s of thinking${d.x ? ' · ' + d.x + ' vs plain PEAR' : ''}<br>${d.n}`);
+  });
+  const h = document.getElementById('c-hz'); h.innerHTML = '';
+  const g2 = el('g', { transform: `translate(${ml},14)` }, h);
+  el('text', { x: -ml + 4, y: 0, class: 'ttl' }, g2, 'Median decisions per second');
+  const X2 = v => v / 1.5 * w;
+  const gr2 = el('g', { class: 'grid' }, g2);
+  [0, 0.5, 1, 1.5].forEach(v => { el('line', { x1: X2(v), x2: X2(v), y1: 8, y2: 112 }, gr2); el('text', { x: X2(v), y: 126, 'text-anchor': 'middle' }, g2, v + ' Hz'); });
+  HZ.forEach((d, i) => {
+    const y = 12 + i * 52;
+    el('text', { x: -10, y: y + 24, 'text-anchor': 'end', style: 'fill:var(--text-primary)' }, g2, d.b);
+    [['p', '--s2', 'PEAR-27B, as published'], ['f', '--s1', 'FlashRobo-27B']].forEach(([k, c, n], j) => {
+      const b = topRoundBar(g2, 0, y + j * 22, X2(d[k]), 18, css(c));
+      el('text', { x: X2(d[k]) + 6, y: y + j * 22 + 13, class: 'val' }, g2, d[k] + ' Hz · ' + (j ? 'FlashRobo' : 'PEAR'));
+      hover(b, `<b>${n} · ${d.b}</b>${d[k]} decisions/s at the median decision length (0.3 s first token + thinking)`);
+    });
+  });
+  table('t-time', ['Step', 'Thinking s / decision', 'Speed-up vs plain PEAR', 'What changed'], W.map(d => [d.l, d.s, d.x || '1×', d.n]).concat(HZ.map(d => [`Median Hz, ${d.b}`, '', '', `PEAR ${d.p} → FlashRobo ${d.f}`])));
+}
+
+/* ---------- Tab 3: comparisons ---------- */
+const C = [
+  { b: 'LIBERO', set: 'training tasks', v: { fr: 74.3, pear: 71.6, pub: 74.4, pi: 96.9, dz: 75.1 } },
+  { b: 'LIBERO-Pro', set: 'unseen tasks', v: { fr: 63.6, pear: 62.6, pub: 62.1, pi: 53.3, dz: 13.5 } },
+  { b: 'RoboLab-120', set: 'unseen arm + tasks', v: { fr: 33.3, pear: 31.7, pub: 37.3, pi: 28.0, dz: 25.7 } },
+];
+const K = [['fr', '--s1', 'FlashRobo-27B (128k)'], ['pear', '--s2', 'PEAR-27B (128k, FlashRobo eval)'], ['pub', '--o2', 'PEAR, as published (256k, PEAR paper)'], ['pi', '--s3', 'π0.5 (published)'], ['dz', '--s4', 'DreamZero (published)']];
+function drawCmp() {
+  const s = document.getElementById('c-cmp'); s.innerHTML = '';
+  const ml = 40, mt = 14, ph = 220, gw = 220, bw = 26, bg = 6;
+  const Y = v => ph - v / 100 * ph;
+  const g = el('g', { transform: `translate(${ml},${mt})` }, s);
+  const gr = el('g', { class: 'grid' }, g);
+  for (let v = 0; v <= 100; v += 20) { el('line', { x1: 0, x2: 3 * gw, y1: Y(v), y2: Y(v) }, gr); el('text', { x: -6, y: Y(v) + 4, 'text-anchor': 'end' }, g, v + '%'); }
+  el('line', { x1: 0, x2: 3 * gw, y1: ph, y2: ph, class: 'base' }, g);
+  C.forEach((d, i) => {
+    const ox = i * gw + (gw - (K.length * (bw + bg) - bg)) / 2;
+    K.forEach(([k, c, n], j) => {
+      const x = ox + j * (bw + bg), v = d.v[k];
+      const b = vBar(g, x, Y(v), bw, ph - Y(v), css(c));
+      if (k === 'pub') b.setAttribute('stroke', css('--s2')), b.setAttribute('stroke-dasharray', '3 2'), b.setAttribute('stroke-width', 1.2);
+      el('text', { x: x + bw / 2, y: Y(v) - 5, 'text-anchor': 'middle', class: 'val', style: 'font-size:10.5px' }, g, v.toFixed(1) + (k === 'dz' && i === 1 ? '†' : ''));
+      hover(b, `<b>${n}</b>${d.b}: ${v}%${k === 'dz' && i === 1 ? '<br>† four selected conditions only (from Cycle WAM)' : ''}`);
+    });
+    el('text', { x: i * gw + gw / 2, y: ph + 17, 'text-anchor': 'middle', class: 'ttl' }, g, d.b);
+    el('text', { x: i * gw + gw / 2, y: ph + 32, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, d.set);
+  });
+  table('t-cmp', ['Policy', ...C.map(d => d.b)], K.map(([k, , n]) => [n, ...C.map((d, i) => d.v[k] + (k === 'dz' && i === 1 ? '†' : ''))]));
+}
+
+/* ---------- Tab 4: demo speedups ---------- */
+const D = [
+  { t: 'Turn on the stove, put the moka pot on it', s: 'LIBERO-10', tot: 19.2, v: [10.2, 43.0, 9.1] },
+  { t: 'Yellow-white mug → right plate, white → left', s: 'LIBERO-Pro (task perturbation)', tot: 34.0, v: [9.0, 22.2, 3.7] },
+  { t: 'Stack the right bowl on the left bowl', s: 'RoboLab', tot: 23.4, v: [6.3, 14.4, 6.1] },
+  { t: 'Align three blocks with a set square, reset', s: 'RoboDojo (two arms)', tot: 8.6, v: [9.6, 27.6, 9.3] },
+];
+const DN = [['--s7', 'GPT-6 Astra (xhigh)'], ['--s5', 'Claude Opus 5.5 (xhigh)'], ['--s2', 'PEAR + DFlash (accelerated)']];
+function drawDemo() {
+  const s = document.getElementById('c-demo'); s.innerHTML = '';
+  const ml = 270, w = 360, mt = 6, bh = 15, gg = 18;
+  const X = v => v / 45 * w;
+  const g = el('g', { transform: `translate(${ml},${mt})` }, s);
+  const H = D.length * (3 * bh + gg);
+  const gr = el('g', { class: 'grid' }, g);
+  for (let v = 0; v <= 45; v += 5) { el('line', { x1: X(v), x2: X(v), y1: 0, y2: H - gg + 2 }, gr); el('text', { x: X(v), y: H - gg + 16, 'text-anchor': 'middle' }, g, v + '×'); }
+  el('text', { x: w / 2, y: H - gg + 31, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, 'FlashRobo reasoning speed-up over baseline (one demo episode each)');
+  D.forEach((d, i) => {
+    const y = i * (3 * bh + gg);
+    el('text', { x: -10, y: y + 15, 'text-anchor': 'end', style: 'fill:var(--text-primary)' }, g, d.t);
+    el('text', { x: -10, y: y + 30, 'text-anchor': 'end', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, `${d.s} (FlashRobo ${d.tot} s)`);
+    d.v.forEach((v, j) => {
+      const b = topRoundBar(g, 0, y + j * bh, X(v), bh - 3, css(DN[j][0]));
+      el('text', { x: X(v) + 5, y: y + j * bh + 10, class: 'val', style: 'font-size:10.5px' }, g, v.toFixed(1) + '×');
+      hover(b, `<b>vs ${DN[j][1]}</b>${d.t}<br>${d.s}: ${v}× faster reasoning<br>FlashRobo finished in ${d.tot} s`);
+    });
+  });
+  table('t-demo', ['Demo', 'Suite', 'FlashRobo total', 'vs GPT-6 Astra', 'vs Opus 5.5', 'vs PEAR+DFlash'], D.map(d => [d.t, d.s, d.tot + ' s', ...d.v.map(v => v + '×')]));
+}
+
+const draws = { tok: drawTok, time: drawTime, cmp: drawCmp, demo: drawDemo };
+document.getElementById('tabs').addEventListener('click', e => {
+  const t = e.target.dataset.t; if (!t) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  Object.keys(draws).forEach(k => document.getElementById('p-' + k).hidden = k !== t);
+  draws[t]();
+});
+drawTok();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { const on = document.querySelector('#tabs .on').dataset.t; draws[on](); });
+</script>
+</body></html>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboAgentLab · How much a reported number moves with one evaluation choice</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --conn: #cfcac0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --conn: #4a4844;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; max-width: 760px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); font-size: 12px; }
+svg .note { fill: var(--text-tertiary); font-size: 10.5px; }
+svg .val { font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; }
+svg .grid line { stroke: var(--grid); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 760px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<h2>How far one evaluation choice moves a reported number</h2>
+<p class="sub" id="take"></p>
+<div class="tabs" id="tabs"></div>
+<div class="legend" id="legend"></div>
+<svg id="chart"></svg>
+<p class="src">Source: numbers the RoboAgentLab survey quotes from the cited works (section given per row in the tooltip and table). Success rate in % unless noted; RoboICL is a mean score. Ranges (thick bars) are reported ranges across models or task families, not intervals. The survey reports these; it did not rerun them.</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+// a = left-legend condition, b = right-legend condition; values are [lo, hi] (equal when a single number)
+const TABS = {
+  checks: {
+    name: 'Checks vs. real success',
+    take: 'A passed check, an agent\'s "done" or a mis-wired eval stack can sit 20–90 points away from what the robot actually achieved.',
+    la: 'what the check / claim / bug reports', lb: 'actual task outcome',
+    rows: [
+      ['Video2World agents', 'build rate (family avg.)', [87.6,93.1], 'task success', [1.5,25.5], '§4.1'],
+      ['FATE', 'pass scene-validity check', [93.8,93.8], 'feasible', [65.4,65.4], '§4.1 (92.1% with execution-based repair)'],
+      ['RoboICL on RoboDojo (score)', 'simulator decides stop', [83.2,83.2], 'agent decides stop', [63.5,63.5], '§7.2, 50 episodes'],
+      ['X-VLA on LIBERO (vla-eval)', 'correct proprio source', [97.8,97.8], 'wrong proprio source', [42,42], '§4.5.2'],
+      ['ETM deployed program', 'oracle state', [83,83], 'measured state', [63,63], '§3.3'],
+    ]
+  },
+  iface: {
+    name: 'Harness / interface choice',
+    take: 'With the model held fixed, the harness or action interface alone moves success by 10–60 points.',
+    la: 'weaker interface', lb: 'stronger interface',
+    rows: [
+      ['GPT-6 Astra, real robot (ZAP study)', 'Robocurve harness', [36.7,36.7], 'ZAP harness', [96.7,96.7], '§3.5'],
+      ['π0.5 real robot (Spotter)', 'π0.5 alone', [53,53], 'π0.5 + GPT intervening on errors', [83,83], '§3.5'],
+      ['GPT-6 Astra on RoboMME', 'hierarchical (+ trained policy)', [79.1,79.1], 'direct waypoints, 800 eps', [92.1,92.1], '§3.4.1'],
+      ['DynaHarness (same capability library)', 'one-step replanning', [63.9,63.9], 'full dynamic execution', [74.0,74.0], '§3.5'],
+      ['TacZero peg insertion (of 20)', 'no tactile input', [50,50], 'numerical tactile input', [75,75], '§3.1, 10/20 vs 15/20'],
+    ]
+  },
+  evolve: {
+    name: 'Retained revisions',
+    take: 'Evolver gains are real but fragile: a prompt-only revision added 30 points, while an individually accepted edit cost 3.6.',
+    la: 'before / baseline', lb: 'after revision',
+    rows: [
+      ['RPG, held-out sim', 'round 3', [43.2,43.2], 'round 4 (prompt change only)', [73.6,73.6], '§5.8.4'],
+      ['ReCoVLA, 3 sim tabletop tasks', 'fine-tuned π0.5', [36.7,36.7], '+ recovery residuals', [66.7,66.7], '§4.5.4'],
+      ['RHO on CaP-Bench Robosuite', 'single long mutation step', [13,30], 'after evolutionary search', [70,70], '§4.5.6'],
+      ['EmbodiRSI (400 traj./subtask)', 'static acquisition', [59.3,59.3], 'adaptive acquisition', [79.9,79.9], '§4.2.4'],
+      ['Scale and Selection, 100-case', 'baseline', [51,51], 'campaign result', [67,67], '§5.8.4; smaller batches mixed'],
+      ['AgentCanvas on MapGPT', 'frozen baseline', [39.4,39.4], '+ retained history tags alone', [35.8,35.8], '§5.8.2'],
+    ]
+  }
+};
+const order = ['checks','iface','evolve'];
+let cur = 'checks';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const tip = $('#tip');
+function el(n, a, p) { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+const fmt = r => r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`;
+function draw() {
+  const T = TABS[cur];
+  $('#tabs').innerHTML = order.map(k => `<button data-k="${k}" class="${k===cur?'on':''}">${TABS[k].name}</button>`).join('');
+  $('#take').textContent = T.take;
+  $('#legend').innerHTML = `<span><i style="background:var(--s2)"></i>${T.la}</span><span><i style="background:var(--s1)"></i>${T.lb}</span>`;
+  const svg = $('#chart'); svg.innerHTML = '';
+  const L = 220, R = 740, top = 22, rh = 40, H = top + T.rows.length * rh + 6;
+  svg.setAttribute('viewBox', `0 0 760 ${H}`);
+  const x = v => L + (R - L) * v / 100;
+  const g = el('g', {class: 'grid'}, svg);
+  [0,25,50,75,100].forEach(v => { el('line', {x1: x(v), x2: x(v), y1: top - 6, y2: H - 4}, g); const t = el('text', {x: x(v), y: 12, 'text-anchor': 'middle'}, svg); t.textContent = v; });
+  T.rows.forEach((r, i) => {
+    const [name, la, a, lb, b, sec] = r, y = top + i * rh + 14;
+    const t = el('text', {x: L - 10, y: y + 1, 'text-anchor': 'end', class: 'lab'}, svg); t.textContent = name;
+    const n = el('text', {x: L - 10, y: y + 15, 'text-anchor': 'end', class: 'note'}, svg); n.textContent = sec;
+    const mid = r => (r[0] + r[1]) / 2;
+    // connector between nearest ends
+    const ax = a[1] < b[0] ? a[1] : a[0], bx = a[1] < b[0] ? b[0] : b[1];
+    el('line', {x1: x(ax), x2: x(bx), y1: y, y2: y, stroke: 'var(--conn)', 'stroke-width': 2}, svg);
+    [[a, 'var(--s2)', la], [b, 'var(--s1)', lb]].forEach(([v, c, lab]) => {
+      if (v[0] !== v[1]) el('line', {x1: x(v[0]), x2: x(v[1]), y1: y, y2: y, stroke: c, 'stroke-width': 8, 'stroke-linecap': 'round'}, svg);
+      else el('circle', {cx: x(v[0]), cy: y, r: 6, fill: c}, svg);
+      const right = (v === b) === (b[0] >= a[1]);
+      const cramped = !right && x(v[0]) - 9 < L + 34;
+      const vt = el('text', cramped
+        ? {x: (x(v[0]) + x(v[1])) / 2, y: y - 9, 'text-anchor': 'middle', class: 'val', fill: c}
+        : {x: right ? x(v[1]) + 9 : x(v[0]) - 9, y: y + 4, 'text-anchor': right ? 'start' : 'end', class: 'val', fill: c}, svg);
+      vt.textContent = fmt(v); vt.style.fill = c;
+    });
+    const hit = el('rect', {x: 0, y: y - 16, width: 760, height: rh - 4, fill: 'transparent'}, svg);
+    hit.addEventListener('mousemove', e => {
+      tip.hidden = false;
+      tip.innerHTML = `<b>${name}</b><span style="color:var(--s2)">●</span> ${la}: ${fmt(a)}<br><span style="color:var(--s1)">●</span> ${lb}: ${fmt(b)}<br><span style="color:var(--text-tertiary)">${sec}</span>`;
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 310) + 'px'; tip.style.top = (e.clientY + 12) + 'px';
+    });
+    hit.addEventListener('mouseleave', () => tip.hidden = true);
+  });
+  $('#tbl').innerHTML = '<table><tr><th>System</th><th>Condition A</th><th>Value</th><th>Condition B</th><th>Value</th><th>Survey section</th></tr>' + T.rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${fmt(r[2])}</td><td>${r[3]}</td><td>${fmt(r[4])}</td><td>${r[5]}</td></tr>`).join('') + '</table>';
+}
+document.addEventListener('click', e => { const b = e.target.closest('.tabs button'); if (b) { cur = b.dataset.k; draw(); } });
+draw();
+</script>
+</body></html>

@@ -23,6 +23,8 @@ works:
   note: NVIDIA co-affiliation; built on Newton and Isaac Sim
 - id: t-rex
   note: NVIDIA GEAR co-authors (with UC Berkeley, Stanford)
+- id: solve
+  note: NVIDIA with Tsinghua University
 added: '2026-12-09'
 models_in:
 - id: fp2

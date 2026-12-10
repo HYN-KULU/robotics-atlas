@@ -175,10 +175,12 @@ def attach_following(docs):
     for f in [d for d in docs.values() if d.kind == "follow"]:
         aliases = {norm_name(a) for a in as_list(f.fm.get("aliases"))} | {norm_name(f.title)}
         works = {}
+        # not_works: items whose author-name match is a different person with the same name
+        excluded = {str(x) for x in as_list(f.fm.get("not_works"))}
         for it in items:
             auths = it.fm.get("authors") or []
             auths = [auths] if isinstance(auths, str) else auths
-            if any(norm_name(a) in aliases for a in auths):
+            if it.id not in excluded and any(norm_name(a) in aliases for a in auths):
                 works[it.id] = "Author"
         for key, target in (("works", works), ("models_in", None)):
             entries = {}

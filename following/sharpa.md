@@ -5,6 +5,8 @@ affiliation: Dexterous robot hands (Sharpa Wave)
 works:
 - id: wm-craftnet
   note: Sharpa Robotics
+- id: dex-x
+  note: Co-authors from Sharpa (Feixiang Ruan, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand with fingertip tactile sensors
 models_in:
 - id: galbot-astra-policies
   note: Dexterous suite of 10 Sharpa-hand tasks

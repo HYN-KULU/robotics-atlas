@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashRobo · Length-aware, success-gated reward</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647; --fail: #e9e6df;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263; --fail: #34332f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.ctl label { display: inline-flex; gap: 6px; align-items: center; }
+.ctl input[type=range] { width: 120px; }
+.ctl b { color: var(--text-primary); min-width: 34px; display: inline-block; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.stat { font-size: 13px; margin: 4px 0 6px; }
+.stat span { display: inline-block; margin-right: 16px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 8px; font-size: 12.5px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 9px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data: how the success-gated length reward scores one group of 8 rollouts</h2>
+<p class="sub">Click a rollout to flip it between success and failure. Length only costs reward once more than half of the 8 succeed (the gate λ(p)), so a rare long success on a hard scene keeps its full reward of 1. The per-decision cost c stops the policy from hiding reasoning by taking more rounds.</p>
+<div class="ctl">
+  <span>Preset <span class="seg" id="preset"><button data-p="libero" class="on">LIBERO (c 900, f 0.60)</button><button data-p="dojo">RoboDojo (c 2,500, f 0.75)</button></span></span>
+  <label>floor f <input type="range" id="f" min="0" max="1" step="0.05" value="0.6"><b id="fv"></b></label>
+  <label>cost per decision c <input type="range" id="c" min="0" max="4000" step="100" value="900"><b id="cv"></b></label>
+</div>
+<div class="stat" id="stat"></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>reward r<sub>i</sub> (success)</span><span><i style="background:var(--fail)"></i>failure (r = 0)</span><span><i style="background:var(--s3)"></i>advantage &gt; 0</span><span><i style="background:var(--s8)"></i>advantage &lt; 0</span></div>
+<svg id="chart" viewBox="0 0 720 372"></svg>
+<p class="src">Formula from Paper Eq. 2 and Section 3.1: r<sub>i</sub> = 1 − λ(p)·(1 − max(f, L<sub>min</sub>/L<sub>i</sub>)), L<sub>i</sub> = generated tokens + c × decisions, λ(p) = 0 for p ≤ 0.5 rising linearly to 1 at p = 1, GRPO advantage = r − group mean. Presets f/c are the paper's. The 8 rollout lengths and decision counts are made up by Claude for illustration.</p>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+function el(t, a, p, txt) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; if (p) p.appendChild(e); return e; }
+const tip = document.getElementById('tip');
+function hover(n, h) { n.addEventListener('mousemove', ev => { tip.innerHTML = h; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 6) + 'px'; tip.style.top = ev.clientY + 14 + 'px'; }); n.addEventListener('mouseleave', () => tip.hidden = true); }
+// illustrative rollouts: [generated tokens, decisions]
+const R = [[14000, 9], [18000, 10], [21000, 12], [26000, 11], [9000, 18], [33000, 14], [40000, 16], [52000, 20]];
+let ok = [true, true, true, true, true, true, false, false];
+const fI = document.getElementById('f'), cI = document.getElementById('c');
+function compute() {
+  const f = +fI.value, c = +cI.value;
+  const L = R.map(([t, d]) => t + c * d);
+  const p = ok.filter(Boolean).length / 8;
+  const lam = p <= 0.5 ? 0 : (p - 0.5) / 0.5;
+  const succL = L.filter((_, i) => ok[i]);
+  const Lmin = succL.length ? Math.min(...succL) : null;
+  const r = L.map((l, i) => ok[i] ? 1 - lam * (1 - Math.max(f, Lmin / l)) : 0);
+  const mean = r.reduce((a, b) => a + b, 0) / 8;
+  return { f, c, L, p, lam, Lmin, r, mean, adv: r.map(v => v - mean) };
+}
+function draw() {
+  const s = compute();
+  document.getElementById('fv').textContent = s.f.toFixed(2);
+  document.getElementById('cv').textContent = s.c;
+  document.getElementById('stat').innerHTML = `<span>successes <b>${Math.round(s.p * 8)}/8</b> (p = ${s.p.toFixed(3)})</span><span>gate λ(p) = <b>${s.lam.toFixed(2)}</b></span><span>group mean reward = <b>${s.mean.toFixed(3)}</b></span>` + (s.lam === 0 ? '<span style="color:var(--text-tertiary)">gate closed: every success earns 1</span>' : '');
+  const svg = document.getElementById('chart'); svg.innerHTML = '';
+  const ml = 44, mt = 28, w = 640, bw = 46, slot = w / 8, h1 = 150, h2 = 90, y2 = mt + h1 + 50;
+  const g = el('g', { transform: `translate(${ml},0)` }, svg);
+  const gr = el('g', { class: 'grid' }, g);
+  const Y = v => mt + h1 - v * h1;
+  [0, .25, .5, .75, 1].forEach(v => { el('line', { x1: 0, x2: w, y1: Y(v), y2: Y(v) }, gr); el('text', { x: -6, y: Y(v) + 4, 'text-anchor': 'end' }, g, v.toFixed(2)); });
+  el('text', { x: -40, y: mt - 14 }, g, 'reward');
+  const amax = 0.9, YA = v => y2 + h2 / 2 - v / amax * h2 / 2;
+  [-0.5, 0, 0.5].forEach(v => { el('line', { x1: 0, x2: w, y1: YA(v), y2: YA(v) }, gr); el('text', { x: -6, y: YA(v) + 4, 'text-anchor': 'end' }, g, (v > 0 ? '+' : '') + v); });
+  el('text', { x: -40, y: y2 - 8 }, g, 'GRPO advantage');
+  el('line', { x1: 0, x2: w, y1: YA(0), y2: YA(0), class: 'base' }, g);
+  R.forEach(([t, d], i) => {
+    const x = i * slot + (slot - bw) / 2, r = s.r[i];
+    const hit = el('rect', { x: i * slot, y: mt - 4, width: slot, height: y2 + h2 - mt + 30, fill: 'transparent' }, g);
+    hit.style.cursor = 'pointer';
+    hit.addEventListener('click', () => { ok[i] = !ok[i]; draw(); });
+    const hh = ok[i] ? r * h1 : h1;
+    const top = mt + h1 - hh, rr = 4;
+    el('path', { d: `M${x},${mt + h1} v-${hh - rr} q0,-${rr} ${rr},-${rr} h${bw - 2 * rr} q${rr},0 ${rr},${rr} v${hh - rr} z`, fill: ok[i] ? css('--s1') : css('--fail'), 'pointer-events': 'none' }, g);
+    el('text', { x: x + bw / 2, y: ok[i] ? top - 5 : mt + h1 / 2, 'text-anchor': 'middle', class: 'val' }, g, ok[i] ? r.toFixed(2) : 'fail');
+    const a = s.adv[i], ay = YA(Math.max(a, 0)), ah = Math.abs(YA(a) - YA(0));
+    el('rect', { x: x + 8, y: a >= 0 ? YA(a) : YA(0), width: bw - 16, height: Math.max(ah, 0.5), rx: 3, fill: a >= 0 ? css('--s3') : css('--s8'), 'pointer-events': 'none' }, g);
+    el('text', { x: x + bw / 2, y: a >= 0 ? YA(a) - 4 : YA(0) - 4, 'text-anchor': 'middle', class: 'val', style: 'font-size:10px' }, g, (a >= 0 ? '+' : '') + a.toFixed(2));
+    el('text', { x: x + bw / 2, y: y2 + h2 + 16, 'text-anchor': 'middle' }, g, `#${i + 1}`);
+    el('text', { x: x + bw / 2, y: y2 + h2 + 29, 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--text-tertiary)' }, g, `${(t / 1000).toFixed(0)}k · ${d}×`);
+    hover(hit, `<b>Rollout #${i + 1} · ${ok[i] ? 'success' : 'failure'}</b>${t.toLocaleString()} tokens, ${d} decisions<br>L = ${t.toLocaleString()} + ${s.c} × ${d} = ${s.L[i].toLocaleString()}<br>${ok[i] ? `L<sub>min</sub>/L = ${(s.Lmin / s.L[i]).toFixed(2)} → r = ${r.toFixed(3)}` : 'r = 0'}<br>advantage ${a >= 0 ? '+' : ''}${a.toFixed(3)}<br><i>click to flip</i>`);
+  });
+  el('text', { x: w / 2, y: y2 + h2 + 44, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--text-tertiary)' }, g, 'rollout · generated tokens · decisions (illustrative)');
+  document.getElementById('tbl').innerHTML = '<tr><th>Rollout</th><th>Tokens</th><th>Decisions</th><th>L</th><th>Outcome</th><th>Reward</th><th>Advantage</th></tr>' +
+    R.map(([t, d], i) => `<tr><td>#${i + 1}</td><td>${t.toLocaleString()}</td><td>${d}</td><td>${s.L[i].toLocaleString()}</td><td>${ok[i] ? 'success' : 'failure'}</td><td>${s.r[i].toFixed(3)}</td><td>${s.adv[i].toFixed(3)}</td></tr>`).join('');
+}
+document.getElementById('preset').addEventListener('click', e => {
+  const p = e.target.dataset.p; if (!p) return;
+  document.querySelectorAll('#preset button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  fI.value = p === 'libero' ? 0.6 : 0.75; cI.value = p === 'libero' ? 900 : 2500; draw();
+});
+fI.addEventListener('input', draw); cI.addEventListener('input', draw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+draw();
+</script>
+</body></html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLVE · Method</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function table(rows, head) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+function grouped(host, cats, series, opt) {
+  var W = 740, H = opt.h || 230, L = 44, Rr = 6, T = 16, B = opt.bottom || 40, ih = H - T - B, iw = W - L - Rr, slot = iw / cats.length, max = opt.max || 100;
+  var n = series.length, bw = Math.min(opt.bw || 18, (slot - 10) / n - 2);
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach(function (t) { var y = T + ih - t / max * ih; el("line", { x1: L, x2: W - Rr, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, opt.tf ? opt.tf(t) : t, { "text-anchor": "end" }); });
+  el("line", { x1: L, x2: W - Rr, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  cats.forEach(function (c, i) {
+    var cx = L + slot * i + slot / 2, x0 = cx - (n * (bw + 2) - 2) / 2;
+    c.vals.forEach(function (v, j) {
+      if (v === null) return;
+      var x = x0 + j * (bw + 2), h = Math.min(v, max) / max * ih, y = T + ih - h;
+      el("path", { d: vbar(x, y, bw, h, 4), fill: series[j].col }, svg);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y - 4, opt.vf ? opt.vf(v) : (v % 1 ? v.toFixed(1) : String(v)), { "text-anchor": "middle", "class": "val", style: "font-size:" + (n > 2 ? 9.5 : 10.5) + "px" });
+    });
+    c.label.split("\n").forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), c.tip);
+  });
+}
+function legend(series) { return "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s.col + "'></i>" + s.name + "</span>"; }).join("") + "</div>"; }
+function segBtns(id, opts, cur, cb) { var row = add("<div class='row'><div class='seg' id='" + id + "'></div></div>"), seg = row.querySelector("#" + id); opts.forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === cur) b.className = "on"; b.addEventListener("click", function () { cb(p[0]); }); seg.appendChild(b); }); }
+// horizontal bars: rows = [{label, sub, v, col, tip, bold}]
+function hbars(host, rows, opt) {
+  var W = opt.W || 740, rh = opt.rh || 24, L = opt.left || 190, Rr = 40, T = 8, B = 22, H = T + rows.length * rh + B, iw = W - L - Rr, max = opt.max || 100;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host), g = el("g", { "class": "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach(function (t) { var x = L + t / max * iw; el("line", { x1: x, x2: x, y1: T, y2: T + rows.length * rh }, g); txt(svg, x, H - 6, opt.tf ? opt.tf(t) : t, { "text-anchor": "middle" }); });
+  (opt.refs || []).forEach(function (r) { var x = L + r[0] / max * iw; el("line", { x1: x, x2: x, y1: T - 2, y2: T + rows.length * rh, stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3" }, svg); });
+  rows.forEach(function (r, i) {
+    var y = T + i * rh, bh = rh - 9, w = Math.max(0, r.v) / max * iw;
+    var lab = txt(svg, L - 8, y + bh / 2 + (r.sub ? 0 : 4), r.label, { "text-anchor": "end", style: r.bold ? "font-weight:700;fill:var(--text-primary)" : "" });
+    if (r.sub) txt(svg, L - 8, y + bh / 2 + 11, r.sub, { "text-anchor": "end", style: "font-size:9.5px;fill:var(--text-tertiary)" });
+    el("path", { d: hbar(L, y + 2, w, bh, 4), fill: r.col }, svg);
+    txt(svg, L + w + 5, y + bh / 2 + 6, opt.vf ? opt.vf(r.v) : r.v.toFixed(1), { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg), r.tip);
+  });
+}
+
+var tabs = [["loop", "The SOLVE loop"], ["sparse", "Demos are sparse"], ["cost", "Step-wise vs SOLVE"]];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.setAttribute("data-id", t[0]); b.addEventListener("click", function () { show(t[0]); }); tabsEl.appendChild(b); });
+function show(id) { Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); }); panel.innerHTML = ""; tip.hidden = true; R[id](); }
+var R = {};
+
+var NODES = {
+  obs: { t: "Observation + feedback", c: "var(--neutral)", x: 20, y: 30, w: 150, h: 64, s: "RGB only · arm state",
+    d: "<p>Each turn: current camera images (only the latest two observations keep images; older ones become placeholders), each arm's grasp-point pose and gripper opening, and the last call's feedback.</p><table><tr><th>Feedback item</th><th>Meaning</th></tr><tr><td>Distance per keypose</td><td>How close each arm got to each commanded keypose</td></tr><tr><td>Slip</td><td>Object held ≥3 mm then closed → that arm stops, remaining keyposes skipped</td></tr><tr><td>Fully closed grasp</td><td>Reported (likely empty) without stopping</td></tr><tr><td>Planner refusal</td><td>Which keypose could not be reached</td></tr><tr><td>Steps left</td><td>Remaining environment-step budget</td></tr></table><p>No depth is observed in sim; camera poses follow from a fixed calibration.</p>" },
+  agent: { t: "LLM agent π", c: "var(--s7)", x: 230, y: 30, w: 170, h: 64, s: "frozen · one tool per call",
+    d: "<p>A frozen multimodal LLM (GPT-6.1 Sol or GPT-6 Astra, effort xhigh). Every turn it emits <b>exactly one tool call</b> plus a 1–2 sentence note on what it sees and why it acts.</p><table><tr><th>Reads</th><th></th></tr><tr><td>ℓ</td><td>Language instruction</td></tr><tr><td>G</td><td>Optional task guide written from one demo (RoboDojo only, not Open)</td></tr><tr><td>E</td><td>≤5 merged task rules + 8 general rules</td></tr><tr><td>h</td><td>History of earlier calls and results</td></tr></table><p>Budget: ≤600 model calls per episode (≤150 on RoboTwin).</p>" },
+  query: { t: "query_points Φ", c: "var(--s2)", x: 230, y: 150, w: 170, h: 64, s: "a few pixels → 3D + source",
+    d: "<p>The agent names ≤32 pixels in any camera (a cup rim, a hole centre). Each comes back as a world point <b>tagged with its source</b>, so the agent knows how far to trust it. Costs no environment steps.</p><table><tr><th>Setting</th><th>Source chain</th></tr><tr><td>Sim</td><td>1. Epipolar matching (plane-induced patch warp + weighted NCC, other cameras and 6 past wrist frames) → 2. Depth Anything 3, rescaled by the known table plane → 3. table plane</td></tr><tr><td>Real UR12e</td><td>FoundationStereo on the wrist IR pair → wrist/third-person triangulation → table plane</td></tr></table><p>Offline on 1,182 queried pixels: epipolar answers 37% at 4.6 mm median; the full chain answers 100% at 5.4 mm.</p>" },
+  move: { t: "move_eef", c: "var(--s1)", x: 460, y: 30, w: 150, h: 64, s: "≤5 absolute keyposes",
+    d: "<p>An ordered sequence of up to 5 keyposes (30 for drawing on the real robot), each an absolute 6-DoF grasp-point pose + gripper opening, for one or both arms.</p><ul><li><b>Absolute targets</b>: no intermediate waypoints for long moves.</li><li><b>Write only what changes</b>: other dimensions hold.</li><li><b>Arrive, then actuate</b>: the gripper acts only after reaching the pose.</li><li><b>Agent-set speed</b>: ramp r of 0–12 steps (long to carry liquid, short to strike).</li></ul><p>A sequence is about one primitive (approach; descend + close; lift).</p>" },
+  exec: { t: "Executor Ψ", c: "var(--s1)", x: 660, y: 30, w: 130, h: 64, s: "no learning",
+    d: "<p>Turns keyposes into joint commands without any learning.</p><table><tr><td>Segments</td><td>≤5 cm and ≤20°, each solved by cuRobo and chained</td></tr><tr><td>Joint speed</td><td>≤0.1 rad per step (25 Hz)</td></tr><tr><td>Settling tolerance</td><td>0.002 / 0.01 rad (contact / free)</td></tr><tr><td>Unreachable segment</td><td>Sequence stops before it; feedback names the keypose</td></tr><tr><td>Long move</td><td>&gt;10 s is refused and must be split</td></tr></table>" },
+  other: { t: "wait · give_up", c: "var(--neutral)", x: 460, y: 150, w: 150, h: 64, s: "let the scene evolve",
+    d: "<p><b>wait</b> holds the arms for some steps and returns keyframes recorded meanwhile (an opponent's Gomoku move, a person's demo). <b>give_up</b> ends the episode with a reason and a hindsight note.</p>" },
+  exp: { t: "Experience E (offline)", c: "var(--s3)", x: 20, y: 270, w: 770, h: 58, s: "3 note sets × 5 rollouts on spare layouts → merge → ≤5 rules per task + 8 general",
+    d: "<p>Improvement without parameter updates, on layouts disjoint from evaluation.</p><table><tr><th>Step</th><th>Detail</th></tr><tr><td>Write</td><td>After each rollout the agent calls update_experience: ≤10 notes, ≤110 words, ≤2 frames each</td></tr><tr><td>Repeat</td><td>S = 3 independent note sets, each over R = 5 rollouts (15 rollouts)</td></tr><tr><td>Merge</td><td>One LLM call keeps ≤5 rules of ≤70 words, each supported by ≥2 rollouts, “When &lt;situation&gt;: &lt;action&gt;”, bounded cost, no coordinates</td></tr><tr><td>Generalize</td><td>One call distills 8 general rules recurring in ≥5 tasks</td></tr><tr><td>Freeze</td><td>Rules are read-only at test time</td></tr></table><p>Why merge and freeze: raw notes add only ~3 points and vary per run; unbounded “verify more” advice makes the agent run out of steps.</p>" }
+};
+var EDGES = [["obs", "agent", "reads"], ["agent", "move", "move_eef"], ["move", "exec", ""], ["agent", "query", "pixels"], ["agent", "other", ""]];
+var curNode = "move";
+R.loop = function () {
+  add("<h2>One call of SOLVE: look, measure, commit a few keyposes, look again</h2><p class='sub'>Click a component for details. Sparse at three levels: ≤5 keyposes per act, a few pixels per measurement, ≤5 rules per task. Dense control stays in a classical executor.</p>");
+  var W = 810, H = 340, svg = el("svg", { viewBox: "0 0 " + W + " " + H, style: "max-width:810px" }, add(""));
+  var defs = el("defs", {}, svg), mk = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+  el("path", { d: "M0,0L10,5L0,10z", fill: "var(--text-tertiary)" }, mk);
+  function c(n) { var N = NODES[n]; return [N.x + N.w / 2, N.y + N.h / 2]; }
+  function arrow(d, lab, lx, ly) { el("path", { d: d, fill: "none", stroke: "var(--text-tertiary)", "stroke-width": 1.5, "marker-end": "url(#ar)" }, svg); if (lab) txt(svg, lx, ly, lab, { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" }); }
+  arrow("M170,62H228", "reads", 199, 56);
+  arrow("M400,62H458", "", 0, 0);
+  arrow("M610,62H658", "", 0, 0);
+  arrow("M300,94V148", "", 0, 0); arrow("M330,148V96", "", 0, 0);
+  txt(svg, 294, 126, "pixels", { "text-anchor": "end", style: "font-size:10px;fill:var(--text-tertiary)" }); txt(svg, 336, 126, "3D + source", { style: "font-size:10px;fill:var(--text-tertiary)" });
+  arrow("M380,94Q420,120 458,170", "", 0, 0);
+  arrow("M725,94V118Q725,128 715,128H105Q95,128 95,118V96", "", 0, 0);
+  txt(svg, 560, 122, "robot moves → next observation + feedback", { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" });
+  arrow("M315,268V216", "", 0, 0);
+  txt(svg, 322, 246, "rules (read-only)", { style: "font-size:10px;fill:var(--text-tertiary)" });
+  el("line", { x1: 15, x2: 795, y1: 240, y2: 240, stroke: "var(--border)", "stroke-dasharray": "4 4" }, svg);
+  txt(svg, 20, 254, "OFFLINE", { style: "font-size:9.5px;letter-spacing:.08em;fill:var(--text-tertiary)" });
+  txt(svg, 20, 18, "EACH MODEL CALL", { style: "font-size:9.5px;letter-spacing:.08em;fill:var(--text-tertiary)" });
+  Object.keys(NODES).forEach(function (k) {
+    var N = NODES[k], g = el("g", { style: "cursor:pointer" }, svg), on = k === curNode;
+    el("rect", { x: N.x, y: N.y, width: N.w, height: N.h, rx: 8, fill: "var(--surface-2)", stroke: N.c, "stroke-width": on ? 3 : 1.5 }, g);
+    el("rect", { x: N.x, y: N.y, width: 5, height: N.h, rx: 2, fill: N.c }, g);
+    txt(g, N.x + N.w / 2 + 2, N.y + N.h / 2 - 3, N.t, { "text-anchor": "middle", style: "font-size:12.5px;font-weight:600;fill:var(--text-primary)" });
+    txt(g, N.x + N.w / 2 + 2, N.y + N.h / 2 + 13, N.s, { "text-anchor": "middle", style: "font-size:10px" });
+    g.addEventListener("click", function () { curNode = k; show("loop"); });
+  });
+  var N = NODES[curNode];
+  add("<div style='border:1px solid var(--border);border-left:4px solid " + N.c + ";border-radius:8px;padding:6px 12px;max-width:790px;font-size:12.5px;line-height:1.45'><b style='font-size:13.5px'>" + N.t + "</b>" + N.d + "</div>");
+  add("<p class='src'>Drawn by Claude from paper Fig. 2, Sec. 3, Table 2 and Table 6. Same agent, tools and executor on RoboDojo (dual ARX-X5), RoboLab (Franka) and a real UR12e; only robot constants change.</p>");
+};
+
+R.sparse = function () {
+  add("<h2>How many keyposes does a teleoperated grasp or release need?</h2><p class='sub'>Compressing demos into straight-line keyposes (Ramer–Douglas–Peucker on position + orientation, gripper events kept) at 2 cm / 10° tolerance: ~5–6 keyposes instead of 56–96 recorded actions.</p>");
+  add(legend([{ name: "Recorded actions", col: "var(--neutral)" }, { name: "Keyposes at 2 cm / 10°", col: "var(--s1)" }]));
+  grouped(add(""), [{ label: "RoboDojo demos (25 Hz)", vals: [56, 4.9], tip: "<b>RoboDojo</b>56 recorded actions → 4.9 keyposes per grasp/release (11× fewer)<br>92.7% of travel on segments ≥5 cm" }, { label: "DROID, 57,534 episodes (15 Hz)", vals: [96, 6.0], tip: "<b>DROID</b>96 recorded actions → 6.0 keyposes per grasp/release (16× fewer)<br>91.3% of travel on segments ≥5 cm<br>Median 13 keyposes per episode (~1 per second)" }],
+    [{ col: "var(--neutral)" }, { col: "var(--s1)" }], { max: 100, ticks: [0, 25, 50, 75, 100], bw: 60, h: 210 });
+  add("<table class='h2h'><tr><th>Statistic (paper)</th><th>RoboDojo</th><th>DROID</th></tr>" +
+    "<tr><td>Outputs per grasp/release, recorded → keyposes</td><td>56 → 4.9 (11×)</td><td>96 → 6.0 (16×)</td></tr>" +
+    "<tr><td>Travel on segments ≥ 5 cm</td><td>92.7% (every task ≥ 80%)</td><td>91.3% (88–95% for every verb)</td></tr>" +
+    "<tr><td>Failed episodes, travel on ≥ 5 cm</td><td>–</td><td>88.9% (13,144 failures)</td></tr>" +
+    "<tr><td>SOLVE's keyposes vs demo keyposes, per task</td><td colspan=2>medians 39.5 vs 40.3; Spearman 0.90 over 34 tasks (partial 0.69 holding grasps/releases fixed)</td></tr></table>");
+  add("<p class='src'>Paper Fig. 3, Fig. 5, Sec. 3.2 and supplementary C.1 (median values). The analysis is geometric only: object states are not recorded, so compressed trajectories were never replayed to check they still succeed.</p>" +
+    table([["RoboDojo", 56, 4.9, "92.7%"], ["DROID", 96, 6.0, "91.3%"]], ["Data", "Recorded actions", "Keyposes", "Travel ≥5 cm"]));
+};
+
+R.cost = function () {
+  add("<h2>Same model, two interfaces: the 50 public RoboDojo episodes of step-wise GPT-6 Astra Direct</h2><p class='sub'>SOLVE (Astra) succeeds in 74% vs 26% with 36 instead of 154 model calls per episode; averaged over RoboDojo and RoboLab it costs $1.7 (Astra) or $0.5 (Sol) per episode vs $21.1.</p>");
+  var host = add("<div style='display:flex;gap:10px;flex-wrap:wrap'><div style='flex:1;min-width:230px' id='a'></div><div style='flex:1;min-width:230px' id='b'></div><div style='flex:1;min-width:230px' id='c'></div></div>");
+  function mini(id, title, rows, max, ticks, vf) { var h = host.querySelector("#" + id); h.innerHTML = "<div style='font-size:12.5px;font-weight:600;margin:4px 0'>" + title + "</div>"; hbars(h, rows, { max: max, ticks: ticks, left: 82, rh: 30, vf: vf, W: 240 }); }
+  var SW = "var(--neutral)", US = "var(--s1)";
+  mini("a", "Success (%)", [{ label: "Step-wise", v: 26, col: SW, tip: "<b>GPT-6 Astra Direct</b>26% of the 50 public episodes" }, { label: "SOLVE", v: 74, col: US, bold: true, tip: "<b>SOLVE (Astra)</b>74% on the same episodes" }], 100, [0, 50, 100], function (v) { return v + "%"; });
+  mini("b", "Model calls / episode", [{ label: "Step-wise", v: 154, col: SW, tip: "<b>Step-wise</b>154 calls" }, { label: "SOLVE", v: 36, col: US, bold: true, tip: "<b>SOLVE (Astra)</b>36 calls" }], 160, [0, 80, 160], function (v) { return String(v); });
+  mini("c", "$ / episode (list price)", [{ label: "Step-wise", v: 21.1, col: SW, tip: "<b>Step-wise</b>$21.1, public cost for 50 RoboDojo episodes" }, { label: "SOLVE Astra", v: 1.7, col: US, bold: true, tip: "<b>SOLVE (GPT-6 Astra)</b>$1.7, avg over RoboDojo + RoboLab (12× less)" }, { label: "SOLVE Sol", v: 0.5, col: "var(--b2)", tip: "<b>SOLVE (GPT-6.1 Sol)</b>$0.5, avg over RoboDojo + RoboLab (42× less)" }], 22, [0, 10, 20], function (v) { return "$" + v; });
+  add("<p class='src'>Paper Sec. 4.2 “Efficiency” and Fig. 1d. Note: the $1.7 / $0.5 are averages over RoboDojo and RoboLab, while $21.1 is the step-wise agent's cost on 50 RoboDojo episodes, so the 12× is not a same-episode ratio. Real robot: 21.9 calls and 6.6 min per episode; a model call takes a median 11.7 s.</p>" +
+    table([["GPT-6 Astra Direct (step-wise)", "26%", 154, "$21.1"], ["SOLVE, GPT-6 Astra", "74%", 36, "$1.7*"], ["SOLVE, GPT-6.1 Sol", "–", "–", "$0.5*"]], ["Agent", "Success (50 ep.)", "Calls", "$ / episode"]) + "<p class='src'>* averaged over RoboDojo and RoboLab.</p>");
+};
+show("loop");
+</script></body></html>
