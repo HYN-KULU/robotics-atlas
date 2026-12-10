@@ -275,6 +275,16 @@ div.math { overflow-x: auto; margin: 12px 0; }
   .topbar nav a { padding: 5px 7px; }
   main { padding: 18px 14px 60px; }
 }
+@media (max-width: 700px) {
+  /* phones: filters scroll away with the page; keywords become one swipeable row */
+  .filters { position: static; }
+  .filter-row input { min-width: 0; flex-basis: 100%; }
+  .kw-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    margin-right: -14px; padding-right: 14px;
+    mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
+  .kw-row::-webkit-scrollbar { display: none; }
+  .kw-row .chip { flex: none; white-space: nowrap; margin-bottom: 0; }
+}
 @media print {
   .topbar, .paper-side, .paper-toc, .filters { display: none; }
   .paper-layout { display: block; }
