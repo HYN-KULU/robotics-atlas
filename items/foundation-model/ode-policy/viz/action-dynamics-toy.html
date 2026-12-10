@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ODE Policy · Action values vs action dynamics (toy)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.badge { display: inline-block; font-size: 10.5px; font-weight: 600; color: var(--s8); border: 1px solid var(--s8); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 16px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ctl .lbl { min-width: 92px; color: var(--text-primary); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 8px; color: var(--text-secondary); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+input[type=range] { width: 110px; accent-color: var(--s1); }
+.btn { font: inherit; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; color: var(--text-primary); cursor: pointer; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 2px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .ttl { fill: var(--text-primary); font-weight: 600; font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 6px 0 2px; }
+.m { background: var(--surface-2); border-radius: 8px; padding: 6px 9px; font-size: 11.5px; color: var(--text-secondary); }
+.m b { display: block; font-size: 15px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.m .o { color: var(--s2); } .m .u { color: var(--s1); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.takeaway { font-size: 12.5px; margin: 6px 0 0; color: var(--text-primary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Predicting action values vs integrating action dynamics<span class="badge">Illustrative · not paper data</span></h2>
+<p class="sub">A 1-D action over 4 chunks of H = 8 steps, trained at 20 Hz. Orange predicts each chunk's 8 values independently; blue integrates a learned field ȧ = f(a, s, z) from its previous action. Both models get the same amount of error.</p>
+
+<div class="controls">
+  <div class="ctl"><span class="lbl">Control rate</span><span class="seg" id="rate"></span></div>
+  <div class="ctl"><span class="lbl">Model error</span><input type="range" id="noise" min="0" max="1" step="0.05" value="0.5"><span id="noiseV"></span><button class="btn" id="reseed">Resample</button></div>
+  <div class="ctl"><span class="lbl">Chunk start (ODE)</span><span class="seg" id="start"></span></div>
+  <div class="ctl"><span class="lbl">Contraction (ODE)</span><span class="seg" id="contr"></span></div>
+  <div class="ctl"><span class="lbl">Solver (ODE)</span><span class="seg" id="solver"></span></div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--text-tertiary)"></i>Demonstration</span>
+  <span><i style="background:var(--s2)"></i>Direct-action (8 values per chunk)</span>
+  <span><i style="background:var(--s1)"></i>ODE policy (integrated)</span>
+  <span><i style="background:none;border-top:1px dashed var(--text-tertiary);height:0"></i>Chunk boundary</span>
+</div>
+<div id="plot"></div>
+<div class="metrics" id="metrics"></div>
+<p class="takeaway" id="take"></p>
+<details><summary>Table view (current settings)</summary><div id="tbl"></div></details>
+<p class="note">Illustrative toy, drawn by Claude: a made-up demonstration and made-up error models (direct-action: a random offset per chunk plus per-step jitter; ODE: a random velocity bias per chunk, plus a pull back toward the demonstration when contraction is on). The mechanisms follow the paper: chunked integration (Eq. 5), contractive perturbation (Eq. 7), seamless chunking vs restart (Sec. 4.3, Fig. 17). Above 20 Hz the direct-action policy is linearly interpolated inside a chunk, as the paper says conventional policies must be. The paper's measured result for one trained model at 20/40/80 Hz is in Fig. 19(C).</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const tip = $("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 260 > innerWidth) x = ev.clientX - 262; if (y + 80 > innerHeight) y = ev.clientY - 70; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+const S = { rate: 20, noise: 0.5, start: "seamless", contr: "on", solver: "RK4", seed: 7 };
+function seg(id, key, opts) {
+  const box = $(id);
+  opts.forEach(([v, label]) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { S[key] = v; sync(); draw(); }; b.dataset.v = v; box.appendChild(b); });
+}
+function sync() { for (const [id, key] of [["rate", "rate"], ["start", "start"], ["contr", "contr"], ["solver", "solver"]]) [...$(id).children].forEach((b) => b.classList.toggle("on", String(S[key]) === b.dataset.v)); $("noiseV").textContent = S.noise.toFixed(2); }
+seg("rate", "rate", [[10, "10 Hz"], [20, "20 Hz (train)"], [40, "40 Hz"], [80, "80 Hz"]]);
+seg("start", "start", [["seamless", "Seamless"], ["restart", "Restart from measured"]]);
+seg("contr", "contr", [["on", "On"], ["off", "Off"]]);
+seg("solver", "solver", [["Euler", "Euler"], ["RK4", "RK4"]]);
+$("noise").oninput = (e) => { S.noise = +e.target.value; sync(); draw(); };
+$("reseed").onclick = () => { S.seed = (S.seed * 1103515245 + 12345) % 2147483647; draw(); };
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+const H = 8, DT0 = 0.05, NCH = 4, TCH = H * DT0, TEND = NCH * TCH;
+const demo = (t) => 0.55 * Math.sin(2 * Math.PI * 0.55 * t + 0.3) + 0.22 * Math.sin(2 * Math.PI * 1.4 * t);
+const demoV = (t) => 0.55 * 2 * Math.PI * 0.55 * Math.cos(2 * Math.PI * 0.55 * t + 0.3) + 0.22 * 2 * Math.PI * 1.4 * Math.cos(2 * Math.PI * 1.4 * t);
+
+function simulate() {
+  const r = rng(S.seed), sig = S.noise;
+  const bias = [], jit = [], vb = [];
+  for (let c = 0; c < NCH; c++) { bias.push(gauss(r) * 0.15 * sig); vb.push(gauss(r) * 0.55 * sig); const j = []; for (let k = 0; k < H; k++) j.push(gauss(r) * 0.012 * sig); jit.push(j); }
+  // Direct-action: H values per chunk on the 20 Hz grid; first action of chunk c is at time c*TCH + DT0
+  const dSamples = []; // per chunk [[t, v], ...]
+  for (let c = 0; c < NCH; c++) { const arr = []; for (let k = 0; k < H; k++) { const t = c * TCH + (k + 1) * DT0; arr.push([t, demo(t) + bias[c] + jit[c][k]]); } dSamples.push(arr); }
+  const dt = 1 / S.rate, n = Math.round(TEND / dt);
+  const direct = [], ode = [];
+  // direct-action commands at the control rate
+  for (let i = 1; i <= n; i++) {
+    const t = i * dt, c = Math.min(NCH - 1, Math.floor((t - 1e-9) / TCH)), arr = dSamples[c];
+    let v;
+    if (t <= arr[0][0] + 1e-9) v = arr[0][1];
+    else { let k = 0; while (k < H - 1 && arr[k + 1][0] < t - 1e-9) k++; if (k >= H - 1) v = arr[H - 1][1]; else { const [t0, v0] = arr[k], [t1, v1] = arr[k + 1]; v = v0 + ((t - t0) / (t1 - t0)) * (v1 - v0); } }
+    if (S.rate < 20) { const k = Math.min(H - 1, Math.round((t - c * TCH) / DT0) - 1); v = arr[Math.max(0, k)][1]; }
+    direct.push([t, v, c]);
+  }
+  // ODE policy: integrate the field from the previous command; measured state p lags the command (first-order, tau)
+  const kap = S.contr === "on" ? 7 : 0, tau = 0.09;
+  const f = (a, t, c) => demoV(t) + vb[c] + kap * (demo(t) - a);
+  let a = demo(0), p = demo(0) - 0.05;
+  for (let i = 1; i <= n; i++) {
+    const t0 = (i - 1) * dt, c = Math.min(NCH - 1, Math.floor((t0 + 1e-9) / TCH));
+    if (S.start === "restart" && i > 1 && Math.abs(t0 - c * TCH) < 1e-9) a = p; // drop the lead: restart from the measured state
+    if (S.solver === "Euler") a = a + dt * f(a, t0, c);
+    else { const k1 = f(a, t0, c), k2 = f(a + dt / 2 * k1, t0 + dt / 2, c), k3 = f(a + dt / 2 * k2, t0 + dt / 2, c), k4 = f(a + dt * k3, t0 + dt, c); a = a + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4); }
+    const sub = 20; for (let s = 0; s < sub; s++) p += (dt / sub) * (a - p) / tau;
+    ode.push([i * dt, a, c]);
+  }
+  return { direct, ode, dt };
+}
+
+// step change beyond what the demonstration itself does over the same step
+function dev(seq, i) { return Math.abs((seq[i][1] - seq[i - 1][1]) - (demo(seq[i][0]) - demo(seq[i - 1][0]))); }
+function stats(seq, dt) {
+  const inside = [], bound = [];
+  let err = 0;
+  for (let i = 0; i < seq.length; i++) {
+    err += (seq[i][1] - demo(seq[i][0])) ** 2;
+    if (i < 1) continue;
+    const dv = dev(seq, i);
+    (seq[i][2] !== seq[i - 1][2] ? bound : inside).push(dv);
+  }
+  const mean = (x) => x.reduce((s, v) => s + v, 0) / Math.max(1, x.length);
+  const jump = Math.max(...bound);
+  return { rmse: Math.sqrt(err / seq.length), ratio: mean(bound) / Math.max(1e-6, mean(inside)), jump };
+}
+
+function draw() {
+  const { direct, ode, dt } = simulate();
+  const P = $("plot"); P.innerHTML = "";
+  const W = 760, L = 40, R = 8, T1 = 18, B1 = 210, T2 = 254, B2 = 334, Htot = 356;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${Htot}` }, P);
+  const x = (t) => L + (t / TEND) * (W - L - R);
+  const y = (v) => T1 + ((1.0 - v) / 2.0) * (B1 - T1);
+  const g = el("g", { class: "grid" }, svg);
+  [-1, -0.5, 0, 0.5, 1].forEach((v) => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  txt(svg, L, T1 - 6, "Commanded action a(t)", { class: "ttl" });
+  for (let c = 1; c < NCH; c++) el("line", { x1: x(c * TCH), x2: x(c * TCH), y1: T1, y2: B2, stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3" }, svg);
+  for (let c = 0; c < NCH; c++) txt(svg, x(c * TCH + TCH / 2), B1 + 13, `chunk ${c + 1}`, { "text-anchor": "middle", style: "font-size:10px" });
+  // demo
+  let d = ""; for (let i = 0; i <= 200; i++) { const t = (i / 200) * TEND; d += (i ? "L" : "M") + x(t).toFixed(1) + "," + y(demo(t)).toFixed(1); }
+  el("path", { d, fill: "none", stroke: "var(--text-tertiary)", "stroke-width": 1.5, "stroke-dasharray": "5 3" }, svg);
+  const series = [[direct, "var(--s2)", "Direct-action"], [ode, "var(--s1)", "ODE policy"]];
+  const rpx = S.rate >= 80 ? 1.6 : S.rate >= 40 ? 2.1 : 2.8;
+  series.forEach(([seq, col, name]) => {
+    let pth = ""; seq.forEach(([t, v], i) => (pth += (i ? "L" : "M") + x(t).toFixed(1) + "," + y(v).toFixed(1)));
+    el("path", { d: pth, fill: "none", stroke: col, "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0.9 }, svg);
+    seq.forEach(([t, v, c], i) => { const dot = el("circle", { cx: x(t), cy: y(v), r: rpx, fill: col }, svg); hover(dot, `<b style="color:${col}">${name}</b>t = ${t.toFixed(3)} s · chunk ${c + 1}<br>a = ${v.toFixed(3)} (demo ${demo(t).toFixed(3)})`); });
+  });
+  // lower panel: command speed |Δa|/Δt
+  const sp = (seq) => seq.map((p, i) => (i > 0 ? [p[0], dev(seq, i), p[2] !== seq[i - 1][2]] : null)).filter(Boolean);
+  const sd = sp(direct), so = sp(ode);
+  const vmax = Math.max(0.05, ...sd.map((q) => q[1]), ...so.map((q) => q[1])) * 1.05;
+  const y2 = (v) => B2 - (v / vmax) * (B2 - T2);
+  txt(svg, L, T2 - 8, "Step change minus the demo's own change |Δa − Δa_demo| (thick = first step of a chunk)", { class: "ttl" });
+  const g2 = el("g", { class: "grid" }, svg);
+  [0, vmax / 2].forEach((v) => { el("line", { x1: L, x2: W - R, y1: y2(v), y2: y2(v) }, g2); txt(svg, L - 6, y2(v) + 4, v.toFixed(2), { "text-anchor": "end" }); });
+  const off = Math.min(2, (W - L) / (TEND / dt) / 4);
+  [[sd, "var(--s2)", "Direct-action", -off], [so, "var(--s1)", "ODE policy", off]].forEach(([arr, col, name, o]) => arr.forEach(([t, v, b]) => {
+    const ln = el("line", { x1: x(t) + o, x2: x(t) + o, y1: B2, y2: y2(v), stroke: col, "stroke-width": b ? 2.6 : 1.3, opacity: b ? 1 : 0.65 }, svg);
+    hover(ln, `<b style="color:${col}">${name}</b>t = ${t.toFixed(3)} s${b ? " · <b>chunk boundary</b>" : ""}<br>|Δa − Δa_demo| = ${v.toFixed(4)}`);
+  }));
+  el("line", { x1: L, x2: W - R, y1: B2, y2: B2, stroke: "var(--text-tertiary)" }, svg);
+  [0, 0.4, 0.8, 1.2, 1.6].forEach((t) => txt(svg, x(t), B2 + 14, t.toFixed(1) + " s", { "text-anchor": "middle" }));
+
+  const a = stats(direct, dt), b = stats(ode, dt);
+  const sent = Math.round(1 / dt);
+  $("metrics").innerHTML = `
+    <div class="m">Boundary ratio (1 = no extra jump)<b><span class="o">${a.ratio.toFixed(1)}</span> vs <span class="u">${b.ratio.toFixed(1)}</span></b></div>
+    <div class="m">Largest excess jump at a boundary<b><span class="o">${a.jump.toFixed(3)}</span> vs <span class="u">${b.jump.toFixed(3)}</span></b></div>
+    <div class="m">RMS error vs demo<b><span class="o">${a.rmse.toFixed(3)}</span> vs <span class="u">${b.rmse.toFixed(3)}</span></b></div>
+    <div class="m">Commands sent per second<b>${sent} <span style="font-size:11px;color:var(--text-tertiary);font-weight:400">(${Math.round(H * S.rate / 20)} per chunk)</span></b></div>`;
+  let t = "";
+  if (S.start === "restart") t = "Restarting each chunk from the lagging measured state throws away the command's lead, so even the ODE policy now jumps backward at every boundary (the paper's Fig. 17: 3–4× higher boundary ratio and 79.8% → 47.8% after one epoch).";
+  else if (S.contr === "off" && S.noise > 0) t = "Without contraction the field has no reason to return to the demonstration: the ODE path stays continuous but its error builds up chunk after chunk. The contractive perturbation (Eq. 7) trains that pull back.";
+  else if (S.rate > 20) t = `At ${S.rate} Hz the ODE policy just takes smaller integration steps through the same field; the direct-action policy can only interpolate its 20 Hz values and still jumps where chunks meet.`;
+  else if (S.rate < 20) t = "At 10 Hz the direct-action policy has to skip or hold its 20 Hz values; the ODE policy takes one larger step through the same field.";
+  else t = "Same error budget, different failure shape: independent chunks put the error into jumps at boundaries, an integrated field puts it into a slow, continuous drift.";
+  $("take").textContent = t;
+  $("tbl").innerHTML = `<table><tr><th>Metric</th><th>Direct-action</th><th>ODE policy</th></tr>
+    <tr><td>Boundary ratio (excess step change, boundary / inside)</td><td>${a.ratio.toFixed(2)}</td><td>${b.ratio.toFixed(2)}</td></tr>
+    <tr><td>Largest excess jump at a boundary</td><td>${a.jump.toFixed(4)}</td><td>${b.jump.toFixed(4)}</td></tr>
+    <tr><td>RMS error vs demo</td><td>${a.rmse.toFixed(4)}</td><td>${b.rmse.toFixed(4)}</td></tr>
+    <tr><td>Settings</td><td colspan="2">${S.rate} Hz · error ${S.noise.toFixed(2)} · ${S.start} · contraction ${S.contr} · ${S.solver} · seed ${S.seed}</td></tr></table>`;
+}
+new URLSearchParams(location.search).forEach((v, k) => { if (k in S) S[k] = isNaN(+v) ? v : +v; });
+$("noise").value = S.noise;
+sync(); draw();
+</script>
+</body></html>

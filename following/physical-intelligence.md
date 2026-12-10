@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: ode-policy
+  note: π0.5's 430M flow-matching action expert replaced by a 13.7M ODE head (96.0% vs 88.0% / 75.5% on LIBERO after one epoch)
 - id: dexforesight
   note: π0.5 is a DexJoCo baseline (35.1% vs 60.5%)
 - id: sala

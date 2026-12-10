@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ODE Policy · Real robots and ablations</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 10px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .hdr { fill: var(--text-tertiary); font-size: 10.5px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return `M${x},${y}V${y + h}`; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series, sq) { return `<div class="legend">${series.map((s) => `<span><i class="${sq ? "sq" : ""}" style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+function grouped(p, groups, series, opt) {
+  const W = opt.W || 780, H = opt.H || 220, L = 40, B = H - 28, T = 16;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + (opt.unit || ""), { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 10) / series.length - 3);
+  groups.forEach(([label, vals], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    vals.forEach((v, si) => {
+      if (v == null) return;
+      const x = x0 + si * (bw + 3);
+      const b = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 3, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${series[si][0]}</b>${label}: ${opt.fmt ? opt.fmt(v) : v}${opt.unit || ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  if (opt.ref != null) { el("line", { x1: L, x2: W - 4, y1: y(opt.ref), y2: y(opt.ref), stroke: "var(--text-secondary)", "stroke-dasharray": "4 3" }, svg); txt(svg, W - 6, y(opt.ref) - 4, opt.refLabel, { "text-anchor": "end", style: "font-size:10px" }); }
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+const M = { "DDPM-UNet": "var(--s6)", "DDIM-UNet": "var(--s4)", "FM-DiT": "var(--s3)", "A2A-DiT": "var(--s2)", "GR00T head": "var(--s7)", ODE: "var(--s1)" };
+const TABS = [
+  { name: "Real robots (14 tasks)", draw(p) {
+    p.innerHTML = `<h2>Highest success on every real task; the biggest gaps are on precision and cross-lab tasks</h2><p class="sub">20 trials per task (1 trial = 5 pts). Blue = ODE policy, other dots = each baseline run on that robot; the label is the gap to the best baseline.</p>` + legend(Object.entries(M));
+    const R = [
+      ["Franka Research 3 · 40 demos, 50 epochs", [
+        ["Box packing", { "DDPM-UNet": 60, "DDIM-UNet": 40, "FM-DiT": 50, "A2A-DiT": 75, ODE: 95 }],
+        ["Key hanging", { "DDPM-UNet": 30, "DDIM-UNet": 35, "FM-DiT": 35, "A2A-DiT": 75, ODE: 90 }],
+        ["Sock folding", { "DDPM-UNet": 20, "DDIM-UNet": 15, "FM-DiT": 40, "A2A-DiT": 30, ODE: 75 }],
+        ["Block insertion", { "DDPM-UNet": 10, "DDIM-UNet": 5, "FM-DiT": 20, "A2A-DiT": 0, ODE: 70 }]]],
+      ["Galaxea R1 Lite (dual-arm) · 300 epochs", [
+        ["Flower: poppy", { "DDPM-UNet": 0, "DDIM-UNet": 0, "FM-DiT": 20, ODE: 30 }],
+        ["Flower: dahlia", { "DDPM-UNet": 0, "DDIM-UNet": 5, "FM-DiT": 40, ODE: 60 }],
+        ["Bimanual microwave (34 demos)", { "DDPM-UNet": 0, "DDIM-UNet": 0, "FM-DiT": 20, ODE: 75 }],
+        ["Two flowers: first in", { "DDPM-UNet": 0, "DDIM-UNet": 0, "FM-DiT": 20, ODE: 55 }],
+        ["Two flowers: both in", { "DDPM-UNet": 0, "DDIM-UNet": 0, "FM-DiT": 5, ODE: 10 }],
+        ["Multi-modal drawer", { "FM-DiT": 0, ODE: 60 }]]],
+      ["Sharpa North + Sharpa hand · 50 demos", [
+        ["Can pick-and-place", { "DDIM-UNet": 40, "FM-DiT": 70, ODE: 90 }],
+        ["Cup reorient (SharpaDex data)", { "DDIM-UNet": 0, "FM-DiT": 0, ODE: 85 }],
+        ["Pill pouring (SharpaDex data)", { "DDIM-UNet": 0, "FM-DiT": 50, ODE: 85 }],
+        ["Cube stacking (SharpaDex data)", { "DDIM-UNet": 0, "FM-DiT": 0, ODE: 65 }]]],
+      ["Unitree G1 + Inspire hands · GR00T N1.7, 90 demos", [
+        ["Toy to sofa", { "GR00T head": 35, ODE: 60 }],
+        ["Microwave (walk + grasp)", { "GR00T head": 30, ODE: 70 }]]],
+    ];
+    const W = 780, L = 196, rh = 21, nRows = R.reduce((s, g) => s + g[1].length, 0), H = nRows * rh + R.length * 18 + 30;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 100) * (W - L - 56);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 4, y2: H - 22 }, g); txt(svg, x(v), H - 8, v + "%", { "text-anchor": "middle" }); });
+    let yy = 4; const rows = [];
+    R.forEach(([grp, tasks]) => {
+      txt(svg, 4, yy + 12, grp, { class: "hdr" }); yy += 18;
+      tasks.forEach(([t, v]) => {
+        const cy = yy + rh / 2;
+        txt(svg, L - 8, cy + 4, t, { class: "cat", "text-anchor": "end" });
+        const base = Object.entries(v).filter(([k]) => k !== "ODE"), best = Math.max(...base.map((b) => b[1]));
+        el("line", { x1: x(best), x2: x(v.ODE), y1: cy, y2: cy, stroke: "var(--s1)", "stroke-width": 2, opacity: 0.35 }, svg);
+        base.forEach(([k, val], i) => { const d = el("circle", { cx: x(val), cy: cy + (i - (base.length - 1) / 2) * 1.6, r: 4.2, fill: M[k], opacity: 0.85 }, svg); hover(d, `<b>${k}</b>${t}: ${val}% (${val / 5}/20)`); });
+        const o = el("circle", { cx: x(v.ODE), cy, r: 6, fill: "var(--s1)" }, svg);
+        hover(o, `<b>ODE policy</b>${t}: ${v.ODE}% (${v.ODE / 5}/20)<br>best baseline ${best}% → +${v.ODE - best} pts`);
+        txt(svg, x(v.ODE) + 9, cy + 4, `+${v.ODE - best}`, { class: "val" });
+        rows.push([grp.split(" ·")[0], t, ...["DDPM-UNet", "DDIM-UNet", "FM-DiT", "A2A-DiT", "GR00T head"].map((k) => v[k]), v.ODE]);
+        yy += rh;
+      });
+    });
+    p.insertAdjacentHTML("beforeend", table(rows, ["Robot", "Task", "DDPM-UNet", "DDIM-UNet", "FM-DiT", "A2A-DiT", "GR00T head", "ODE"]) +
+      `<p class="note">Sources: paper Fig. 11–14 (bar labels) and Sec. 7. The drawer task compares only ODE and FM-DiT; ODE's left/right arm split was 8/12 (demos 25/25). The paper counts poppy and dahlia as one task and the two-flower task once ("both in" is its harder second stage), giving 14 tasks.</p>`);
+  } },
+  { name: "Real smoothness & speed", draw(p) {
+    p.innerHTML = `<h2>Chunks join without a kick: boundary acceleration 3.6 vs 20.9–26.0 rad/s² on the Franka</h2><p class="sub">Command acceleration at the first step of a new chunk vs inside chunks (joint commands). Per robot, each chart has its own scale.</p>`;
+    const sets = [
+      ["Single-arm (close box)", ["DDPM-UNet", "DDIM-UNet", "FM-DiT", "ODE"], [25.2, 26.0, 20.9, 3.6], [7.4, 10.5, 8.9, 0.9], [408.0, 83.4, 64.5, 15.1], [539, 270, 211, 45], 30],
+      ["Dual-arm (microwave)", ["DDPM-UNet", "DDIM-UNet", "FM-DiT", "ODE"], [6.42, 5.82, 2.40, 0.46], [2.30, 2.98, 0.59, 0.16], [223.1, 38.0, 31.0, 8.4], [19.9, 23.2, 12.1, 7.9], 7],
+      ["Dexterous hand (can)", ["DDIM-UNet", "FM-DiT", "ODE"], [5.08, 4.46, 0.49], [2.27, 1.50, 0.40], [53.1, 36.3, 10.3], [13.3, 15.6, 6.0], 6],
+    ];
+    const box = document.createElement("div"); box.className = "row3"; p.appendChild(box);
+    sets.forEach(([name, ms, bd, ins, , , mx]) => {
+      const h = holder(box); h.insertAdjacentHTML("beforeend", `<h3>${name}</h3>`);
+      const S = ms.map((m) => [m, M[m]]);
+      grouped(h, [["Chunk boundary", bd], ["Inside chunk", ins]], S, { W: 300, H: 170, max: mx, ticks: [0, mx / 2, mx], bw: 12, fmt: (v) => (v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.?0+$/, "") });
+    });
+    p.insertAdjacentHTML("afterbegin", "");
+    p.insertAdjacentHTML("beforeend", legend(Object.entries(M).filter(([k]) => !["A2A-DiT", "GR00T head"].includes(k)), true) +
+      `<h3>Cross-lab dexterous tasks (vs the SharpaDex demonstrations themselves)</h3>` +
+      `<table><tr><th>Measure</th><th>Demos</th><th>ODE</th><th>FM-DiT</th><th>DDIM-UNet</th></tr>
+       <tr><td>Cup: boundary / inside accel. ratio</td><td>0.96</td><td><b>0.86</b></td><td>2.03</td><td>2.97</td></tr>
+       <tr><td>Cup: arm jerk (rad/s³)</td><td>10.3</td><td><b>6.1</b></td><td>19.6</td><td>18.1</td></tr>
+       <tr><td>Pill: boundary / inside accel. ratio</td><td>1.24</td><td><b>1.45</b></td><td>2.17</td><td>—</td></tr>
+       <tr><td>Pill: arm jerk (rad/s³)</td><td>12.8</td><td><b>9.8</b></td><td>19.6</td><td>—</td></tr></table>` +
+      table(sets.flatMap(([name, ms, bd, ins, t, j]) => ms.map((m, i) => [name, m, t[i], bd[i], ins[i], j[i]])), ["Robot", "Method", "ms / chunk", "Accel. boundary", "Accel. inside", "Arm RMS jerk"]) +
+      `<p class="note">Sources: paper Fig. 15 (bar labels; inference on RTX 5080 / 5090 / 4090), Tables S5–S6. On the single-arm robot, means are over successful episodes only; on the cup task the baselines never succeed, so their numbers come from failed trials. A2A-DiT (Franka only, not in Fig. 15) is 8.6 ms, 9.1 rad/s² at boundaries, 39 rad/s³ jerk. Hand jerk on the can task: 52 / 48 / 38 (DDIM / FM / ODE).</p>`);
+  } },
+  { name: "Ablations", draw(p) {
+    p.innerHTML = `<h2>What carries the one-epoch lead: seamless chunking and the contractive perturbation</h2><p class="sub">LIBERO success after one epoch, mean of three seeds, 10 episodes per task (default = 79.8%). Later in training the variants converge.</p>`;
+    const rows = [
+      ["Default (seamless, perturbation, component mean)", 79.8, "var(--s1)", "Sec. 8"],
+      ["No diversity offset at inference (plain ODE)", 85.3, "var(--s3)", "Table S8"],
+      ["Transformer field instead of MLP*", 77.2, "var(--s7)", "Table S7"],
+      ["Gripper integrated by the field*", 74.5, "var(--s4)", "Sec. 9.3"],
+      ["No contractive perturbation", 58.4, "var(--s2)", "Fig. 17A"],
+      ["Full sampling inside the component", 52.1, "var(--s5)", "Table S8"],
+      ["Restart each chunk from measured state", 47.8, "var(--s8)", "Fig. 17B"],
+      ["Best baseline (reference)*", 43.2, "var(--text-tertiary)", "Sec. 6.1.1"],
+    ];
+    const W = 780, L = 290, rh = 24, H = rows.length * rh + 30;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 100) * (W - L - 40);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 4, y2: H - 22 }, g); txt(svg, x(v), H - 8, v + "%", { "text-anchor": "middle" }); });
+    rows.forEach(([n, v, c, src], i) => {
+      const yy = 4 + i * rh;
+      txt(svg, L - 8, yy + 15, n, { class: "cat", "text-anchor": "end" });
+      const b = el("path", { d: hbar(L, yy + 5, x(v) - L, 13), fill: c }, svg);
+      txt(svg, x(v) + 5, yy + 15, v.toFixed(1), { class: "val" });
+      hover(b, `<b>${n}</b>${v}% after one epoch · ${src}`);
+    });
+    el("line", { x1: x(79.8), x2: x(79.8), y1: 4, y2: H - 22, stroke: "var(--s1)", "stroke-dasharray": "4 3" }, svg);
+    p.insertAdjacentHTML("beforeend", `<h3>Chunk length H: inference time per action (Table S1)</h3>`);
+    const S = [["ms per action", "var(--s1)"]];
+    grouped(holder(p), [["H = 1", [3.53]], ["H = 4", [1.74]], ["H = 8 (default)", [1.25]], ["H = 12", [1.14]], ["H = 16", [1.09]]], S, { max: 4, ticks: [0, 1, 2, 3, 4], H: 160, bw: 28, fmt: (v) => v.toFixed(2) });
+    p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r[0], r[1], r[3]]), ["Variant", "Epoch 1 (%)", "Source"]) +
+      `<p class="note">* Different protocol: 20 episodes per task (default there = 79.2%); the gripper variant is the authors' probe of integrating a binary signal. Not shown: H = 1 reaches only 76.4% at epoch 100 (H ≥ 4 stays above 91%); RK2 / Euler change epoch-100 success by < 1 pt; restarting also gives 3–4× higher boundary ratio, 1.3–2.2× jerk and 8–19% longer episodes after training. The plain ODE beats the default early (85.3 vs 79.8) because the untrained diversity head only adds an offset; by epoch 20 component means are on top (94.2 vs 93.1).</p>`);
+  } },
+  { name: "Control rate & label-free data", draw(p) {
+    p.innerHTML = `<h2>One trained model runs at 20, 40 or 80 Hz with ≤ 2.3 pts change</h2><p class="sub">Only the integration changes at deployment: substeps inside each 20 Hz step, or a smaller step that sends every intermediate point (16 or 32 actions per chunk). Four LIBERO suites, one seed, 10 episodes per task.</p>`;
+    grouped(holder(p), [["20 Hz, 1 step (train)", [94.8]], ["20 Hz, 2 substeps", [92.8]], ["20 Hz, 4 substeps", [92.8]], ["40 Hz, ½ step", [93.3]], ["80 Hz, ¼ step", [92.5]]], [["Success", "var(--s1)"]], { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 180, bw: 34 });
+    p.insertAdjacentHTML("beforeend", `<h3>Training on measured poses only (no action labels): feed the field's velocity to the PD controller</h3>`);
+    const S = [["FM-DiT", "var(--s3)"], ["ODE, PD", "var(--s7)"], ["ODE, PD + field velocity", "var(--s1)"]];
+    p.insertAdjacentHTML("beforeend", legend(S, true));
+    grouped(holder(p), [["LIBERO-Long", [24, 51, 72]], ["LIBERO-Spatial", [null, 90, 80]]], S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 180, bw: 30 });
+    p.insertAdjacentHTML("beforeend", `<p class="sub">Successful Long episodes: 338 steps (FM-DiT), 305 (ODE, PD), 253 (ODE, PD + velocity): the robot keeps the demonstrated pace.</p>`);
+    p.insertAdjacentHTML("beforeend", table([["20 Hz, 1 step", 94.8], ["20 Hz, 2 substeps", 92.8], ["20 Hz, 4 substeps", 92.8], ["40 Hz, ½ step", 93.3], ["80 Hz, ¼ step", 92.5], ["Long: FM-DiT / ODE PD / ODE PD+vel", "24 / 51 / 72"], ["Long steps: FM-DiT / ODE PD / ODE PD+vel", "338 / 305 / 253"], ["Spatial: ODE PD / ODE PD+vel", "90 / 80"]], ["Setting", "Value"]) +
+      `<p class="note">Sources: paper Fig. 19 and Sec. 9.1–9.2, epoch 100. Substeps move the path by at most 1 mm vs ~10 mm between consecutive actions. FM-DiT's Spatial value is only shown as an arrow (+22 for ODE PD + vel.), so it is left out. Faster motion (the velocity term) helps time-limited Long tasks but hurts precise placement on Spatial.</p>`);
+  } },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(Math.min(TABS.length - 1, +location.hash.slice(1) || 0));
+</script>
+</body></html>

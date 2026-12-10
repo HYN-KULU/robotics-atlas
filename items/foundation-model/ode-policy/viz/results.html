@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ODE Policy · Simulation results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --h0: #eef5fd; --h1: #c4dcf7; --h2: #8fbcee; --h3: #5599e4; --h4: #257de0; --h5: #1a5ca8; --h5t: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --h0: #1f2a37; --h1: #1d3a5c; --h2: #1f4f82; --h3: #2667ad; --h4: #338ced; --h5: #7db6f4; --h5t: #0d1b2a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 10px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return `M${x},${y}V${y + h}`; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+function grouped(p, groups, series, opt) {
+  const W = opt.W || 780, H = opt.H || 240, L = 42, B = H - 28, T = 16;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + (opt.unit || ""), { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 14) / series.length - 3);
+  groups.forEach(([label, vals], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    vals.forEach((v, si) => {
+      if (v == null) return;
+      const x = x0 + si * (bw + 3);
+      const b = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 3, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${series[si][0]}</b>${label}: ${opt.fmt ? opt.fmt(v) : v}${opt.unit || ""}${opt.extra ? opt.extra(gi, si) : ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+function heat(p, title, rows, cols, vals, rowLabel) {
+  const W = 380, L = 54, T = 30, cw = (W - L - 6) / cols.length, ch = 26, H = T + rows.length * ch + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, style: "max-width:400px" }, p);
+  txt(svg, L, 12, title, { class: "cat", style: "font-weight:600" });
+  const shade = (v) => (v < 5 ? "var(--h0)" : v < 10 ? "var(--h1)" : v < 20 ? "var(--h2)" : v < 35 ? "var(--h3)" : v < 55 ? "var(--h4)" : "var(--h5)");
+  rows.forEach((r, ri) => {
+    txt(svg, L - 6, T + ri * ch + ch / 2 + 4, r, { "text-anchor": "end", class: "cat" });
+    cols.forEach((c, ci) => {
+      const [m, s] = vals[ri][ci];
+      const rect = el("rect", { x: L + ci * cw + 1, y: T + ri * ch + 1, width: cw - 2, height: ch - 2, rx: 3, fill: shade(m) }, svg);
+      txt(svg, L + ci * cw + cw / 2, T + ri * ch + ch / 2 + 4, m.toFixed(1), { "text-anchor": "middle", style: `font-size:10.5px;font-weight:600;fill:${m >= 55 ? "var(--h5t)" : m >= 35 ? "#fff" : "var(--text-primary)"}`, "pointer-events": "none" });
+      hover(rect, `<b>${rowLabel} ${r}, epoch ${c}</b>ODE − FM-DiT = +${m.toFixed(1)} pp (± ${s} over seeds)`);
+    });
+  });
+  cols.forEach((c, ci) => txt(svg, L + ci * cw + cw / 2, T + rows.length * ch + 14, c, { "text-anchor": "middle" }));
+  txt(svg, L + (W - L) / 2, T + rows.length * ch + 27, "Training epoch", { "text-anchor": "middle", style: "font-size:10px" });
+}
+
+const C = { ode: "var(--s1)", a2a: "var(--s2)", fmdit: "var(--s3)", fmunet: "var(--s4)", ddpmdit: "var(--s5)", ddpmunet: "var(--s6)", act: "var(--s7)", fmr: "var(--s8)" };
+const TABS = [
+  { name: "LIBERO: learning speed", draw(p) {
+    p.innerHTML = `<h2>ODE policy passes 85% on LIBERO at epoch 2; flow and diffusion heads need 30–60</h2><p class="sub">Same ResNet-18 + CLIP encoder and ~24M head parameters for all seven policies; mean over three seeds, four suites.</p>`;
+    const rows = [["ODE policy", 2, C.ode], ["A2A-DiT", 4, C.a2a], ["FM-DiT", 30, C.fmdit], ["FM-UNet", 50, C.fmunet], ["DDPM-DiT", 50, C.ddpmdit], ["DDPM-UNet", 60, C.ddpmunet], ["ACT", 100, C.act, true]];
+    const W = 780, L = 92, T = 8, rh = 24, H = T + rows.length * rh + 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 110) * (W - L - 60);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 20, 40, 60, 80, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+    rows.forEach(([n, v, c, more], i) => {
+      const yy = T + i * rh;
+      txt(svg, L - 8, yy + 15, n, { class: "cat", "text-anchor": "end" });
+      const b = el("path", { d: hbar(L, yy + 5, x(v) - L, 13), fill: c, opacity: more ? 0.45 : 1 }, svg);
+      txt(svg, x(v) + 5, yy + 15, more ? "> 100" : `${v} epochs${i ? ` (${v / 2}×)` : ""}`, { class: "val" });
+      hover(b, `<b>${n}</b>First epoch at ≥ 85%: ${more ? "> 100" : v}`);
+    });
+    txt(svg, W - 4, H - 8, "epochs to 85%", { "text-anchor": "end", style: "font-size:10px" });
+    p.insertAdjacentHTML("beforeend", `<h3>Success at three checkpoints (the three heads with a reported curve value)</h3>`);
+    const S = [["ODE policy (FiLM-MLP field)", C.ode], ["ODE-DiT (Transformer field, 1 seed)", "var(--s7)"], ["A2A-DiT", C.a2a], ["FM-DiT", C.fmdit]];
+    const V = [[79.2, 77.2, 42.2, 13.5], [93.9, 89.6, 86.9, 80.1], [93.8, 91.2, 85.6, 85.4]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    grouped(holder(p), [["Epoch 1", V[0]], ["Epoch 10", V[1]], ["Epoch 100", V[2]]], S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 210, bw: 26 });
+    p.insertAdjacentHTML("beforeend", table([...rows.map((r) => [r[0], r[3] ? "> 100" : r[1], "", "", ""]), ...S.map((s, i) => [s[0], "", V[0][i], V[1][i], V[2][i]])], ["Method", "Epochs to 85%", "Ep. 1 (%)", "Ep. 10 (%)", "Ep. 100 (%)"]) +
+      `<p class="note">Sources: paper Fig. 4(A) inset (epochs to 85%) and Table S7 (checkpoints). The text says the best of the six baselines reaches at most 43.2% after one epoch; Table S7 gives A2A-DiT 42.2%, so the 43.2% belongs to a baseline whose curve values are not tabulated. Abstract's "5.9× the success" = 79.2 / 13.5 vs FM-DiT.</p>`);
+  } },
+  { name: "Data & model size", draw(p) {
+    p.innerHTML = `<h2>The lead over FM-DiT grows as demonstrations shrink, and barely depends on head size</h2><p class="sub">Each cell = ODE policy minus FM-DiT, percentage points on LIBERO (mean over three seeds). Fewer demos also mean fewer gradient steps per epoch, which is why the epoch-1 column collapses at 5–10 demos.</p>`;
+    const box = document.createElement("div"); box.className = "row2"; p.appendChild(box);
+    const D = [[[65.7, 2.5], [13.8, 2.5], [9.5, 1.7], [6.8, 1.2], [8.4, 1.6]], [[57.0, 2.0], [20.2, 2.7], [10.4, 1.7], [7.1, 1.4], [6.2, 1.6]], [[45.2, 2.6], [22.8, 1.8], [12.9, 2.5], [8.8, 1.6], [8.2, 0.7]], [[6.4, 0.7], [33.7, 3.1], [20.2, 2.3], [11.9, 2.8], [10.4, 3.4]], [[0.1, 0.2], [44.7, 1.6], [32.1, 2.0], [22.8, 1.2], [20.1, 1.7]]];
+    const P = [[[62.4, 2.1], [13.5, 2.1], [6.8, 1.0], [5.5, 1.1]], [[65.7, 2.5], [13.8, 2.5], [6.8, 1.2], [8.4, 1.6]], [[63.9, 1.6], [15.7, 1.1], [6.9, 1.6], [8.9, 1.1]], [[58.7, 0.9], [16.0, 0.7], [10.3, 0.3], [9.9, 3.1]], [[59.3, 2.6], [20.0, 1.9], [11.2, 1.2], [9.5, 0.9]]];
+    const dr = ["50", "30", "20", "10", "5"], pr = ["48M", "24M", "12M", "6M", "1.5M"];
+    heat(holder(box), "B · Demos per task", dr, ["1", "10", "20", "50", "100"], D, "Demos");
+    heat(holder(box), "C · Head parameters", pr, ["1", "10", "50", "100"], P, "Params");
+    p.insertAdjacentHTML("beforeend", `<div class="legend" style="margin-top:4px"><span>Shade = gain (pp):</span>${[["< 5", "--h0"], ["5–10", "--h1"], ["10–20", "--h2"], ["20–35", "--h3"], ["35–55", "--h4"], ["≥ 55", "--h5"]].map(([s, v]) => `<span><i style="background:var(${v})"></i>${s}</span>`).join("")}</div>` +
+      table([...dr.map((r, i) => ["Demos " + r, ...D[i].map((c) => c[0])]), ...pr.map((r, i) => ["Params " + r, ...P[i].map((c) => c[0]), ""])], ["Setting", "Ep. 1", "Ep. 10", "Ep. 20 / 50", "Ep. 50 / 100", "Ep. 100"]) +
+      `<p class="note">Source: paper Fig. 4(B, C). Demo rows use epochs 1/10/20/50/100; parameter rows use 1/10/50/100 (table columns shift accordingly). Text: with 20 demos ODE reaches 87.7% at epoch 100, above FM-DiT with all 50 (85.4%); the 1.5M ODE head hits 92.5% at epoch 10, above any checkpoint of the 48M FM-DiT (≤ 87.5%).</p>`);
+  } },
+  { name: "As a VLA / WAM head", draw(p) {
+    p.innerHTML = `<h2>Swapping in a 13.7M ODE head: π0.5 hits 96.0% after one epoch; ImageWAM 82.6% vs 24.6%</h2><p class="sub">LIBERO success after one epoch, one seed. The π0.5 ODE head is randomly initialized and ~3% of the 430M flow-matching expert it replaces.</p>`;
+    const S = [["ODE head (13.7M, random init)", C.ode], ["FM expert (430M, π0.5 pretrained)", C.fmdit], ["FM expert (430M, random init)", C.fmr]];
+    const G = ["Spatial", "Object", "Goal", "Long", "LIBERO avg", "LIBERO-plus"];
+    const V = [[96.0, 88.0, 83.0], [100.0, 91.0, 89.0], [96.0, 90.0, 71.0], [92.0, 81.0, 59.0], [96.0, 88.0, 75.5], [71.5, 69.2, 52.6]];
+    p.insertAdjacentHTML("beforeend", `<h3>π0.5 (10 episodes per task)</h3>` + legend(S));
+    grouped(holder(p), G.map((g, i) => [g, V[i]]), S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 200, bw: 18, fmt: (v) => (v % 1 ? v.toFixed(1) : v) });
+    const S2 = [["ODE head", C.ode], ["Original FM head", C.fmdit]];
+    p.insertAdjacentHTML("beforeend", `<h3>ImageWAM (4.5B trainable; 25 episodes per task)</h3>` + legend(S2));
+    grouped(holder(p), [["LIBERO, epoch 1", [82.6, 24.6]], ["LIBERO-plus (2008 shared), epoch 1", [70.5, 17.1]], ["LIBERO-plus, best ckpt", [89.9, 81.9]]], S2, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 180, bw: 26 });
+    p.insertAdjacentHTML("beforeend", table([...G.map((g, i) => ["π0.5 · " + g, ...V[i]]), ["ImageWAM · LIBERO ep. 1", 82.6, 24.6, ""], ["ImageWAM · LIBERO-plus ep. 1", 70.5, 17.1, ""], ["ImageWAM · LIBERO-plus best", 89.9, 81.9, ""]], ["Setting", "ODE", "FM (pretrained / original)", "FM random init"]) +
+      `<p class="note">Sources: paper Table S2 (π0.5 per suite), Sec. 6.1.2 and 6.3.2 (ImageWAM epoch 1), Table S4 (best checkpoints: epoch 10 for ODE, epoch 8 for FM). The A2A head on ImageWAM lies between the two but its epoch-1 value is only plotted. All three ImageWAM heads converge from epoch 6; the pretrained π0.5 expert catches up from epoch 2.</p>`);
+  } },
+  { name: "Inference speed", draw(p) {
+    p.innerHTML = `<h2>One field call per integration step: 4–8 ms per chunk on LIBERO, ~14× faster than π0.5's expert</h2><p class="sub">Time per chunk of 8 actions, one idle RTX 4090, epoch-100 checkpoints. Encoder is ~1.2 ms for every method, so the gap is all action head.</p>`;
+    const rows = [["ACT", 3.19, C.act], ["A2A-DiT", 3.68, C.a2a], ["ODE (Euler)", 4.25, C.ode], ["ODE (RK2)", 5.65, C.ode], ["ODE (RK4)", 8.82, C.ode], ["FM-DiT", 42.1, C.fmdit], ["FM-UNet", 58.8, C.fmunet], ["DDPM-DiT", 235, C.ddpmdit], ["DDPM-UNet", 335, C.ddpmunet]];
+    const W = 780, L = 92, T = 6, rh = 22, H = T + rows.length * rh + 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const lx = (v) => L + ((Math.log10(v) - 0) / (Math.log10(500) - 0)) * (W - L - 50);
+    const g = el("g", { class: "grid" }, svg);
+    [1, 3, 10, 30, 100, 300].forEach((v) => { el("line", { x1: lx(v), x2: lx(v), y1: T, y2: H - 22 }, g); txt(svg, lx(v), H - 8, v + " ms", { "text-anchor": "middle" }); });
+    el("line", { x1: lx(400), x2: lx(400), y1: T, y2: H - 22, stroke: "var(--s8)", "stroke-dasharray": "4 3" }, svg);
+    txt(svg, lx(400) - 4, T + 10, "400 ms = 8 steps at 20 Hz", { "text-anchor": "end", style: "font-size:10px;fill:var(--s8)" });
+    rows.forEach(([n, v, c], i) => {
+      const yy = T + i * rh + 11;
+      txt(svg, L - 8, yy + 4, n, { class: "cat", "text-anchor": "end" });
+      el("line", { x1: L, x2: lx(v), y1: yy, y2: yy, stroke: "var(--grid)", "stroke-width": 2 }, svg);
+      const d = el("circle", { cx: lx(v), cy: yy, r: 5.5, fill: c }, svg);
+      txt(svg, lx(v) + 9, yy + 4, v + " ms", { class: "val" });
+      hover(d, `<b>${n}</b>${v} ms per call (micro timing, Table S1)`);
+    });
+    p.insertAdjacentHTML("beforeend", `<h3>At scale (ms per chunk, A100 for π0.5, LIBERO, one seed)</h3>`);
+    const S = [["ODE head", C.ode], ["A2A head", C.a2a], ["Original FM head", C.fmdit]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    grouped(holder(p), [["π0.5 · action head", [2.2, null, 31.8]], ["π0.5 · full model", [42.4, null, 66.6]], ["ImageWAM · model", [55, 55, 223]], ["ImageWAM · full pipeline", [64, 64, 232]]], S, { max: 250, ticks: [0, 50, 100, 150, 200, 250], unit: "", H: 190, bw: 22 });
+    p.insertAdjacentHTML("beforeend", table([...rows.map((r) => [r[0], r[1]]), ["π0.5 head: ODE / FM", "2.2 / 31.8"], ["π0.5 full: ODE / FM", "42.4 / 66.6"], ["ImageWAM model: ODE / A2A / FM", "55 / 55 / 223"], ["ImageWAM full: ODE / A2A / FM", "64 / 64 / 232"]], ["Method", "ms per chunk"]) +
+      `<p class="note">Sources: paper Table S1 (micro call, idle RTX 4090; log axis), Fig. 8(A, C). The headline "10.8× faster than FM-DiT" compares ODE-Euler at 5.7 ms vs FM-DiT on shared evaluation GPUs (Fig. 7A); on the idle GPU the ratio is 42.1 / 4.25 ≈ 9.9×, and with the default RK4 it is 4.8×.</p>`);
+  } },
+  { name: "RL actor (SuperMimic)", draw(p) {
+    p.innerHTML = `<h2>Same network, read as a velocity: +37% training return early, 0.885 vs 0.845 at the end</h2><p class="sub">G1 humanoid tracking 40 LAFAN1 clips; world model, critic, rewards and hyperparameters unchanged. 3 h on one H200, three seeds.</p>`;
+    const S = [["SuperMimic, ODE actor", C.ode], ["SuperMimic, direct-action actor", C.a2a], ["PPO (no world model)", "var(--s7)"]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    const V = [["Training return @ 0.75 h", [0.630, 0.460, null], ["± 0.007", "± 0.008", ""]], ["Eval return @ 3 h", [0.885, 0.845, 0.452], ["± 0.007", "± 0.009", "± 0.021"]]];
+    grouped(holder(p), V.map((v) => [v[0], v[1]]), S, { max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], H: 200, bw: 34, fmt: (v) => v.toFixed(3), extra: (gi, si) => ` <span style="color:var(--text-tertiary)">${V[gi][2][si]}</span>` });
+    p.insertAdjacentHTML("beforeend", `<h3>Why: the gradient reaches early imagined actions</h3><p class="sub">Gradient norm w.r.t. the first of 32 imagined actions, relative to the last: ≈ 0.57 for the direct-action actor vs 1.0–1.1 for the ODE actor (∂â<sub>t</sub>/∂â<sub>t−1</sub> contains the identity). Executed actions accelerate 21% less than the direct-action actor and less than half as much as PPO after 3 h.</p>` +
+      table([["Training return @ 0.75 h", "0.630 ± 0.007", "0.460 ± 0.008", "—"], ["Eval return, all 40 clips @ 3 h", "0.885 ± 0.007", "0.845 ± 0.009", "0.452 ± 0.021"], ["Gradient norm, first / last action", "1.0–1.1", "≈ 0.57", "—"]], ["Metric", "ODE actor", "Direct-action actor", "PPO"]) +
+      `<p class="note">Source: paper Sec. 6.1.3, 6.2 and Fig. 6 / S4. Eval return = per-step reward normalized by its maximum, steps after a fall count as zero. Change per step and each joint are clipped (bounds set above the 99th / 99.9th percentile) after one run collapsed without them.</p>`);
+  } },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(Math.min(TABS.length - 1, +location.hash.slice(1) || 0));
+</script>
+</body></html>

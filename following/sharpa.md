@@ -18,6 +18,8 @@ works:
 - id: dex-x
   note: Co-authors from Sharpa (Feixiang Ruan, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand with fingertip tactile sensors
 models_in:
+- id: ode-policy
+  note: Sharpa North robot with Sharpa hands; three tasks trained only on the public SharpaDex dataset (Sharpa acknowledged for support)
 - id: galbot-astra-policies
   note: Dexterous suite of 10 Sharpa-hand tasks
 - id: simtoolreal
