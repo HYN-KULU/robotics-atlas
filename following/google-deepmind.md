@@ -5,6 +5,8 @@ works:
 - id: code-as-policies
   note: Robotics at Google
 models_in:
+- id: frs
+  note: Gemini-ER-1.6 is the VLM that picks coarse directions for zero-shot steering
 - id: solve
   note: Gemini 4 Argon as an alternative agent model (30/49 on the public RoboDojo subset, no changes)
 - id: cap-x

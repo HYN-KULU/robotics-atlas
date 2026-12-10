@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnchorQ · Coarse-to-fine pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --s1-soft: #e3effc; --s2-soft: #fde8dc; --s3-soft: #d9f4ed; --s7-soft: #e9e4fb;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --s1-soft: #1b3047; --s2-soft: #46281a; --s3-soft: #133a32; --s7-soft: #2b2647;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 720px; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; max-width: 740px; }
+.step { flex: 1 1 88px; min-width: 88px; border: 1px solid var(--border); border-radius: 9px; padding: 7px 8px; cursor: pointer; background: var(--surface-1); font-size: 12px; line-height: 1.3; position: relative; }
+.step b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.step span { color: var(--text-secondary); }
+.step.coarse { border-top: 3px solid var(--s2); }
+.step.fine { border-top: 3px solid var(--s1); }
+.step.exec { border-top: 3px solid var(--s3); }
+.step.learn { border-top: 3px solid var(--s7); }
+.step.on { background: var(--surface-2); outline: 2px solid var(--s1); }
+.lane { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 8px 0 6px; }
+.lane i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+.panel { border: 1px solid var(--border); border-radius: 10px; padding: 10px 13px; background: var(--surface-2); font-size: 13px; line-height: 1.5; max-width: 714px; margin-top: 8px; }
+.panel h3 { margin: 0 0 4px; font-size: 14px; }
+.panel code { font-size: 12px; background: var(--surface-1); padding: 1px 4px; border-radius: 4px; }
+.panel ul { margin: 4px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; max-width: 720px; }
+.controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.controls input[type=range] { width: 130px; }
+.controls button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 7px; padding: 3px 10px; cursor: pointer; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+.readout { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; max-width: 720px; }
+.readout b { color: var(--text-primary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="pipe" class="on">Pipeline (click a step)</button>
+  <button data-t="toy">Toy: refine one anchor</button>
+</div>
+
+<section id="p-pipe">
+  <h2>Coarse: pick among a few flow-reversed anchors · Fine: nudge each one with critic-weighted particles</h2>
+  <p class="sub">One decision of AnchorQ. The VLA (π0.5) is never updated; the only learned object is a critic Q(s, z) over noise latents. Click a step for what happens there.</p>
+  <div class="lane"><span><i style="background:var(--s2)"></i>coarse (anchors)</span><span><i style="background:var(--s1)"></i>fine (particles + tilt)</span><span><i style="background:var(--s3)"></i>execute</span><span><i style="background:var(--s7)"></i>learn</span></div>
+  <div class="flow" id="flow"></div>
+  <div class="panel" id="panel"></div>
+  <p class="src">Source: Paper Sec. 3, Algorithms 1–4, Appendix B.2 and Table 3. Hyperparameters shown are the LIBERO-90 settings unless noted.</p>
+</section>
+
+<section id="p-toy" hidden>
+  <h2>Illustrative · not paper data: how σ and β shape one anchor's refinement</h2>
+  <p class="sub">A made-up 2D "latent space" with a made-up value landscape (brighter = higher Q). The orange anchor is what flow reversal gives you; the best behavior sits a little off it. Particles are drawn around the anchor with scale σ; each gets weight ∝ exp(β·Q); the refined latent (blue) is their weighted average. Resample to see the noise.</p>
+  <div class="controls">
+    <label>σ (reach) <input type="range" id="sig" min="0" max="1.2" step="0.05" value="0.5"><span id="sigv"></span></label>
+    <label>β (tilt) <input type="range" id="beta" min="0" max="16" step="0.5" value="8"><span id="betav"></span></label>
+    <label>M <input type="range" id="m" min="4" max="64" step="4" value="32"><span id="mv"></span></label>
+    <button id="resample">Resample particles</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--s2)"></i>anchor z<sub>c</sub>(s)</span><span><i style="background:var(--text-tertiary)"></i>particles (size = weight)</span><span><i style="background:var(--s1)"></i>refined latent z̃<sub>c</sub></span><span><i style="background:var(--s3)"></i>true best latent (toy)</span></div>
+  <svg id="toy" viewBox="0 0 720 330"></svg>
+  <div class="readout" id="readout"></div>
+  <p class="src">Toy model by Claude: Q is a single Gaussian bump; no critic error. The point is qualitative: σ → 0 gives exact-anchor AnchorQ, β → 0 gives the plain particle mean (≈ anchor), large β jumps to the best particle. In the paper, β and σ are set per state from critic-ensemble disagreement (Algorithms 3–4).</p>
+</section>
+</div>
+
+<script>
+const steps = [
+  { id: "ref", cls: "coarse", t: "1 · Reference actions", s: "6 Cartesian motions + defer",
+    h: `<h3>Reference action anchors</h3>
+    A fixed, hand-chosen library <code>C</code> of coarse behaviors, mapped to an action chunk at the current state by a reference map φ(s, c).
+    <ul><li>Following FRS: <b>six cardinal Cartesian motions</b> (±x, ±y, ±z) plus a <b>defer</b> candidate sampled from the VLA's own noise prior → 7 candidates (LIBERO, real robot).</li>
+    <li>Bimanual RoboTwin: Cartesian product of six directions per arm = 36 motions + defer = <b>37</b>.</li>
+    <li>No human in the loop and no task-specific design: the same library is used for every task in a suite.</li></ul>` },
+  { id: "rev", cls: "coarse", t: "2 · Flow reversal", s: "action → noise, per state",
+    h: `<h3>Flow reversal (the FRS primitive)</h3>
+    Run the frozen flow policy's ODE <b>backward</b>, conditioned on s, to find the noise that would decode into each reference chunk: <code>z_c(s) = RevFlow(s, a_ref_c(s))</code>.
+    <ul><li>The resulting <b>noise anchors</b> are state-dependent: recomputed at every decision.</li>
+    <li>Decoding z_c(s) does not exactly reproduce the reference motion; it lands on the nearest thing the VLA "would do", which is why it stays on-manifold.</li>
+    <li>Anchors are cached with each replay observation, so critic updates never re-run flow reversal.</li></ul>` },
+  { id: "part", cls: "fine", t: "3 · Local particles", s: "M Gaussian samples per anchor",
+    h: `<h3>Particle cloud around each anchor</h3>
+    For every anchor c keep z_c itself and add M perturbations: <code>z_c,k = z_c + σ·ξ</code>, ξ ~ N(0, I).
+    <ul><li>LIBERO: <b>M = 32</b>, RoboTwin: 10, real robot: 8.</li>
+    <li>σ sets how far refinement can reach. With adaptive scale, σ ∈ [0.05, 0.3] grows with critic-ensemble disagreement on a probe cloud (more uncertain → search wider).</li>
+    <li>Particles are switched off for the first W<sub>P</sub> decisions (10k on LIBERO): early training is anchor-only.</li></ul>` },
+  { id: "tilt", cls: "fine", t: "4 · Value tilt", s: "w ∝ exp(β·Q)",
+    h: `<h3>Exponential value tilting</h3>
+    Weight particles by the critic: <code>w_k ∝ exp(β·Q(s, z_c,k))</code>. This is exactly the solution of max<sub>p</sub> Σ p<sub>k</sub>Q − (1/β)·KL(p‖uniform).
+    <ul><li>β → 0: uniform weights (no tilt); β → ∞: all weight on the best particle.</li>
+    <li><b>Adaptive β</b> = 1 / max(median ensemble std, u<sub>min</sub>): soft where the 10-head critic disagrees, sharp where it agrees.</li>
+    <li>Theorem 3: if the true value gap of the good particles exceeds twice the critic error, tilting raises their odds exponentially in β.</li></ul>` },
+  { id: "bary", cls: "fine", t: "5 · Refined latent", s: "weighted barycenter",
+    h: `<h3>Refined latent per anchor</h3>
+    <code>z̃_c = Σ_k w_k · z_c,k</code>: a weighted average, so it stays inside the convex hull of that anchor's cloud, i.e. near the anchor.
+    <ul><li>Note: this is an <b>average</b> of particles, not the argmax particle; it is never a jump to an unrelated region of noise space.</li>
+    <li>One refined latent per anchor → still only C candidates to choose from.</li></ul>` },
+  { id: "sel", cls: "exec", t: "6 · Select + decode", s: "argmax Q over C, frozen VLA",
+    h: `<h3>Pick one candidate and execute it</h3>
+    ε-greedy over the C refined latents: with prob. ε a uniform random anchor, otherwise <code>argmax_c Q(s, z̃_c)</code>. The frozen π0.5 decodes it into an action chunk; the first n<sub>exec</sub> steps run (10 on LIBERO, 30 on RoboTwin).
+    <ul><li>ε decays 1.0 → 0.05 over 10k decisions (LIBERO).</li>
+    <li>Evaluation uses the same refinement with greedy selection.</li>
+    <li>No separate noise-space actor exists: the critic plus sampling <em>is</em> the policy.</li></ul>` },
+  { id: "td", cls: "learn", t: "7 · Critic update", s: "TD on (s, z̃, r, s′)",
+    h: `<h3>Critic learning</h3>
+    Replay stores the executed latent. The target refines all cached anchors at s′ with fresh particles, picks the best with the online critic, and evaluates it with the target critic (double-Q style).
+    <ul><li>10-head ensemble with randomized priors (REDQ-style: min over 2 sampled target heads), prioritized replay, 10 gradient steps per decision on LIBERO.</li>
+    <li>Critic input: frozen DINOv2-S features from two cameras + proprio, and the full flattened 10×32 noise latent.</li>
+    <li>Real robot: 3-step TD targets, human-given episode-end reward, 100 episodes per task.</li></ul>` },
+];
+const flow = document.getElementById("flow"), panel = document.getElementById("panel");
+steps.forEach((st, i) => {
+  const d = document.createElement("div");
+  d.className = "step " + st.cls; d.innerHTML = `<b>${st.t}</b><span>${st.s}</span>`;
+  d.onclick = () => { [...flow.children].forEach(c => c.classList.remove("on")); d.classList.add("on"); panel.innerHTML = st.h; };
+  flow.appendChild(d);
+  if (i === 0) d.click();
+});
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== "p-" + b.dataset.t);
+});
+
+// ---- toy ----
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const W = 720, H = 330, X0 = 40, Y0 = 10, PW = 420, PH = 300, R = 1.6; // plot window [-R,R]^2
+const anchor = [-0.35, -0.1], best = [0.35, 0.35];
+const Q = (x, y) => Math.exp(-((x - best[0]) ** 2 + (y - best[1]) ** 2) / (2 * 0.35 ** 2));
+let seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+function gauss() { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+let xi = [];
+function resample() { xi = Array.from({ length: 64 }, () => [gauss(), gauss()]); draw(); }
+const sx = x => X0 + (x + R) / (2 * R) * PW, sy = y => Y0 + (R - y) / (2 * R) * PH;
+function draw() {
+  const sig = +document.getElementById("sig").value, beta = +document.getElementById("beta").value, M = +document.getElementById("m").value;
+  document.getElementById("sigv").textContent = sig.toFixed(2);
+  document.getElementById("betav").textContent = beta.toFixed(1);
+  document.getElementById("mv").textContent = M;
+  const pts = [anchor.slice()];
+  for (let k = 0; k < M; k++) pts.push([anchor[0] + sig * xi[k][0], anchor[1] + sig * xi[k][1]]);
+  const q = pts.map(p => Q(p[0], p[1]));
+  const qmax = Math.max(...q);
+  const e = q.map(v => Math.exp(beta * (v - qmax))), Z = e.reduce((a, b) => a + b, 0);
+  const w = e.map(v => v / Z);
+  const ref = [0, 1].map(j => pts.reduce((a, p, k) => a + w[k] * p[j], 0));
+  let s = `<defs><clipPath id="plotclip"><rect x="${X0}" y="${Y0}" width="${PW}" height="${PH}"/></clipPath></defs><g clip-path="url(#plotclip)">`;
+  // value landscape
+  const N = 36;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x = -R + (i + 0.5) * 2 * R / N, y = R - (j + 0.5) * 2 * R / N;
+    s += `<rect x="${X0 + i * PW / N}" y="${Y0 + j * PH / N}" width="${PW / N + 0.5}" height="${PH / N + 0.5}" fill="${css("--s3")}" opacity="${(0.04 + 0.5 * Q(x, y)).toFixed(3)}"/>`;
+  }
+  if (sig > 0) s += `<circle cx="${sx(anchor[0])}" cy="${sy(anchor[1])}" r="${sig / (2 * R) * PW * 2}" fill="none" stroke="${css("--s2")}" stroke-dasharray="3 3" opacity="0.7"/>`;
+  const wmax = Math.max(...w);
+  pts.forEach((p, k) => { if (k) s += `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="${2 + 6 * Math.sqrt(w[k] / wmax)}" fill="${css("--text-tertiary")}" opacity="0.65"/>`; });
+  s += `<circle cx="${sx(best[0])}" cy="${sy(best[1])}" r="6" fill="none" stroke="${css("--s3")}" stroke-width="2.5"/>`;
+  s += `<circle cx="${sx(anchor[0])}" cy="${sy(anchor[1])}" r="7" fill="${css("--s2")}"/>`;
+  s += `<line x1="${sx(anchor[0])}" y1="${sy(anchor[1])}" x2="${sx(ref[0])}" y2="${sy(ref[1])}" stroke="${css("--s1")}" stroke-width="2"/>`;
+  s += `<circle cx="${sx(ref[0])}" cy="${sy(ref[1])}" r="7" fill="${css("--s1")}" stroke="${css("--surface-1")}" stroke-width="2"/>`;
+  s += `<text x="${sx(anchor[0]) - 10}" y="${sy(anchor[1]) + 20}" text-anchor="end">anchor</text></g>`;
+  s += `<rect x="${X0}" y="${Y0}" width="${PW}" height="${PH}" fill="none" stroke="${css("--border")}"/>`;
+  s += `<text x="${sx(best[0]) + 10}" y="${sy(best[1]) - 8}">best (toy)</text>`;
+  // bar of Q values on the right
+  const qa = Q(...anchor), qr = Q(...ref), bx = 500, bw = 190;
+  const bars = [["Q at anchor", qa, "--s2"], ["Q at refined latent", qr, "--s1"], ["Q at true best", 1, "--s3"]];
+  s += `<text x="${bx}" y="40" style="font-weight:600;fill:${css("--text-primary")}">Toy value of the executed latent</text>`;
+  bars.forEach(([lab, v, c], i) => {
+    const y = 64 + i * 46;
+    s += `<text x="${bx}" y="${y}">${lab}</text>`;
+    s += `<rect x="${bx}" y="${y + 6}" width="${bw}" height="14" rx="3" fill="${css("--surface-2")}"/>`;
+    s += `<rect x="${bx}" y="${y + 6}" width="${bw * v}" height="14" rx="3" fill="${css(c)}"/>`;
+    s += `<text x="${bx + bw + 6}" y="${y + 17}" style="fill:${css("--text-primary")}">${v.toFixed(2)}</text>`;
+  });
+  const ess = 1 / w.reduce((a, b) => a + b * b, 0);
+  s += `<text x="${bx}" y="226">Effective # particles: ${ess.toFixed(1)} of ${M + 1}</text>`;
+  s += `<text x="${bx}" y="246">Shift from anchor: ${Math.hypot(ref[0] - anchor[0], ref[1] - anchor[1]).toFixed(2)}</text>`;
+  document.getElementById("toy").innerHTML = s;
+  let msg;
+  if (sig === 0) msg = "<b>σ = 0:</b> no particles leave the anchor, so refinement does nothing. This is the paper's anchor-only ablation (and, per Table 3, the configured σ<sub>p</sub> on the real robot).";
+  else if (beta === 0) msg = "<b>β = 0:</b> every particle gets equal weight, so the refined latent is just the cloud's mean, which sits on top of the anchor. Particles alone don't help; the critic tilt does the work.";
+  else if (sig < 0.3) msg = "<b>Small σ:</b> the cloud can't reach the good region, so even a perfect critic only nudges the latent a little: support bias (Theorem 2).";
+  else if (beta >= 13) msg = "<b>Large β:</b> nearly all weight on the single best particle. With a perfect toy critic this is great; with a noisy critic it would amplify errors, which is why the paper sets β from ensemble disagreement.";
+  else msg = "<b>Moderate σ and β:</b> the refined latent moves off the anchor toward higher value while staying inside its neighbourhood.";
+  document.getElementById("readout").innerHTML = msg;
+}
+["sig", "beta", "m"].forEach(id => document.getElementById(id).oninput = draw);
+document.getElementById("resample").onclick = () => { seed = Math.floor(Math.random() * 1e6) + 1; resample(); };
+resample();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+</script>
+</body></html>

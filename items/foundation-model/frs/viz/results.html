@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FRS: the numbers stated in the text</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2b;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; min-height: 38px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.chart { position: relative; }
+svg { width: 100%; height: 300px; display: block; }
+svg text { fill: var(--text-secondary); font-size: 11.5px; font-family: inherit; }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .gl { stroke: var(--grid); }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 5px 9px; font-size: 12px; color: var(--text-primary); display: none; max-width: 280px; line-height: 1.45; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-top: 4px; flex-wrap: wrap; min-height: 18px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+</style></head>
+<body><div class="viz-root">
+<h2 id="title">FRS: the numbers stated in the text</h2>
+<p class="sub" id="take"></p>
+<div class="seg" id="tabs"></div>
+<div class="chart"><svg id="svg" viewBox="0 0 760 300" preserveAspectRatio="none"></svg><div class="tip" id="tip"></div></div>
+<div class="legend" id="legend"></div>
+<div class="src" id="src"></div>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+</div>
+<script>
+const V=n=>getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const VIEWS={
+ oracle:{tab:'Oracle steering (LIBERO-90)',title:'Steering a weak π0.5 with a strong policy\'s actions as the coarse reference',
+  take:'FRS can only pass along part of a strong steerer\'s skill: the 93.9% oracle lifts the frozen base from 30.8% to 50% on LIBERO-90, and a VLM steerer gets far less on the hard subset.',
+  unit:'%',max:100,groups:['All LIBERO-90','Challenging subset (62 tasks)'],
+  series:[{n:'Base π0.5-LIBERO',c:'--c2',v:[30.8,4.5]},{n:'FRS + VLM steering',c:'--c4',v:[null,11.1]},{n:'FRS + oracle steering',c:'--c1',v:[50,33.7]},{n:'Oracle itself (π0.5 trained on LIBERO-90)',c:'--c3',v:[93.9,92.8]}],
+  src:'Paper App. C.3 (text and Fig. 16). VLM-steered FRS is only stated for the challenging subset. Success rate, 50 trials per task.'},
+ hard:{tab:'Near-zero tasks rescued',title:'Of 42 LIBERO tasks where the base policy succeeds ≤2% of the time, how many gain ≥10 points?',
+  take:'With the same VLM steerer, flow reversal rescues 11 near-impossible tasks, against 4 for forward partial noising and 3 for sample-and-rank.',
+  unit:' tasks',max:42,groups:['Tasks improved by ≥10 points (out of 42)'],
+  series:[{n:'FRS (flow reversal)',c:'--c1',v:[11]},{n:'Partial noising',c:'--c2',v:[4]},{n:'Sample-and-rank (16 samples)',c:'--c3',v:[3]}],
+  src:'Paper Sec. 5.2 (zero-shot results paragraph). Steerer: Gemini-ER-1.6. Axis runs to 42, the number of such tasks.'},
+ towel:{tab:'Real robot: hang towel',title:'"Hang towel on black stand" on a real Franka with π0.5-DROID',
+  take:'Ten human-steered successes distilled into DSBC take the towel task from 5% to 50%, and two rounds of RL in noise space take it to 80%.',
+  unit:'%',max:100,groups:['Success rate'],
+  series:[{n:'Base π0.5-DROID',c:'--c2',v:[5]},{n:'DSBC (10 FRS demos)',c:'--c1',v:[50]},{n:'DSBC + RL (2 rounds × 10 rollouts)',c:'--c7',v:[80]}],
+  src:'Paper Sec. 5.5 and App. F. 20 trials per evaluation. Other real tasks\' per-task bars (Fig. 8) are not stated in the text.'},
+ steps:{tab:'Steps vs. noise size',title:'Reversal with more integration steps: smaller reconstruction error, larger noise',
+  take:'Ground-truth (out-of-distribution) actions reverse to noises 2–3× larger than the policy\'s own samples, and the gap grows with more steps: the noise norm itself flags "unusual" actions.',
+  unit:'',max:13,groups:['5 steps','10 steps (used)','50 steps','100 steps'],
+  series:[{n:'|noise|, ground-truth (OOD) actions',c:'--c2',v:[6.542,8.793,11.359,11.895]},{n:'|noise|, policy\'s own samples',c:'--c1',v:[4.138,3.733,5.190,6.271]}],
+  extra:[['Reconstruction MSE, OOD','0.050','0.032','0.001','0.000'],['Reconstruction MSE, own samples','0.004','0.002','0.000','0.000']],
+  src:'Paper App. C.2, Fig. 14. Only these four step counts are reported, so they are drawn as separate bars, not a curve. For reference, zero-shot VLM-FRS noises have magnitude 9.774 ± 2.785.'}
+};
+const tabs=document.getElementById('tabs');let cur='oracle';
+Object.entries(VIEWS).forEach(([k,v])=>{const b=document.createElement('button');b.textContent=v.tab;b.dataset.k=k;if(k===cur)b.className='on';b.onclick=()=>{cur=k;[...tabs.children].forEach(x=>x.classList.toggle('on',x===b));draw()};tabs.appendChild(b)});
+const svg=document.getElementById('svg'),tip=document.getElementById('tip');
+function draw(){const v=VIEWS[cur];document.getElementById('title').textContent=v.title;document.getElementById('take').textContent=v.take;document.getElementById('src').textContent='Source: '+v.src;
+ const W=760,H=300,L=46,Rr=10,T=22,B=36,pw=W-L-Rr,ph=H-T-B;let s='';
+ const ticks=v.max===100?[0,25,50,75,100]:v.max===42?[0,10,20,30,42]:[0,3,6,9,12];
+ ticks.forEach(t=>{const y=T+ph-(t/v.max)*ph;s+=`<line class="gl" x1="${L}" x2="${W-Rr}" y1="${y}" y2="${y}"/><text x="${L-6}" y="${y+4}" text-anchor="end">${t}${v.unit==='%'?'%':''}</text>`});
+ const gw=pw/v.groups.length,ns=v.series.length,bw=Math.min(46,gw*0.7/ns),gap=6;
+ v.groups.forEach((g,gi)=>{const cx=L+gw*gi+gw/2;const present=v.series.filter(se=>se.v[gi]!=null);const tot=present.length*bw+(present.length-1)*gap;let x=cx-tot/2;
+  present.forEach(se=>{const val=se.v[gi],h=(val/v.max)*ph,y=T+ph-h,r=Math.min(4,h);
+   s+=`<path d="M${x},${T+ph} V${y+r} Q${x},${y} ${x+r},${y} H${x+bw-r} Q${x+bw},${y} ${x+bw},${y+r} V${T+ph} Z" fill="${V(se.c)}" data-t="${se.n}|${g}|${val}${v.unit}"/>`;
+   s+=`<text class="val" x="${x+bw/2}" y="${y-5}" text-anchor="middle">${val}${v.unit==='%'?'':''}</text>`;x+=bw+gap});
+  s+=`<text x="${cx}" y="${H-12}" text-anchor="middle">${g}</text>`});
+ svg.innerHTML=s;
+ document.getElementById('legend').innerHTML=v.series.map(se=>`<span><i style="background:${V(se.c)}"></i>${se.n}</span>`).join('');
+ let th='<tr><th></th>'+v.groups.map(g=>`<th>${g}</th>`).join('')+'</tr>';v.series.forEach(se=>th+=`<tr><td>${se.n}</td>`+se.v.map(x=>`<td>${x==null?'not stated':x+v.unit}</td>`).join('')+'</tr>');
+ (v.extra||[]).forEach(r=>th+=`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`);document.getElementById('tbl').innerHTML=th;
+ svg.querySelectorAll('path').forEach(p=>{p.addEventListener('mousemove',e=>{const [n,g,val]=p.dataset.t.split('|');const r=svg.parentNode.getBoundingClientRect();tip.style.display='block';tip.innerHTML=`<b>${n}</b><br>${g}: ${val}`;let lx=e.clientX-r.left+12;if(lx>r.width-200)lx-=220;tip.style.left=lx+'px';tip.style.top=(e.clientY-r.top-10)+'px'});p.addEventListener('mouseleave',()=>tip.style.display='none')})}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+draw();
+</script>
+</body></html>

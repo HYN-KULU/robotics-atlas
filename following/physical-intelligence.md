@@ -6,6 +6,10 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: frs
+  note: π0.5-LIBERO and π0.5-DROID are the frozen flow VLAs steered by reversing their flow
+- id: anchorq
+  note: π0.5 (LIBERO / RoboTwin) and DROID π0.5 (real Franka) are the frozen flow policies steered through their noise
 - id: stage
   note: πRLinf (RLinf π0.5 checkpoint) is the frozen LIBERO-PRO executor
 - id: pld

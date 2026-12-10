@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnchorQ · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #cfe3f9; --b2: #9cc5f4; --b3: #5fa0ea; --gray: #a9a59c;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --b1: #1b3c63; --b2: #2160ad; --b3: #2b78cf; --gray: #66635d;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 6px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .ttl { fill: var(--text-primary); font-weight: 600; font-size: 12.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 8px; font-size: 12.5px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 9px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 600; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="sim" class="on">Simulation suites</button>
+  <button data-t="abl">Ablations</button>
+  <button data-t="hard">Precision tasks</button>
+  <button data-t="real">Real robot</button>
+</div>
+
+<section id="p-sim">
+  <h2>AnchorQ roughly doubles the best steering baseline on LIBERO; on RoboTwin neither baseline beats π0.5</h2>
+  <p class="sub">Success rate (%) after 500k environment steps, mean of 4 seeds (error bars ±1 s.e.). Zero-shot rows involve no RL. On Hard-10 the DSRL row is the stronger DSRL+FRS variant (buffer prefilled with flow-reversed demos).</p>
+  <div class="legend" id="lg-sim"></div>
+  <svg id="c-sim" viewBox="0 0 720 300"></svg>
+  <p class="src">Source: Paper Table 1 (500k column; 250k values in the table view). Throughput across all sim tasks: 294 vs 149 completions/hr for AnchorQ vs DSRL (Sec. 4.2).</p>
+  <details><summary>Table view</summary><table id="t-sim"></table></details>
+</section>
+
+<section id="p-abl" hidden>
+  <h2>Anchors alone already beat DSRL; adaptive tilting adds the last ~14 points</h2>
+  <p class="sub">LIBERO-90 15-task split, success rate (%) at 250k and 500k steps, 4 seeds. Even the weakest anchor-based variant (Rainbow over 7 discrete anchors + rotations, 75.7%) is well above DSRL (48.3%).</p>
+  <div class="legend"><span><i style="background:var(--b2)"></i>250k steps</span><span><i style="background:var(--s1)"></i>500k steps</span><span><i style="background:var(--s2)"></i>DSRL (reference, Table 1)</span></div>
+  <svg id="c-abl" viewBox="0 0 720 352"></svg>
+  <p class="src">Source: Paper Table 2 (ablations) and Table 1 (DSRL). "AdaBeta" = β from critic-ensemble disagreement; "AdaSig" = σ from probe-cloud disagreement; Rainbow-FRS = discrete Q-learning over the anchor set.</p>
+  <details><summary>Table view</summary><table id="t-abl"></table></details>
+</section>
+
+<section id="p-hard" hidden>
+  <h2>Where precise placement matters, particles are what make it work</h2>
+  <p class="sub">The four LIBERO-90 tasks with the clearest gap (book into caddy compartments, pan onto cabinet). π0.5, VLM-FRS, Residual RL score ≈0 everywhere; DSRL only gets 35% on task 41. Anchors-only is task-dependent (19–71%); adaptive tilting is 83–91% on all four.</p>
+  <div class="legend"><span><i style="background:var(--s2)"></i>DSRL</span><span><i style="background:var(--gray)"></i>Anchors only (no tilting)</span><span><i style="background:var(--b3)"></i>Fixed β = 0.1, σ = 0.3</span><span><i style="background:var(--s1)"></i>AnchorQ (AdaBeta-AdaSig)</span></div>
+  <svg id="c-hard" viewBox="0 0 720 260"></svg>
+  <p class="src">Source: Paper Table 4 (500k steps, mean ± s.e. across seeds). The text of Sec. 4.3 quotes task 81 as 84% / 22% / 0% (AnchorQ / anchor-only / DSRL); Table 4 gives 83.0 / 19.0 / 0.0.</p>
+  <details><summary>Table view</summary><table id="t-hard"></table></details>
+</section>
+
+<section id="p-real" hidden>
+  <h2>Real Franka (DROID π0.5): 52/60 vs 38/60 for DSRL with the same 100 episodes per task</h2>
+  <p class="sub">Successes out of 20 held-out configurations per task, after 100 online training episodes per task with human-given episode-end reward. AnchorQ is the only method that improves towel hanging.</p>
+  <div class="legend"><span><i style="background:var(--gray)"></i>π0.5 (DROID), zero-shot</span><span><i style="background:var(--s2)"></i>DSRL</span><span><i style="background:var(--s1)"></i>AnchorQ</span></div>
+  <svg id="c-real" viewBox="0 0 720 270"></svg>
+  <p class="src">Source: Paper Fig. 5 (bars) with exact counts from the project page's results chart data (anchorq-rl.com). Average = pooled over 60 trials. p-values (two-sided t-test, from Fig. 5): AnchorQ vs π0.5 p = 0.00034, vs DSRL p = 0.00670. "37% improvement" in the abstract = 86.7 / 63.3 (relative to DSRL).</p>
+  <details><summary>Table view</summary><table id="t-real"></table></details>
+</section>
+<div class="tip" id="tip" hidden></div>
+</div>
+
+<script>
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const tip = document.getElementById("tip");
+function hover(el, html) {
+  el.addEventListener("mousemove", e => { tip.hidden = false; tip.innerHTML = html; tip.style.left = Math.min(e.clientX + 12, innerWidth - 290) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+  el.addEventListener("mouseleave", () => tip.hidden = true);
+}
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; }
+function bar(g, x, y, w, h, fill) { // 4px rounded top
+  const r = Math.min(4, w / 2, h);
+  return el("path", { d: `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`, fill }, g);
+}
+function yaxis(svg, x0, x1, top, h, max, step, label) {
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += step) {
+    const y = top + h - v / max * h;
+    el("line", { x1: x0, x2: x1, y1: y, y2: y }, g);
+    el("text", { x: x0 - 6, y: y + 4, "text-anchor": "end" }, svg, v);
+  }
+  if (label) el("text", { x: x0 - 34, y: top + h / 2, transform: `rotate(-90 ${x0 - 34} ${top + h / 2})`, "text-anchor": "middle" }, svg, label);
+}
+function table(id, head, rows) {
+  document.getElementById(id).innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" + rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("");
+}
+
+// ---------- sim ----------
+const suites = ["LIBERO-90 15-task", "LIBERO-90 Hard-10", "RoboTwin 6-task"];
+const methods = [
+  { n: "π0.5 zero-shot", c: "--gray", v: [[8.5, .4], [1.6, .4], [47.7, 1.6]], v250: [null, null, null] },
+  { n: "VLM+FRS zero-shot", c: "--s4", v: [[21.9, .6], [2.0, .3], [54.2, .2]], v250: [null, null, null] },
+  { n: "Residual RL", c: "--s8", v: [[26.7, .5], [14.6, .8], [0.0, 0.0]], v250: [[22.8, .3], [9.6, 2.1], null] },
+  { n: "DSRL", c: "--s2", v: [[48.3, 3.8], [25.2, 3.4], [47.2, 4.5]], v250: [[37.2, 1.6], [7.8, 4.6], null], note: [null, "DSRL+FRS", null] },
+  { n: "AnchorQ", c: "--s1", v: [[95.5, .6], [62.1, 4.0], [70.5, 3.0]], v250: [[86.0, .8], [52.1, 2.7], null] },
+];
+function drawSim() {
+  const svg = document.getElementById("c-sim"); svg.innerHTML = "";
+  document.getElementById("lg-sim").innerHTML = methods.map(m => `<span><i style="background:var(${m.c})"></i>${m.n}</span>`).join("");
+  const L = 60, R = 710, T = 14, H = 240;
+  yaxis(svg, L, R, T, H, 100, 20, "Success rate (%)");
+  const gw = (R - L) / suites.length, bw = 16, gap = 6;
+  suites.forEach((s, si) => {
+    const gx = L + si * gw + (gw - methods.length * (bw + gap)) / 2;
+    methods.forEach((m, mi) => {
+      const [v, se] = m.v[si], x = gx + mi * (bw + gap), h = v / 100 * H, y = T + H - h;
+      const b = bar(svg, x, y, bw, Math.max(h, 0.5), css(m.c));
+      if (se) { el("line", { x1: x + bw / 2, x2: x + bw / 2, y1: T + H - (v + se) / 100 * H, y2: T + H - Math.max(v - se, 0) / 100 * H, stroke: css("--text-tertiary") }, svg); }
+      el("text", { x: x + bw / 2, y: y - 5 - (se ? se / 100 * H : 0), "text-anchor": "middle", class: "val", style: "font-size:10px" }, svg, v.toFixed(1));
+      const n2 = m.note && m.note[si] ? ` (${m.note[si]})` : "";
+      const v250 = m.v250[si] ? `<br>250k: ${m.v250[si][0]} ± ${m.v250[si][1]}` : "";
+      hover(b, `<b>${m.n}${n2}</b>${s}: ${v} ± ${se}%${m.n.includes("zero") ? " (no RL)" : " at 500k"}${v250}`);
+    });
+    el("text", { x: L + si * gw + gw / 2, y: T + H + 20, "text-anchor": "middle", class: "ttl" }, svg, s);
+  });
+  el("line", { x1: L, x2: R, y1: T + H, y2: T + H, class: "base" }, svg);
+  table("t-sim", ["Method", "15-task 250k", "15-task 500k", "Hard-10 250k", "Hard-10 500k", "RoboTwin 500k"],
+    methods.map(m => [m.n + (m.n === "DSRL" ? " (Hard-10: DSRL+FRS)" : ""),
+      m.v250[0] ? m.v250[0].join(" ± ") : (m.n.includes("zero") ? "—" : ""),
+      m.v[0].join(" ± "), m.v250[1] ? m.v250[1].join(" ± ") : (m.n.includes("zero") ? "—" : ""), m.v[1].join(" ± "), m.v[2].join(" ± ")]));
+}
+
+// ---------- ablations ----------
+const abl = [
+  ["AnchorQ (AdaBeta-AdaSig)", 86.0, 1.0, 95.5, 0.6, "--s1"],
+  ["AdaBeta, σ = 0.3", 80.8, 2.0, 94.2, 0.7, "--s1"],
+  ["β = 0.1, σ = 0.3", 68.4, 1.4, 85.6, 0.9, "--s1"],
+  ["No tilting, anchors only", 69.8, 1.4, 81.6, 2.4, "--s1"],
+  ["Rainbow-FRS (discrete Q)", 64.2, 2.1, 79.4, 1.8, "--s1"],
+  ["  + half-scale anchors", 68.3, 2.4, 79.5, 1.7, "--s1"],
+  ["  + rotation anchors", 63.4, 1.7, 75.7, 2.9, "--s1"],
+  ["DSRL (Table 1)", 37.2, 1.6, 48.3, 3.8, "--s2"],
+];
+function drawAbl() {
+  const svg = document.getElementById("c-abl"); svg.innerHTML = "";
+  const L = 190, R = 690, T = 8, rh = 38, W = R - L;
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 100; v += 20) { const x = L + v / 100 * W; el("line", { x1: x, x2: x, y1: T, y2: T + rh * abl.length }, g); el("text", { x, y: T + rh * abl.length + 14, "text-anchor": "middle" }, svg, v); }
+  el("text", { x: L + W / 2, y: T + rh * abl.length + 30, "text-anchor": "middle" }, svg, "Success rate (%), LIBERO-90 15-task");
+  abl.forEach(([n, a, ase, b, bse, c], i) => {
+    const y = T + i * rh + 6;
+    el("text", { x: L - 8, y: y + 15, "text-anchor": "end", style: i === 0 ? `font-weight:600;fill:${css("--text-primary")}` : "" }, svg, n.trim());
+    const isD = c === "--s2";
+    const r1 = el("rect", { x: L, y, width: a / 100 * W, height: 11, rx: 3, fill: isD ? css("--s2") : css("--b2"), opacity: isD ? 0.5 : 1 }, svg);
+    const r2 = el("rect", { x: L, y: y + 13, width: b / 100 * W, height: 11, rx: 3, fill: css(c) }, svg);
+    el("text", { x: L + a / 100 * W + 4, y: y + 9.5, class: "val", style: "font-weight:400;font-size:10.5px" }, svg, a.toFixed(1));
+    el("text", { x: L + b / 100 * W + 4, y: y + 22.5, class: "val" }, svg, b.toFixed(1));
+    [r1, r2].forEach(r => hover(r, `<b>${n.trim()}</b>250k: ${a} ± ${ase}<br>500k: ${b} ± ${bse}`));
+  });
+  table("t-abl", ["Variant", "250k", "500k"], abl.map(r => [r[0].trim(), `${r[1]} ± ${r[2]}`, `${r[3]} ± ${r[4]}`]));
+}
+
+// ---------- hard tasks ----------
+const hardTasks = ["Task 41 · pan on cabinet", "Task 81 · book, front compartment", "Task 75 · book, right compartment", "Task 73 · book, front compartment"];
+const hard = [
+  { n: "DSRL", c: "--s2", v: [[35.0, 23.6], [0, 0], [0, 0], [0, 0]] },
+  { n: "Anchors only", c: "--gray", v: [[41.0, 24.0], [19.0, 11.8], [71.0, 5.0], [71.0, 1.9]] },
+  { n: "β = 0.1, σ = 0.3", c: "--b3", v: [[64.0, 11.2], [64.0, 5.4], [54.0, 11.1], [73.0, 5.3]] },
+  { n: "AnchorQ", c: "--s1", v: [[90.0, 2.6], [83.0, 7.5], [89.0, 1.9], [91.0, 3.0]] },
+];
+function drawHard() {
+  const svg = document.getElementById("c-hard"); svg.innerHTML = "";
+  const L = 60, R = 710, T = 10, H = 190;
+  yaxis(svg, L, R, T, H, 100, 25, "Success rate (%)");
+  const gw = (R - L) / hardTasks.length, bw = 20, gap = 6;
+  hardTasks.forEach((t, ti) => {
+    const gx = L + ti * gw + (gw - hard.length * (bw + gap)) / 2;
+    hard.forEach((m, mi) => {
+      const [v, se] = m.v[ti], x = gx + mi * (bw + gap), h = v / 100 * H, y = T + H - h;
+      const b = bar(svg, x, y, bw, Math.max(h, 1), css(m.c));
+      el("text", { x: x + bw / 2, y: y - 4, "text-anchor": "middle", class: "val" }, svg, v.toFixed(0));
+      hover(b, `<b>${m.n}</b>${t}: ${v} ± ${se}%`);
+    });
+    const [a, bb] = t.split(" · ");
+    el("text", { x: L + ti * gw + gw / 2, y: T + H + 18, "text-anchor": "middle", class: "ttl" }, svg, a);
+    el("text", { x: L + ti * gw + gw / 2, y: T + H + 33, "text-anchor": "middle" }, svg, bb);
+  });
+  el("line", { x1: L, x2: R, y1: T + H, y2: T + H, class: "base" }, svg);
+  table("t-hard", ["Method", ...hardTasks.map(t => t.split(" · ")[0])],
+    [["π0.5 zero-shot", "2.5 ± 2.5", "0.0", "0.0", "0.0"], ["VLM-FRS zero-shot", "3.0 ± 1.0", "0.0", "0.0", "0.0"], ["Residual RL", "0.0", "0.0", "0.0", "0.0"],
+     ...hard.map(m => [m.n, ...m.v.map(v => `${v[0].toFixed(1)} ± ${v[1]}`)]),
+     ["AdaBeta, σ = 0.3", "95.0 ± 1.9", "81.0 ± 3.4", "85.0 ± 4.1", "90.0 ± 2.6"]]);
+}
+
+// ---------- real ----------
+const realTasks = ["Stack Cups", "Toast Bread", "Hang Towel", "Average"];
+const real = [
+  { n: "π0.5 (DROID), zero-shot", c: "--gray", k: [13, 11, 9] },
+  { n: "DSRL", c: "--s2", k: [15, 14, 9] },
+  { n: "AnchorQ", c: "--s1", k: [18, 19, 15] },
+];
+function drawReal() {
+  const svg = document.getElementById("c-real"); svg.innerHTML = "";
+  const L = 60, R = 710, T = 14, H = 200;
+  yaxis(svg, L, R, T, H, 100, 25, "Success rate (%)");
+  const gw = (R - L) / realTasks.length, bw = 26, gap = 8;
+  realTasks.forEach((t, ti) => {
+    const gx = L + ti * gw + (gw - real.length * (bw + gap)) / 2;
+    real.forEach((m, mi) => {
+      const succ = ti < 3 ? m.k[ti] : m.k.reduce((a, b) => a + b, 0), n = ti < 3 ? 20 : 60;
+      const v = succ / n * 100, x = gx + mi * (bw + gap), h = v / 100 * H, y = T + H - h;
+      const b = bar(svg, x, y, bw, h, css(m.c));
+      el("text", { x: x + bw / 2, y: y - 4, "text-anchor": "middle", class: "val" }, svg, ti < 3 ? v.toFixed(0) : v.toFixed(1));
+      hover(b, `<b>${m.n}</b>${t}: ${succ}/${n} = ${v.toFixed(1)}%`);
+    });
+    el("text", { x: L + ti * gw + gw / 2, y: T + H + 18, "text-anchor": "middle", class: "ttl" }, svg, t);
+  });
+  el("line", { x1: L + 3 * gw - 4, x2: L + 3 * gw - 4, y1: T, y2: T + H, stroke: css("--border") }, svg);
+  el("line", { x1: L, x2: R, y1: T + H, y2: T + H, class: "base" }, svg);
+  table("t-real", ["Method", ...realTasks], real.map(m => [m.n, ...m.k.map(k => `${k}/20`), `${m.k.reduce((a, b) => a + b, 0)}/60 (${(m.k.reduce((a, b) => a + b, 0) / 60 * 100).toFixed(1)}%)`]));
+}
+
+function drawAll() { drawSim(); drawAbl(); drawHard(); drawReal(); }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== "p-" + b.dataset.t);
+});
+drawAll();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
+</script>
+</body></html>
