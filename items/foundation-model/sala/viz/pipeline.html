@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SALA · Pipeline and alignment toy</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --muted: #b9b4aa;
+  --robot: #257de0; --human: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --muted: #5d5a54;
+    --robot: #338ced; --human: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.stage { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-tertiary); margin: 8px 0 4px; }
+.flow { display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; max-width: 760px; }
+.box { flex: 1 1 120px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 8px; padding: 7px 9px; cursor: pointer; font-size: 12px; line-height: 1.35; position: relative; }
+.box:hover { border-color: var(--text-tertiary); }
+.box.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.box b { display: block; font-size: 12.5px; }
+.box span { color: var(--text-secondary); font-size: 11.5px; }
+.tag { display: inline-block; font-size: 10px; border-radius: 4px; padding: 0 5px; margin-right: 3px; margin-top: 3px; border: 1px solid var(--border); color: var(--text-secondary); }
+.tag.r { border-color: var(--robot); color: var(--robot); }
+.tag.h { border-color: var(--human); color: var(--human); }
+.arrow { align-self: center; color: var(--text-tertiary); font-size: 14px; }
+.detail { max-width: 760px; margin-top: 10px; border-left: 3px solid var(--s1); padding: 6px 10px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 12.5px; line-height: 1.5; min-height: 70px; }
+.detail b { font-size: 13px; }
+.ctrl { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); align-items: center; margin: 4px 0; }
+.ctrl input[type=range] { width: 130px; vertical-align: middle; }
+.ctrl button { font: inherit; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px; color: var(--text-secondary); cursor: pointer; }
+.toy { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+svg { display: block; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+.stats { font-size: 12.5px; min-width: 200px; flex: 1; }
+.bar { height: 9px; border-radius: 0 3px 3px 0; display: inline-block; vertical-align: middle; }
+.stats .row { display: grid; grid-template-columns: 70px 1fr 40px; gap: 6px; align-items: center; margin: 3px 0; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; color: var(--text-primary); z-index: 9; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"><button data-t="pipe" class="on">Pipeline (click a box)</button><button data-t="toy">Why alignment? (toy)</button></div>
+<div id="pipe"></div>
+<div id="toy" style="display:none"></div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const tip = document.getElementById('tip');
+
+// ---------------- Pipeline ----------------
+const STAGES = [
+  { title: 'Stage 1 · Train the latent action tokenizer (then freeze it)', boxes: [
+    { id: 'data', b: 'Unpaired clips', s: 'Human videos and robot teleop, each clip = (o<sub>t</sub>, o<sub>t+k</sub>)', tags: ['r', 'h'],
+      d: `<b>Unpaired human and robot clips.</b> No human clip has a matched robot clip. Each clip is just two endpoint frames k apart. Real world: 983 h annotated human subset (D<sub>H</sub><sup>tok</sup>, 27,406 trajectories) + 888 h Sharpa North teleop (70,859 trajectories). Sim: 27,000 ARX-X5 videos (68 h) as "human" + 2,500 Aloha-AgileX trajectories (9.2 h).` },
+    { id: 'lang', b: 'Atomic-action language', s: '"grasp the cup", "release the bottle"', tags: ['r', 'h'],
+      d: `<b>Atomic-action descriptions.</b> Each clip gets a one-sentence description of what the hand/arm does ("The right hand grasps…"). In sim they come for free from RoboTwin's task programs; in the real world a VLM (Doubao-Seed-2.0-Pro) segments each trajectory into ~1.5 s atomic actions (median) using predefined atomic actions (the 15 most frequent include hold, grasp, reach, transport…). Descriptions are embodiment-agnostic by design. <i>Only the tokenizer needs them</i>; the policy never sees them.` },
+    { id: 'enc', b: 'Encoder + SoftVQ', s: 'DINOv2 features → 8 latent tokens, 256-code SoftVQ', tags: ['r', 'h'],
+      d: `<b>Shared encoder E<sub>θ</sub> and SoftVQ quantizer Q<sub>φ</sub>.</b> Frozen DINOv2-L features of both endpoints → 8 latent tokens → SoftVQ (256 codes, temp 0.25). SoftVQ makes each token a <i>distribution</i> over codes, so latents can move gradually. With hard VQ the alignment loss stays near its uniform-prediction value (Fig. 7).` },
+    { id: 'recon', b: 'Reconstruction losses', s: 'Visual (both) + action (robot only)', tags: ['r', 'h'],
+      d: `<b>Two reconstruction heads.</b> The visual decoder G<sub>v</sub> predicts DINOv2 features of o<sub>t+k</sub> from o<sub>t</sub> and the code (human and robot). A robot-only action decoder G<sub>a</sub> predicts the action chunk from the code and robot state (Huber loss, λ<sub>act</sub> = 5 real / 10 sim). This grounds <i>robot</i> latents in control; human latents get no action signal.` },
+    { id: 'align', b: 'Soft-neighbourhood alignment', s: 'CE(softmax(language sim), softmax(latent sim)), stop-grad on robot', tags: ['h'],
+      d: `<b>Robot-anchored semantic transfer.</b> For each human clip i in a batch: P<sub>i</sub> = softmax over robot clips j of the <i>language</i> similarity (frozen text encoder: Qwen3-Embedding-4B real, CLIP sim); Q<sub>i</sub> = softmax of the <i>latent</i> cosine similarity to stop-grad(z<sup>R</sup><sub>j</sub>). Loss = CE(P<sub>i</sub>, Q<sub>i</sub>). Only human latents move. Removing it: 80.2/48.6 → 75.5/36.8 (Clean/Random). Removing the stop-grad: → 73.5/46.8.` },
+  ] },
+  { title: 'Stage 2 · Train the VLA with latent-action targets', boxes: [
+    { id: 'label', b: 'Frozen tokenizer labels videos', s: 'Every clip → 8 token distributions y', tags: ['r', 'h'],
+      d: `<b>Teacher labelling.</b> The frozen tokenizer maps any (o<sub>t</sub>, o<sub>t+k</sub>) pair to token distributions y, from frames alone. No language, no hand tracking, no actions needed, so all 2,678 h of human video can be labelled.` },
+    { id: 'pol', b: 'Policy', s: 'Qwen3-VL-4B + 0.6B flow-matching action expert + 8 latent queries', tags: ['r', 'h'],
+      d: `<b>π0-style VLA.</b> Qwen3-VL-4B (from Instruct weights) + a 0.6B Qwen3-style action expert (36 layers, from scratch). 8 learnable latent queries in the expert predict ŷ via KL(y‖ŷ); the noisy action tokens attend to these queries, so latent prediction conditions action generation. Human clips run only the latent queries (no state, no noisy actions). Policy sees only o<sub>t</sub>; no teacher at deployment.` },
+    { id: 'pt', b: 'Pre-train', s: 'General human video, latent loss only', tags: ['h'],
+      d: `<b>Pre-training</b> on general egocentric human video with L<sup>H</sup><sub>LA</sub> only. Budgets 0 / 473 / 1,103 / 2,678 equivalent hours; validation L1 of robot actions falls at each step (−2.21% at 2,678 h vs 0 h).` },
+    { id: 'mt', b: 'Mid-train', s: 'Robot teleop: flow matching + latent loss', tags: ['r'],
+      d: `<b>Mid-training</b> on D<sub>R</sub> (888 h Sharpa North teleop) with L<sup>R</sup><sub>FM</sub> + 0.1·L<sup>R</sup><sub>LA</sub>, grounding the latent predictions in real 63-DoF joint actions.` },
+    { id: 'post', b: 'Post-train (per task)', s: 'Task teleop + task human demos', tags: ['r', 'h'],
+      d: `<b>Post-training</b> per task on its teleop demos (2.2–9.0 h) plus its human demos (7.9–13.4 h; human demos only supervise latents). Using 10 → 50 → 100% of the human demos: 53.75 → 60.00 → 72.50% average success.` },
+  ] },
+];
+const pipe = document.getElementById('pipe');
+pipe.innerHTML = `<h2>SALA in two stages: align latents with language, then let those latents supervise the VLA</h2>
+<p class="sub">Language is used once, to shape the tokenizer. After that, any video, human or robot, becomes a training target through its latent action.</p>
+<div class="legend"><span class="tag r">robot data</span><span class="tag h">human data</span></div>` +
+  STAGES.map(st => `<div class="stage">${st.title}</div><div class="flow">` + st.boxes.map((b, i) => (i ? '<div class="arrow">→</div>' : '') +
+    `<div class="box" data-id="${b.id}"><b>${b.b}</b><span>${b.s}</span><div>${b.tags.map(t => `<span class="tag ${t}">${t === 'r' ? 'robot' : 'human'}</span>`).join('')}</div></div>`).join('') + '</div>').join('') +
+  `<div class="detail" id="detail"></div><p class="note">Drawn by Claude from paper §2–3, Fig. 2 and App. C/E; all numbers from the paper.</p>`;
+const ALL = STAGES.flatMap(s => s.boxes);
+function pick(id) { pipe.querySelectorAll('.box').forEach(b => b.classList.toggle('on', b.dataset.id === id)); document.getElementById('detail').innerHTML = ALL.find(b => b.id === id).d; }
+pipe.querySelectorAll('.box').forEach(b => b.onclick = () => pick(b.dataset.id));
+pick('align');
+
+// ---------------- Toy ----------------
+// Illustrative only. 2 atomic actions (grasp, release) x 2 scenes per embodiment.
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+function gauss(r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const N = 14;
+const R = rng(7);
+// Base latent = scene offset (large) + action offset (small) + noise -> what reconstruction-only learns
+const SCENE = { rA: [-1.6, 1.3], rB: [-1.6, -1.3], hA: [1.6, 1.3], hB: [1.6, -1.3] };
+const ACT = { grasp: [-0.35, 0], release: [0.35, 0] };
+const pts = [];
+['robot', 'human'].forEach(emb => ['A', 'B'].forEach(sc => ['grasp', 'release'].forEach(a => {
+  for (let i = 0; i < N; i++) {
+    const s = SCENE[(emb[0]) + sc];
+    pts.push({ emb, scene: emb + ' scene ' + sc, act: a, base: [s[0] + ACT[a][0] + 0.28 * gauss(R), s[1] + ACT[a][1] + 0.28 * gauss(R)], obj: ['cup', 'bottle', 'block'][i % 3] });
+  }
+})));
+function layout(ground, lam, tau) {
+  // grounding: robot latents pulled toward action-specific positions (action decoder), keep some scene
+  const AG = { grasp: [-1.3, 0], release: [1.3, 0] };
+  const robots = pts.filter(p => p.emb === 'robot');
+  robots.forEach(p => { p.z = [p.base[0] * (1 - ground) + (AG[p.act][0] + (p.base[0] + 1.6) * 0.5) * ground, p.base[1] * (1 - 0.75 * ground) ]; });
+  pts.filter(p => p.emb === 'human').forEach(p => {
+    // soft neighbourhood over robot clips from language similarity
+    const sims = robots.map(q => (q.act === p.act ? 1 : 0) * 0.8 + (q.obj === p.obj ? 0.2 : 0));
+    const w = sims.map(s => Math.exp(s / tau)); const Z = w.reduce((a, b) => a + b, 0);
+    let t = [0, 0]; robots.forEach((q, j) => { t[0] += w[j] / Z * q.z[0]; t[1] += w[j] / Z * q.z[1]; });
+    const jitter = [p.base[0] - SCENE['h' + p.scene.slice(-1)][0] - ACT[p.act][0], p.base[1] - SCENE['h' + p.scene.slice(-1)][1]];
+    p.z = [p.base[0] * (1 - lam) + (t[0] + 0.6 * jitter[0]) * lam, p.base[1] * (1 - lam) + (t[1] + 0.6 * jitter[1]) * lam];
+  });
+}
+function r2(group, key) { // fraction of variance (over all pts of the group) explained by a factor
+  const mean = [0, 0]; group.forEach(p => { mean[0] += p.z[0]; mean[1] += p.z[1]; }); mean[0] /= group.length; mean[1] /= group.length;
+  const tot = group.reduce((s, p) => s + (p.z[0] - mean[0]) ** 2 + (p.z[1] - mean[1]) ** 2, 0);
+  const lv = [...new Set(group.map(p => p[key]))]; let between = 0;
+  lv.forEach(l => { const g = group.filter(p => p[key] === l); const m = [0, 0]; g.forEach(p => { m[0] += p.z[0]; m[1] += p.z[1]; }); m[0] /= g.length; m[1] /= g.length; between += g.length * ((m[0] - mean[0]) ** 2 + (m[1] - mean[1]) ** 2); });
+  return between / tot;
+}
+function retrieval() { const robots = pts.filter(p => p.emb === 'robot'); const hs = pts.filter(p => p.emb === 'human'); let ok = 0;
+  hs.forEach(p => { let best = null, bd = 1e9; robots.forEach(q => { const d = (q.z[0] - p.z[0]) ** 2 + (q.z[1] - p.z[1]) ** 2; if (d < bd) { bd = d; best = q; } }); if (best.act === p.act) ok++; }); return ok / hs.length; }
+const toy = document.getElementById('toy');
+toy.innerHTML = `<h2>Illustrative · not paper data: reconstruction-only latents group by scene; language alignment regroups them by action</h2>
+<p class="sub">Each dot is one clip's latent. Colour = embodiment, shape = atomic action (● grasp, ▲ release). Start with both sliders at 0 (reconstruction only): four blobs, one per scene. Raise grounding (robot action decoder), then alignment (human latents pulled toward robot latents with similar descriptions).</p>
+<div class="ctrl">
+<label>Robot action grounding <input type="range" id="g" min="0" max="1" step="0.05" value="0"> <span id="gv">0</span></label>
+<label>Alignment strength <input type="range" id="l" min="0" max="1" step="0.05" value="0"> <span id="lv">0</span></label>
+<label>Soft-neighbourhood temperature <input type="range" id="t" min="0.05" max="1" step="0.05" value="0.2"> <span id="tv">0.2</span></label>
+<button id="reset">Reset</button></div>
+<div class="legend"><span style="color:var(--robot)">■ robot clip</span><span style="color:var(--human)">■ human clip</span><span>● grasp</span><span>▲ release</span><span>light/dark fill = scene A/B</span></div>
+<div class="toy"><div id="plot"></div><div class="stats" id="stats"></div></div>
+<p class="note">Toy model drawn by Claude to show the mechanism; positions, R² and retrieval here are synthetic. The paper's real measurements: median variance explained by scene 0.14 → 0.04 and by action 0.41 → 0.67 (Fig. 5b); same-atomic-action retrieval 41.3% → 78.2% in sim (Table 6). Language similarity here = 0.8 if same verb + 0.2 if same object.</p>`;
+function draw() {
+  const g = +document.getElementById('g').value, l = +document.getElementById('l').value, t = +document.getElementById('t').value;
+  document.getElementById('gv').textContent = g; document.getElementById('lv').textContent = l; document.getElementById('tv').textContent = t;
+  layout(g, l, t);
+  const W = 400, H = 300, sx = x => W / 2 + x * 75, sy = y => H / 2 - y * 65;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;background:var(--surface-2);border-radius:8px">`;
+  s += `<text x="8" y="16">latent dim 1 →</text>`;
+  pts.forEach((p, i) => {
+    const c = p.emb === 'robot' ? css('--robot') : css('--human'); const op = p.scene.endsWith('A') ? 0.95 : 0.45;
+    const x = sx(p.z[0]), y = sy(p.z[1]);
+    s += p.act === 'grasp' ? `<circle data-i="${i}" cx="${x}" cy="${y}" r="4.5" fill="${c}" fill-opacity="${op}" stroke="${c}"/>`
+      : `<path data-i="${i}" d="M${x},${y - 5.5} L${x + 5},${y + 3.5} L${x - 5},${y + 3.5} Z" fill="${c}" fill-opacity="${op}" stroke="${c}"/>`;
+  });
+  s += '</svg>';
+  document.getElementById('plot').innerHTML = s;
+  document.querySelectorAll('#plot [data-i]').forEach(n => { n.onmousemove = e => { const p = pts[+n.dataset.i]; tip.innerHTML = `<b>${p.emb} clip</b><br>${p.act} the ${p.obj} · ${p.scene}`; tip.style.display = 'block'; tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }; n.onmouseleave = () => tip.style.display = 'none'; });
+  const hs = pts.filter(p => p.emb === 'human');
+  const rs = r2(hs, 'scene'), ra = r2(hs, 'act'), rt = retrieval();
+  const row = (k, v, c) => `<div class="row"><span>${k}</span><span><span class="bar" style="width:${Math.round(v * 100)}%;background:${c}"></span></span><b>${v.toFixed(2)}</b></div>`;
+  document.getElementById('stats').innerHTML = `<b>Human latents: variance explained</b>${row('by scene', rs, css('--muted'))}${row('by action', ra, css('--s1'))}
+  <div style="margin-top:10px"><b>Human → nearest robot clip has the same action</b></div>${row('top-1', rt, css('--s3'))}
+  <p class="note" style="margin-top:8px">${l < 0.2 ? 'Reconstruction only: each embodiment sits in its own scene blobs; nearest-robot retrieval is near chance.' : g < 0.3 ? 'Alignment without grounding pulls human latents toward robot latents that are themselves organised by scene, so the targets are blurry.' : 'Grounded robot anchors + alignment: human grasp clips land on robot grasp clips, regardless of scene.'}</p>`;
+}
+['g', 'l', 't'].forEach(id => document.getElementById(id).oninput = draw);
+document.getElementById('reset').onclick = () => { document.getElementById('g').value = 0; document.getElementById('l').value = 0; document.getElementById('t').value = 0.2; draw(); };
+draw();
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('pipe').style.display = b.dataset.t === 'pipe' ? '' : 'none';
+  document.getElementById('toy').style.display = b.dataset.t === 'toy' ? '' : 'none';
+  if (b.dataset.t === 'toy') draw();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+</script>
+</body></html>

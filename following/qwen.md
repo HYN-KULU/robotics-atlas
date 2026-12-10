@@ -3,6 +3,8 @@ title: Qwen
 group: company
 affiliation: Alibaba's Qwen team
 models_in:
+- id: sala
+  note: Qwen3-VL-4B is the VLM backbone; Qwen3-Embedding-4B scores language similarity for the real-world tokenizer
 - id: shape
   note: Qwen3-VL-4B is the VLM backbone
 - id: fast-rua

@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: sala
+  note: π0.5 is the strongest robot-pretrained RoboTwin 2.0 baseline (58.7% vs 64.4% average)
 - id: shape
   note: π0.5 fine-tuned on the same 65-d joint actions is the main baseline (0.63 vs 0.80 six-task score; 64.8% vs 72.2% on RoboCasa GR-1); SHAPE's auxiliary FAST tokens use PI's FAST tokenizer
 - id: dap

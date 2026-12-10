@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SALA · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --muted: #b9b4aa;
+  --h1: #b9d4f5; --h2: #7fb0ec; --h3: #3f88de; --h4: #1d5fae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --muted: #5d5a54;
+    --h1: #1f3f63; --h2: #24578f; --h3: #2c73c2; --h4: #5aa4f0;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.ctrl { display: flex; gap: 6px; font-size: 12.5px; color: var(--text-secondary); align-items: center; margin-bottom: 4px; flex-wrap: wrap; }
+.ctrl button { font: inherit; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px; color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; display: none; color: var(--text-primary); }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; max-width: 760px; margin: 6px 0; }
+.card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); }
+.card .k { font-size: 20px; font-weight: 700; color: var(--s1); }
+.card .d { font-size: 11.5px; color: var(--text-secondary); line-height: 1.4; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="pane"></div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; const x = Math.min(e.clientX + 12, innerWidth - 290); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+function tableHTML(head, rows) { return '<table><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table>'; }
+
+// Horizontal bars: rows [{label, group, vals:[...], hi}], series [{name, color}]
+function hbars(container, rows, series, opts) {
+  const W = 760, left = opts.left || 150, right = 50, barH = opts.barH || 7, gap = 3, rowGap = 9;
+  const groups = []; rows.forEach(r => { if (r.group && !groups.includes(r.group)) groups.push(r.group); });
+  let y = 18; const layout = [];
+  let lastGroup = null;
+  rows.forEach(r => {
+    if (r.group && r.group !== lastGroup) { layout.push({ g: r.group, y: y + 8 }); y += 16; lastGroup = r.group; }
+    layout.push({ r, y }); y += series.length * (barH + gap) + rowGap;
+  });
+  const H = y + 6;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, container);
+  const max = opts.max || 100, x = v => left + (W - left - right) * v / max;
+  const grid = el('g', { class: 'grid' }, svg);
+  (opts.ticks || [0, 20, 40, 60, 80, 100]).forEach(t => { el('line', { x1: x(t), x2: x(t), y1: 12, y2: H - 4 }, grid); el('text', { x: x(t), y: 10, 'text-anchor': 'middle' }, svg, t + (opts.unit || '')); });
+  layout.forEach(L => {
+    if (L.g) { el('text', { x: 4, y: L.y, class: 'grp' }, svg, L.g); return; }
+    const r = L.r;
+    const blockH = series.length * (barH + gap) - gap;
+    el('text', { x: left - 8, y: L.y + blockH / 2 + 4, 'text-anchor': 'end', class: 'cat', 'font-weight': r.hi ? '700' : '400' }, svg, r.label);
+    series.forEach((s, i) => {
+      const v = r.vals[i]; if (v == null) return;
+      const yy = L.y + i * (barH + gap);
+      const color = typeof s.color === 'function' ? s.color(r) : s.color;
+      const w = Math.max(1, x(v) - x(0));
+      const p = el('path', { d: `M${x(0)},${yy} h${w - 2} q2,0 2,2 v${barH - 4} q0,2 -2,2 h${-(w - 2)} z`, fill: color }, svg);
+      p.addEventListener('mousemove', e => showTip(e, `<b>${r.label}</b>${s.name}: ${v}${opts.unit || ''}${r.extra ? '<br>' + r.extra : ''}`));
+      p.addEventListener('mouseleave', hideTip);
+      el('text', { x: x(v) + 4, y: yy + barH - 0.5, class: 'val' }, svg, v + (opts.valUnit || ''));
+    });
+  });
+}
+
+const TABS = [
+  { id: 'sim', name: 'RoboTwin 2.0 (sim)' },
+  { id: 'real', name: 'Real robot (4 tasks)' },
+  { id: 'scale', name: 'Scaling with human video' },
+  { id: 'abl', name: 'Ablations' },
+  { id: 'ret', name: 'Retrieval & latent space' },
+];
+
+const SIM = [
+  ['VLA', 'π0.5', true, 70.7, 46.6, 58.7],
+  ['VLA', 'X-VLA', true, 67.9, 20.9, 44.4],
+  ['WAM', 'FastWAM', false, 79.4, 3.2, 41.3],
+  ['WAM', 'LingBot-VA', true, 75.8, 38.4, 57.1],
+  ['WAM', 'InternVLA-A1.5', false, 67.8, 40.1, 54.0],
+  ['WAM', 'OpenWAM', false, 86.8, 3.9, 45.4],
+  ['LAM', 'UniVLA', true, 48.6, 5.6, 27.1],
+  ['LAM', 'UniT', false, 47.5, 7.2, 27.4],
+  ['LAM', 'RotVLA', true, 74.4, 28.0, 51.2],
+  ['LAM', 'SALA', false, 80.2, 48.6, 64.4],
+];
+const REAL = [
+  ['GR00T N1.7', [9, 10, 6, 8], 41.25],
+  ['OpenWAM-α', [12, 15, 8, 16], 63.75],
+  ['Vanilla VLA', [8, 5, 4, 5], 27.50],
+  ['SALA', [15, 16, 11, 16], 72.50],
+];
+const TASKS = ['Gear assembly', 'Bimanual pouring', 'Flower insertion', 'Spoon scooping'];
+
+function render(id) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  const pane = document.getElementById('pane'); pane.innerHTML = ''; hideTip();
+  if (id === 'sim') {
+    let metric = 2; // 0 clean 1 random 2 avg
+    pane.innerHTML = `<h2>RoboTwin 2.0: SALA leads on Random and Average, from a plain VLM init</h2>
+<p class="sub">Pixel-predicting WAMs top Clean but collapse when domain randomization changes appearance (FastWAM 3.2%, OpenWAM 3.9%). Target robot Aloha-AgileX; extra videos come from a different arm (ARX-X5), standing in for "human" video.</p>
+<div class="ctrl">Setting: <button data-m="0">Clean</button><button data-m="1">Random</button><button data-m="2">Avg</button>
+<span style="margin-left:10px">Sort: <button data-s="paper">paper order</button><button data-s="val">by value</button></span></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>SALA</span><span><i style="background:var(--muted)"></i>baselines</span><span>★ = initialised from robot-pretrained checkpoint</span></div>
+<div id="c"></div>
+<p class="note">Source: paper Table 2. 100 rollouts per task × 50 tasks per setting. WAM/LAM baselines are additionally trained on the same D<sub>H</sub> (27,000 ARX-X5 videos, 68 h) and D<sub>R</sub> (2,500 Aloha-AgileX trajectories, 9.2 h).</p>
+<details><summary>Table view</summary>${tableHTML(['Type', 'Method', 'Robot-pretrained', 'Clean', 'Random', 'Avg'], SIM.map(r => [r[0], r[1], r[2] ? '✓' : '×', r[3], r[4], r[5]]))}</details>`;
+    let sort = 'paper';
+    const draw = () => {
+      const c = pane.querySelector('#c'); c.innerHTML = '';
+      let rows = SIM.map(r => ({ group: sort === 'paper' ? r[0] + 's' : null, label: r[1] + (r[2] ? ' ★' : ''), vals: [r[3 + metric]], hi: r[1] === 'SALA', name: r[1],
+        extra: `Clean ${r[3]} · Random ${r[4]} · Avg ${r[5]}` }));
+      if (sort === 'val') rows.sort((a, b) => b.vals[0] - a.vals[0]);
+      hbars(c, rows, [{ name: ['Clean', 'Random', 'Avg'][metric], color: r => r.name === 'SALA' ? css('--s1') : css('--muted') }], { left: 140, barH: 11, unit: '%' });
+      pane.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === metric));
+      pane.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === sort));
+    };
+    pane.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { metric = +b.dataset.m; draw(); });
+    pane.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { sort = b.dataset.s; draw(); });
+    draw();
+  }
+  if (id === 'real') {
+    pane.innerHTML = `<h2>Real robot: SALA 72.5% vs 27.5% for the same architecture without latent actions</h2>
+<p class="sub">Sharpa North (two 22-DoF Sharpa Wave hands, 63-D joint action). 20 trials per task. All methods share the task's teleop demos; SALA and OpenWAM-α also use the task's human demos.</p>
+<div class="legend"><span><i style="background:var(--s1)"></i>SALA</span><span><i style="background:var(--s2)"></i>OpenWAM-α</span><span><i style="background:var(--s3)"></i>GR00T N1.7</span><span><i style="background:var(--muted)"></i>Vanilla VLA (no latent actions)</span></div>
+<div id="c"></div>
+<p class="note">Source: paper Table 4. Bars are successes out of 20 converted to %. Note: the vanilla VLA also can't use human demos, so the 45-point gap mixes "latent actions" with "+ human demos" (see Scaling tab).</p>
+<details><summary>Table view</summary>${tableHTML(['Method', ...TASKS, 'Avg %'], REAL.map(r => [r[0], ...r[1].map(v => v + '/20'), r[2]]))}</details>`;
+    const colors = { 'SALA': css('--s1'), 'OpenWAM-α': css('--s2'), 'GR00T N1.7': css('--s3'), 'Vanilla VLA': css('--muted') };
+    const order = ['SALA', 'OpenWAM-α', 'GR00T N1.7', 'Vanilla VLA'];
+    const rows = [...TASKS.map((t, i) => ({ label: t, vals: order.map(m => REAL.find(r => r[0] === m)[1][i] * 5) })),
+      { label: 'Average', hi: true, vals: order.map(m => REAL.find(r => r[0] === m)[2]) }];
+    hbars(pane.querySelector('#c'), rows, order.map(m => ({ name: m, color: colors[m] })), { left: 120, barH: 6, unit: '%' });
+  }
+  if (id === 'scale') {
+    pane.innerHTML = `<h2>Two axes: more human video helps in pre-training and in post-training</h2>
+<p class="sub">Post-training (right) is the clearer result: with teleop demos fixed, adding the task's human demos lifts average success from 53.75% to 72.5%.</p>
+<div class="cards">
+<div class="card"><div class="k">−2.21%</div><div class="d"><b>Pre-training axis.</b> Validation L1 of robot actions, 2,678 h of human video vs 0 h (same robot data afterwards).</div></div>
+<div class="card"><div class="k">−4.10%</div><div class="d">Same L1, SALA (2,678 h) vs vanilla VLA. Budgets tested: 0, 473, 1,103, 2,678 equivalent hours; error falls at every step.</div></div>
+<div class="card"><div class="k">+18.75 pts</div><div class="d"><b>Post-training axis.</b> Success with 10% → 100% of each task's human demos.</div></div>
+</div>
+<div id="c"></div>
+<p class="note">Source: paper Fig. 4 and §3.3. Only the three post-training points (10/50/100%) and the vanilla VLA are plotted; the four pre-training L1 values exist only as a plot (Fig. 4a) and are not given in the text, so they are shown as relative changes above. Points are not connected: the paper tested only these three fractions.</p>
+<details><summary>Table view</summary>${tableHTML(['Human demos in post-training', 'Avg success (%)'], [['10%', 53.75], ['50%', 60.00], ['100%', 72.50], ['Vanilla VLA (no human demos)', 27.50]])}</details>`;
+    const W = 760, H = 230, L = 60, R = 30, T = 16, B = 40;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}` }, pane.querySelector('#c'));
+    const xs = [10, 50, 100], xp = v => L + (W - L - R) * (v - 0) / 105, yp = v => T + (H - T - B) * (1 - v / 80);
+    const g = el('g', { class: 'grid' }, svg);
+    [0, 20, 40, 60, 80].forEach(t => { el('line', { x1: L, x2: W - R, y1: yp(t), y2: yp(t) }, g); el('text', { x: L - 8, y: yp(t) + 4, 'text-anchor': 'end' }, svg, t + '%'); });
+    xs.forEach(v => el('text', { x: xp(v), y: H - B + 16, 'text-anchor': 'middle' }, svg, v + '%'));
+    el('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, svg, "Share of each task's human demos used in post-training (teleop demos fixed)");
+    el('line', { x1: L, x2: W - R, y1: yp(27.5), y2: yp(27.5), stroke: css('--text-tertiary'), 'stroke-dasharray': '4 4' }, svg);
+    el('text', { x: W - R, y: yp(27.5) - 5, 'text-anchor': 'end' }, svg, 'Vanilla VLA 27.5% (cannot use human demos)');
+    [[10, 53.75], [50, 60.00], [100, 72.50]].forEach(([v, s]) => {
+      const c = el('circle', { cx: xp(v), cy: yp(s), r: 6, fill: css('--s1') }, svg);
+      el('text', { x: xp(v), y: yp(s) - 11, 'text-anchor': 'middle', class: 'val' }, svg, s + '%');
+      c.addEventListener('mousemove', e => showTip(e, `<b>${v}% of human demos</b>4-task average success: ${s}%`)); c.addEventListener('mouseleave', hideTip);
+    });
+  }
+  if (id === 'abl') {
+    const A = [['SALA (full)', 80.2, 48.6], ['w/o alignment loss', 75.5, 36.8], ['w/o stop-gradient (bidirectional)', 73.5, 46.8]];
+    pane.innerHTML = `<h2>Tokenizer ablations: alignment matters most where scenes vary</h2>
+<p class="sub">Dropping the language-alignment loss costs 11.8 points on Random (vs 4.7 on Clean). Letting robot latents move toward human ones (no stop-gradient) mostly hurts Clean. Swapping SoftVQ for hard VQ leaves the alignment loss stuck near its uniform-prediction value (Fig. 7; no success rate reported).</p>
+<div class="legend"><span><i style="background:var(--h2)"></i>Clean</span><span><i style="background:var(--h4)"></i>Random</span></div>
+<div id="c"></div>
+<p class="note">Source: paper Table 5 (RoboTwin 2.0, Aloha-AgileX). Each variant changes one tokenizer design; the policy is trained the same way.</p>
+<details><summary>Table view</summary>${tableHTML(['Tokenizer', 'Clean', 'Random'], A)}</details>`;
+    hbars(pane.querySelector('#c'), A.map(a => ({ label: a[0], vals: [a[1], a[2]], hi: a[0].startsWith('SALA') })),
+      [{ name: 'Clean', color: css('--h2') }, { name: 'Random', color: css('--h4') }], { left: 210, barH: 10, unit: '%' });
+  }
+  if (id === 'ret') {
+    const R = [
+      ['Sim: same atomic action (%)', 0.8, 41.3, 78.2, null],
+      ['Real, shared tasks: same task (%)', 1.7, 3.8, 34.2, 55.0],
+      ['Real, shared tasks: same verbs both hands (%)', 4.1, 6.2, 17.0, 66.4],
+      ['Real, shared tasks: language sim. (×100)', 0, 4, 32, 100],
+      ['Real, unseen tasks: language sim. (×100)', 0, 6, 31, 100],
+    ];
+    pane.innerHTML = `<h2>Does alignment make human and robot latents line up? Yes, but far from language-level</h2>
+<p class="sub">Top-1 retrieval of target-robot clips by latent similarity. In the real world, reconstruction-only latents are near random (3.8% same task); SALA reaches 34.2%, still below retrieving by the text descriptions themselves (55.0%). Within one embodiment, alignment shifts latent variance from scene (median R² 0.14 → 0.04) to action (0.41 → 0.67).</p>
+<div class="legend"><span><i style="background:var(--muted)"></i>Random</span><span><i style="background:var(--s2)"></i>Reconstruction only</span><span><i style="background:var(--s1)"></i>SALA (+ language alignment)</span><span><i style="background:var(--s3)"></i>Language (upper reference)</span></div>
+<div id="c"></div>
+<p class="note">Source: paper Table 6 (App. A) and Fig. 5b. Language similarity is rescaled so Random = 0 and Language = 1 (shown ×100). The Language reference is omitted in sim, where descriptions of the same atomic action are identical. Sim end-effector displacement error: 8.03 / 2.89 / 2.58 cm (Random / Recon. / SALA).</p>
+<details><summary>Table view</summary>${tableHTML(['Metric', 'Random', 'Recon. only', 'SALA', 'Language'], R.map(r => r.map(v => v == null ? '–' : v)))}
+${tableHTML(['Latent variance explained (median R², RoboTwin ARX-X5)', 'Recon. only', 'SALA'], [['by scene', 0.14, 0.04], ['by action', 0.41, 0.67]])}</details>`;
+    hbars(pane.querySelector('#c'), R.map(r => ({ label: r[0], vals: r.slice(1) })),
+      [{ name: 'Random', color: css('--muted') }, { name: 'Recon. only', color: css('--s2') }, { name: 'SALA', color: css('--s1') }, { name: 'Language', color: css('--s3') }],
+      { left: 270, barH: 5 });
+  }
+}
+const tabs = document.getElementById('tabs');
+TABS.forEach(t => { const b = document.createElement('button'); b.textContent = t.name; b.dataset.id = t.id; b.onclick = () => render(t.id); tabs.appendChild(b); });
+render('sim');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render(document.querySelector('.tabs button.on').dataset.id));
+</script>
+</body></html>
