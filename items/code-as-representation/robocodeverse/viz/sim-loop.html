@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboCodeVerse · Simulator-in-the-loop ablations</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --h0: #eef5fd; --h1: #c4dcf7; --h2: #8fbcee; --h3: #5599e4; --h4: #257de0; --h5: #1a5ca8; --h5t: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --h0: #1f2a37; --h1: #1d3a5c; --h2: #1f4f82; --h3: #2667ad; --h4: #338ced; --h5: #7db6f4; --h5t: #0d1b2a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 10px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return `M${x},${y}V${y + h}`; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+function grouped(p, groups, series, opt) {
+  const W = opt.W || 780, H = opt.H || 220, L = 42, B = H - 28, T = 16;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + (opt.unit || ""), { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 14) / series.length - 3);
+  groups.forEach(([label, vals], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    vals.forEach((v, si) => {
+      if (v == null) return;
+      const x = x0 + si * (bw + 3);
+      const b = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 3, v, { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${series[si][0]}</b>${label}: ${v}${opt.unit || ""}${opt.extra ? opt.extra(gi, si) : ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+const TABS = [
+  { name: "Simulator on vs off", draw(p) {
+    p.innerHTML = `<h2>Verified assets: 51.0% with the simulator in the loop, 7.5% without, and much of that gap is plausibility</h2><p class="sub">Same 200 kitchen descriptions, Gemini 4 Argon coding. "Off" removes the simulator tool, physics rules, reports <i>and</i> the structure guard. Verified = operable AND structurally plausible.</p>`;
+    const S = [["simulator on (ours)", "var(--s1)"], ["simulator off", "var(--s2)"]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    const G = [["delivered: verified", [51.0, 7.5]], ["delivered: operable", [56.5, 26.0]], ["delivered: plausible", [81.0, 23.5]], ["round 0 verified", [50.0, 29.5]], ["verified in any round", [61.5, 31.0]]];
+    grouped(holder(p), G, S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 220, bw: 30, extra: (gi) => ` <span style="color:var(--text-tertiary)">(on − off: ${(G[gi][1][0] - G[gi][1][1]).toFixed(1)} pp)</span>` });
+    p.insertAdjacentHTML("beforeend", `<h3>Without the simulator, extra rounds make things worse (29.5% verified at round 0 → 7.5% delivered)</h3>`);
+    const R = [[50.0, 58.5, 59.5, 61.0, 61.0, 61.0, 61.5], [29.5, 30.0, 30.5, 31.0, 31.0, 31.0, 31.0]];
+    const W = 780, H = 170, L = 42, B = H - 28, T = 10;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (i) => L + 20 + i * ((W - L - 140) / 6), y = (v) => B - (v / 80) * (B - T);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 20, 40, 60, 80].forEach((v) => { el("line", { x1: L, x2: W - 100, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+    R[0].forEach((_, i) => txt(svg, x(i), B + 15, "round " + i, { "text-anchor": "middle" }));
+    R.forEach((r, k) => {
+      el("path", { d: r.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(""), fill: "none", stroke: S[k][1], "stroke-width": 2 }, svg);
+      r.forEach((v, i) => hover(el("circle", { cx: x(i), cy: y(v), r: 4, fill: S[k][1] }, svg), `<b>${S[k][0]}</b>runs with a verified round by round ${i}: ${v}%`));
+      txt(svg, x(6) + 10, y(r[6]) + 4, `${S[k][0].split(" (")[0]} ${r[6]}`, { class: "val", style: `fill:${S[k][1]}` });
+    });
+    p.insertAdjacentHTML("beforeend", table([...G.map((r) => [r[0], r[1][0], r[1][1]]), ["cost per run ($)", 5.33, 5.75], ["$ per verified delivered asset", 10.45, 76.61], ["mean rounds per run", 2.7, 5.2]], ["Metric", "Sim on", "Sim off"]) +
+      `<p class="note">Sources: paper Table 1a, Table S36 (cost, rounds) and Table S37 (round by round: share of runs with a verified round so far). Round 0 already lets the coding model call the simulator as a tool, so round 0 "on" is not a no-simulator baseline. The delivered round is chosen by a VLM judge score, which is why "verified in any round" (61.5) exceeds "delivered" (51.0).</p>`);
+  } },
+  { name: "Which feedback matters", draw(p) {
+    p.innerHTML = `<h2>Remove any one feedback component and verified drops 14.5–23.5 points, each through a different property</h2><p class="sub">200 descriptions, Gemini 4 Argon; compared with a same-period rerun of the full loop (46.0% verified).</p>`;
+    const S = [["verified", "var(--s1)"], ["operable", "var(--s3)"], ["structurally plausible", "var(--s7)"]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    const G = [["full loop (rerun)", [46.0, 52.0, 72.0]], ["pass/fail bit only", [30.5, 34.5, 70.5]], ["no end-effector test", [31.5, 33.5, 82.5]], ["no structure guard", [22.5, 52.5, 42.5]]];
+    const D = ["—", "−15.5 [−23.5, −7.5]", "−14.5 [−21.5, −7.5]", "−23.5 [−31.5, −15.5]"];
+    grouped(holder(p), G, S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 230, bw: 30, extra: (gi) => (gi ? `<br><span style="color:var(--text-tertiary)">verified vs rerun: ${D[gi]}</span>` : "") });
+    p.insertAdjacentHTML("beforeend", `<p class="sub">Reading: numeric reports and the gripper test buy <b>operability</b>; the guard buys <b>plausibility</b> (without it the coder "passes" tests by e.g. deleting oven-door glass). Main-text run of the full loop: 51.0 / 56.5 / 81.0.</p>` +
+      table(G.map((r, i) => [r[0], ...r[1], D[i]]), ["Arm", "Verified", "Operable", "Plausible", "Verified − rerun [95% CI]"]) +
+      `<p class="note">Source: paper Table S40 and Sec. F.14.</p>`);
+  } },
+  { name: "Can cheaper checks replace sim?", draw(p) {
+    p.innerHTML = `<h2>Static geometry checks + a VLM critic miss ~41% of the failures the simulator finds</h2><p class="sub">Of the failing tasks MuJoCo identifies (round 0 and delivered round, 1,000 descriptions), the share also flagged by geometry gates or Gemini 4 Argon judging renders.</p>`;
+    const S = [["also flagged by geometry or critic", "var(--text-tertiary)"], ["only the simulator flags it", "var(--s1)"]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    const rows = [["Gemini 3.8 Flash assets", 58.5, 41.5, "2,971"], ["Gemini 4 Argon assets", 60.3, 39.7, "1,745"]];
+    const W = 780, L = 150, T = 6, rh = 30, H = T + rows.length * rh + 22;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 100) * (W - L - 70);
+    rows.forEach(([n, a, b, cnt], i) => {
+      const yy = T + i * rh;
+      txt(svg, L - 8, yy + 17, n, { class: "cat", "text-anchor": "end" });
+      const r1 = el("rect", { x: x(0), y: yy + 5, width: x(a) - x(0) - 1, height: 18, fill: S[0][1], rx: 2 }, svg);
+      const r2 = el("rect", { x: x(a), y: yy + 5, width: x(100) - x(a), height: 18, fill: S[1][1], rx: 2 }, svg);
+      txt(svg, x(0) + 6, yy + 18, a + "%", { style: "font-size:10.5px;fill:#fff;font-weight:600", "pointer-events": "none" });
+      txt(svg, x(a) + 6, yy + 18, b + "%", { style: "font-size:10.5px;fill:#fff;font-weight:600", "pointer-events": "none" });
+      txt(svg, x(100) + 6, yy + 18, "n = " + cnt, { style: "font-size:10px" });
+      hover(r1, `<b>${n}</b>${a}% of sim-found failures also caught by a cheaper check`);
+      hover(r2, `<b>${n}</b>${b}% caught only by the simulator`);
+    });
+    p.insertAdjacentHTML("beforeend", `<h3>Examples quoted in the paper (Table S35)</h3><ul class="sub" style="margin-top:2px">
+      <li>Trash compactor ram: "needs 408 N at the grasp (an arm sustains ∼100 N)", geometry: no error; critic: operable.</li>
+      <li>Air fryer basket: "no collision-free start pose for the gripper at this part", geometry: no error; critic: operable.</li>
+      <li>Both cheaper checks also raise false alarms on tasks the simulator completes.</li></ul>` +
+      table(rows.map((r) => [r[0], r[1], r[2], r[3]]), ["Assets", "Also flagged (%)", "Sim only (%)", "Sim-found failures"]) +
+      `<p class="note">Source: paper Fig. 3, Sec. 4.2 and F.11. Pooled: 40.9% missed by both checks (95% CI [37.7, 44.3]) of 4,716 failing tasks. Cross-simulator check: 95.1% of 528 MuJoCo passes also pass in Isaac Sim.</p>`);
+  } },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(Math.min(TABS.length - 1, +location.hash.slice(1) || 0));
+</script>
+</body></html>

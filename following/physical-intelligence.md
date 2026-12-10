@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: robocodeverse
+  note: π0.5 LoRA-fine-tuned on MimicGen demos over generated assets, 0.3% → 45.4% on held-out RoboCasa fixtures (10 → 100 assets per task)
 - id: ode-policy
   note: π0.5's 430M flow-matching action expert replaced by a 13.7M ODE head (96.0% vs 88.0% / 75.5% on LIBERO after one epoch)
 - id: dexforesight

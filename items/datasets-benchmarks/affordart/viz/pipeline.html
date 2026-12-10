@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AffordArt · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647;
+  --t1: rgba(37,125,224,.10); --t2: rgba(244,114,48,.12); --t3: rgba(0,184,148,.12); --t4: rgba(242,166,0,.14);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263;
+    --t1: rgba(51,140,237,.18); --t2: rgba(231,102,36,.18); --t3: rgba(0,168,136,.18); --t4: rgba(210,142,5,.2);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 720px; }
+.flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 760px; }
+.col { border-radius: 10px; padding: 8px; background: var(--tint); }
+.col h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--c); }
+.node { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; padding: 6px 8px; margin-bottom: 6px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; }
+.node:hover { border-color: var(--c); }
+.node.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; font-weight: 600; }
+.node small { display: block; color: var(--text-tertiary); font-weight: 400; font-size: 11px; margin-top: 1px; }
+.frozen::after { content: " ❄"; color: var(--text-tertiary); }
+.detail { margin-top: 10px; max-width: 760px; border: 1px solid var(--border); border-left: 3px solid var(--c); border-radius: 8px; padding: 9px 12px; font-size: 13px; line-height: 1.5; background: var(--surface-2); }
+.detail b.t { display: block; margin-bottom: 3px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; max-width: 760px; }
+@media (max-width: 560px) { .flow { grid-template-columns: 1fr 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<h2>AffordArt pipeline: from one photo to a replayable trajectory</h2>
+<p class="sub">Click any box. Blue = the model itself; the other stages are the data it learns from and how its output is used. ❄ = frozen pretrained module.</p>
+<div class="flow" id="flow"></div>
+<div class="detail" id="detail"></div>
+<p class="src">Schematic drawn by Claude from Paper Sec. 3–4 and Fig. 1–3. Numbers in the details are from the paper.</p>
+</div>
+<script>
+const COLS = [
+  { h: "1 · Annotation data", c: "var(--s2)", t: "var(--t2)", nodes: [
+    { n: "PartNet-Mobility assets", s: "2,347 assets · 46 categories", d: "Source articulated assets with part geometry and joint info (revolute, continuous, prismatic, screw joints). The paper adds affordance labels to these; it does not add new objects." },
+    { n: "Rule-based candidates", s: "exposed surfaces → rules", d: "Surfaces inside enclosed cavities are excluded first. Then:<ul><li><b>Prismatic</b> (drawers): non-prehensile on push faces like the front panel, prehensile on protrusions.</li><li><b>Revolute / continuous / screw</b>: prehensile near exposed edges or outer rims; non-prehensile within a distance band from the joint axis.</li><li><b>Handles</b>: prehensile by distance from the parent surface.</li></ul>" },
+    { n: "Human review", s: "tune rules · edit voxels", d: "Every asset is manually reviewed: annotators tune rule parameters or paint voxel labels to fix mislabels, omissions and boundaries. Labels live on surface voxels of TRELLIS's 64³ grid: <i>prehensile</i>, <i>non-prehensile</i> or <i>none</i>." }
+  ] },
+  { h: "2 · Articulated VAE", c: "var(--s1)", t: "var(--t1)", nodes: [
+    { n: "Geometry branch", s: "TRELLIS encoder/decoder", frozen: true, d: "The geometry latent z<sub>g</sub> comes from the frozen, pretrained TRELLIS VAE. This is why AffordArt's geometry metrics are close to PhysX-3D's: both stand on the same kind of 3D prior. Mesh extracted with FlexiCubes." },
+    { n: "Articulation encoder", s: "per-voxel joint + affordance + part token", d: "Each voxel's input = its affordance label, its part's joint (type, axis, origin, range), a <b>part visual token</b> (DINOv2 patch features pooled inside the part mask, averaged over views) and the parent part's token. A sparse Transformer encodes this into z<sub>a</sub>." },
+    { n: "Part-Aware Module (PAM)", s: "soft-pool voxels → K parts", d: "Decoder side. Voxels are softly assigned to K part slots (slots beyond the given K are masked), pooled into part features, mixed by a part Transformer, then used to predict joint type, parent, axis, origin and range. The part context is scattered back to voxels and concatenated with local features to classify affordances. Hungarian matching aligns slots to ground-truth parts in training." }
+  ] },
+  { h: "3 · Generation", c: "var(--s1)", t: "var(--t1)", nodes: [
+    { n: "Inputs", s: "1 RGB image + part masks + K", d: "Besides the photo, the model needs 2D part masks and the <b>total part count K</b>. For real images, masks come from SAM <i>followed by manual merging and correction</i>; K is given, not inferred. Hidden parts are allowed: K can exceed the number of visible parts." },
+    { n: "Two flow-matching DiTs", s: "geometry DiT ← DINOv2 image · articulation DiT ← part tokens + K", d: "Each branch generates its latent with conditional flow matching and classifier-free guidance; sparse voxel coordinates come from the pretrained TRELLIS sparse-structure model. Trained in two stages on 4 H100s each." },
+    { n: "Decoded asset", s: "mesh · parts · joints · voxel affordances", frozen: true, d: "The frozen decoders + PAM output the asset: mesh, per-vertex part segmentation, parent indices, joint parameters and red (prehensile) / blue (non-prehensile) contact voxels." }
+  ] },
+  { h: "4 · Use for data", c: "var(--s3)", t: "var(--t3)", nodes: [
+    { n: "Action frames", s: "contact point + joint → frame", d: "A contact point is sampled from the affordance region and combined with the joint parameters to build an action frame. The trajectory is then <b>interpolated</b> along the target joint motion; there is no learned policy here." },
+    { n: "Isaac Sim collection", s: "53 tasks · 20 generated assets", d: "Main robot: ARX AC one. 73.76% SR at fixed poses (part-level 55.33%, manual 78.49%) with 128 coverage cells (manual: 4.72); 73.99% with randomized object positions. The same affordances and action frames also run on Galaxea R1 Pro and RealMan RM75 (qualitative only)." },
+    { n: "Real replay", s: "6 objects · 120 / 120 replayed", d: "Assets generated from real photos, then scale, placement and initial articulation are manually matched to the real setup. 20 sim-successful trajectories per object are replayed open-loop on the real ARX AC one; all 120 succeed." }
+  ] }
+];
+let sel = [1, 2];
+function render() {
+  const F = document.getElementById("flow");
+  F.innerHTML = COLS.map(function (c, ci) {
+    return '<div class="col" style="--c:' + c.c + ';--tint:' + c.t + '"><h3>' + c.h + "</h3>" + c.nodes.map(function (n, ni) {
+      return '<button class="node' + (n.frozen ? " frozen" : "") + (sel[0] === ci && sel[1] === ni ? " on" : "") + '" data-c="' + ci + '" data-n="' + ni + '">' + n.n + "<small>" + n.s + "</small></button>";
+    }).join("") + "</div>";
+  }).join("");
+  F.querySelectorAll(".node").forEach(function (b) { b.onclick = function () { sel = [+b.dataset.c, +b.dataset.n]; render(); }; });
+  const c = COLS[sel[0]], n = c.nodes[sel[1]], D = document.getElementById("detail");
+  D.style.setProperty("--c", c.c);
+  D.innerHTML = '<b class="t">' + n.n + "</b>" + n.d;
+}
+render();
+</script>
+</body></html>

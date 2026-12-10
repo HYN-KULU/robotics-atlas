@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AffordArt · Results explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --b1: #1a4f8c; --b2: #5b9ee8; --b3: #a8cdf5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --b1: #8fc0f7; --b2: #4f93dc; --b3: #24588f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.ctl .lbl { min-width: 52px; }
+.ctl button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.row2 { display: flex; gap: 18px; flex-wrap: wrap; }
+.row2 > div { flex: 1 1 320px; min-width: 0; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 11px; fill: var(--text-primary); }
+svg .name { font-size: 12px; fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 280 > innerWidth) x = e.clientX - 282; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+// horizontal bar with 4px rounded right end
+function hbar(g, x0, x1, y, h, fill) { const w = Math.max(x1 - x0, 0.5), r = Math.min(4, w, h / 2); return el("path", { d: "M" + x0 + "," + y + "H" + (x0 + w - r) + "Q" + (x0 + w) + "," + y + " " + (x0 + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x0 + w) + "," + (y + h) + " " + (x0 + w - r) + "," + (y + h) + "H" + x0 + "Z", fill: fill }, g); }
+function vbar(g, x, w, y0, y1, fill) { const h = Math.max(y0 - y1, 0.5), r = Math.min(4, h, w / 2); y1 = y0 - h; return el("path", { d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 + "H" + (x + w - r) + "Q" + (x + w) + "," + y1 + " " + (x + w) + "," + (y1 + r) + "V" + y0 + "Z", fill: fill }, g); }
+function legend(items) { return '<div class="legend">' + items.map(function (i) { return '<span style="--c:' + i[1] + '">' + i[0] + "</span>"; }).join("") + "</div>"; }
+function tableHTML(head, rows, sm) { return "<details><summary>" + (sm || "Table view") + "</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function fmt(v, m) { return v == null ? "N/A" : (m.dec != null ? v.toFixed(m.dec) : String(v)); }
+
+// ---- Paper Table 1 ----
+const METRICS = [
+  { k: "psnr", n: "PSNR (dB)", up: true, dec: 2, grp: "Geometry" },
+  { k: "f", n: "F-score (%)", up: true, dec: 2, grp: "Geometry" },
+  { k: "cd", n: "Chamfer dist.", up: false, dec: 4, grp: "Geometry" },
+  { k: "iou", n: "Surface Part IoU (%)", up: true, dec: 2, grp: "Parts" },
+  { k: "type", n: "Joint type F1 (%)", up: true, dec: 2, grp: "Kinematics" },
+  { k: "parent", n: "Parent F1 (%)", up: true, dec: 2, grp: "Kinematics" },
+  { k: "axis", n: "Axis error (rad)", up: false, dec: 4, grp: "Kinematics" },
+  { k: "origin", n: "Origin error", up: false, dec: 4, grp: "Kinematics" },
+  { k: "range", n: "Range error", up: false, dec: 4, grp: "Kinematics" }
+];
+const KEYS = ["psnr", "f", "cd", "iou", "type", "parent", "axis", "origin", "range"];
+function row(a) { const o = {}; KEYS.forEach(function (k, i) { o[k] = a[i]; }); return o; }
+const GROUPS = [
+  { n: "Full test set", note: "All test categories; compared with three baselines.", rows: [
+    { m: "AffordArt", c: "var(--s1)", v: row([17.92, 89.21, 0.0251, 66.42, 84.40, 91.86, 0.2177, 0.1381, 0.0974]) },
+    { m: "PhysX-3D", c: "var(--s2)", v: row([17.75, 88.45, 0.0254, 44.86, 38.58, 50.41, 0.7048, 0.3064, 0.1573]) },
+    { m: "PhysX-Anything", c: "var(--s3)", v: row([17.18, 77.52, 0.0438, 44.79, 60.00, 73.25, 0.3078, 0.1899, 0.1492]) },
+    { m: "Articulate-Anything", c: "var(--s4)", v: row([15.48, 67.18, 0.0607, 27.73, 54.26, 67.12, 0.4761, 0.2224, 0.1804]) }
+  ] },
+  { n: "SINGAPO's 7 categories", note: "Only SINGAPO's seven seen categories; AffordArt re-evaluated on that subset.", rows: [
+    { m: "AffordArt", c: "var(--s1)", v: row([14.21, 90.54, 0.0201, 60.61, 85.51, 92.62, 0.2229, 0.2233, 0.1059]) },
+    { m: "SINGAPO", c: "var(--s5)", v: row([13.25, 70.26, 0.0509, 22.37, 72.06, null, 0.5290, 0.2414, 0.1730]) }
+  ] },
+  { n: "URDF-Anything+'s 10 categories", note: "Only URDF-Anything+'s ten seen categories; its outputs are untextured, so no PSNR.", rows: [
+    { m: "AffordArt", c: "var(--s1)", v: row([16.22, 83.27, 0.0362, 66.75, 85.97, 84.59, 0.1200, 0.1604, 0.1058]) },
+    { m: "URDF-Anything+", c: "var(--s7)", v: row([null, 63.88, 0.0654, 31.82, 52.30, null, 0.3769, 0.2785, 0.1572]) }
+  ] }
+];
+// ---- Paper Table 3 ----
+const ABL = [
+  { m: "No PAM, no PT", c: "var(--b3)", v: row([17.94, 89.45, 0.0236, 58.16, 65.09, 85.38, 0.2449, 0.1653, 0.1027]) },
+  { m: "PT only", c: "var(--b3)", v: row([17.95, 89.50, 0.0235, 56.50, 70.20, 87.13, 0.3592, 0.1666, 0.0926]) },
+  { m: "PAM only", c: "var(--b2)", v: row([17.90, 89.24, 0.0244, 63.99, 83.87, 86.94, 0.2496, 0.1361, 0.0942]) },
+  { m: "PAM + PT (full)", c: "var(--s1)", v: row([17.92, 89.21, 0.0251, 66.42, 84.40, 91.86, 0.2177, 0.1381, 0.0974]) }
+];
+
+// horizontal bars, one per row; axis from 0 to nice max
+function hchart(host, rows, m) {
+  const W = 720, rowH = 34, m0 = { l: 150, r: 70, t: 8, b: 26 }, H = m0.t + m0.b + rows.length * rowH;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const vals = rows.map(function (r) { return r.v[m.k]; }).filter(function (v) { return v != null; });
+  const raw = Math.max.apply(null, vals) / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(function (s) { return s * p; }).find(function (s) { return s >= raw; });
+  const nT = Math.ceil(Math.max.apply(null, vals) * 1.04 / step), mx = nT * step;
+  const X = function (v) { return m0.l + (W - m0.l - m0.r) * v / mx; };
+  const g = el("g", { class: "grid" }, svg), dec = Math.max(0, -Math.floor(Math.log10(step)) + (step / p === 2.5 ? 1 : 0));
+  for (let i = 0; i <= nT; i++) { const v = step * i, x = X(v); el("line", { x1: x, x2: x, y1: m0.t, y2: H - m0.b }, g); tx(svg, x, H - m0.b + 15, v.toFixed(dec), { "text-anchor": "middle" }); }
+  const best = m.up ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+  rows.forEach(function (r, i) {
+    const y = m0.t + i * rowH + 6, v = r.v[m.k];
+    tx(svg, m0.l - 8, y + 15, r.m, { "text-anchor": "end", class: "name" });
+    if (v == null) { tx(svg, m0.l + 6, y + 15, "N/A (not reported)", {}); return; }
+    const b = hbar(svg, m0.l, X(v), y, 20, r.c);
+    tx(svg, X(v) + 6, y + 15, fmt(v, m) + (v === best ? "  ★" : ""), { class: "val" });
+    hv(b, "<b>" + r.m + "</b>" + m.n + ": " + fmt(v, m) + (m.up ? " (higher is better)" : " (lower is better)") + (v === best ? "<br>Best in this group" : ""));
+  });
+  el("line", { x1: m0.l, x2: m0.l, y1: m0.t, y2: H - m0.b, class: "base" }, svg);
+}
+function metricButtons(state, rerender) {
+  return '<div class="ctl"><span class="lbl">Metric</span>' + METRICS.map(function (m, i) { return '<button data-m="' + i + '" class="' + (i === state.m ? "on" : "") + '">' + m.n + (m.up ? " ↑" : " ↓") + "</button>"; }).join("") + "</div>";
+}
+
+const state = { tab: 0, m: 3, g: 0, am: 3 };
+const TABS = ["Asset generation (Table 1)", "Ablation (Table 3)", "Trajectory collection (Table 2)"];
+function render() {
+  document.getElementById("tabs").innerHTML = TABS.map(function (t, i) { return '<button data-t="' + i + '" class="' + (i === state.tab ? "on" : "") + '">' + t + "</button>"; }).join("");
+  document.querySelectorAll("#tabs button").forEach(function (b) { b.onclick = function () { state.tab = +b.dataset.t; render(); }; });
+  const P = document.getElementById("panel");
+  if (state.tab === 0) {
+    const m = METRICS[state.m], G = GROUPS[state.g];
+    P.innerHTML = "<h2>AffordArt vs. articulated-asset generators</h2>" +
+      '<p class="sub">Geometry is roughly tied with PhysX-3D (both use TRELLIS-style 3D priors); the big gaps are in <b>part segmentation and kinematics</b> (Part IoU +21.6 pts, joint-type F1 84.4 vs 60.0).</p>' +
+      '<div class="ctl"><span class="lbl">Test set</span>' + GROUPS.map(function (g, i) { return '<button data-g="' + i + '" class="' + (i === state.g ? "on" : "") + '">' + g.n + "</button>"; }).join("") + "</div>" +
+      metricButtons({ m: state.m }) + '<div id="ch"></div><p class="src">' + G.note + " ★ = best in group. Source: Paper Table 1. Each group is a different category subset, so compare only within a group.</p>" +
+      tableHTML(["Method"].concat(METRICS.map(function (x) { return x.n + (x.up ? " ↑" : " ↓"); })), [].concat.apply([], GROUPS.map(function (g) { return [["<i>" + g.n + "</i>"].concat(METRICS.map(function () { return ""; }))].concat(g.rows.map(function (r) { return [r.m].concat(METRICS.map(function (x) { return fmt(r.v[x.k], x); })); })); })));
+    hchart(document.getElementById("ch"), G.rows, m);
+    P.querySelectorAll("[data-g]").forEach(function (b) { b.onclick = function () { state.g = +b.dataset.g; render(); }; });
+    P.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { state.m = +b.dataset.m; render(); }; });
+  } else if (state.tab === 1) {
+    const m = METRICS[state.am];
+    P.innerHTML = "<h2>What PAM and part visual tokens (PT) buy</h2>" +
+      '<p class="sub">PAM does most of the work (joint-type F1 65.1 → 83.9); PT alone barely helps and <i>hurts</i> axis error, but on top of PAM adds +2.4 Part IoU and +4.9 parent F1. Geometry metrics do not move.</p>' +
+      metricButtons({ m: state.am }) + '<div id="ch"></div><p class="src">★ = best of the four. Source: Paper Table 3 (full test set).</p>' +
+      tableHTML(["Config"].concat(METRICS.map(function (x) { return x.n + (x.up ? " ↑" : " ↓"); })), ABL.map(function (r) { return [r.m].concat(METRICS.map(function (x) { return fmt(r.v[x.k], x); })); }));
+    hchart(document.getElementById("ch"), ABL, m);
+    P.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { state.am = +b.dataset.m; render(); }; });
+  } else {
+    P.innerHTML = "<h2>Which contact points make trajectories succeed?</h2>" +
+      '<p class="sub">Same generated assets and planner; only the source of contact points changes. Hand-picked points win at a fixed pose but cover almost nothing; AffordArt keeps part-level coverage with much higher success, and is best once object positions vary.</p>' +
+      legend([["AffordArt (generated voxel affordances)", "var(--s1)"], ["Part-level (uniform on target part)", "var(--s2)"], ["Manual (5 points per task)", "var(--s3)"]]) +
+      '<div class="row2"><div id="sr"></div><div id="cov"></div></div>' +
+      '<p class="src">53 tasks on 20 generated assets in Isaac Sim, ARX AC one. 1,000 fixed-position and 300 varying-position attempts per task and method; SR and fixed-position coverage are task averages. Coverage = distinct 1 cm³ cells holding successful contact targets. Source: Paper Table 2.</p>' +
+      tableHTML(["Method", "Fixed-pos. SR (%)", "Contact coverage", "Varying-pos. SR (%)"], [["Part-level", "55.33", "127.55", "67.66"], ["Manual", "78.49", "4.72", "63.54"], ["AffordArt", "73.76", "128.28", "73.99"]]) +
+      tableHTML(["Example task (Fig. 5)", "Part-level SR / cov.", "Manual SR / cov.", "AffordArt SR / cov."], [["Cabinet (row 1)", "59.3 / 336", "100.0 / 5", "95.0 / 380"], ["Laptop (row 2)", "9.3 / 48", "100.0 / 5", "86.7 / 114"], ["Round-lidded object (row 3)", "52.0 / 168", "77.6 / 5", "83.5 / 114"]], "Three example tasks (Paper Fig. 5)");
+    const M = [{ n: "AffordArt", c: "var(--s1)", fx: 73.76, vr: 73.99, cov: 128.28 }, { n: "Part-level", c: "var(--s2)", fx: 55.33, vr: 67.66, cov: 127.55 }, { n: "Manual", c: "var(--s3)", fx: 78.49, vr: 63.54, cov: 4.72 }];
+    // SR grouped bars
+    (function () {
+      const host = document.getElementById("sr"), W = 360, H = 240, m = { l: 34, r: 6, t: 22, b: 30 }, ih = H - m.t - m.b;
+      const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+      tx(svg, m.l - 30, 12, "Success rate (%)", { class: "name" });
+      const Y = function (v) { return m.t + ih * (1 - v / 100); }, g = el("g", { class: "grid" }, svg);
+      [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 5, Y(t) + 4, t, { "text-anchor": "end" }); });
+      const groups = [["Fixed position", "fx"], ["Varying position", "vr"]], gw = (W - m.l - m.r) / 2, bw = 26;
+      groups.forEach(function (gr, gi) {
+        const cx = m.l + gw * gi + gw / 2;
+        M.forEach(function (s, si) {
+          const v = s[gr[1]], x = cx + (si - 1) * (bw + 8) - bw / 2;
+          const b = vbar(svg, x, bw, Y(0), Y(v), s.c);
+          tx(svg, x + bw / 2, Y(v) - 4, v.toFixed(1), { class: "val", "text-anchor": "middle" });
+          hv(b, "<b>" + s.n + " · " + gr[0] + "</b>SR " + v.toFixed(2) + "%");
+        });
+        tx(svg, cx, H - m.b + 16, gr[0], { "text-anchor": "middle", class: "name" });
+      });
+      el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: "base" }, svg);
+    })();
+    (function () {
+      const host = document.getElementById("cov"), W = 360, H = 240, m = { l: 34, r: 6, t: 22, b: 30 }, ih = H - m.t - m.b;
+      const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+      tx(svg, m.l - 30, 12, "Contact coverage (1 cm³ cells, fixed position)", { class: "name" });
+      const Y = function (v) { return m.t + ih * (1 - v / 150); }, g = el("g", { class: "grid" }, svg);
+      [0, 50, 100, 150].forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 5, Y(t) + 4, t, { "text-anchor": "end" }); });
+      const gw = (W - m.l - m.r) / 3, bw = 30;
+      M.forEach(function (s, si) {
+        const cx = m.l + gw * si + gw / 2, x = cx - bw / 2;
+        const b = vbar(svg, x, bw, Y(0), Y(s.cov), s.c);
+        tx(svg, cx, Y(s.cov) - 4, s.cov.toFixed(2), { class: "val", "text-anchor": "middle" });
+        tx(svg, cx, H - m.b + 16, s.n, { "text-anchor": "middle", class: "name" });
+        hv(b, "<b>" + s.n + "</b>Coverage " + s.cov.toFixed(2) + " cells (task average)");
+      });
+      el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: "base" }, svg);
+    })();
+  }
+}
+render();
+</script>
+</body></html>

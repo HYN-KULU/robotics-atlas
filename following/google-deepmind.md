@@ -5,6 +5,8 @@ works:
 - id: code-as-policies
   note: Robotics at Google
 models_in:
+- id: robocodeverse
+  note: Gemini 3.8 Flash and Gemini 4 Argon (plus Hydrogen/Neon/Carbon) write the articulated-asset programs and judge them (Argon 51.0% verified delivered assets)
 - id: frs
   note: Gemini-ER-1.6 is the VLM that picks coarse directions for zero-shot steering
 - id: solve

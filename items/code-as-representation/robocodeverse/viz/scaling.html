@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoboCodeVerse · Policy scaling with generated assets</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --h0: #eef5fd; --h1: #c4dcf7; --h2: #8fbcee; --h3: #5599e4; --h4: #257de0; --h5: #1a5ca8; --h5t: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --h0: #1f2a37; --h1: #1d3a5c; --h2: #1f4f82; --h3: #2667ad; --h4: #338ced; --h5: #7db6f4; --h5t: #0d1b2a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 10px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 20px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return `M${x},${y}V${y + h}`; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+function grouped(p, groups, series, opt) {
+  const W = opt.W || 780, H = opt.H || 220, L = 42, B = H - 28, T = 16;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + (opt.unit || ""), { "text-anchor": "end" }); });
+  if (opt.ref) { el("line", { x1: L, x2: W - 4, y1: y(opt.ref[0]), y2: y(opt.ref[0]), stroke: "var(--text-tertiary)", "stroke-dasharray": "4 3" }, svg); txt(svg, W - 6, y(opt.ref[0]) - 4, opt.ref[1], { "text-anchor": "end", style: "font-size:10px" }); }
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 14) / series.length - 3);
+  groups.forEach(([label, vals], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    vals.forEach((v, si) => {
+      if (v == null) return;
+      const x = x0 + si * (bw + 3);
+      const b = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 3, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${series[si][0]}</b>${label}: ${opt.fmt ? opt.fmt(v) : v}${opt.unit || ""}${opt.extra ? opt.extra(gi, si) : ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+// Table S13: mean, seeds
+const KIT = [[10, 20.5, [20.1, 19.0, 22.6]], [30, 33.0, [30.8, 31.5, 36.6]], [100, 44.0, [48.0, 37.6, 46.2]], [300, 51.6, [50.9, 49.8, 54.1]], [1000, 55.1, [55.2, 56.3, 53.8]], [3000, 52.6, [50.2, 54.1, 53.4]], [10000, 58.1, [58.4, 59.5, 56.3]]];
+const GEN = [[10, 3.1, [0.8, 5.8, 2.5]], [100, 27.8, [25.0, 28.3, 30.0]], [300, 39.4, [37.5, 41.7, 39.2]], [1000, 44.4, [45.0, 40.0, 48.3]], [3000, 47.2, [41.7, 50.0, 50.0]], [10000, 50.6, [48.3, 52.5, 50.8]]];
+
+function scaling(p, data, refs, color, title) {
+  const W = 380, H = 250, L = 36, R = 92, T = 18, B = H - 34;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, style: "max-width:420px" }, p);
+  const x = (n) => L + ((Math.log10(n) - 1) / 3) * (W - L - R);
+  const y = (v) => B - (v / 70) * (B - T);
+  txt(svg, L, 11, title, { class: "cat", style: "font-weight:600" });
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60].forEach((v) => { el("line", { x1: L, x2: W - R + 6, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  [[10, "10"], [100, "100"], [1000, "1k"], [10000, "10k"]].forEach(([n, s]) => txt(svg, x(n), B + 15, s, { "text-anchor": "middle" }));
+  txt(svg, L + (W - L - R) / 2, B + 29, "generated training assets (log scale)", { "text-anchor": "middle", style: "font-size:10px" });
+  refs.forEach(([v, name, col]) => {
+    el("line", { x1: L, x2: W - R + 6, y1: y(v), y2: y(v), stroke: col, "stroke-dasharray": "4 3", "stroke-width": 1.3 }, svg);
+    const t = txt(svg, W - R + 10, y(v) + 4, `${name} ${v}`, { style: `font-size:10px;fill:${col}` });
+    const hit = el("rect", { x: L, y: y(v) - 5, width: W - L - 4, height: 10, fill: "transparent" }, svg);
+    hover(hit, `<b>${name}</b>${v}% (300 assets unless noted, same 156,300 steps)`);
+  });
+  el("path", { d: data.map((d, i) => `${i ? "L" : "M"}${x(d[0])},${y(d[1])}`).join(""), fill: "none", stroke: color, "stroke-width": 2 }, svg);
+  data.forEach(([n, m, s]) => {
+    s.forEach((v) => el("circle", { cx: x(n), cy: y(v), r: 2, fill: color, opacity: 0.4 }, svg));
+    const c = el("circle", { cx: x(n), cy: y(m), r: 4.5, fill: color, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+    hover(c, `<b>${n.toLocaleString()} generated assets</b>mean ${m}% · seeds ${s.join(" / ")}`);
+  });
+  const last = data[data.length - 1];
+  txt(svg, x(last[0]) + 6, y(last[1]) - 8, `ours ${last[1]}`, { class: "val", style: `fill:${color}` });
+  txt(svg, x(10) + 6, y(data[0][1]) + 14, data[0][1], { class: "val" });
+}
+
+const TABS = [
+  { name: "Point-cloud policy scaling", draw(p) {
+    p.innerHTML = `<h2>Success climbs with every 10× more generated assets, but most of the gain is below 300</h2><p class="sub">FlowBot3D-style point-cloud policy trained only on generated assets, same 156,300 steps at every size. Big dots: mean of 3 seeds; small dots: each seed. Dashed: other libraries at 300 assets.</p>`;
+    const box = document.createElement("div"); box.className = "row2"; p.appendChild(box);
+    scaling(holder(box), KIT, [[48.1, "RoboCasa native*", "var(--text-tertiary)"], [41.7, "Articraft", "var(--s2)"], [34.6, "PartNet-M.", "var(--s3)"]], "var(--s1)", "Kitchen test · 279 held-out RoboCasa tasks");
+    scaling(holder(box), GEN, [[43.1, "Articraft, all 680", "var(--s4)"], [38.9, "Articraft", "var(--s2)"], [21.1, "PartNet-M.", "var(--s3)"]], "var(--s1)", "General test · 120 held-out PartNet-Mobility tasks");
+    p.insertAdjacentHTML("beforeend", table([...KIT.map((d) => ["Kitchen", d[0].toLocaleString(), d[1], d[2].join(" / ")]), ...GEN.map((d) => ["General", d[0].toLocaleString(), d[1], d[2].join(" / ")])], ["Test", "Assets", "Mean (%)", "Seeds 0 / 1 / 2"]) +
+      `<p class="note">Source: paper Table S13 (all sizes and seeds) and Table 2 (library references). *RoboCasa native = 252 non-test RoboCasa fixtures, an in-distribution reference, not a baseline. No 30-asset point on the general test. Kitchen 1k → 3k drops 55.1 → 52.6; above 300 the seed ranges of adjacent sizes overlap.</p>`);
+  } },
+  { name: "Where the gain comes from", draw(p) {
+    p.innerHTML = `<h2>More assets mostly fix grasping: "no grasp held" falls from 59% to 24%, slips stay ~11–16%</h2><p class="sub">Outcome of every test trial (% of tasks × seeds). The rest of the trials are successes.</p>`;
+    const S = [["success", "var(--s1)"], ["no grasp held", "var(--s8)"], ["slipped", "var(--s4)"], ["held, opened too little", "var(--s7)"]];
+    const K = [[10, 20.5, 59.1, 16.0, 4.3], [30, 33.0, 49.6, 13.9, 3.6], [100, 44.0, 38.8, 14.7, 2.5], [300, 51.6, 34.2, 11.0, 3.2], [1000, 55.1, 30.9, 11.5, 2.5], [3000, 52.6, 32.5, 12.3, 2.6], [10000, 58.1, 24.3, 14.8, 2.9]];
+    const G = [[10, 3.1, 67.2, 29.4, 0.3], [100, 27.8, 49.2, 22.8, 0.3], [300, 39.4, 45.6, 14.4, 0.6], [1000, 44.4, 39.2, 15.3, 1.1], [3000, 47.2, 37.8, 14.2, 0.8], [10000, 50.6, 30.3, 18.9, 0.3]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    const stack = (rows, title) => {
+      const W = 780, L = 92, T = 18, rh = 20, H = T + rows.length * rh + 6;
+      const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+      txt(svg, 0, 12, title, { class: "cat", style: "font-weight:600" });
+      const x = (v) => L + (v / 100) * (W - L - 8);
+      rows.forEach((r, i) => {
+        const yy = T + i * rh;
+        txt(svg, L - 8, yy + 13, r[0].toLocaleString() + " assets", { class: "cat", "text-anchor": "end" });
+        let acc = 0;
+        r.slice(1).forEach((v, si) => {
+          const rect = el("rect", { x: x(acc), y: yy + 3, width: Math.max(0, x(acc + v) - x(acc) - 1), height: 14, fill: S[si][1] }, svg);
+          if (v >= 6) txt(svg, x(acc) + 4, yy + 14, v.toFixed(1), { style: "font-size:10px;fill:#fff;font-weight:600", "pointer-events": "none" });
+          hover(rect, `<b>${r[0].toLocaleString()} assets · ${S[si][0]}</b>${v}% of trials`);
+          acc += v;
+        });
+      });
+    };
+    stack(K, "Kitchen test");
+    stack(G, "General test");
+    p.insertAdjacentHTML("beforeend", `<h3>Oracle check (kitchen, seed 0): with geometric grasps on the true shape, success is already 63–84%</h3>`);
+    const S2 = [["policy as is", "var(--s1)"], ["geometric grasps + policy flow", "var(--s3)"], ["policy grasps + true flow", "var(--s2)"]];
+    const O = [[10, 20.1, 63.1, 38.0], [100, 48.0, 83.9, 62.4], [1000, 55.2, 81.7, 66.3], [10000, 58.4, 80.6, 69.5]];
+    p.insertAdjacentHTML("beforeend", legend(S2));
+    grouped(holder(p), O.map((o) => [o[0].toLocaleString() + " assets", o.slice(1)]), S2, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 190, bw: 26 });
+    p.insertAdjacentHTML("beforeend", table([...K.map((r) => ["Kitchen", ...r]), ...G.map((r) => ["General", ...r])], ["Test", "Assets", "Success", "No grasp held", "Slipped", "Too little"]) +
+      table(O, ["Assets", "Policy", "Geometric grasps + policy flow", "Policy grasps + true flow"]) +
+      `<p class="note">Sources: paper Table S16 (outcomes) and Table S17 (oracle decomposition, seed-0 checkpoints of Fig. 4).</p>`);
+  } },
+  { name: "π0.5 fine-tuning", draw(p) {
+    p.innerHTML = `<h2>π0.5 on held-out RoboCasa fixtures: 15.8% → 45.4% as generated assets go from 10 to 100 per task</h2><p class="sub">LoRA fine-tuning on MimicGen demos adapted to generated assets; 8 tasks, 56 held-out fixtures, 50 rollouts each. Each arm is a single training run.</p>`;
+    const S = [["equal passes (steps scale with data)", "var(--s1)"], ["equal steps (30,000)", "var(--h3)"]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    grouped(holder(p), [["10 / task (23 qualified)", [15.8, 15.6]], ["30 / task (68)", [26.5, 26.5]], ["100 / task (186)", [45.4, 37.2]]], S, { max: 70, ticks: [0, 20, 40, 60], unit: "%", H: 200, bw: 30, ref: [63.4, "RoboCasa training fixtures (in-distribution) 63.4"] });
+    p.insertAdjacentHTML("beforeend", `<h3>Against Articraft assets and no fine-tuning</h3>`);
+    const S2 = [["baseline", "var(--s2)"], ["ours", "var(--s1)"]];
+    p.insertAdjacentHTML("beforeend", legend([["no fine-tuning / Articraft", "var(--s2)"], ["ours", "var(--s1)"]]));
+    grouped(holder(p), [["π0.5, no fine-tuning", [0.3, null]], ["Articraft ≤10/task (40)", [11.3, null]], ["Articraft, all (52)", [10.8, null]], ["ours 10/task (23)", [null, 15.8]]], S2, { max: 70, ticks: [0, 20, 40, 60], unit: "%", H: 170, bw: 34 });
+    p.insertAdjacentHTML("beforeend", table([["π0.5 zero-shot", 0.3, "—"], ["ours 10/task", 15.8, 15.6], ["ours 30/task", 26.5, 26.5], ["ours 100/task", 45.4, 37.2], ["Articraft ≤10/task", 11.3, "—"], ["Articraft all", 10.8, "—"], ["RoboCasa training fixtures", 63.4, "—"]], ["Training set", "Equal passes (%)", "Equal steps (%)"]) +
+      `<p class="note">Source: paper Fig. 6, Sec. D.1 and Table S10. Numbers in brackets = qualified assets (≥1 successful MimicGen attempt out of 50). No Articraft asset qualifies for "turn sink spout", but Articraft policies are still evaluated on it.</p>`);
+  } },
+  { name: "Real robot", draw(p) {
+    p.innerHTML = `<h2>Zero-shot on one real microwave: 9/10 with 3,000 of our assets, 0/10 for all-category libraries</h2><p class="sub">Blinded, interleaved trials; Franka + one RealSense D435 view + an operator click; grasp once and pull. 300 training assets unless noted.</p>`;
+    const rows = [["ours, 3,000", 9, "var(--s1)"], ["ours, 300", 6, "var(--s1)"], ["Articraft, kitchen", 5, "var(--s2)"], ["Articraft, all", 0, "var(--s2)"], ["PartNet-Mobility", 0, "var(--s3)"]];
+    const W = 780, L = 130, T = 6, rh = 26, H = T + rows.length * rh + 24;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 10) * (W - L - 60);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 2, 4, 6, 8, 10].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 20 }, g); txt(svg, x(v), H - 6, v, { "text-anchor": "middle" }); });
+    rows.forEach(([n, v, c], i) => {
+      const yy = T + i * rh;
+      txt(svg, L - 8, yy + 16, n, { class: "cat", "text-anchor": "end" });
+      const b = el("path", { d: hbar(L, yy + 6, x(v) - L, 14), fill: c }, svg);
+      txt(svg, x(v) + 5, yy + 17, `${v}/10`, { class: "val" });
+      hover(b, `<b>${n}</b>${v} of 10 trials opened the door`);
+    });
+    p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r[0], r[1] + "/10"]), ["Training assets", "Door opened"]) +
+      `<p class="note">Source: paper Fig. 7 and Sec. 4.6 (Tab. S41). Library policies "send the hand down onto the top of the microwave in every trial"; ours vs the two 0/10 policies at equal size: p = 0.011. One appliance only.</p>`);
+  } },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(Math.min(TABS.length - 1, +location.hash.slice(1) || 0));
+</script>
+</body></html>
