@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINGR · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --b1: #9cc4f0; --b2: #c9ddf5; --s5: #ee7fac; --s6: #008a17; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --b1: #2a5f99; --b2: #23425f; --s5: #e24d8b; --s6: #0aac23; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+// horizontal bar with rounded right end (4px)
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+const M = [
+  { m: "ACT", all: 77.7, sd: 6.5, seeds: [71, 78, 84], u: "72.0 ± 8.7", l: "83.3 ± 6.4", t: "6.39 ± 0.62", s: 233, to: 67, dr: 0, k: "base" },
+  { m: "Diffusion Policy", all: 78.7, sd: 6.7, seeds: [86, 73, 77], u: "78.0 ± 11.1", l: "79.3 ± 13.0", t: "6.06 ± 0.14", s: 236, to: 61, dr: 3, k: "base" },
+  { m: "Base Flow", all: 79.7, sd: 8.0, seeds: [72, 79, 88], u: "82.7 ± 13.0", l: "76.7 ± 3.1", t: "5.67 ± 0.14", s: 239, to: 59, dr: 2, k: "base" },
+  { m: "+ Local Geometry", all: 92.7, sd: 2.3, seeds: [94, 94, 90], u: "92.7 ± 5.8", l: "92.7 ± 1.2", t: "5.24 ± 0.04", s: 278, to: 21, dr: 1, k: "abl" },
+  { m: "FINGR", all: 99.0, sd: 1.0, seeds: [100, 99, 98], u: "99.3 ± 1.2", l: "98.7 ± 1.2", t: "5.25 ± 0.20", s: 297, to: 3, dr: 0, k: "ours" },
+];
+const SOLVE = [ // Table 6 breakdown; Table 3 turns
+  [1, 8.72, 90.20, 1.80, 24.95, 11.40, 3.80, 18], [2, 8.85, 132.00, 0, 39.05, 10.61, 3.08, 17],
+  [3, 9.02, 71.10, 0.70, 24.56, 10.30, 3.79, 12], [4, 8.06, 91.10, 0, 25.85, 12.96, 3.66, 19],
+  [5, 8.31, 63.40, 0, 0, 10.10, 2.26, 17], [6, 9.24, 69.70, 0, 40.43, 11.38, 3.40, 16],
+  [7, 9.27, 84.21, 0, 30.43, 11.31, 2.88, 20], [8, 8.93, 87.40, 2.30, 29.18, 13.70, 5.58, 20],
+  [9, 8.95, 65.40, 3.20, 27.80, 10.83, 4.94, 20], [10, 8.46, 94.50, 0, 27.60, 12.16, 3.49, 26],
+];
+const TOT = [140.87, 193.59, 119.48, 141.62, 84.08, 134.14, 138.09, 147.09, 121.12, 146.23];
+const PARTS = [["Pickup", "var(--s3)"], ["Layer turns", "var(--s1)"], ["Alignment", "var(--s4)"], ["Regrasp", "var(--s2)"], ["Place / return", "var(--s7)"], ["Observe", "var(--s5)"]];
+const STAGE = [
+  ["Pregrasp + initial planning", 10, 10, "3.33 ± 0.06"], ["Approach", 10, 10, "1.00"], ["Grasp closure", 10, 10, "2.00 ± 0.05"],
+  ["Lift and rotation", 10, 10, "2.46 ± 0.41"], ["Planned layer turn", 181, 185, "4.59 ± 3.13"], ["Alignment", 4, 4, "2.00 ± 1.04"],
+  ["Regrasp", 9, 9, "29.98 ± 5.86"], ["Final placement + return", 10, 10, "11.48 ± 1.16"],
+];
+const tabs = [["turn", "Layer-turn success"], ["fail", "Failure modes"], ["solve", "Complete solves"], ["stage", "Stage outcomes"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "turn";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ turn: turnTab, fail: failTab, solve: solveTab, stage: stageTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+const fillOf = k => k === "ours" ? "var(--s1)" : k === "abl" ? "var(--b1)" : "var(--s8)";
+function axis(svg, x, H, ticks, label) {
+  const g = el("g", { class: "grid" }, svg);
+  ticks.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, x(ticks[0]) - 8, H - 8, label, { "text-anchor": "end" });
+}
+
+function turnTab() {
+  head("Geometry gives +13.0 pp, future tokens +6.3 pp: 79.7 → 99.0%", "All-turn success, mean of 3 rounds × 100 attempts (50 U + 50 L), one checkpoint per method. Dots = the three rounds (seeds 0/1/2).");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>FINGR</span><span><i style="background:var(--b1)"></i>Ablation: geometry only</span><span><i style="background:var(--s8)"></i>Baselines</span><span><i style="background:var(--text-primary);border-radius:50%"></i>Per-seed round</span></div>`);
+  const W = 720, L = 130, R = 60, rowH = 34, H = M.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Layer-turn success" }, panel);
+  const x0 = 60, x = v => L + (W - L - R) * (v - x0) / (100 - x0);
+  axis(svg, x, H, [60, 70, 80, 90, 100], "success %");
+  M.forEach((r, i) => {
+    const y = i * rowH + 6;
+    txt(svg, L - 8, y + 16, r.m, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, y + 6, x(r.all) - L, 14, fillOf(r.k));
+    r.seeds.forEach((s, j) => el("circle", { cx: x(s), cy: y + 13, r: 3.2, fill: "var(--text-primary)", stroke: "var(--surface-1)", "stroke-width": 1, "pointer-events": "none" }, svg));
+    txt(svg, x(100) + 10, y + 17, r.all.toFixed(1) + "%", { class: "val" });
+    hover(b, `<b>${r.m}</b>All ${r.all} ± ${r.sd}% · seeds ${r.seeds.join(" / ")}<br>U ${r.u}% · L ${r.l}%<br>Time per attempt ${r.t} s`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>All %</th><th>Seeds 0/1/2</th><th>U %</th><th>L %</th><th>Time (s)</th></tr>${M.map(r => `<tr><td>${r.m}</td><td>${r.all} ± ${r.sd}</td><td>${r.seeds.join(" / ")}</td><td>${r.u}</td><td>${r.l}</td><td>${r.t}</td></tr>`).join("")}</table></details><p class="note">Source: paper Tables 1, 2 (means ± sd) and Table 4 (per-seed rounds). Axis starts at 60%.</p>`);
+}
+
+function failTab() {
+  head("Baselines don't drop the cube; they stall", "Outcome counts over all 300 attempts per method (sum of the three rounds). Timeout = turn not finished in 10 s; drop = cube moves more than 10 cm.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>Success</span><span><i style="background:var(--s4)"></i>Timeout</span><span><i style="background:var(--s8)"></i>Drop</span></div>`);
+  const W = 720, L = 130, R = 70, rowH = 34, H = M.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Outcome counts" }, panel);
+  const x = v => L + (W - L - R) * v / 300;
+  axis(svg, x, H, [0, 100, 200, 300], "attempts");
+  M.forEach((r, i) => {
+    const y = i * rowH + 6;
+    txt(svg, L - 8, y + 16, r.m, { class: "cat", "text-anchor": "end" });
+    let acc = 0;
+    [["Success", r.s, "var(--s1)"], ["Timeout", r.to, "var(--s4)"], ["Drop", r.dr, "var(--s8)"]].forEach(([n, v, c], j) => {
+      if (!v) return;
+      const isLast = (j === 2) || (j === 1 && !r.dr);
+      const seg = isLast ? hbar(svg, x(acc), y + 6, x(acc + v) - x(acc), 14, c) : el("rect", { x: x(acc), y: y + 6, width: x(acc + v) - x(acc), height: 14, fill: c }, svg);
+      hover(seg, `<b>${r.m}</b>${n}: ${v} / 300`);
+      acc += v;
+    });
+    txt(svg, x(300) + 6, y + 17, `${r.to} TO · ${r.dr} drop`, { class: "val" });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>Success</th><th>Timeout</th><th>Drop</th></tr>${M.map(r => `<tr><td>${r.m}</td><td>${r.s}</td><td>${r.to}</td><td>${r.dr}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 4 (per-round percentages of 100 attempts, summed here into counts of 300).</p>`);
+}
+
+function solveTab() {
+  head("10/10 solves, 136.63 s on average; layer turns dominate, regrasp is next", "Time breakdown per scrambled cube. Solve 5 needed no regrasp. Hover a segment.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${PARTS.map(p => `<span><i style="background:${p[1]}"></i>${p[0]}</span>`).join("")}</div>`);
+  const W = 720, L = 70, R = 70, rowH = 26, H = SOLVE.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Complete-solve time breakdown" }, panel);
+  const x = v => L + (W - L - R) * v / 200;
+  axis(svg, x, H, [0, 50, 100, 150, 200], "s");
+  SOLVE.forEach((r, i) => {
+    const y = i * rowH + 4;
+    txt(svg, L - 8, y + 14, `Cube ${r[0]}`, { class: "cat", "text-anchor": "end" });
+    let acc = 0; const nz = r.slice(1, 7).map((v, j) => v ? j : -1).filter(j => j >= 0); const last = nz[nz.length - 1];
+    r.slice(1, 7).forEach((v, j) => {
+      if (!v) return;
+      const seg = j === last ? hbar(svg, x(acc), y + 4, x(acc + v) - x(acc), 14, PARTS[j][1]) : el("rect", { x: x(acc), y: y + 4, width: x(acc + v) - x(acc), height: 14, fill: PARTS[j][1] }, svg);
+      hover(seg, `<b>Cube ${r[0]} · ${PARTS[j][0]}</b>${v.toFixed(2)} s of ${TOT[i].toFixed(2)} s${j === 1 ? `<br>${r[7]} planned quarter turns` : ""}`);
+      acc += v;
+    });
+    txt(svg, x(TOT[i]) + 6, y + 15, TOT[i].toFixed(1), { class: "val" });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Cube</th>${PARTS.map(p => `<th>${p[0]}</th>`).join("")}<th>Total</th><th>Turns</th></tr>${SOLVE.map((r, i) => `<tr><td>${r[0]}</td>${r.slice(1, 7).map(v => `<td>${v.toFixed(2)}</td>`).join("")}<td>${TOT[i].toFixed(2)}</td><td>${r[7]}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 6 (breakdown, s) and Table 3 (totals; turns = #U + #L).</p>`);
+}
+
+function stageTab() {
+  head("Only the learned layer turn ever failed: 181/185", "Stage outcomes over the 10 complete solves; every other stage succeeded every time. Bar = success rate; label = mean duration.");
+  const W = 720, L = 190, R = 130, rowH = 28, H = STAGE.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Stage outcomes" }, panel);
+  const x0 = 90, x = v => L + (W - L - R) * (v - x0) / (100 - x0);
+  axis(svg, x, H, [90, 95, 100], "success %");
+  STAGE.forEach((r, i) => {
+    const y = i * rowH + 4, p = 100 * r[1] / r[2], learned = r[0] === "Planned layer turn";
+    txt(svg, L - 8, y + 15, r[0], { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, y + 5, x(p) - L, 14, learned ? "var(--s1)" : "var(--b2)");
+    txt(svg, x(100) + 8, y + 16, `${r[1]}/${r[2]} · ${r[3]} s`, { class: "val" });
+    hover(b, `<b>${r[0]}</b>${r[1]}/${r[2]} (${p.toFixed(1)}%)<br>Duration ${r[3]} s${learned ? "<br>The FINGR policy" : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Stage</th><th>Success</th><th>Duration (s)</th></tr>${STAGE.map(r => `<tr><td>${r[0]}</td><td>${r[1]}/${r[2]}</td><td>${r[3]}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table 7. Axis starts at 90%. Blue = learned FINGR policy; pale = other (planned or scripted) stages.</p>`);
+}
+render();
+</script>
+</body></html>

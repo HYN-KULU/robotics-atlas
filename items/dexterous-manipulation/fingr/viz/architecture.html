@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINGR · Architecture</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+  --s1bg: #e3effc; --s2bg: #fde9de; --s3bg: #dcf5ee; --s4bg: #fdf1d6; --s5bg: #fce8f0; --s7bg: #e9e4fb;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+    --s1bg: #1c3550; --s2bg: #45281a; --s3bg: #133c33; --s4bg: #3d3014; --s5bg: #42202f; --s7bg: #2c2647;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.mode { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.mode button { font: inherit; font-size: 12.5px; background: none; border: none; padding: 5px 12px; color: var(--text-secondary); cursor: pointer; }
+.mode button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; }
+.node { cursor: pointer; transition: opacity .2s; }
+.node rect { stroke-width: 1.5; }
+.node text { font-size: 11.5px; fill: var(--text-primary); pointer-events: none; }
+.node .small { font-size: 10px; fill: var(--text-secondary); }
+.node.sel rect { stroke-width: 3; }
+.node.off { opacity: .22; }
+.edge { stroke: var(--text-tertiary); stroke-width: 1.4; fill: none; transition: opacity .2s; }
+.edge.off { opacity: .15; }
+.lbl { font-size: 10px; fill: var(--text-tertiary); }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-top: 8px; background: var(--surface-2); font-size: 13px; line-height: 1.45; min-height: 96px; }
+.card b { font-size: 13.5px; }
+.card ul { margin: 4px 0 0; padding-left: 18px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+</style></head>
+<body><div class="viz-root">
+<h2>FINGR policy · Illustrative · not paper data</h2>
+<p class="sub">Two additions to a flow-policy transformer: finger-relative cube geometry and future tokens. Click a block; switch mode to see what runs on the robot.</p>
+<div class="mode" id="mode"><button data-m="train" class="on">Training</button><button data-m="deploy">Deployment</button></div>
+<svg id="svg" viewBox="0 0 740 330" role="img" aria-label="FINGR architecture diagram"></svg>
+<div class="legend">
+  <span><i style="background:var(--s1)"></i>FINGR additions</span>
+  <span><i style="background:var(--s3)"></i>Observation tokens</span>
+  <span><i style="background:var(--s7)"></i>Shared encoder / action head</span>
+  <span><i style="background:var(--s2)"></i>Training only</span>
+</div>
+<div class="card" id="card"></div>
+<details><summary>Table view</summary><table id="tbl"><tr><th>Block</th><th>Role</th><th>Runs at deployment?</th></tr></table></details>
+<p class="note">Source: paper Sec. 3 and Appendix A (dimensions, horizons, loss schedule). Layout is a schematic, not the paper's figure.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("svg");
+function el(t, a = {}, p = svg) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+const N = {
+  cube:  { x: 10,  y: 20,  w: 150, h: 46, c: "s3", t: "Cube points", s: "32: 24 face centers + 8 corners", dep: true,
+    d: "Cube geometry reconstructed from marker-tracked cubie poses (multi-view). 32 points: 24 face centers and 8 corners of the 2×2×2 cube (52 mm).",
+    li: ["Also feeds a global cube token via a max-pooled point net", "Requires coded markers on the cube"] },
+  frel:  { x: 200, y: 20,  w: 170, h: 46, c: "s1", t: "Finger-relative encoder", s: "d_ij = (p_j − f_i) / 0.05 m", dep: true,
+    d: "For each finger i, every cube point j is expressed relative to that fingertip in palm-aligned axes and scaled by ℓ = 0.05 m.",
+    li: ["Shared 2-layer point net 3→64→64 (GELU), mean-pooled", "Projected 64→384 and added to the finger's state token", "Order-invariant: no dependence on cubie indexing", "Ablation: +13.0 pp over Base Flow (79.7 → 92.7%)"] },
+  fing:  { x: 10,  y: 92,  w: 150, h: 46, c: "s3", t: "5 finger tokens", s: "24-D each", dep: true,
+    d: "One token per finger: joint position, velocity and torque (5 slots each), 6 fingertip force/torque channels and fingertip xyz.",
+    li: ["Thumb and middle hold the cube; index, ring, little turn the layer"] },
+  tac:   { x: 10,  y: 152, w: 150, h: 46, c: "s3", t: "3 tactile tokens", s: "96×96 deformation images", dep: true,
+    d: "Tactile deformation images from three fingertips, encoded by a shared CNN with FiLM conditioning.",
+    li: [] },
+  task:  { x: 10,  y: 212, w: 150, h: 46, c: "s3", t: "Move + progress", s: "U / L label, remaining angle r_t", dep: true,
+    d: "Which layer turn to execute (U or L) and how much angle remains. The solver issues these one quarter turn at a time.",
+    li: [] },
+  q:     { x: 200, y: 212, w: 170, h: 46, c: "s1", t: "Future query tokens", s: "h = 1, 5, 10 steps (0.1/0.5/1.0 s)", dep: true,
+    d: "Three learned query tokens, one per horizon at 10 Hz. They pass through the encoder with the observation tokens.",
+    li: ["Kept at deployment: they stay in the memory the action head attends to", "Ablation: +6.3 pp over Local Geometry (92.7 → 99.0%)"] },
+  enc:   { x: 410, y: 92,  w: 130, h: 106, c: "s7", t: "Transformer encoder", s: "4 layers · 384 · 8 heads", dep: true,
+    d: "Shared observation encoder over 9 observation tokens plus the 3 future tokens. Both the action loss and the future-prediction loss update it.",
+    li: ["Output memory M_t is what the action head attends to"] },
+  pred:  { x: 580, y: 20,  w: 150, h: 60, c: "s2", t: "Future prediction head", s: "MLP 384→384→23", dep: false,
+    d: "Training only. Reads the future tokens and predicts a 23-D target per horizon:",
+    li: ["c_{t+h} − c_t: contact-force change of 3 turning fingers (9-D)", "r_t − r_{t+h}: turn progress (1-D)", "q_{t+h} − q_t: joint motion (13-D)", "Groups weighted equally; weight λ = 0.003, decays linearly to 0 at 50% of training", "Trained on all 36 sequences, incl. turns excluded from imitation"] },
+  act:   { x: 580, y: 150, w: 150, h: 60, c: "s7", t: "Flow action head", s: "chunk 20 × 13 joints", dep: true,
+    d: "Flow policy with action-denoising parameterization. Outputs 20 joint-position offsets for the 13 joints of the index, ring and little fingers.",
+    li: ["4 Euler steps at inference; τ ~ Beta(1.5, 1); EMA 0.99", "Trained on 435 successful turns (18,113 frames)"] },
+  robot: { x: 580, y: 262, w: 150, h: 46, c: "s4", t: "Sharpa hand + xArm7", s: "10 Hz", dep: true,
+    d: "Joint commands sent to the 22-joint Sharpa hand on an xArm7. A turn succeeds when the angle error stays below 15° for 3 frames within 10 s.",
+    li: [] },
+};
+const E = [
+  ["cube", "frel", "M160,43 L200,43"], ["fing", "frel", "M160,115 C180,115 180,60 200,58"],
+  ["frel", "enc", "M370,43 C395,43 395,110 410,110"], ["fing", "enc", "M160,115 L410,125"],
+  ["tac", "enc", "M160,175 L410,160"], ["task", "enc", "M160,235 C300,235 380,190 410,185"],
+  ["q", "enc", "M370,235 C392,235 395,195 410,195"],
+  ["enc", "pred", "M540,110 C560,110 560,50 580,50"], ["enc", "act", "M540,170 L580,180"],
+  ["act", "robot", "M655,210 L655,262"],
+];
+const edgeEls = E.map(([a, b, d]) => ({ a, b, e: el("path", { d, class: "edge", "marker-end": "url(#ar)" }) }));
+const defs = el("defs"); const m = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" }, defs);
+el("path", { d: "M0,0 L10,5 L0,10 z", fill: "var(--text-tertiary)" }, m);
+el("text", { x: 588, y: 100, class: "lbl" }, svg).textContent = "aux loss (training)";
+const nodeEls = {};
+let mode = "train", sel = "frel";
+for (const k in N) {
+  const n = N[k], g = el("g", { class: "node", tabindex: 0 });
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8, fill: `var(--${n.c}bg)`, stroke: `var(--${n.c})` }, g);
+  el("text", { x: n.x + 10, y: n.y + 19, "font-weight": 600 }, g).textContent = n.t;
+  el("text", { x: n.x + 10, y: n.y + 35, class: "small" }, g).textContent = n.s;
+  g.addEventListener("click", () => { sel = k; draw(); });
+  g.addEventListener("keydown", e => { if (e.key === "Enter") { sel = k; draw(); } });
+  nodeEls[k] = g;
+}
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { mode = b.dataset.m; draw(); });
+function draw() {
+  document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+  for (const k in N) { nodeEls[k].classList.toggle("sel", k === sel); nodeEls[k].classList.toggle("off", mode === "deploy" && !N[k].dep); }
+  edgeEls.forEach(({ a, b, e }) => e.classList.toggle("off", mode === "deploy" && (!N[a].dep || !N[b].dep)));
+  const n = N[sel];
+  const tag = n.dep ? "" : ` <span style="color:var(--s2)">· training only</span>`;
+  document.getElementById("card").innerHTML = `<b>${n.t}</b>${tag}<div>${n.d}</div>${n.li.length ? "<ul>" + n.li.map(x => `<li>${x}</li>`).join("") + "</ul>" : ""}`;
+}
+const tbl = document.getElementById("tbl");
+for (const k in N) tbl.insertAdjacentHTML("beforeend", `<tr><td>${N[k].t}</td><td>${N[k].s}</td><td>${N[k].dep ? "yes" : "no (training only)"}</td></tr>`);
+draw();
+</script>
+</body></html>

@@ -28,6 +28,8 @@ models_in:
   note: Two 22-DoF Sharpa Wave hands with fingertip tactile sensors
 - id: touchwam
   note: SharpaDex (Sharpa Wave deformation maps) is the main tactile robot data; the tactile reflex is trained on a simulated Sharpa hand
+- id: fingr
+  note: xArm7 + 22-joint Sharpa hand with fingertip tactile deformation images for Rubik's cube layer turns
 added: '2026-12-09'
 ---
 
