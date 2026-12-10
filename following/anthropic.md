@@ -2,6 +2,8 @@
 title: Anthropic
 group: company
 models_in:
+- id: dap
+  note: Claude Opus 5.5 as the coding agent (DaP and the RAX baseline)
 - id: aspire
   note: Claude Code / Claude Opus as the coding agent
 - id: rax

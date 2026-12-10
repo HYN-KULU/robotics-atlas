@@ -3,6 +3,8 @@ title: Sharpa
 group: company
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
+- id: dap
+  note: Sharpa Robotics + NTU; built on Sharpa's public SharpaDex v1.0 dataset and run on a Sharpa North with two SharpaWave hands
 - id: wm-craftnet
   note: Sharpa Robotics
 - id: dex-x

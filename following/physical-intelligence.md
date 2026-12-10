@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: dap
+  note: π0.5 fine-tuned on SharpaDex is the VLA baseline (0/50); π0.5 is also the student trained on DaP's own runs (9/10)
 - id: frs
   note: π0.5-LIBERO and π0.5-DROID are the frozen flow VLAs steered by reversing their flow
 - id: anchorq

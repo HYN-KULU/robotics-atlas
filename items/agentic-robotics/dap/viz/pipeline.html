@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DaP · Pipeline and snippet graph</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --s1-soft: #257de01f; --s2-soft: #f472301f; --s3-soft: #00b8941f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --s1-soft: #338ced2e; --s2-soft: #e766242e; --s3-soft: #00a8882e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+/* pipeline */
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stage { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor: pointer; background: var(--surface-1); text-align: left; font: inherit; color: inherit; }
+.stage:hover { border-color: var(--text-tertiary); }
+.stage.on { border-color: var(--s1); background: var(--s1-soft); }
+.stage .k { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .04em; }
+.stage .t { font-size: 13.5px; font-weight: 600; margin: 2px 0; }
+.stage .d { font-size: 12px; color: var(--text-secondary); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: var(--surface-2); font-size: 13px; line-height: 1.5; }
+.detail h3 { font-size: 14px; margin: 0 0 4px; }
+.detail ul { margin: 4px 0; padding-left: 18px; }
+.detail code { font-size: 12px; background: var(--surface-1); padding: 0 4px; border-radius: 4px; }
+.detail table { border-collapse: collapse; font-size: 12.5px; margin: 4px 0; }
+.detail td, .detail th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+@media (max-width: 620px) { .stages { grid-template-columns: repeat(2, 1fr); } }
+/* graph */
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+.node rect { fill: var(--surface-1); stroke: var(--border); stroke-width: 1.2; rx: 7; }
+.node text { fill: var(--text-primary); font-size: 11px; }
+.node.src-a rect { stroke: var(--s3); }
+.node.src-b rect { stroke: var(--s4); }
+.node.src-c rect { stroke: var(--text-tertiary); stroke-dasharray: 0; }
+.node.code rect { stroke: var(--text-tertiary); stroke-dasharray: 4 3; }
+.node.on rect { stroke: var(--s1); stroke-width: 2.6; fill: var(--s1-soft); }
+.edge { stroke: var(--border); stroke-width: 1.3; fill: none; }
+.edge.on { stroke: var(--s1); stroke-width: 2.4; }
+.state { font-size: 10.5px; fill: var(--text-tertiary); }
+.ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 6px; font-size: 12.5px; }
+.ctrl button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); background: var(--s1-soft); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 12px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 2px solid; box-sizing: border-box; }
+.steplog { font-size: 12.5px; color: var(--text-secondary); min-height: 38px; margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+details table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="pipe" class="on">Pipeline</button>
+  <button data-t="graph">Snippet graph: the salt task</button>
+</div>
+
+<div id="pipe">
+  <h2>DaP: a teleop dataset becomes the coding agent's library of finger motions</h2>
+  <p class="sub">Finger contact comes only from recorded snippets; the agent picks, places and glues them, and codes only the motion no snippet covers. Click a stage.</p>
+  <div class="stages" id="stages"></div>
+  <div class="detail" id="detail"></div>
+  <p class="note">Source: paper Sec. 2 and Fig. 2; numbers from Secs. 2.2 and 3.1.</p>
+</div>
+
+<div id="graph" hidden>
+  <h2>Illustrative · not paper data: how the eight-stage salt task is pieced together</h2>
+  <p class="sub">Toy slice of the snippet graph (the real one has 211,647 nodes). Stage sources follow paper Fig. 4(B); node layout and the "unused" branch are drawn by Claude.</p>
+  <div class="legend">
+    <span><i style="border-color:var(--s3)"></i>"Transfer salt between cups with spoon" snippets</span>
+    <span><i style="border-color:var(--s4)"></i>"Clean knife with cloth" snippets</span>
+    <span><i style="border-color:var(--text-tertiary);border-style:dashed"></i>written by the agent (no snippet)</span>
+  </div>
+  <div class="ctrl"><button id="play">▶ Step through the salt task</button><button id="reset">Reset</button><span id="stepn" style="color:var(--text-tertiary)"></span></div>
+  <svg id="g" viewBox="0 0 780 330" role="img" aria-label="Toy snippet graph with right and left hand lanes"></svg>
+  <div class="steplog" id="log">Hover a node for its hand states. Edges link a snippet's end state to a compatible start state of the same hand (same object class; fingertip sets may differ).</div>
+  <details><summary>Table view: the salt task stages</summary>
+    <table id="tbl"><tr><th>#</th><th>Stage</th><th>Hand</th><th>Source</th></tr></table>
+  </details>
+</div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  $("#pipe").hidden = b.dataset.t !== "pipe"; $("#graph").hidden = b.dataset.t !== "graph";
+}));
+
+/* ---------------- pipeline ---------------- */
+const ST = [
+  { k: "Offline · 1", t: "Segment at contact changes", d: "Fingertip force crosses 1 N → snippet boundaries",
+    h: `<h3>Contact-based segmentation (Sec. 2.2)</h3>
+    <ul><li>Each demo is cut <b>per hand</b> at the two instants where total fingertip force ‖f(t)‖ rises above / falls below <b>1 N</b>.</li>
+    <li>Three snippet types: <b>grasp</b> (preshape → first stationary finger posture; ∅ → (class, fingertips)), <b>manipulation</b> (held object moves; split by subtask annotations), <b>release</b> (fingers open → force drops; back to ∅).</li>
+    <li>The <b>approach</b> before a grasp is thrown away: it depends on where the object stood, so it is re-planned at execution.</li>
+    <li>A snippet stores wrist pose in SE(3), 22 hand-joint commands and 5 fingertip normal forces over time.</li></ul>
+    <table><tr><th>SharpaDex v1.0</th><th></th></tr><tr><td>Hours</td><td>300</td></tr><tr><td>Demonstrations</td><td>28,993</td></tr><tr><td>Tasks</td><td>59</td></tr>
+    <tr><td>Grasp snippets</td><td>56,904</td></tr><tr><td>Manipulation snippets</td><td>99,320</td></tr><tr><td>Release snippets</td><td>55,423</td></tr><tr><td><b>Total</b></td><td><b>211,647</b></td></tr></table>` },
+  { k: "Offline · 2", t: "Link into a snippet graph", d: "Edge if end state ∼ start state, same hand",
+    h: `<h3>Snippet graph G = (P, E) (Sec. 2.1)</h3>
+    <ul><li>A <b>hand state</b> is ∅ (empty) or (object class c, fingertips K ⊆ {1..5}). Example: a three-finger spoon grasp goes ∅ → (spoon, {1,2,3}).</li>
+    <li>Two states are <b>compatible</b> if both are empty or both hold the <b>same class</b>; the fingertip sets need not match.</li>
+    <li>Edge p<sub>i</sub> → p<sub>j</sub> if both are the same hand (L or R) and h<sup>out</sup><sub>i</sub> ∼ h<sup>in</sup><sub>j</sub>. So a path can splice snippets from <b>different demos and different tasks</b>.</li>
+    <li>Whether an edge is actually executable is left to motion planning and feasibility checks at run time.</li></ul>` },
+  { k: "Online · 3", t: "Adapt by vision, then touch", d: "Contact frame placed on fitted shape; per-finger α",
+    h: `<h3>Visual and tactile adaptation (Sec. 2.3)</h3>
+    <ul><li><b>Contact frame c</b>: origin at the centroid of the fingertips in contact, x from thumb tip toward the other fingertips, z along the palm normal. Wrist motion is stored relative to it.</li>
+    <li><b>Vision</b>: stereo disparity → point cloud → fit a simple shape → object frame o. The <b>agent</b> chooses the contact placement <code>T_oc</code> (e.g. at a cap rim). Command: <code>T_bw(t) = T_bo · T_oc · T_cw(t)</code>.</li>
+    <li><b>Touch</b>: each finger scales its recorded closing, <code>q_k = q_k_in + α_k (q_k(t) − q_k_in)</code>. Bisection on α puts the pad slightly inside the fitted shape (closes more on a smaller part), then α grows in bounded steps until every contact finger reaches a minimum force and forces balance; the deformation map checks for square contact.</li>
+    <li>Failed contact → retry at a new placement; failing again → the call returns to the agent.</li></ul>` },
+  { k: "Online · 4", t: "Agent composes a program", d: "Graph path per hand + code for gaps",
+    h: `<h3>Agentic composition (Sec. 2.4)</h3>
+    <ul><li>The coding agent (Claude Opus 5.5) picks a <b>path per hand</b> from the instruction and scene images; each node = action + object class + placement.</li>
+    <li><b>Retrieval</b>: grasp snippets ranked by |ŝ − s| (grasped-part size in demo vs now); manipulation/release by adjacency to that grasp in its demo.</li>
+    <li><b>Coding</b>: the Python program plans collision-checked motion between nodes and writes motions the dataset lacks (e.g. stirring). Contact-rich finger motion comes <b>only</b> from snippets.</li>
+    <li><b>Recovery</b>: a failed call comes back with cause, forces and images; the agent re-observes, swaps a snippet / rewrites code / adds recovery motions, and resumes.</li>
+    <li><b>Memory</b>: successful snippet + placement stored <b>per object</b>, not per task. Fully verified runs are saved in dataset format and re-segmented into new snippets — the "data engine".</li></ul>` },
+];
+const stw = $("#stages");
+ST.forEach((s, i) => {
+  const b = document.createElement("button"); b.className = "stage" + (i === 0 ? " on" : "");
+  b.innerHTML = `<div class="k">${s.k}</div><div class="t">${s.t}</div><div class="d">${s.d}</div>`;
+  b.addEventListener("click", () => { stw.querySelectorAll(".stage").forEach((x) => x.classList.toggle("on", x === b)); $("#detail").innerHTML = s.h; });
+  stw.appendChild(b);
+});
+$("#detail").innerHTML = ST[0].h;
+
+/* ---------------- toy graph ---------------- */
+const NS = "http://www.w3.org/2000/svg", svg = $("#g"), tip = $("#tip");
+function el(tag, a = {}, p = svg) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+// lanes
+txt(svg, 0, 22, "Right hand", { "font-weight": 600, fill: "currentColor", style: "fill:var(--text-primary)" });
+txt(svg, 0, 202, "Left hand", { style: "fill:var(--text-primary);font-weight:600" });
+el("line", { x1: 0, x2: 780, y1: 165, y2: 165, stroke: "var(--grid)" });
+const W = 92, H = 40;
+const N = {
+  // right hand lane
+  r1: { x: 0, y: 40, l: "Grasp spoon", s: "src-a", hin: "∅", hout: "(spoon, K)" },
+  r2: { x: 112, y: 40, l: "Scoop", s: "src-a", hin: "(spoon, K)", hout: "(spoon, K)" },
+  r3: { x: 224, y: 40, l: "Pour", s: "src-a", hin: "(spoon, K)", hout: "(spoon, K)" },
+  r4: { x: 336, y: 40, l: "Stir", s: "code", hin: "(spoon, K)", hout: "(spoon, K)" },
+  rx: { x: 336, y: 102, l: "Release spoon", s: "src-a", hin: "(spoon, K′)", hout: "∅" },
+  r7: { x: 560, y: 40, l: "Separate", s: "code", hin: "(spoon, K)", hout: "(spoon, K)" },
+  r8: { x: 672, y: 40, l: "Return spoon", s: "code", hin: "(spoon, K)", hout: "∅" },
+  // left hand lane
+  l5: { x: 336, y: 220, l: "Grasp towel", s: "src-b", hin: "∅", hout: "(cloth, K)" },
+  l6: { x: 448, y: 220, l: "Wipe", s: "src-b", hin: "(cloth, K)", hout: "(cloth, K)" },
+  ly: { x: 560, y: 282, l: "Wipe knife", s: "src-b", hin: "(cloth, K)", hout: "(cloth, K)" },
+  l7: { x: 560, y: 220, l: "Separate", s: "code", hin: "(cloth, K)", hout: "(cloth, K)" },
+};
+// edges (compatibility, same hand)
+const E = [["r1","r2"],["r2","r3"],["r3","r4"],["r3","rx"],["r2","rx"],["r4","r7"],["r7","r8"],["l5","l6"],["l6","l7"],["l5","ly"],["l6","ly"]];
+const PATH = [
+  { n: "r1", e: null, st: "1 Grasp spoon", src: "Transfer salt between cups with spoon" },
+  { n: "r2", e: ["r1","r2"], st: "2 Scoop salt from a dish", src: "Transfer salt between cups with spoon" },
+  { n: "r3", e: ["r2","r3"], st: "3 Pour into water", src: "Transfer salt between cups with spoon" },
+  { n: "r4", e: ["r3","r4"], st: "4 Stir", src: "agent code (neither source task stirs)" },
+  { n: "l5", e: null, st: "5 Grasp towel (left hand)", src: "Clean knife with cloth" },
+  { n: "l6", e: ["l5","l6"], st: "6 Wipe the spoon", src: "Clean knife with cloth (a knife-wiping motion applied to the spoon)" },
+  { n: "l7", e: ["l6","l7"], st: "7 Hands separate", src: "agent code" },
+  { n: "r7", e: ["r4","r7"], st: "7 Hands separate", src: "agent code" },
+  { n: "r8", e: ["r7","r8"], st: "8 Return spoon to holder", src: "agent code" },
+];
+const eEls = {}, nEls = {};
+function cx(n) { return N[n].x + W / 2; }
+E.forEach(([a, b]) => {
+  const A = N[a], B = N[b];
+  let d;
+  if (A.y === B.y) d = `M${A.x + W},${A.y + H / 2} L${B.x},${B.y + H / 2}`;
+  else d = `M${A.x + W / 2},${A.y + H} C${A.x + W / 2},${B.y + H / 2} ${B.x - 20},${B.y + H / 2} ${B.x},${B.y + H / 2}`;
+  eEls[a + b] = el("path", { d, class: "edge", "marker-end": "url(#arr)" });
+});
+const defs = el("defs");
+const m = el("marker", { id: "arr", viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
+el("path", { d: "M0,0 L8,4 L0,8 z", fill: "var(--text-tertiary)" }, m);
+Object.entries(N).forEach(([id, n]) => {
+  const g = el("g", { class: "node " + n.s, transform: `translate(${n.x},${n.y})`, tabindex: 0 });
+  el("rect", { width: W, height: H }, g);
+  txt(g, W / 2, 17, n.l, { "text-anchor": "middle", "font-weight": 600 });
+  txt(g, W / 2, 31, n.s === "code" ? "code" : "snippet", { "text-anchor": "middle", class: "state" });
+  g.addEventListener("mousemove", (ev) => {
+    tip.hidden = false;
+    tip.innerHTML = `<b>${n.l}</b>${n.s === "code" ? "Written by the agent" : "Contact snippet"}<br>h<sup>in</sup> = ${n.hin} → h<sup>out</sup> = ${n.hout}`;
+    let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; tip.style.left = x + "px"; tip.style.top = y + "px";
+  });
+  g.addEventListener("mouseleave", () => (tip.hidden = true));
+  nEls[id] = g;
+});
+txt(svg, 336 + W + 6, 128, "(compatible but unused)", { class: "state" });
+txt(svg, 560 + W + 6, 308, "(unused)", { class: "state" });
+let k = 0, timer = null;
+function reset() { k = 0; clearInterval(timer); timer = null; Object.values(nEls).forEach((g) => g.classList.remove("on")); Object.values(eEls).forEach((e) => e.classList.remove("on")); $("#stepn").textContent = ""; $("#play").textContent = "▶ Step through the salt task"; }
+function step() {
+  if (k >= PATH.length) { clearInterval(timer); timer = null; $("#play").textContent = "▶ Replay"; $("#log").innerHTML = "Done: 5 of 8 stages come from two different source tasks, 3 are agent code. Real result on this task: <b>8 of 10</b> trials completed all eight stages."; k = 0; return; }
+  const p = PATH[k]; nEls[p.n].classList.add("on"); if (p.e) eEls[p.e[0] + p.e[1]].classList.add("on");
+  $("#log").innerHTML = `<b>${p.st}</b> — ${p.src}`; $("#stepn").textContent = `step ${k + 1}/${PATH.length}`; k++;
+}
+$("#play").addEventListener("click", () => { if (timer) return; if (k === 0) reset(); step(); timer = setInterval(step, 1300); $("#play").textContent = "…"; });
+$("#reset").addEventListener("click", () => { reset(); $("#log").textContent = "Hover a node for its hand states."; });
+const T = [[1,"Grasp spoon","Right","Transfer salt between cups with spoon"],[2,"Scoop","Right","Transfer salt between cups with spoon"],[3,"Pour","Right","Transfer salt between cups with spoon"],[4,"Stir","Right","Agent code"],[5,"Grasp towel","Left","Clean knife with cloth"],[6,"Wipe","Left","Clean knife with cloth"],[7,"Separate","Both","Agent code"],[8,"Return","Right","Agent code"]];
+T.forEach((r) => { const tr = document.createElement("tr"); tr.innerHTML = r.map((c) => `<td>${c}</td>`).join(""); $("#tbl").appendChild(tr); });
+if (location.hash === "#graph") document.querySelector('#tabs button[data-t="graph"]').click();
+</script>
+</body></html>
