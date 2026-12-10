@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GALATEA · Pipeline and data funnel</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --b1: #9cc4f0; --b2: #c9ddf5; --p1: #b9aef3; --p2: #d9d3f8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --b1: #2a5f99; --b2: #23425f; --p1: #5b4f99; --p2: #3d365f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.where { display: grid; grid-template-columns: 3fr 3fr 1fr; gap: 8px; font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px; text-align: center; }
+.where span { border-bottom: 2px solid var(--border); padding-bottom: 2px; }
+.stages { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.stage { border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; background: var(--surface-2); cursor: pointer; font-size: 12px; line-height: 1.3; }
+.stage:hover { border-color: var(--text-tertiary); }
+.stage.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.stage .n { font-size: 10.5px; color: var(--text-tertiary); }
+.stage b { display: block; font-size: 12.5px; margin: 2px 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chip { font-size: 10px; padding: 1px 5px; border-radius: 99px; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-secondary); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; min-height: 190px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0; padding-left: 18px; }
+.detail .src { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+@media (max-width: 640px) { .stages { grid-template-columns: repeat(2, 1fr); } .where { display: none; } }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const STAGES = [
+  { n: "1 · video", t: "Generate HOI video", chips: ["Seedance 2.0", "real 1st frame"],
+    h: "A proprietary video model proposes the motion",
+    body: `<ul>
+<li>Seedance 2.0 is conditioned on a <b>real first-frame RGB image</b> plus a language instruction (rendered conditioning images gave physically inconsistent interactions).</li>
+<li>Three manipulation types: <b>grasp-and-move</b> (lift, move, maybe place back), <b>push-and-pull</b> (move on the table without lifting), <b>pose-adjust</b> (reorient in mid-air).</li>
+<li>A stereo camera captures first-frame depth at the same time, which later fixes metric scale.</li>
+<li>2,500 clips were generated in total.</li></ul>`,
+    src: "Sec. III-A.1, Sec. IV-A" },
+  { n: "2 · recon", t: "Metric depth", chips: ["MoGe-2", "stereo anchor"],
+    h: "Per-frame depth, re-anchored to real metric scale",
+    body: `<ul>
+<li>MoGe-2 predicts dense depth per frame, but scale and offset drift across frames.</li>
+<li>Fixed camera + static background: a <b>trimmed least-squares</b> fit of scale and offset on background pixels aligns each frame to the first-frame stereo depth.</li>
+<li>RANSAC on the stereo depth gives a gravity-aligned table plane.</li>
+<li>Removing this step: HO-Cap ADD-S 3.88 → 6.01 cm.</li></ul>`,
+    src: "Sec. III-A.2, Table I" },
+  { n: "3 · recon", t: "Initial estimates", chips: ["SAM2", "FoundationPose", "WiLoR", "HOI-DETR"],
+    h: "Off-the-shelf foundation models for every piece",
+    body: `<ul>
+<li><b>SAM2</b>: object masks and moving-foreground masks (hand + forearm + object).</li>
+<li><b>FoundationPose</b>: 6-DoF object pose from the metric object mesh; low mask coverage triggers a colour-adapted retry.</li>
+<li><b>WiLoR</b>: MANO hand vertices and 2-D keypoints.</li>
+<li><b>HOI-DETR</b>: frames where hand and object are in contact (gates the contact loss).</li></ul>`,
+    src: "Sec. III-A.2, Fig. 3" },
+  { n: "4 · recon", t: "Joint hand–object optimization", chips: ["6 losses", "differentiable render"],
+    h: "Refine per-frame rigid corrections of hand and object together",
+    body: `<ul>
+<li>Optimizes a per-frame rigid correction for the object and for the hand, keeping finger articulation.</li>
+<li>Losses: FoundationPose reprojection (high weight), WiLoR keypoints, object and hand <b>silhouettes</b> (differentiable renderer, occlusion-aware), <b>contact</b> (hand-segment vertices to object surface, only in HOI-DETR contact frames), <b>temporal</b> (velocity + acceleration).</li>
+<li>Removing it: H2O MRRPE 84.8 → 127.6 mm, CDev 91.3 → 143.5 mm.</li>
+<li>Output: an aligned MANO hand + 6-DoF object trajectory. 83% of the 2,500 clips pass the quality check.</li></ul>`,
+    src: "Sec. III-A.2, Eq. 1–2, Table I, Sec. IV-A remark" },
+  { n: "5 · sim", t: "Augment + screen", chips: ["×5 variants", "30%", "FR3 IK"],
+    h: "Five variations per reference, then a feasibility screen",
+    body: `<ul>
+<li>Each source trajectory gets <b>5 sampled variations</b> in hand approach (fading to zero at first contact) and post-contact object motion (growing from zero), plus a trajectory-level yaw. Perturbations are 30% of the source clearance / motion range.</li>
+<li>Hand and object share the post-contact transform, so the in-contact relative pose is kept.</li>
+<li>Each candidate is solved with FR3 inverse kinematics and slowed down to respect joint-velocity limits.</li></ul>`,
+    src: "Sec. III-B.1, Eq. 3" },
+  { n: "6 · sim", t: "RL tracking experts", chips: ["SAPG", "asym. actor–critic", "≤2 / category"],
+    h: "Multi-trajectory HOI trackers on a Franka FR3 + 22-DoF Sharpa Wave hand",
+    body: `<ul>
+<li>Isaac Gym / PhysX. MLP actor sees joints, last action, wrist, fingertips, <b>noisy</b> object pose, current wrist / MANO-keypoint / object errors, 5 reference fingertip–surface distances and a BPS shape code. No velocities, forces or mass. Critic adds clean privileged state.</li>
+<li>Action 29-D: 7 arm joint deltas (×0.03 rad) + 22 absolute hand targets, EMA-smoothed (0.20 / 0.10), 30 Hz PD.</li>
+<li>Reward = hand tracking + object tracking (gated on contact) + fingertip-near + multi-contact + lift + effort − regularization. Hand tracking is switched off when a reference lift is not reproduced.</li>
+<li>Optimizer <b>SAPG</b> (split rollouts across PPO agents with different exploration, aggregate into one update); domain randomization of gains, mass, friction, latency.</li>
+<li>At most 2 experts per object category, ~40 source trajectories each (~200 after augmentation). More than 1,500 trajectories end up grounded.</li></ul>`,
+    src: "Sec. III-B.2–3, Eq. 4–7" },
+  { n: "7 · deploy", t: "Distill + execute", chips: ["BC → DAgger", "27/40 real"],
+    h: "One unified controller executes fresh video plans",
+    body: `<ul>
+<li>Experts are distilled into a single policy by behaviour cloning, then fine-tuned with DAgger. Sim cost: −4.2 mean / −6.0 median points.</li>
+<li>At deployment the same loop runs online: new scene image + instruction → Seedance plan → reconstruction (stages 2–4) → the distilled tracker follows it.</li>
+<li>Perception: RealSense D455 + FoundationPose for object pose; a D435 only for the conditioning image (removed before execution).</li>
+<li>A constant FoundationPose translation bias is calibrated by having the robot grasp an object rigidly (Tsai–Lenz style).</li>
+<li>27/40 on four tasks with unseen video plans.</li></ul>`,
+    src: "Sec. III-B.3, Sec. IV-C, Table III" },
+];
+const FUN = [
+  { grp: "GALATEA · generated videos (image + language conditioned)" },
+  { m: "Generated clips", v: 2500, l: "2,500", c: "var(--s1)" },
+  { m: "Pass reconstruction check", v: 2075, l: "83% (≈2,000)", c: "var(--b1)", d: "Paper: 83% passed, \"about 2,000 usable references\". Bar drawn at 83% of 2,500." },
+  { m: "Grounded by sim experts", v: 1500, l: "> 1,500", c: "var(--b2)", d: "Paper: \"more than 1,500 trajectories are successfully grounded\". Bar drawn at the 1,500 lower bound." },
+  { grp: "DO AS I DO audit · in-the-wild video (100 Days of Hands)" },
+  { m: "In-the-wild clips", v: 2000, l: "2,000", c: "var(--s7)" },
+  { m: "Meaningful HOI", v: 187, l: "187 (9.4%)", c: "var(--p1)" },
+  { m: "Reconstructable HOI", v: 83, l: "83 (4.2%)", c: "var(--p2)" },
+];
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+const tabs = [["pipeline", "Pipeline"], ["funnel", "Data funnel"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "pipeline", sel = 0;
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  tip.hidden = true;
+  if (cur === "pipeline") {
+    panel.innerHTML = `<h2>Video model proposes, reconstruction lifts it to 3-D, RL in sim makes it executable</h2>
+<p class="sub">Click a stage. Stages 2–4 also run at deployment on each new video plan. Every number is from the paper.</p>
+<div class="where"><span>Generate + reconstruct (stages 1–4)</span><span>Ground in simulation (5–6)</span><span>Real</span></div>
+<div class="stages">${STAGES.map((s, i) => `<div class="stage ${i === sel ? "on" : ""}" data-i="${i}" role="button" tabindex="0"><div class="n">${s.n}</div><b>${s.t}</b><div class="chips">${s.chips.map(c => `<span class="chip">${c}</span>`).join("")}</div></div>`).join("")}</div>
+<div class="detail"><h3>${STAGES[sel].h}</h3>${STAGES[sel].body}<div class="src">Source: ${STAGES[sel].src}</div></div>`;
+    panel.querySelectorAll(".stage").forEach(d => { const f = () => { sel = +d.dataset.i; render(); }; d.onclick = f; d.onkeydown = e => { if (e.key === "Enter") f(); }; });
+  } else {
+    panel.innerHTML = `<h2>Generated videos keep most clips; in-the-wild video keeps under 5%</h2>
+<p class="sub">How many clips survive each filter. Only the stage counts the paper reports are plotted.</p>
+<div class="legend"><span><i style="background:var(--s1)"></i>GALATEA (generated)</span><span><i style="background:var(--s7)"></i>DO AS I DO audit (in-the-wild)</span><span>lighter shade = later filter</span></div>`;
+    const W = 720, L = 190, R = 110, rowH = 27, H = FUN.length * rowH + 30;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Data funnel" }, panel);
+    const x = v => L + (W - L - R) * v / 2500;
+    const g = el("g", { class: "grid" }, svg);
+    [0, 500, 1000, 1500, 2000, 2500].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v.toLocaleString(), { "text-anchor": "middle" }); });
+    txt(svg, L - 8, H - 8, "clips", { "text-anchor": "end" });
+    FUN.forEach((r, i) => {
+      const yy = i * rowH + 4;
+      if (r.grp) { txt(svg, 4, yy + 17, r.grp, { class: "grp" }); return; }
+      txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+      const b = hbar(svg, L, yy + 4, Math.max(x(r.v) - L, 3), 15, r.c);
+      txt(svg, x(r.v) + 6, yy + 15, r.l, { class: "val" });
+      hover(b, `<b>${r.m}</b>${r.l}${r.d ? "<br>" + r.d : ""}`);
+    });
+    panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Source</th><th>Stage</th><th>Clips</th></tr>${FUN.filter(r => !r.grp).map((r, i) => `<tr><td>${i < 3 ? "GALATEA" : "DO AS I DO audit"}</td><td>${r.m}</td><td>${r.l}</td></tr>`).join("")}</table></details>
+<p class="note">Source: paper Sec. I and the "Usable reference yield" remark in Sec. IV-A (the DO AS I DO numbers are that paper's audit, as quoted here). The paper notes the filtering criteria differ and the two sources are complementary, so this is not a like-for-like yield comparison.</p>`);
+  }
+}
+render();
+</script>
+</body></html>

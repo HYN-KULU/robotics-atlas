@@ -220,6 +220,11 @@ def parse_attrs(s):
     return {k: (a if a else b) for k, a, b in re.findall(r'(\w+)\s*=\s*(?:"([^"]*)"|(\S+))', s)}
 
 
+def youtube_id(url):
+    m = re.match(r"https?://(?:www\.|m\.)?(?:youtube\.com/(?:watch\?v=|embed/|shorts/|live/)|youtu\.be/)([\w-]{11})", url)
+    return m.group(1) if m else None
+
+
 def render_shortcode(m):
     kind, target, attrs = m.group(1), m.group(2), parse_attrs(m.group(3))
     caption = attrs.get("caption", "").replace("_", " ")
@@ -230,6 +235,14 @@ def render_shortcode(m):
             f'style="height:{esc(h)}px" title="{esc(caption or target)}"></iframe>'
             f'<figcaption><span>{esc(caption)}</span>'
             f'<a href="{esc(target)}" target="_blank" rel="noopener">Open in new tab ↗</a></figcaption></figure>'
+        )
+    elif (yt := youtube_id(target)):  # YouTube links need the embed player, not <video>
+        out = (
+            f'<figure class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/{esc(yt)}" '
+            f'loading="lazy" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0" '
+            f'allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" title="{esc(caption or "Video")}"></iframe>'
+            + (f"<figcaption>{esc(caption)}</figcaption>" if caption else "")
+            + "</figure>"
         )
     else:  # video
         out = (

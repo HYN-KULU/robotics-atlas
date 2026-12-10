@@ -13,6 +13,8 @@ works:
   note: Sharpa Robotics + NTU; built on Sharpa's public SharpaDex v1.0 dataset and run on a Sharpa North with two SharpaWave hands
 - id: wm-craftnet
   note: Sharpa Robotics
+- id: galatea
+  note: Sharpa + UC Berkeley + HKU (Boyuan An, Heyu Guo, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand tracking generated-video HOI references
 - id: dex-x
   note: Co-authors from Sharpa (Feixiang Ruan, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand with fingertip tactile sensors
 models_in:

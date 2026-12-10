@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GALATEA · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2;
+  --b1: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef;
+    --b1: #2a5f99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 8px 6px 0; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 9px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .sep { stroke: var(--text-tertiary); stroke-dasharray: 3 3; }
+svg .med { stroke: var(--text-primary); stroke-width: 2; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function vbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h); return el("path", { d: `M${x},${y + h} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill }, g); }
+
+// ---------- data (all from the paper) ----------
+const M4 = [["Ours", "var(--s1)"], ["ManipTrans", "var(--s2)"], ["ReGrind", "var(--s3)"], ["DO AS I DO", "var(--s7)"]];
+const OBJ = [ // Fig. 6: Ours / ManipTrans / ReGrind / DO AS I DO
+  ["Power Drill", 86.0, 71.2, 42.9, 45.7], ["Soap Bottle", 85.6, 60.0, 9.7, 10.2], ["Yellow Pliers", 79.0, 38.1, 28.6, 6.9],
+  ["Car", 82.3, 51.9, 39.5, 21.1], ["God Hammer", 81.5, 63.6, 31.6, 31.7], ["Skateboard", 67.7, 42.1, 38.4, 26.5],
+  ["Knife", 58.8, 34.7, 26.3, 18.2], ["Watch", 80.4, 54.6, 26.6, 28.6],
+];
+const SUM = [ // Sec. IV-B text, mean / median %
+  { m: "Experts · 42 training objects", mean: 78.6, med: 80.5 },
+  { m: "Experts · 10-object benchmark", mean: 77.4, med: 81.0 },
+  { m: "Distilled · training objects", mean: 74.4, med: 74.5, d: "Paper reports only the drop vs experts: −4.2 (mean), −6.0 (median). Values here are 78.6 − 4.2 and 80.5 − 6.0." },
+  { m: "Distilled · 300 unseen trajectories", mean: 66.6, med: 68.8, d: "Unseen reference trajectories of the benchmark objects" },
+  { m: "Distilled · 5 novel objects", mean: 54.2, med: 52.2, d: "Objects never seen in training" },
+];
+const TRK = [ // Table II: pos mm, rot deg, hand mm
+  { m: "Ours", v: [10.2, 17.4, 36.2], c: "var(--s1)" },
+  { m: "PPO (instead of SAPG)", v: [11.6, 26.4, 39.3], c: "var(--s4)" },
+  { m: "w/o lift reward", v: [11.4, 13.3, 39.1], c: "var(--s4)" },
+  { m: "Two-stage", v: [23.6, 25.8, 42.6], c: "var(--s4)" },
+  { m: "ManipTrans", v: [25.8, 23.6, 39.7], c: "var(--s2)" },
+  { m: "ReGrind", v: [17.7, 14.0, 76.8], c: "var(--s3)" },
+  { m: "DO AS I DO (floating)", v: [35.3, 7.1, 36.9], c: "var(--s7)", sep: true, d: "Floating-wrist formulation; cannot plan many pose-adjust trajectories, which are excluded from its errors, so not directly comparable" },
+];
+const TRK_M = [["Object position (mm)", 0], ["Object rotation (°)", 1], ["Hand keypoints (mm)", 2]];
+const REC = [ // Table I: ADD-S cm, MRRPE mm, CDev mm, avg rank, time min/clip
+  { m: "Ours", c: "var(--s1)", h2o: [4.82, 84.82, 91.29, 1.67, 12.33], hoc: [3.88, 54.87, 41.36, 1.67, 6.73] },
+  { m: "w/o depth align.", c: "var(--b1)", h2o: [5.14, 86.97, 85.97, 2.33, null], hoc: [6.01, 57.04, 39.34, 2.67, null] },
+  { m: "w/o joint opt.", c: "var(--b1)", h2o: [5.10, 127.56, 143.54, 3.67, null], hoc: [4.02, 102.08, 112.43, 4.33, null] },
+  { m: "VideoManip", c: "var(--s5)", h2o: [11.62, 166.20, 184.89, 6.00, 5.97], hoc: [5.09, 84.75, 100.59, 4.00, 4.72] },
+  { m: "EgoInfinity", c: "var(--s6)", h2o: [5.47, 102.96, 149.00, 4.33, 11.12], hoc: [7.73, 81.52, 118.32, 5.00, 5.79] },
+  { m: "DO AS I DO", c: "var(--s7)", h2o: [5.52, 71.83, 95.88, 3.00, 114.93], hoc: [14.50, 46.53, 78.96, 3.33, 112.40] },
+];
+const REC_M = [["ADD-S (cm)", 0], ["MRRPE (mm)", 1], ["CDev (mm)", 2], ["Avg. rank", 3], ["Time (min/clip)", 4]];
+const REAL = [ // Table III
+  ["Jar neck", "Pose-adjust", 6, "Small-diameter power grasp around the neck"], ["Jar top", "Grasp-and-move", 6, "Multi-finger pinch at the opening"],
+  ["Mug rim", "Push-and-pull", 7, ""], ["Mug handle", "Push-and-pull", 8, ""],
+];
+
+const tabs = [["obj", "Sim: per object"], ["sum", "Sim: generalization"], ["trk", "Tracking error"], ["rec", "Reconstruction"], ["real", "Real robot"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "obj", trkM = 0, recM = 0, recD = "h2o";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ obj: objTab, sum: sumTab, trk: trkTab, rec: recTab, real: realTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function seg(opts, val, set) {
+  const d = document.createElement("div"); d.className = "seg";
+  opts.forEach(([l, v]) => { const b = document.createElement("button"); b.textContent = l; if (v === val) b.className = "on"; b.onclick = () => { set(v); render(); }; d.appendChild(b); });
+  panel.appendChild(d);
+}
+function legend(items) { panel.insertAdjacentHTML("beforeend", `<div class="legend">${items.map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`); }
+
+function objTab() {
+  head("Ours leads on all 8 shown benchmark objects; Soap Bottle is where retargeting baselines collapse", "Success rate (%) of expert-level policies, same reference set and training budget. 8 of the 10 benchmark objects are printed in Fig. 6.");
+  legend(M4.map(([m, c]) => [m, c]));
+  const W = 740, L = 34, B = 40, T = 8, H = 290, gw = (W - L) / OBJ.length, bw = 13;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Per-object success rate" }, panel);
+  const y = v => T + (H - T - B) * (1 - v / 100);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  OBJ.forEach((o, i) => {
+    const gx = L + i * gw + (gw - 4 * bw - 6) / 2;
+    M4.forEach(([m, c], j) => {
+      const v = o[j + 1], x = gx + j * (bw + 2);
+      const b = vbar(svg, x, y(v), bw, y(0) - y(v), c);
+      hover(b, `<b>${o[0]} · ${m}</b>${v.toFixed(1)}% success`);
+    });
+    txt(svg, gx + 2 * (bw + 2) - 1, y(o[1]) - 4, o[1].toFixed(0), { class: "val", "text-anchor": "middle" });
+    txt(svg, L + i * gw + gw / 2, H - B + 16, o[0], { class: "cat", "text-anchor": "middle" });
+  });
+  txt(svg, 0, H - 4, "success %", {});
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Object</th>${M4.map(m => `<th>${m[0]}</th>`).join("")}</tr>${OBJ.map(o => `<tr><td>${o[0]}</td>${o.slice(1).map(v => `<td>${v.toFixed(1)}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Fig. 6 (per-object values printed under each object). Labels above each group are Ours. 20,000 evaluation rollouts per method–object; success = reach the final reference frame within 4 cm position / 30° rotation / per-finger hand thresholds.</p>`);
+}
+
+function sumTab() {
+  head("Distillation costs ~4 points; unseen trajectories land at 66.6%, novel objects at 54.2%", "Mean success (bar) and median (tick) across objects. Experts = per-category RL policies; distilled = one BC + DAgger policy.");
+  legend([["Experts", "var(--b1)"], ["Distilled unified policy", "var(--s1)"], ["Median", "var(--text-primary)"]]);
+  const W = 720, L = 230, R = 70, rowH = 30, H = SUM.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Simulation generalization" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "success %", { "text-anchor": "end" });
+  SUM.forEach((r, i) => {
+    const yy = i * rowH + 4;
+    txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, yy + 4, x(r.mean) - L, 15, r.m.startsWith("Experts") ? "var(--b1)" : "var(--s1)");
+    el("line", { class: "med", x1: x(r.med), x2: x(r.med), y1: yy + 1, y2: yy + 22 }, svg);
+    txt(svg, Math.max(x(r.mean), x(r.med)) + 6, yy + 15, `${r.mean} / ${r.med}`, { class: "val" });
+    hover(b, `<b>${r.m}</b>Mean ${r.mean}% · median ${r.med}%${r.d ? "<br>" + r.d : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Setting</th><th>Mean %</th><th>Median %</th></tr>${SUM.map(r => `<tr><td>${r.m}</td><td>${r.mean}</td><td>${r.med}</td></tr>`).join("")}</table></details><p class="note">Source: paper Sec. IV-B results text and Fig. 5. "Distilled · training objects" is derived (78.6 − 4.2, 80.5 − 6.0); the paper gives only the drop.</p>`);
+}
+
+function trkTab() {
+  head("Ours has the lowest object-position and hand error among arm+hand methods", "Errors over intent-executing segments (after contact, until the object drops below 2.5 cm). Lower is better.");
+  seg(TRK_M, trkM, v => trkM = v);
+  legend([["Ours", "var(--s1)"], ["Ablations", "var(--s4)"], ["ManipTrans", "var(--s2)"], ["ReGrind", "var(--s3)"], ["DO AS I DO", "var(--s7)"]]);
+  const W = 720, L = 180, R = 60, rowH = 27, H = TRK.length * rowH + 36;
+  const max = Math.max(...TRK.map(r => r.v[trkM])) * 1.08;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Tracking errors" }, panel);
+  const x = v => L + (W - L - R) * v / max;
+  const g = el("g", { class: "grid" }, svg);
+  const step = max > 50 ? 20 : max > 25 ? 10 : 5;
+  for (let v = 0; v <= max; v += step) { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); }
+  txt(svg, L - 8, H - 8, TRK_M[trkM][0], { "text-anchor": "end" });
+  TRK.forEach((r, i) => {
+    let yy = i * rowH + 4 + (r.sep ? 8 : 0);
+    if (r.sep) el("line", { class: "sep", x1: 0, x2: W - R, y1: yy - 4, y2: yy - 4 }, svg);
+    txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const v = r.v[trkM];
+    const b = hbar(svg, L, yy + 4, x(v) - L, 15, r.c);
+    txt(svg, x(v) + 6, yy + 15, v, { class: "val" });
+    hover(b, `<b>${r.m}</b>Pos ${r.v[0]} mm · Rot ${r.v[1]}° · Hand ${r.v[2]} mm${r.d ? "<br>" + r.d : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>Pos. (mm)</th><th>Rot. (°)</th><th>Hand (mm)</th></tr>${TRK.map(r => `<tr><td>${r.m}</td>${r.v.map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table II. Rotation: "w/o lift reward" (13.3°) beats Ours (17.4°); DO AS I DO's 7.1° excludes the pose-adjust trajectories it cannot plan.</p>`);
+}
+
+function recTab() {
+  head("Ours ranks first on both datasets, but DO AS I DO wins MRRPE everywhere", "HOI reconstruction on 40 fixed-view RGB-D clips each from H2O and HO-Cap (with 3-D ground truth). Lower is better for every metric.");
+  seg([["H2O", "h2o"], ["HO-Cap", "hoc"]], recD, v => recD = v);
+  seg(REC_M, recM, v => recM = v);
+  legend([["Ours", "var(--s1)"], ["Ablations of Ours", "var(--b1)"], ["VideoManip", "var(--s5)"], ["EgoInfinity", "var(--s6)"], ["DO AS I DO", "var(--s7)"]]);
+  const rows = REC.filter(r => r[recD][recM] !== null);
+  const W = 720, L = 150, R = 60, rowH = 27, H = rows.length * rowH + 30;
+  const max = Math.max(...rows.map(r => r[recD][recM])) * 1.08;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Reconstruction benchmark" }, panel);
+  const x = v => L + (W - L - R) * v / max;
+  const g = el("g", { class: "grid" }, svg);
+  const step = [2, 50, 50, 1, 20][recM];
+  for (let v = 0; v <= max; v += step) { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); }
+  txt(svg, L - 8, H - 8, REC_M[recM][0], { "text-anchor": "end" });
+  rows.forEach((r, i) => {
+    const yy = i * rowH + 4, v = r[recD][recM];
+    txt(svg, L - 8, yy + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, yy + 4, x(v) - L, 15, r.c);
+    txt(svg, x(v) + 6, yy + 15, v.toFixed(2), { class: "val" });
+    const d = r[recD];
+    hover(b, `<b>${r.m} · ${recD === "h2o" ? "H2O" : "HO-Cap"}</b>ADD-S ${d[0]} cm · MRRPE ${d[1]} mm<br>CDev ${d[2]} mm · Avg. rank ${d[3]}${d[4] !== null ? `<br>Time ${d[4]} min/clip` : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th>${REC_M.map(m => `<th>H2O ${m[0]}</th>`).join("")}${REC_M.map(m => `<th>HO-Cap ${m[0]}</th>`).join("")}</tr>${REC.map(r => `<tr><td>${r.m}</td>${[...r.h2o, ...r.hoc].map(v => `<td>${v === null ? "–" : v}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table I. MRRPE<sub>ro</sub> = wrist-to-object-centre vector error; CDev = drift of ground-truth contacts. Avg. rank averages the three metric ranks and excludes time (single RTX 5880). Ablations have no time entry.</p>`);
+}
+
+function realTab() {
+  head("27/40 on unseen video plans, one distilled controller", "Each trial: new scene image + new instruction → Seedance plan → reconstruction → tracked on the robot. 10 trials per task.");
+  const W = 720, L = 230, R = 60, rowH = 34, H = REAL.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Real-world success per task" }, panel);
+  const x = v => L + (W - L - R) * v / 10;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 2, 4, 6, 8, 10].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "successes / 10", { "text-anchor": "end" });
+  REAL.forEach((r, i) => {
+    const yy = i * rowH + 6;
+    txt(svg, L - 8, yy + 16, `${r[0]} · ${r[1]}`, { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, yy + 4, x(r[2]) - L, 16, "var(--s1)");
+    txt(svg, x(r[2]) + 6, yy + 16, `${r[2]}/10`, { class: "val" });
+    hover(b, `<b>${r[0]} (${r[1]})</b>${r[2]}/10 successes${r[3] ? "<br>" + r[3] : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Task</th><th>Type</th><th>Success</th></tr>${REAL.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}/10</td></tr>`).join("")}<tr><td><b>Overall</b></td><td></td><td><b>27/40</b></td></tr></table></details><p class="note">Source: paper Table III and Sec. IV-C. No baseline was run on hardware. Success uses the sim thresholds, with object pose from FoundationPose (RealSense D455) and hand keypoints from FK.</p>`);
+}
+render();
+</script>
+</body></html>

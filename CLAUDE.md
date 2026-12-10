@@ -180,7 +180,7 @@ Leave a blank line between callouts.
 - `[[id]]` or `[[id|display text]]`: link to another item or a Following page
 - `- [ ] todo` / `- [x] done`: auto-collected on the TODO page
 - `$...$`, `$$...$$`: math (MathJax)
-- `{{viz: path height=500 caption="..."}}`, `{{video: URL caption="..."}}`
+- `{{viz: path height=500 caption="..."}}`, `{{video: URL caption="..."}}` (YouTube URLs render as an embedded player)
 
 ## Hard rules
 
