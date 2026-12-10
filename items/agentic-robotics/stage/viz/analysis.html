@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STAGE · Ablations and analysis</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647; --neutral: #aca89f;
+  --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263; --neutral: #6b6862;
+    --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); font-size: 11.5px; }
+svg .labsub { fill: var(--text-tertiary); font-size: 10px; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .inval { fill: #fff; font-weight: 600; font-size: 10.5px; }
+svg .ttl { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip"), panel = document.getElementById("panel");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function table(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var TABS = [["abl", "Ablations"], ["share", "Who makes progress"], ["int", "Review interval cost"], ["sw", "Where switches happen"]];
+var cur = "abl", tabs = document.getElementById("tabs");
+TABS.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.onclick = function () { cur = t[0]; draw(); }; tabs.appendChild(b); });
+
+function draw() {
+  tip.hidden = true; panel.innerHTML = "";
+  [].forEach.call(tabs.children, function (b, i) { b.classList.toggle("on", TABS[i][0] === cur); });
+  if (cur === "abl") {
+    add('<h2>Remove either design and Task SR falls ~18 pp; drop the VLA and it collapses</h2><p class="sub">RoboCasa365 Composite Unseen, same 80 task-seed pairs, XR-1 + GPT-6 Astra (low), W = 40. Hover for the execution statistics behind each row.</p>');
+    add('<div class="legend"><span><i style="background:var(--s1)"></i>full STAGE</span><span><i style="background:var(--s8)"></i>design ablation (Table 2)</span><span><i style="background:var(--neutral)"></i>executor restriction (Table 3)</span></div>');
+    var R = [
+      ["STAGE (VLA + code)", 53.75, "s1", "Subtask SR 78.50% · 1,929 steps/episode · 10.05 stages, 5.70 recoveries · 6.64 code segments/episode"],
+      ["− fixed executor per subtask", 36.25, "s8", "No within-stage switching; code used in only 2/80 episodes. Stages 10.05 → 13.59, recoveries 5.70 → 9.78, steps 1,929 → 1,973. Pairs: wins 7, loses 21 vs STAGE"],
+      ["− context continuity", 35.0, "s8", "Fresh instruction + cleared observation history at each VLA call. Code in 78/80 episodes, 11.44 code segments/episode (vs 6.64), steps 1,929 → 2,358. Pairs: wins 7, loses 22"],
+      ["VLA only", 45.0, "neutral", "Subtask SR 67.58% · 1,879 steps"],
+      ["Code-as-Policy only", 16.25, "neutral", "Subtask SR 42.08% · 1,216 steps (fewer steps from early failures, not efficiency)"]
+    ];
+    var W = 740, L = 200, rh = 30, T = 4, H = T + R.length * rh + 24, iw = W - L - 50;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel), g = el("g", { "class": "grid" }, svg);
+    [0, 20, 40, 60].forEach(function (t) { var x = L + t / 60 * iw; el("line", { x1: x, x2: x, y1: T, y2: H - 20 }, g); txt(svg, x, H - 6, t + "%", { "text-anchor": "middle" }); });
+    R.forEach(function (r, i) {
+      var y = T + i * rh, w = r[1] / 60 * iw;
+      txt(svg, L - 8, y + 18, r[0], { "text-anchor": "end", "class": "lab", "font-weight": i ? "400" : "700" });
+      el("path", { d: hbar(L, y + 7, w, 16, 4), fill: "var(--" + r[2] + ")" }, svg);
+      txt(svg, L + w + 5, y + 19, r[1].toFixed(2) + (i ? "  (" + (r[1] - 53.75).toFixed(2) + ")" : ""), { "class": "val" });
+      hover(el("rect", { x: 0, y: y, width: W, height: rh, fill: "transparent" }, svg), "<b>" + r[0] + " · " + r[1].toFixed(2) + "%</b>" + r[3]);
+    });
+    add(table(["Configuration", "Task SR (%)", "Details"], R.map(function (r) { return [r[0], r[1].toFixed(2), r[3]]; })));
+    add('<p class="src">Source: paper Tables 2–3 and Appendix C.</p>');
+  } else if (cur === "share") {
+    add('<h2>The weaker the VLA, the more progress comes from code</h2><p class="sub">Share of progress-making segments (a run of one executor that newly meets a native goal condition). Code does 19–30% with XR-1 but 39–52% with RLDX-1, whose standalone Unseen success is 5.00% (vs 32.10% for XR-1).</p>');
+    add('<div class="legend"><span><i style="background:var(--s1)"></i>VLA</span><span><i style="background:var(--s2)"></i>Code-as-Policy</span></div>');
+    var S = [["RoboCasa · XR-1", "Seen", 81.1], ["RoboCasa · XR-1", "Unseen", 70.0], ["RoboCasa · RLDX", "Seen", 61.5], ["RoboCasa · RLDX", "Unseen", 48.3], ["LIBERO-PRO · πRLinf", "Long Task", 64.8], ["LIBERO-PRO · πRLinf", "Long Swap", 54.2]];
+    var W = 740, H = 260, L = 40, T = 10, B = 44, ih = H - T - B, slot = (W - L - 6) / S.length, bw = 56;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel), g = el("g", { "class": "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - 6, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t + "%", { "text-anchor": "end" }); });
+    S.forEach(function (s, i) {
+      var cx = L + slot * i + slot / 2, x = cx - bw / 2, hv = s[2] / 100 * ih, hc = ih - hv;
+      el("rect", { x: x, y: T + ih - hv, width: bw, height: hv, fill: "var(--s1)" }, svg);
+      el("path", { d: vbar(x, T, bw, hc - 1, 4), fill: "var(--s2)" }, svg);
+      txt(svg, cx, T + ih - hv / 2 + 4, s[2].toFixed(1), { "text-anchor": "middle", "class": "inval" });
+      txt(svg, cx, T + hc / 2 + 4, (100 - s[2]).toFixed(1), { "text-anchor": "middle", "class": "inval" });
+      txt(svg, cx, H - 26, s[1], { "text-anchor": "middle", "class": "lab" });
+      if (i % 2 === 0) txt(svg, cx + slot / 2, H - 10, s[0], { "text-anchor": "middle", "class": "labsub" });
+      hover(el("rect", { x: cx - slot / 2, y: T, width: slot, height: ih, fill: "transparent" }, svg), "<b>" + s[0] + " · " + s[1] + "</b>VLA " + s[2].toFixed(1) + "% · Code " + (100 - s[2]).toFixed(1) + "% of progress-making segments");
+    });
+    add(table(["Benchmark · VLA", "Suite", "VLA share (%)", "Code share (%)"], S.map(function (s) { return [s[0], s[1], s[2].toFixed(1), (100 - s[2]).toFixed(1)]; })));
+    add('<p class="src">Source: paper Fig. 2 (printed bar labels), successful and failed trajectories combined.</p>');
+  } else if (cur === "int") {
+    add('<h2>Reviewing every 80 instead of 40 steps halves wall-clock for −2.5 pp</h2><p class="sub">RoboCasa365 Composite Unseen; only three intervals were run, so each panel shows three measured bars (darker = longer interval). Per-task costs average successful and failed episodes.</p>');
+    add('<div class="legend"><span><i style="background:var(--b1)"></i>W = 40 (default)</span><span><i style="background:var(--b2)"></i>W = 80</span><span><i style="background:var(--b3)"></i>W = 120</span></div>');
+    var P = [["Task SR (%)", [53.75, 51.25, 47.5], 60, function (v) { return v.toFixed(2); }],
+             ["Planner output tokens / task", [13758, 9533, 8449], 15000, function (v) { return v.toLocaleString("en-US"); }],
+             ["Time cost / task (min)", [30.3, 15.3, 13.6], 32, function (v) { return v.toFixed(1); }],
+             ["Planner requests / task", [72.74, 48.84, 43.25], 80, function (v) { return v.toFixed(2); }]];
+    var W = 740, H = 200, pw = W / 4, T = 26, B = 22, ih = H - T - B, cols = ["var(--b1)", "var(--b2)", "var(--b3)"], Wv = [40, 80, 120];
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+    P.forEach(function (p, k) {
+      var x0 = k * pw + 8, bw = 36, gap = 10, x1 = x0 + (pw - 16 - 3 * bw - 2 * gap) / 2;
+      txt(svg, x0 + (pw - 16) / 2, 12, p[0], { "text-anchor": "middle", "class": "ttl" });
+      el("line", { x1: x0, x2: x0 + pw - 16, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+      p[1].forEach(function (v, j) {
+        var h = v / p[2] * ih, x = x1 + j * (bw + gap);
+        el("path", { d: vbar(x, T + ih - h, bw, h, 4), fill: cols[j] }, svg);
+        txt(svg, x + bw / 2, T + ih - h - 4, p[3](v), { "text-anchor": "middle", "class": "val" });
+        txt(svg, x + bw / 2, H - 6, "W=" + Wv[j], { "text-anchor": "middle" });
+        hover(el("rect", { x: x - 4, y: T, width: bw + 8, height: ih, fill: "transparent" }, svg), "<b>" + p[0] + " · W = " + Wv[j] + "</b>" + p[3](v));
+      });
+    });
+    add(table(["Metric", "W = 40", "W = 80", "W = 120"], P.map(function (p) { return [p[0]].concat(p[1].map(p[3])); }).concat([["Subtask SR (%)", "78.50", "77.29", "74.00"]])));
+    add('<p class="src">Source: paper Appendix D, Table 6 (normalised view in Fig. 4: 95.3% / 88.4% SR retention, 30.7% / 38.6% token savings, 50.5% / 44.9% time cost at W = 80 / 120).</p>');
+  } else {
+    add('<h2>Most executor switches happen inside a stage, and recovery stages mix executors more</h2><p class="sub">Left: share of non-empty stages whose trace contains both VLA and code. Right: where the 676 VLA ↔ code switches fall in the 80 Composite Unseen (XR-1) episodes.</p>');
+    add('<div class="legend"><span><i style="background:var(--s3)"></i>Advance stages</span><span><i style="background:var(--s8)"></i>Recovery stages</span><span><i style="background:var(--s1)"></i>within an active stage</span></div>');
+    var F = [["RoboCasa Seen", 18.7, 45.9], ["RoboCasa Unseen", 22.1, 48.7], ["LIBERO Long Task", 66.7, 79.2], ["LIBERO Long Swap", 80.0, 63.9]];
+    var W = 740, H = 230, L = 36, T = 12, B = 30, ih = H - T - B, lw = 470, slot = (lw - L) / F.length, bw = 30;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel), g = el("g", { "class": "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: lw, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t + "%", { "text-anchor": "end" }); });
+    F.forEach(function (f, i) {
+      var cx = L + slot * i + slot / 2;
+      [f[1], f[2]].forEach(function (v, j) {
+        var x = cx - bw - 2 + j * (bw + 4), h = v / 100 * ih;
+        el("path", { d: vbar(x, T + ih - h, bw, h, 4), fill: j ? "var(--s8)" : "var(--s3)" }, svg);
+        txt(svg, x + bw / 2, T + ih - h - 4, v.toFixed(1), { "text-anchor": "middle", "class": "val" });
+      });
+      txt(svg, cx, H - 10, f[0], { "text-anchor": "middle", "class": "lab" });
+      hover(el("rect", { x: cx - slot / 2, y: T, width: slot, height: ih, fill: "transparent" }, svg), "<b>" + f[0] + "</b>Mixed-executor stages: Advance " + f[1] + "% · Recovery " + f[2] + "%");
+    });
+    var Z = [["within a stage", 480, "s1"], ["at Recovery boundaries", 137, "s8"], ["at Advance boundaries", 59, "s3"]], x0 = 510, tw = 220, yy = T + 30;
+    txt(svg, x0, T + 12, "676 VLA ↔ code switches", { "class": "ttl" });
+    Z.forEach(function (z) {
+      var w = z[1] / 676 * tw;
+      el("path", { d: hbar(x0, yy, w, 18, 4), fill: "var(--" + z[2] + ")" }, svg);
+      txt(svg, x0, yy + 32, z[1] + " (" + (z[1] / 676 * 100).toFixed(1) + "%) " + z[0], { "class": "lab" });
+      hover(el("rect", { x: x0, y: yy - 2, width: tw, height: 40, fill: "transparent" }, svg), "<b>" + z[1] + " / 676 switches</b>" + z[0]);
+      yy += 52;
+    });
+    add(table(["Suite", "Advance stages with both executors (%)", "Recovery stages with both (%)"], F.map(function (f) { return [f[0], f[1].toFixed(1), f[2].toFixed(1)]; })) + table(["Switch location", "Count", "Share"], Z.map(function (z) { return [z[0], z[1], (z[1] / 676 * 100).toFixed(1) + "%"]; })));
+    add('<p class="src">Source: paper Fig. 7 (printed labels) and Appendix B, "Within-stage executor switching" (480 / 137 / 59 of 676; paper reports 71.0 / 20.3 / 8.7%).</p>');
+  }
+}
+draw();
+</script>
+</body></html>

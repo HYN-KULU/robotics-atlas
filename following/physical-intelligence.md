@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: stage
+  note: πRLinf (RLinf π0.5 checkpoint) is the frozen LIBERO-PRO executor
 - id: pld
   note: π0 is a base VLA
 - id: ctrl-world

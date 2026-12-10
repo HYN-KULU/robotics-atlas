@@ -2,6 +2,8 @@
 title: OpenAI
 group: company
 models_in:
+- id: stage
+  note: GPT-6 Astra (low effort) as the stage planner
 - id: solve
   note: GPT-6 Astra and GPT-6.1 Sol as the keypose-writing robot agent
 - id: astranomy

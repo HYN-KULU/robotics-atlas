@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STAGE · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s7: #6a4ce2; --neutral: #aca89f; --rsi: #cfc9e8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s7: #9887ef; --neutral: #6b6862; --rsi: #4a4466;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); pointer-events: none; }
+svg .lab { fill: var(--text-primary); font-size: 11.5px; }
+svg .labsub { fill: var(--text-tertiary); font-size: 10px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10px; font-weight: 600; letter-spacing: .05em; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip"), panel = document.getElementById("panel");
+function el(tag, a, p) { var e = document.createElementNS(NS, tag); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a) { a = a || {}; a.x = x; a.y = y; var t = el("text", a, p); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function hbar(x, y, w, h, r) { r = Math.min(r || 4, w, h / 2); if (w <= 0) return "M" + x + "," + y + "V" + (y + h); return "M" + x + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x + w) + "," + (y + h) + " " + (x + w - r) + "," + (y + h) + "H" + x + "Z"; }
+function vbar(x, y, w, h, r) { r = Math.min(r || 4, h, w / 2); if (h <= 0) return "M" + x + "," + y + "H" + (x + w); return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z"; }
+function table(head, rows) { return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+function segc(opts, cur, cb) {
+  var s = document.createElement("span"); s.className = "seg";
+  opts.forEach(function (o) { var b = document.createElement("button"); b.textContent = o[1]; if (o[0] === cur) b.className = "on"; b.onclick = function () { cb(o[0]); }; s.appendChild(b); });
+  var w = document.createElement("div"); w.appendChild(s); panel.appendChild(w);
+}
+
+/* ---------- horizontal ranked bars with group headers ---------- */
+function ranked(host, rows, key, opt) {
+  var W = 740, L = 230, Rr = 46, rh = 22, gh = 18, T = 6, iw = W - L - Rr, y = T, max = 100;
+  var nG = 0, last = null; rows.forEach(function (r) { if (r.g !== last) { nG++; last = r.g; } });
+  var H = T + rows.length * rh + nG * gh + 26;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { var x = L + t / max * iw; el("line", { x1: x, x2: x, y1: T, y2: H - 22 }, g); txt(svg, x, H - 8, t + "%", { "text-anchor": "middle" }); });
+  last = null;
+  rows.forEach(function (r) {
+    if (r.g !== last) { last = r.g; txt(svg, 4, y + 12, r.g.toUpperCase(), { "class": "grp" }); y += gh; }
+    var v = r[key], w = v / max * iw, col = r.us ? "var(--s1)" : r.g === "RSI (uses prior exploration memory)" ? "var(--rsi)" : "var(--neutral)";
+    txt(svg, L - 8, y + 11, r.n, { "text-anchor": "end", "class": "lab", "font-weight": r.us ? "700" : "400" });
+    txt(svg, L - 8, y + 20, r.cfg, { "text-anchor": "end", "class": "labsub" });
+    var b = el("path", { d: hbar(L, y + 3, w, 14, 4), fill: col }, svg);
+    txt(svg, L + w + 5, y + 14, v.toFixed(2), { "class": "val" });
+    var hit = el("rect", { x: 0, y: y, width: W, height: rh, fill: "transparent" }, svg);
+    hover(hit, "<b>" + r.n + "</b>" + r.cfg + "<br>" + opt.cols.map(function (c) { return c[1] + ": " + r[c[0]].toFixed(2) + "%"; }).join("<br>") + (r.note ? "<br><i>" + r.note + "</i>" : ""));
+    y += rh;
+  });
+}
+
+var LIB = [
+  { g: "RSI (uses prior exploration memory)", n: "Zetta", cfg: "GPT-5.6-Sol (high) · π0.5 + skills", lt: 63, ls: 40, avg: 51.5 },
+  { g: "RSI (uses prior exploration memory)", n: "HarnessVLA (RSI)", cfg: "GPT-6 Astra (low) · πRLinf + CaP", lt: 85, ls: 72, avg: 78.5, note: "Same planner, VLA and primitives as STAGE, plus frozen target-suite exploration memory" },
+  { g: "Standalone policy", n: "π0.5", cfg: "no planner", lt: 1, ls: 8, avg: 4.5 },
+  { g: "Standalone policy", n: "πRLinf", cfg: "no planner", lt: 49, ls: 14, avg: 31.5 },
+  { g: "Agentic, no memory", n: "RoboDuo", cfg: "Qwen3.5-2B · π0.5", lt: 50.2, ls: 15.2, avg: 32.7 },
+  { g: "Agentic, no memory", n: "AgenticRoboRL", cfg: "Qwen3.5-9B · πRLinf + CaP", lt: 41, ls: 39, avg: 40 },
+  { g: "Agentic, no memory", n: "RPent-Hybrid*", cfg: "GPT-6 Astra (low) · πRLinf + CaP", lt: 56, ls: 52, avg: 54, note: "Authors' local reproduction of the open-source HarnessVLA harness" },
+  { g: "Agentic, no memory", n: "OpenRUA", cfg: "Fable 5.1 (high) · CaP only", lt: 70, ls: 80, avg: 75 },
+  { g: "Agentic, no memory", n: "STAGE (ours)", cfg: "GPT-6 Astra (low) · πRLinf + CaP", lt: 90, ls: 70, avg: 80, us: 1 }
+];
+var RC = [
+  { g: "RSI (uses prior exploration memory)", n: "AdaRSI", cfg: "GPT-6.1-sol · GR00T N1.5", se: 49, un: 13.8, avg: 31.4 },
+  { g: "RSI (uses prior exploration memory)", n: "HarnessVLA (RSI)", cfg: "GPT-6 Astra (high) · RLDX-1 + CaP", se: 43.75, un: 42.5, avg: 43.13 },
+  { g: "Standalone policy", n: "RLDX-1", cfg: "no planner", se: 21.3, un: 5, avg: 13.15 },
+  { g: "Standalone policy", n: "XR-1", cfg: "no planner", se: 57.1, un: 32.1, avg: 44.6, note: "Note: standalone XR-1 beats every agentic baseline here" },
+  { g: "Agentic, no memory", n: "RPent-Hybrid*", cfg: "GPT-6 Astra (low) · XR-1 + CaP", se: 13.75, un: 30, avg: 21.88, note: "Seen < Unseen: 64/69 failed Seen rollouts end with the planner declaring 'stuck' (Appendix A)" },
+  { g: "Agentic, no memory", n: "OpenRUA", cfg: "Claude Opus 5 · CaP only", se: 26.3, un: 28.1, avg: 27.2 },
+  { g: "Agentic, no memory", n: "Long-WAM", cfg: "GPT-6 Astra · Long-WAM + CaP", se: 38.8, un: 35, avg: 36.9 },
+  { g: "Agentic, no memory", n: "STAGE · RLDX-1", cfg: "GPT-6 Astra (low) · RLDX-1 + CaP", se: 36.25, un: 35, avg: 35.63, us: 1 },
+  { g: "Agentic, no memory", n: "STAGE · XR-1", cfg: "GPT-6 Astra (low) · XR-1 + CaP", se: 76.25, un: 53.75, avg: 65, us: 1 }
+];
+
+var TABS = [["lib", "LIBERO-PRO Long"], ["rc", "RoboCasa365 Composite"], ["h2h", "Same harness: vs RPent-Hybrid"], ["gen", "Other planner / VLA"]];
+var state = { tab: "lib", lib: "avg", rc: "avg", h2h: "task" };
+var tabs = document.getElementById("tabs");
+TABS.forEach(function (t) { var b = document.createElement("button"); b.textContent = t[1]; b.onclick = function () { state.tab = t[0]; draw(); }; tabs.appendChild(b); });
+
+function legendMain() { add('<div class="legend"><span><i style="background:var(--s1)"></i>STAGE</span><span><i style="background:var(--neutral)"></i>no-memory baselines &amp; standalone policies</span><span><i style="background:var(--rsi)"></i>RSI: uses target-task exploration memory</span></div>'); }
+
+function draw() {
+  tip.hidden = true; panel.innerHTML = "";
+  [].forEach.call(tabs.children, function (b, i) { b.classList.toggle("on", TABS[i][0] === state.tab); });
+  if (state.tab === "lib") {
+    add('<h2>LIBERO-PRO Long: STAGE edges past the memory-using HarnessVLA</h2><p class="sub">80.00% average vs 78.50% for HarnessVLA with recursive self-improvement on the same planner and VLA, and 75.00% for code-only OpenRUA. On Long Swap alone, OpenRUA (80) and HarnessVLA (72) are higher than STAGE (70).</p>');
+    var cols = [["avg", "Avg SR"], ["lt", "Long Task"], ["ls", "Long Swap"]];
+    segc(cols, state.lib, function (v) { state.lib = v; draw(); }); legendMain();
+    var rows = LIB.slice(); ranked(panel, rows, state.lib, { cols: cols });
+    add(table(["Group", "Method", "VLM · executors", "Long Task", "Long Swap", "Avg SR"], LIB.map(function (r) { return [r.g, r.n, r.cfg, r.lt.toFixed(2), r.ls.toFixed(2), r.avg.toFixed(2)]; })));
+    add('<p class="src">Source: paper Table 1(a). Baseline rows are copied from their own sources (different episode counts and protocols, Appendix A.1); only STAGE and RPent-Hybrid* were run in the authors\' matched harness (5 seeds × 10 tasks per suite, 2,000-action budget).</p>');
+  } else if (state.tab === "rc") {
+    add('<h2>RoboCasa365 Composite: the gain is mostly a better VLA plus coordination</h2><p class="sub">With XR-1, STAGE reaches 65.00% average (76.25 Seen / 53.75 Unseen). With RLDX-1 it gets 35.63%, below memory-using HarnessVLA (43.13%). Standalone XR-1 (44.60%) already beats every agentic baseline in the table.</p>');
+    var cols2 = [["avg", "Avg SR"], ["se", "Seen"], ["un", "Unseen"]];
+    segc(cols2, state.rc, function (v) { state.rc = v; draw(); }); legendMain();
+    ranked(panel, RC, state.rc, { cols: cols2 });
+    add(table(["Group", "Method", "VLM · executors", "Seen", "Unseen", "Avg SR"], RC.map(function (r) { return [r.g, r.n, r.cfg, r.se.toFixed(2), r.un.toFixed(2), r.avg.toFixed(2)]; })));
+    add('<p class="src">Source: paper Table 1(b). STAGE / RPent-Hybrid*: 16 tasks × 5 seeds per split, action budget scaled ×1.6 (Appendix A). Published rows keep their own splits and trial counts.</p>');
+  } else if (state.tab === "h2h") {
+    add('<h2>Matched comparison: same planner, VLA, primitives and scenes</h2><p class="sub">The cleanest evidence in the paper. On task-seed pairs where the two disagree, STAGE wins 76 vs 7 on RoboCasa365 (160 pairs) and 30 vs 4 on LIBERO-PRO (100 pairs).</p>');
+    var M = [["task", "Task SR"], ["sub", "Subtask SR (cumulative)"], ["end", "Endpoint condition attainment"]];
+    segc(M, state.h2h, function (v) { state.h2h = v; draw(); });
+    add('<div class="legend"><span><i style="background:var(--s1)"></i>STAGE</span><span><i style="background:var(--neutral)"></i>RPent-Hybrid*</span></div>');
+    var S = [
+      { n: "RoboCasa Seen", task: [76.25, 13.75], sub: [84.3, 46.0], end: [82.5, 42.9] },
+      { n: "RoboCasa Unseen", task: [53.75, 30.0], sub: [78.5, 57.8], end: [68.0, 46.8] },
+      { n: "LIBERO Long Task", task: [90.0, 56.0], sub: [90.0, 70.0], end: [90.0, 67.0] },
+      { n: "LIBERO Long Swap", task: [70.0, 52.0], sub: [81.0, 66.0], end: [75.0, 63.3] }
+    ];
+    var W = 740, H = 250, L = 40, T = 14, B = 30, ih = H - T - B, iw = W - L - 6, slot = iw / S.length, bw = 44;
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel), g = el("g", { "class": "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { var y = T + ih - t / 100 * ih; el("line", { x1: L, x2: W - 6, y1: y, y2: y }, g); txt(svg, L - 6, y + 4, t + "%", { "text-anchor": "end" }); });
+    el("line", { x1: L, x2: W - 6, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+    S.forEach(function (s, i) {
+      var cx = L + slot * i + slot / 2, v = s[state.h2h];
+      [0, 1].forEach(function (j) {
+        var x = cx - bw - 3 + j * (bw + 6), h = v[j] / 100 * ih;
+        el("path", { d: vbar(x, T + ih - h, bw, h, 4), fill: j ? "var(--neutral)" : "var(--s1)" }, svg);
+        txt(svg, x + bw / 2, T + ih - h - 4, (Number.isInteger(v[j]) ? v[j].toFixed(1) : String(v[j])), { "text-anchor": "middle", "class": "val" });
+      });
+      txt(svg, cx, H - 10, s.n, { "text-anchor": "middle", "class": "lab" });
+      var hit = el("rect", { x: cx - slot / 2, y: T, width: slot, height: ih, fill: "transparent" }, svg);
+      hover(hit, "<b>" + s.n + "</b>Task SR: " + s.task[0] + " vs " + s.task[1] + "<br>Subtask SR: " + s.sub[0] + " vs " + s.sub[1] + "<br>Endpoint attainment: " + s.end[0] + " vs " + s.end[1] + "<br><i>STAGE vs RPent-Hybrid*</i>");
+    });
+    add(table(["Suite", "Task SR (STAGE / RPent)", "Subtask SR", "Endpoint attainment"], S.map(function (s) { return [s.n, s.task.join(" / "), s.sub.join(" / "), s.end.join(" / ")]; })));
+    add('<p class="src">Source: paper Table 1, Fig. 6 (Subtask SR, read from the printed bar labels) and Appendix B (endpoint attainment, win/loss pairs). Subtask SR counts a condition if it was ever met before success or episode end.</p>');
+  } else {
+    add('<h2>Swapping the planner or the VLA: STAGE stays ahead, by very different margins</h2><p class="sub">RoboCasa365 Composite Unseen, 80 episodes each. The gap is +23.75 pp with the default setup, +26.25 pp with the weaker RLDX VLA, but only +5.00 pp with GPT-5.6 Sol as planner.</p>');
+    add('<div class="legend"><span><i style="background:var(--s1)"></i>STAGE</span><span><i style="background:var(--neutral)"></i>RPent-Hybrid*</span></div>');
+    var G = [["Default", "GPT-6 Astra (low) · XR-1", 53.75, 30.0], ["Planner swap", "GPT-5.6 Sol (medium) · XR-1", 27.5, 22.5], ["VLA swap", "GPT-6 Astra (low) · RLDX", 35.0, 8.75]];
+    var W2 = 740, H2 = 230, L2 = 40, T2 = 14, B2 = 40, ih2 = H2 - T2 - B2, slot2 = (W2 - L2 - 6) / G.length, bw2 = 54;
+    var s2 = el("svg", { viewBox: "0 0 " + W2 + " " + H2 }, panel), g2 = el("g", { "class": "grid" }, s2);
+    [0, 20, 40, 60].forEach(function (t) { var y = T2 + ih2 - t / 60 * ih2; el("line", { x1: L2, x2: W2 - 6, y1: y, y2: y }, g2); txt(s2, L2 - 6, y + 4, t + "%", { "text-anchor": "end" }); });
+    el("line", { x1: L2, x2: W2 - 6, y1: T2 + ih2, y2: T2 + ih2, "class": "base" }, s2);
+    G.forEach(function (r, i) {
+      var cx = L2 + slot2 * i + slot2 / 2;
+      [r[2], r[3]].forEach(function (v, j) {
+        var x = cx - bw2 - 3 + j * (bw2 + 6), h = v / 60 * ih2;
+        el("path", { d: vbar(x, T2 + ih2 - h, bw2, h, 4), fill: j ? "var(--neutral)" : "var(--s1)" }, s2);
+        txt(s2, x + bw2 / 2, T2 + ih2 - h - 4, v.toFixed(2), { "text-anchor": "middle", "class": "val" });
+      });
+      txt(s2, cx, H2 - 22, r[0], { "text-anchor": "middle", "class": "lab" });
+      txt(s2, cx, H2 - 8, r[1], { "text-anchor": "middle", "class": "labsub" });
+      var hit = el("rect", { x: cx - slot2 / 2, y: T2, width: slot2, height: ih2, fill: "transparent" }, s2);
+      hover(hit, "<b>" + r[0] + "</b>" + r[1] + "<br>STAGE " + r[2].toFixed(2) + "% · RPent-Hybrid " + r[3].toFixed(2) + "%<br>Gap +" + (r[2] - r[3]).toFixed(2) + " pp");
+    });
+    add(table(["Variation", "VLM · VLA", "RPent-Hybrid*", "STAGE"], G.map(function (r) { return [r[0], r[1], r[3].toFixed(2), r[2].toFixed(2)]; })));
+    add('<p class="src">Source: paper Table 4 (RoboCasa365 Composite Unseen, 80 valid episodes per method).</p>');
+  }
+}
+draw();
+</script>
+</body></html>
