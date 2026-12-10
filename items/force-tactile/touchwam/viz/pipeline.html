@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TouchWAM · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #3a3936;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 1fr 14px 1fr 14px 1.1fr 14px 0.9fr; gap: 0; align-items: stretch; }
+.col { display: flex; flex-direction: column; gap: 6px; }
+.colhead { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-tertiary); margin-bottom: 2px; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 13px; }
+button.node { font: inherit; text-align: left; background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--border); border-left: 4px solid var(--c); border-radius: 7px; padding: 6px 8px; cursor: pointer; font-size: 12.5px; line-height: 1.25; }
+button.node small { display: block; color: var(--text-secondary); font-size: 11px; margin-top: 1px; }
+button.node:hover { border-color: var(--c); }
+button.node.on { background: color-mix(in srgb, var(--c) 14%, var(--surface-1)); border-color: var(--c); }
+.frozen::after { content: " ❄"; color: var(--text-tertiary); font-size: 11px; }
+.panel { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 13px; line-height: 1.45; min-height: 150px; }
+.panel h3 { margin: 0 0 4px; font-size: 13.5px; }
+.panel ul { margin: 4px 0 0; padding-left: 18px; }
+.panel li { margin: 2px 0; }
+.src { font-size: 11px; color: var(--text-tertiary); margin-top: 6px; }
+.legend { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2>TouchWAM, from fragmented data to a reflex-corrected action chunk (Illustrative · not paper data layout)</h2>
+<p class="sub">Takeaway: the novelty sits in the middle two columns: one format for touch, hands and arms lets 29 sources pool, and touch becomes a third predicted modality next to video and actions. Click any box.</p>
+<div class="flow" id="flow"></div>
+<div class="panel" id="panel"></div>
+<div class="legend">❄ = frozen during world-action-model training. Arrows show data flow, not timing.</div>
+<div class="src">Source: paper Sections 2–4, Tables 16, 17, 19–21. Box layout is Claude's; every number in the panels is from the paper.</div>
+</div>
+<script>
+const N = {
+  ego: { col: 0, c: "--s4", t: "Egocentric human video", s: "4,500 h · no sensors", d: `
+    <ul><li>Sampled from EgoDex, EgoVerse and Egocentric-10K: the largest tier (55.9% of the corpus).</li>
+    <li>No actions and no touch, so it trains only video and (estimated) touch: L<sub>video</sub> + L<sub>touch</sub>.</li>
+    <li>All of it is labelled by TouchAnything-v2.</li></ul>` },
+  glove: { col: 0, c: "--s4", t: "Tactile gloves", s: "123 h · TouchScale, Xspark", d: `
+    <ul><li>The only <b>measured</b> touch on human hands in the corpus (pressure-taxel gloves).</li>
+    <li>Trains video + touch, like egocentric video.</li></ul>` },
+  grip: { col: 0, c: "--s2", t: "Gripper robots", s: "2,670 h · DROID, AgiBot World …", d: `
+    <ul><li>The largest action tier (33.2%): arm motion, gripper opening, visual dynamics, no surface touch.</li>
+    <li>Nine datasets incl. AgiBot World, InternData-A1, ABC-130K, DROID, RoboCOIN.</li></ul>` },
+  dex: { col: 0, c: "--s2", t: "Dexterous-hand robots", s: "349 h · 13 datasets, no touch", d: `
+    <ul><li>Seven of the thirteen hold &lt; 20 h each, "too little to train a model on their own".</li>
+    <li>With the tactile robots, dexterous-hand actions total 748 h across 12 hand models (6–22 actuated joints).</li></ul>` },
+  tac: { col: 0, c: "--s2", t: "Tactile robots", s: "406 h · mostly SharpaDex", d: `
+    <ul><li>399 h from dexterous hands (largely SharpaDex deformation maps and WujiTacData taxels), 6.7 h from a gel-pad gripper.</li>
+    <li>Largest single natively poolable island: SharpaDex at 296 h.</li>
+    <li>Measured touch overall: 529 h (406 robot + 123 glove).</li></ul>` },
+  lat: { col: 1, c: "--s3", t: "Unified tactile latent", s: "67 regions · 1 encoder (23.9 M)", d: `
+    <ul><li>Every reading gets a <b>region address</b> (side, member, segment; 67 regions incl. palm, wrist, gripper jaws) and a <b>signal type</b>: tactile image, deformation map or force signal.</li>
+    <li>Image stem or contact stem → 4 local blocks → attention-pool to <b>4 tokens per region and frame</b>, so a 240×240 map and a 4×4 pad give the same shape → 8-block space-time Transformer.</li>
+    <li>Pre-trained on measured touch only (17 sensors) with masked latent prediction (EMA target) + linear <b>physical heads shared by all sensors</b> (contact map, log force, centroid, force change, contact events, tangential response). The shared heads are what align sensors.</li></ul>` },
+  slots: { col: 1, c: "--s3", t: "Unified hand slots", s: "24 anatomical joint axes", d: `
+    <ul><li>One slot per anatomical axis (flexion or side swing at CMC/MCP/PIP/DIP/IP, plus 2 wrist axes), with fixed signs: flexion closes, side swing moves toward the little finger.</li>
+    <li>Coupled joints get no slot; a per-hand binary mask marks filled slots. 18 hand models fit one table.</li>
+    <li>Audit: the vendor sign disagreed with the convention for 41% of finger side-swing joints and 19% of thumb-base joints.</li></ul>` },
+  arm: { col: 1, c: "--s3", t: "Unified arm frame", s: "FLU axes · end-effector deltas", d: `
+    <ul><li>Each robot keeps its own base origin; axes are rotated to x forward, y left, z up. Actions are deltas Δp, ΔR relative to the current pose (6D rotation).</li>
+    <li>State + action share one <b>80-D vector</b>: per side 3 position + 6 rotation + 1 gripper + 24 hand slots, plus 12 reserved.</li>
+    <li>Six robots stored poses in a frame other than the one their field name claims; poses were checked by FK or a wrist–tool rigidity test.</li></ul>` },
+  ta: { col: 1, c: "--s7", t: "TouchAnything-v2", s: "video → palmar contact + intensity", d: `
+    <ul><li>DINOv3 ViT-B/16 patch features + a decoder over all 778 MANO vertices (cross-, spatial and temporal attention); heads give contact probability and a dimensionless relative intensity on 404 palmar vertices.</li>
+    <li>To stop "finger bent ⇒ contact" shortcuts, the posed mesh is swapped for a static template with p = 0.5 in training.</li>
+    <li>vs HOPE (9 datasets): Full F1 40.42 → 54.26, AP 37.50 → 54.11, false-contact rate 62.97 → 25.65%.</li>
+    <li>Turns 529 h of touch into 5,029 h (62% of the corpus). The paper expects it to supervise <i>when and where</i> better than <i>how hard</i>.</li></ul>` },
+  enc: { col: 2, c: "--s3", t: "Tactile encoder", s: "frozen · history + targets", frozen: true, d: `
+    <ul><li>The world action model never sees a raw tactile array: history (4 frames at 30 Hz) and future targets are both encoder latents.</li>
+    <li>Future targets: run the encoder causally up to each predicted instant, so inputs and targets share one latent space.</li></ul>` },
+  vid: { col: 2, c: "--s1", t: "Video DiT", s: "Wan2.2 TI2V-5B · 30 layers", d: `
+    <ul><li>5.0 B parameters, width 3072; frozen Wan VAE; observed frame clean, future frames noised.</li>
+    <li>Initialized from OpenWAM (video-action, robot data, no touch) rather than video-only Wan2.2: +1.6 points mean over the 4 sim benchmarks (Table 4).</li></ul>` },
+  act: { col: 2, c: "--s1", t: "Action DiT", s: "1.0 B · chunk of 32 × 80-D", d: `
+    <ul><li>Same depth (30 layers), width 1024. Joint self-attention with the video stream in every layer (mixture-of-Transformers style).</li>
+    <li>Context: frozen text encoder + one linear robot-state token. Loss is averaged over valid (unmasked) dimensions, so a gripper sample weighs as much as a dexterous one.</li></ul>` },
+  flow: { col: 2, c: "--s1", t: "Tactile flow blocks", s: "6 blocks · width 256 · optional", d: `
+    <ul><li>After every 5th backbone layer: future touch tokens <b>read</b> video + action tokens, then video and action tokens <b>write</b> back via gated cross-attention (tanh gates).</li>
+    <li>Kept outside joint attention so backbone sequence length doesn't grow with regions, and samples without touch skip the blocks.</li>
+    <li>All three streams use flow matching with independent noise levels; tactile history dropped with p = 0.1 so one model runs with or without sensors.</li></ul>` },
+  rtc: { col: 3, c: "--s1", t: "Chunked execution", s: "10 steps · run 16 of 32 · 30 Hz", d: `
+    <ul><li>Video, actions and touch denoised jointly in 10 steps, no CFG; video frames are not decoded at runtime.</li>
+    <li>Real robot: asynchronous real-time chunking; next request starts with 10 actions still queued.</li>
+    <li>Backbone latency on one RTX 5090: 162.6 → 100.4 ms median with CUDA graphs, FP8 FFN, split attention.</li></ul>` },
+  reflex: { col: 3, c: "--s5", t: "Tactile reflex", s: "gate on predicted vs measured touch", d: `
+    <ul><li>Separate 3-layer Transformer, trained in MuJoCo (simulated Sharpa hand) by imitating a privileged-state controller + DAgger. Not part of pre-training.</li>
+    <li>Gate: per-region distance between measured and <b>predicted</b> touch latent, scaled by its spread in undisturbed runs; if the max exceeds a threshold, the reflex corrects the remaining actions and asks for a new plan at once.</li>
+    <li>Because a planned release also shows up in the predicted touch, it does not open the gate.</li>
+    <li>Gate opens a median 67 ms (2 control steps) after a push onset.</li></ul>` },
+};
+const COLS = ["Data (8,048 h, 29 sources)", "Unified formats", "World action model", "Execution"];
+const flow = document.getElementById("flow"), panel = document.getElementById("panel");
+const colEls = COLS.map((h, i) => {
+  const c = document.createElement("div"); c.className = "col";
+  c.innerHTML = `<div class="colhead">${h}</div>`; flow.appendChild(c);
+  if (i < COLS.length - 1) { const a = document.createElement("div"); a.className = "arrow"; a.textContent = "→"; flow.appendChild(a); }
+  return c;
+});
+let cur = null;
+for (const [k, n] of Object.entries(N)) {
+  const b = document.createElement("button");
+  b.className = "node" + (n.frozen ? " frozen" : ""); b.style.setProperty("--c", `var(${n.c})`);
+  b.innerHTML = `${n.t}<small>${n.s}</small>`;
+  b.onclick = () => show(k, b);
+  colEls[n.col].appendChild(b);
+  n.btn = b;
+}
+function show(k, b) {
+  if (cur) cur.classList.remove("on");
+  cur = b; b.classList.add("on");
+  panel.innerHTML = `<h3>${N[k].t}</h3>${N[k].d}`;
+}
+show("lat", N.lat.btn);
+</script>
+</body></html>

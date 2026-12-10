@@ -38,6 +38,8 @@ models_in:
   note: GPT-6 Astra as the coding agent building the sim and training the policy
 - id: roboagentlab
   note: GPT-6 Astra as the planner in the platform's ManiSkill runs
+- id: touchwam
+  note: GPT-6 Astra / GPT-6.2 Astra / GPT-6 leaderboard results quoted as agent baselines (Bench2Dex, HandsOn)
 added: '2026-12-09'
 ---
 

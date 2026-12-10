@@ -24,6 +24,8 @@ models_in:
   note: Opus 5.5 and Fable 5.1 as baselines
 - id: spatialtom
   note: Claude Opus 5.5 evaluated
+- id: touchwam
+  note: Claude Fable 5.2 leaderboard result quoted as an agent baseline (HandsOn)
 added: '2026-12-09'
 ---
 

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TouchWAM · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --b1: #9cc4f0; --b2: #5fa0e8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --b1: #1f4f80; --b2: #2a6db8;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); n.style.cursor = "default"; }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+
+// Generic grouped vertical bar chart. groups: [[label, [v...], extraTip?]]; series: [[name, color]]
+function grouped(p, groups, series, opt = {}) {
+  const W = 780, H = opt.H || 250, L = 40, B = H - (opt.rot ? 58 : 30), T = 12, max = opt.max || 100, unit = opt.unit ?? "%";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  (opt.ticks || [0, 25, 50, 75, 100]).forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + unit, { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 16, (gw - 8) / series.length);
+  groups.forEach((gr, gi) => {
+    const cx = L + 4 + gw * gi + gw / 2, x0 = cx - (bw * series.length) / 2;
+    gr[1].forEach((v, si) => {
+      if (v == null) { txt(svg, x0 + si * bw + bw / 2, B - 3, "–", { "text-anchor": "middle" }); return; }
+      const h = Math.max(1, B - y(v));
+      const r = el("path", { d: vbar(x0 + si * bw + 1, B - h, bw - 2, h), fill: series[si][1] }, svg);
+      hover(r, `<b>${gr[0]} · ${series[si][0]}</b>${v}${unit}${gr[2] ? "<br>" + gr[2] : ""}`);
+      if (opt.labels !== false) txt(svg, x0 + si * bw + bw / 2, B - h - 3, v, { class: "val", "text-anchor": "middle" });
+    });
+    if (opt.rot) txt(svg, cx, B + 12, gr[0], { class: "cat", "text-anchor": "end", transform: `rotate(-30 ${cx} ${B + 12})` });
+    else txt(svg, cx, B + 15, gr[0], { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+  return svg;
+}
+
+const TABS = [];
+
+// 1 — headline benchmarks (Fig. 1d, Tables 5–10)
+TABS.push(["Benchmarks", (p) => {
+  const S = [["TouchWAM", "var(--s1)"], ["Strongest VLA/WAM baseline", "var(--s2)"], ["Best frontier-model agent", "var(--s3)"]];
+  const G = [
+    ["HandsOn Core-50", [43.0, 29.1, 9.2], "Baseline: OpenWAM. Agent: GPT-6.2 Astra (move_eef interface, 10 episodes/task)."],
+    ["Bench2Dex (26)", [69.3, 65.4, 61.5], "Baseline: UniTacWAM. Agent: GPT-6 Astra — <i>different protocol</i>: Full channel only, 3 episodes/task, 10× execution budget, in-context learning. PyRUA-Dex: 60.6."],
+    ["UniVTAC (8)", [93.0, 90.3, null], "Baseline: PhysWord. No agent entries."],
+    ["DexJoCo (11)", [80.4, 65.3, null], "Baseline: ME-Dex 1.0. No touch used by TouchWAM here."],
+    ["Real robot (10)", [60.1, 45.8, null], "Baseline: OpenWAM, 520 trials per method."],
+  ];
+  p.innerHTML = `<h2>Mean success vs the strongest baseline on each suite</h2>
+  <p class="sub">Takeaway: biggest margins are where tasks are dexterous but touch-free (DexJoCo +15.1, HandsOn +13.9) and on the real robot (+14.3); the touch benchmarks are already near ceiling (UniVTAC +2.7).</p>${legend(S)}`;
+  grouped(p, G, S, { bw: 22 });
+  p.insertAdjacentHTML("beforeend", `<div class="note">Baselines differ per suite (each benchmark's own leaderboard); most numbers are quoted, not re-run. "–" = no agent entry reported. Source: paper Fig. 1d, Tables 5–10.</div>` +
+    table(G.map((g) => [g[0], ...g[1]]), ["Suite", "TouchWAM", "Strongest baseline", "Best agent"]));
+}]);
+
+// 2 — real robot per task (Table 10)
+TABS.push(["Real robot", (p) => {
+  const S = [["TouchWAM", "var(--s1)"], ["OpenWAM", "var(--s2)"], ["LingBot-Touch + LingBot-VLA", "var(--s3)"]];
+  const R = [
+    ["AC remote", 32.0, 12.0, 2.0, 0.0, 4.0, 2.0], ["Bottle cap", 28.0, 18.0, 14.0, 0.0, 2.0, 8.0], ["Page turn", 94.0, 80.0, 24.0, 6.0, 42.0, 16.0],
+    ["Cake transfer", 34.0, 22.0, 10.0, 2.0, 4.0, 4.0], ["Bin pick", 92.0, 84.0, 58.0, 46.0, 42.0, 68.0], ["Table sweep", 82.0, 76.0, 18.0, 8.0, 2.0, 10.0],
+    ["Cup stack", 91.7, 70.0, 41.7, 30.0, 23.3, 30.0], ["Object sort", 81.7, 60.0, 36.7, 26.7, 36.7, 46.7], ["Coffee", 24.0, 14.0, 6.0, 0.0, 4.0, 4.0],
+    ["Oden", 42.0, 22.0, 18.0, 6.0, 12.0, 14.0],
+  ];
+  p.innerHTML = `<h2>Ten real tasks: complete-task success, 50–60 trials each</h2>
+  <p class="sub">Takeaway: TouchWAM leads on all ten, but the touch-using LingBot pairing is far below the touch-free OpenWAM: the backbone matters more than the tactile input.</p>${legend(S)}`;
+  grouped(p, R.map((r) => [r[0], [r[1], r[2], r[3]], `π0.5 ${r[4]}% · GR00T N1.7 ${r[5]}% · Spark-0 ${r[6]}%`]), S, { rot: true, bw: 15, H: 270, labels: false });
+  p.insertAdjacentHTML("beforeend", `<div class="note">Means: TouchWAM 60.1, OpenWAM 45.8, LT+LingBot-VLA 22.8, Spark-0 20.3, GR00T N1.7 17.2, π0.5 12.5. Hover for the other three baselines. Source: paper Table 10.</div>` +
+    table(R, ["Task", "TouchWAM", "OpenWAM", "LT+LingBot-VLA", "π0.5", "GR00T N1.7", "Spark-0"]));
+}]);
+
+// 3 — touch ablation, Bench2Dex per hand (Table 11)
+TABS.push(["Touch · Bench2Dex", (p) => {
+  const S = [["With touch", "var(--s1)"], ["Vision + proprio only", "var(--b1)"]];
+  const R = [["DexHand", 1, 60.0, 76.5], ["Orca", 2, 47.8, 60.0], ["Allegro", 1, 54.0, 66.0], ["LEAP", 3, 81.8, 88.7], ["Shadow", 2, 37.2, 43.8], ["RH56DFX", 3, 77.7, 83.7],
+    ["Wuji", 2, 67.8, 72.8], ["Ability", 2, 67.8, 72.5], ["RH5DG2", 3, 80.3, 83.8], ["Sharpa", 3, 27.8, 30.7], ["Revo2", 2, 55.5, 57.2], ["Schunk", 2, 95.8, 93.8]];
+  p.innerHTML = `<h2>What fingertip touch adds in simulation, per hand</h2>
+  <p class="sub">Takeaway: +5.4 points on average (63.9 → 69.3), positive on 11 of 12 hands; the largest gains are on hands with only 1–2 tasks, so per-hand numbers are noisy.</p>${legend(S)}`;
+  grouped(p, R.map((r) => [r[0], [r[3], r[2]], `${r[1]} task(s) · gain ${(r[3] - r[2]).toFixed(1)}`]), S, { rot: true, bw: 15, H: 260, labels: false });
+  p.insertAdjacentHTML("beforeend", `<div class="note">Same initialization; the vision-only model has its tactile stream removed and is fine-tuned and evaluated without touch. Source: paper Table 11.</div>` +
+    table(R.map((r) => [r[0], r[1], r[2], r[3], (r[3] - r[2]).toFixed(1)]), ["Hand", "Tasks", "Vision only", "With touch", "Gain"]));
+}]);
+
+// 4 — touch ablation, real robot (Table 12)
+TABS.push(["Touch · real", (p) => {
+  const S = [["Trained with touch, live input", "var(--s1)"], ["Trained with touch, input masked", "var(--b2)"], ["Trained without touch", "var(--b1)"]];
+  const R = [["AC remote", 30.0, 20.0, 15.0], ["Bottle cap", 30.0, 20.0, 20.0], ["Page turn", 95.0, 85.0, 80.0], ["Cake transfer", 40.0, 25.0, 25.0], ["Mean", 48.8, 37.5, 35.0]];
+  p.innerHTML = `<h2>Real contact-sensitive tasks with and without live touch</h2>
+  <p class="sub">Takeaway: live touch adds 11.3 points over masking it (39 vs 30 of 80 trials); training with touch but masking it at test time gives almost nothing (+2.5).</p>${legend(S)}`;
+  grouped(p, R.map((r) => [r[0], [r[1], r[2], r[3]], "20 trials per task and condition"]), S, { bw: 24 });
+  p.insertAdjacentHTML("beforeend", `<div class="note">20 trials per cell (each 5-point step = 1 trial), collected separately from the main comparison. Source: paper Table 12.</div>` +
+    table(R, ["Task", "Live touch", "Masked", "No touch in training"]));
+}]);
+
+// 5 — tactile reflex (Tables 13, 14)
+TABS.push(["Tactile reflex", (p) => {
+  const S = [["Plan + tactile reflex", "var(--s1)"], ["Plan only", "var(--b1)"]];
+  const R = [["No disturbance", 100.0, 100.0], ["Push 1×", 90.6, 76.7], ["Push 2×", 64.8, 48.8], ["Push 4×", 38.3, 24.3], ["Vibration 0.5 g", 100.0, 100.0], ["Vibration 1 g", 100.0, 45.0], ["Vibration 2 g", 79.9, 20.0]];
+  p.innerHTML = `<h2>Object still held 3 s after a disturbance (simulated Sharpa hand)</h2>
+  <p class="sub">Takeaway: ~+15 points under pushes, much more under sustained wrist vibration (1 g: 45 → 100%). In TouchWAM's closed loop on DexJoCo, a 4× push drops success from 62.0% to 53.1% without the reflex.</p>${legend(S)}`;
+  grouped(p, R.map((r) => [r[0], [r[1], r[2]], "1,000 trials on 20 objects (13 unseen by the reflex); push = 0.2 s pulse, multiple of object weight"]), S, { rot: true, bw: 22, H: 260 });
+  p.insertAdjacentHTML("beforeend", `<div class="note">Reference touch here is the undisturbed twin's (the training setup); only the DexJoCo closed-loop test (Table 14, mean 53.1 → 62.0 over 9 tasks) uses TouchWAM's own predicted touch. Source: paper Tables 13–14.</div>` +
+    table(R, ["Condition", "Reflex", "Plan only"]));
+}]);
+
+// 6 — unified vs native formats (Fig. 12/13 text values only)
+TABS.push(["Unified formats", (p) => {
+  p.innerHTML = `<h2>Unified vs native formats: new hands with few demos, and the scaling endpoint</h2>
+  <p class="sub">Takeaway: with unified slots, 30 demos of an unseen hand beat 50 demos in native format (57.5 vs 51.0). Only the points the paper states in text are plotted; the curves in Fig. 13 are not digitized.</p>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Pre-trained in unified formats</span><span><i style="background:var(--s2)"></i>Pre-trained in native formats</span></div>`;
+  const P = [[10, 22.5, 8.5], [20, 42.5, 22.0], [30, 57.5, null], [50, 69.0, 51.0]];
+  const W = 780, H = 220, L = 40, B = 185, T = 12;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const x = (d) => L + 30 + ((d - 10) / 40) * (W - L - 90), y = (v) => B - (v / 80) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 20, 40, 60, 80].forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  P.forEach((r) => {
+    txt(svg, x(r[0]), B + 15, r[0] + " demos", { class: "cat", "text-anchor": "middle" });
+    [[r[1], "var(--s1)", "Unified"], [r[2], "var(--s2)", "Native"]].forEach(([v, c, n], i) => {
+      if (v == null) { txt(svg, x(r[0]) + 12, y(5) , "native: not stated", { "text-anchor": "start" }); return; }
+      const dot = el("circle", { cx: x(r[0]) + (i ? 6 : -6), cy: y(v), r: 6, fill: c }, svg);
+      hover(dot, `<b>${n} · ${r[0]} demos</b>${v}% mean over 4 Bench2Dex tasks (Orca, RH5DG2 hands; absent from pre-training)`);
+      txt(svg, x(r[0]) + (i ? 14 : -14), y(v) + 4, v, { class: "val", "text-anchor": i ? "start" : "end" });
+    });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+  p.insertAdjacentHTML("beforeend", `<div class="note">Scaling endpoint at 8,048 h (Fig. 12, video-action init.): real-robot success 60.1% unified vs 50.3% native (+9.8); validation MSE −18% end-effector, −32% hand joints, −27% all actions. Video-only init.: +22.1 points real-robot, −20% / −35% / −28% MSE. Source: paper Sections 6.2–6.3, Figs. 12–13.</div>` +
+    table([...P.map((r) => [r[0] + " demos", r[1], r[2]]), ["Real robot @ 8,048 h (video-action init.)", 60.1, 50.3]], ["Setting", "Unified", "Native"]));
+}]);
+
+// 7 — tactile encoder (Table 15, Fig. 15a)
+TABS.push(["Tactile encoder", (p) => {
+  const S = [["TouchWAM encoder", "var(--s1)"], ["LingBot-Touch", "var(--s2)"], ["FTP-1", "var(--s3)"]];
+  const G = [["Force r, across sensors", [0.99, 0.81, 0.68], "Readout fitted on fingertip deformation, tested on pressure glove and reverse, averaged"],
+    ["Position r, across sensors", [1.00, 0.84, 0.74], "Same protocol"],
+    ["Force R², same sensor", [0.905, 0.886, 0.868], "Fingertip deformation of a 22-DoF hand"],
+    ["Torque R², same sensor", [0.812, 0.775, 0.728], "Same sensor"]];
+  p.innerHTML = `<h2>Does one linear readout work across sensors?</h2>
+  <p class="sub">Takeaway: on the same sensor all three encoders are close; across sensors only the shared-physical-head encoder keeps r ≈ 1, which is the property pooling needs.</p>${legend(S)}`;
+  grouped(p, G, S, { max: 1, unit: "", ticks: [0, 0.25, 0.5, 0.75, 1], bw: 22 });
+  p.insertAdjacentHTML("beforeend", `<div class="note">Correlations over fingertip frames in contact only. Both cross-sensor sensors were in the encoder's pre-training data; on an unseen sensor (XHand1 taxels) position r is 0.87–0.98 vs 0.74–0.85 (LingBot-Touch) and 0.76–0.79 (FTP-1). Force direction error: 12.6° vs 13.9° vs 16.0°. Source: paper Table 15, Fig. 15.</div>` +
+    table(G.map((g) => [g[0], ...g[1]]), ["Metric", "Ours", "LingBot-Touch", "FTP-1"]));
+}]);
+
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { [...tabs.children].forEach((c) => c.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; fn(panel); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>
