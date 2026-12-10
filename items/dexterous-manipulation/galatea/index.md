@@ -28,6 +28,8 @@ related:
     note: Also turns a visual demonstration into dexterous robot motion via simulation, but with a coding agent and its own simulator rather than a trained tracker
   - id: harnesseval-w
     note: Seedance 2.0, GALATEA's video planner, tops HarnessEval-W's world-model benchmark (75.5 overall)
+  - id: do-as-i-do
+    note: Reconstruction and tracking baseline here, and the source of the 100DOH audit (2,000 → 187 → 83) GALATEA cites to motivate generated video. Do as I Do retargets each real-video reference by sampling in sim; GALATEA trains one RL tracker
 ---
 
 ## Summary
@@ -224,7 +226,7 @@ On the 10-object benchmark (Fig. 5 text):
 ## Related Work to Read
 
 - **ManipTrans** (Li et al., 2025): two-stage hand imitation + residual policy; the main RL baseline.
-- **DO AS I DO** (Paliwal et al.): per-reference MPPI retargeting and the in-the-wild video audit.
+- [[do-as-i-do]] (Paliwal et al.): per-reference MPPI retargeting and the in-the-wild video audit. Now in the library.
 - **ReGrind** (Feng et al.): minimalist retargeting-guided RL recipe for dexterous manipulation.
 - **SAPG** (Singla et al., 2024): the split-and-aggregate policy-gradient optimizer.
 - **LUCID** (Gupta, Shi, Yuan): embodiment-agnostic intent models from human video, cited as a video-imitation planner.

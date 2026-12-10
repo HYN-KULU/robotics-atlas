@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Do as I Do · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.where { display: grid; grid-template-columns: 4fr 2fr 1fr; gap: 6px; font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px; text-align: center; }
+.where span { border-bottom: 2px solid var(--border); padding-bottom: 2px; }
+.stages { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.stage { border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; background: var(--surface-2); cursor: pointer; font-size: 12px; line-height: 1.3; }
+.stage:hover { border-color: var(--text-tertiary); }
+.stage.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.stage .n { font-size: 10.5px; color: var(--text-tertiary); }
+.stage b { display: block; font-size: 12.5px; margin: 2px 0 4px; }
+.stage.new b::after { content: " ★"; color: var(--s2); }
+.chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chip { font-size: 10px; padding: 1px 5px; border-radius: 99px; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-secondary); }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; min-height: 200px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0; padding-left: 18px; }
+.detail .src { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.key { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.key b { color: var(--s2); }
+@media (max-width: 640px) { .stages { grid-template-columns: repeat(2, 1fr); } .where { display: none; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Reconstruct a rigid hand–object trajectory from RGB, then make it physically executable by sampling in sim</h2>
+<p class="sub">Click a stage. ★ = this paper's new piece; the rest are off-the-shelf models or SPIDER's optimizer. Every number is from the paper.</p>
+<div class="where"><span>Reconstruct from monocular RGB (1–4)</span><span>Retarget in MuJoCo Warp (5–6)</span><span>Real</span></div>
+<div class="stages" id="stages"></div>
+<div class="detail" id="detail"></div>
+<p class="key">No policy is trained anywhere in this pipeline: the output is a robot trajectory per video, replayed open-loop.</p>
+</div>
+<script>
+const STAGES = [
+  { n: "1 · input", t: "Everyday video", chips: ["internet", "egocentric", "generated"],
+    h: "Any monocular RGB clip of a hand using a rigid object",
+    body: `<ul>
+<li>Sources mixed in the final set: <b>internet 53%</b>, <b>egocentric 31%</b>, <b>generated 16%</b> of 500 human-verified trajectories.</li>
+<li>Both exocentric and egocentric views; no depth sensor, no calibration, no object scan.</li>
+<li>Fig. 3 shows 20 verbs from the pipeline (placing, picking, scrubbing, ironing, digging, drilling, cutting, basting, …).</li>
+<li>Table 1 is the only prior-work table: every listed baseline covers at most two of {self-recorded, generated, egocentric, internet}; Do as I Do claims all four.</li></ul>`,
+    src: "Sec. 4.4, Fig. 3, Table 1" },
+  { n: "2 · recon", t: "Foundation-model perception", chips: ["SAM 3", "MoGe", "HaWoR", "SAM 3D"],
+    h: "Off-the-shelf models for every piece except object tracking",
+    body: `<ul>
+<li><b>SAM 3</b>: hand and object masks. <b>MoGe</b>: per-frame pointmap + camera intrinsics.</li>
+<li><b>HaWoR</b>: 3-D hand tracking, used as-is ("reasonable performance").</li>
+<li><b>SAM 3D</b>: object mesh generated from a single <b>anchor frame</b>. Run naively per frame it gives a different mesh and pose each time, with no temporal coherence.</li>
+<li><b>BootsTAPIR</b>: 20 points per frame pair inside the object mask, rigid 2-D fit by SVD → in-plane rotation Δθ<sub>k</sub> (feeds stage 3).</li></ul>`,
+    src: "Sec. 3.1, App. A" },
+  { n: "3 · recon", t: "Guided-diffusion tracking", chips: ["α_p adaptive", "N = 25", "clustering"], isNew: true,
+    h: "Turn SAM 3D's flow-matching sampler into a video object tracker",
+    body: `<ul>
+<li>At every Euler step, blend the shape block toward the anchor shape and the pose block toward the <b>previous frame's pose</b> (Eq. 1). Shape guidance α<sub>s</sub> ∈ [0.9, 1].</li>
+<li>Pose guidance adapts to motion: α<sub>p</sub>(k) = max(0.1, 0.7 − 0.09·|Δθ<sub>k</sub>|), so fast rotation loosens the pull to the last pose.</li>
+<li>Sample <b>N = 25</b> poses per frame; cluster under a weighted SE(3) distance, drop small clusters, pick by mask IoU.</li>
+<li>Ranking by log-likelihood would cost ≈ 8.7k forward+backward passes per frame (N·T·(1+D<sub>p</sub>), T = 25, D<sub>p</sub> = 13); clustering matches it in Table 5 and is up to 30× faster.</li></ul>`,
+    src: "Sec. 3.1, Eq. 1, App. A, Table 5" },
+  { n: "4 · recon", t: "Hand–object alignment", chips: ["depth ratio", "1-D least squares", "GeoCalib"],
+    h: "Put the object at the hand's (near-metric) scale",
+    body: `<ul>
+<li>Hand scale (HaWoR) is treated as ground truth. Per frame, k = z<sup>H</sup><sub>hand</sub> / z<sup>M</sup><sub>hand</sub> converts the MoGe hand-to-object offset into hand units.</li>
+<li>Object orientation is kept; one scalar slides the object along its viewing ray (closed-form least squares).</li>
+<li>GeoCalib aligns the trajectory with gravity.</li>
+<li>Result: DexYCB F-10 <b>0.93</b> (FoundationPose in the same pipeline 0.89); HOI4D CD <b>0.49</b> (tied). In-the-wild, raters prefer it over FoundationPose <b>67%</b> vs 18%.</li></ul>`,
+    src: "Sec. 3.1, App. A, Table 2, Sec. 4.2" },
+  { n: "5 · sim", t: "Kinematic reference", chips: ["mink", "multi-restart", "base plate"],
+    h: "A rough robot-hand reference for the sampler to centre on",
+    body: `<ul>
+<li>mink retargets human fingertips onto the 22-DoF Sharpa Wave hand, ignoring forces and contact.</li>
+<li>Run several times from random initial poses and keep the best, since sampling only explores near the reference.</li>
+<li>Objects are convex-decomposed (CoACD) and dilated by 2 mm. Objects not lying flat get a flat base "plate" that touches only the floor.</li></ul>`,
+    src: "App. B" },
+  { n: "6 · sim", t: "Dynamics-aware retargeting", chips: ["SPIDER", "warmup", "perturb", "transition"], isNew: true,
+    h: "Annealed MPPI-style sampling (SPIDER) + three fixes for noisy references",
+    body: `<ul>
+<li>MuJoCo Warp at 200 Hz; replan every 0.5 s over a 3 s horizon; 1024 samples × 32 iterations. Rewards track object and hand pose and finger joints; penetration penalty 3000.</li>
+<li><b>Warmup</b>: prepend H steps with the object welded in place so the hand can settle into a grasp first. Success 0.25 → <b>0.66</b> on reconstructed references.</li>
+<li><b>Random force perturbation</b> (prob 0.05, force/torque scale 0.5, 4 perturbed samples): penalizes grasps that only balance. 0.66 → 0.67.</li>
+<li><b>Transition reward</b> (penalty 0.5): object must touch the floor during "rest" steps and the hand during "in-hand" steps. 0.67 → <b>0.71</b>.</li>
+<li>Controls are blended into the next reference chunk to avoid jerks.</li></ul>`,
+    src: "Sec. 3.2, App. B, Tables 3–4" },
+  { n: "7 · real", t: "Replay on robot", chips: ["2 × UR3e", "Sharpa Wave", "50 Hz"],
+    h: "Open-loop replay of selected trajectories",
+    body: `<ul>
+<li>mink IK maps hand trajectories onto dual UR3e arms; a MuJoCo + Viser digital twin is checked for self-collision and table contact first.</li>
+<li>Initial pose (x, y, z, yaw) is aligned to the workspace <b>by hand</b>, because reconstructions stay in the video's camera frame.</li>
+<li>Executed at roughly half speed, arms and hands at 50 Hz.</li>
+<li>10 tasks shown (whisking, pouring, dusting, squeezing, tamping, erasing, stirring, hammering, spreading, picking). No success rate is reported.</li></ul>`,
+    src: "Sec. 4.4, App. D" },
+];
+let sel = 2;
+const stEl = document.getElementById("stages"), det = document.getElementById("detail");
+function render() {
+  stEl.innerHTML = STAGES.map((s, i) => `<div class="stage ${i === sel ? "on" : ""} ${s.isNew ? "new" : ""}" data-i="${i}" role="button" tabindex="0"><div class="n">${s.n}</div><b>${s.t}</b><div class="chips">${s.chips.map(c => `<span class="chip">${c}</span>`).join("")}</div></div>`).join("");
+  det.innerHTML = `<h3>${STAGES[sel].h}</h3>${STAGES[sel].body}<div class="src">Source: ${STAGES[sel].src}</div>`;
+  stEl.querySelectorAll(".stage").forEach(d => { const f = () => { sel = +d.dataset.i; render(); }; d.onclick = f; d.onkeydown = e => { if (e.key === "Enter") f(); }; });
+}
+render();
+</script>
+</body></html>

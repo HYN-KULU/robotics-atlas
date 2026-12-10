@@ -32,6 +32,8 @@ models_in:
   note: SharpaDex (Sharpa Wave deformation maps) is the main tactile robot data; the tactile reflex is trained on a simulated Sharpa hand
 - id: fingr
   note: xArm7 + 22-joint Sharpa hand with fingertip tactile deformation images for Rubik's cube layer turns
+- id: do-as-i-do
+  note: 22-DoF Sharpa Wave hand is the retargeting target; real replay on dual UR3e arms with two Sharpa Wave hands
 added: '2026-12-09'
 ---
 

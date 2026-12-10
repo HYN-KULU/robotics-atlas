@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Do as I Do · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --neutral: #b9b5ad;
+  --b0: #cfe1f7; --b1: #9cc4f0; --b2: #5fa0e8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --neutral: #5d5a55;
+    --b0: #1f3a57; --b1: #2a5f99; --b2: #2f77c4;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 0 6px; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 10px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .ttl { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.stats { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+.stats b { display: block; font-size: 17px; color: var(--text-primary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+// horizontal bar, rounded on the value end (4px)
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+// vertical bar, rounded top (4px)
+function vbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h); return el("path", { d: `M${x},${y + h} v${-(h - r)} q0,${-r} ${r},${-r} h${w - 2 * r} q${r},0 ${r},${r} v${h - r} z`, fill }, g); }
+
+// ---------- data (all from the paper) ----------
+const RECON = [ // Table 2: [F-5, F-10, CD] for DexYCB, HOI4D
+  { m: "HO", g: "joint", d: [0.24, 0.48, 4.76], h: [0.28, 0.51, 3.86] },
+  { m: "IHOI", g: "joint", d: null, h: [0.42, 0.70, 2.7] },
+  { m: "HORSE", g: "joint", d: [0.23, 0.42, 6.97], h: [0.26, 0.45, 6.69] },
+  { m: "MCC-HO", g: "joint", d: [0.36, 0.60, 3.74], h: [0.52, 0.78, 1.36] },
+  { m: "G-HOP", g: "joint", d: [0.31, 0.49, 8.11], h: [0.69, 0.91, 0.63] },
+  { m: "FoundationPose", g: "tracker", d: [0.69, 0.89, 0.89], h: [0.71, 0.91, 0.49] },
+  { m: "Any6D", g: "tracker", d: [0.69, 0.88, 0.97], h: [0.71, 0.91, 0.50] },
+  { m: "Ours", g: "ours", d: [0.71, 0.93, 0.66], h: [0.72, 0.91, 0.49] },
+];
+const RETG = [ // Table 3: [Success, Pos, Rot]
+  { m: "Annealed Sampling (SPIDER)", short: "SPIDER", r: [0.25, 0.08, 0.40], o: [0.72, 0.08, 0.32], c: "var(--b0)" },
+  { m: "+ Warmup", short: "+Warmup", r: [0.66, 0.06, 0.28], o: [0.77, 0.06, 0.25], c: "var(--b1)" },
+  { m: "+ Perturbation", short: "+Perturb", r: [0.67, 0.06, 0.30], o: [0.79, 0.03, 0.14], c: "var(--b2)" },
+  { m: "+ Transition Reward (full)", short: "+Transition", r: [0.71, 0.05, 0.28], o: [0.81, 0.03, 0.15], c: "var(--s1)" },
+];
+const ABL = [ // Table 5
+  { m: "Fixed + Clustering", d: [0.70, 0.91, 0.74], h: [0.69, 0.91, 0.50], c: "var(--s2)" },
+  { m: "Adaptive + Random", d: [0.70, 0.91, 0.74], h: [0.62, 0.87, 0.66], c: "var(--s3)" },
+  { m: "Adaptive + Log-likelihood", d: [0.72, 0.93, 0.65], h: [0.72, 0.91, 0.49], c: "var(--s4)" },
+  { m: "Adaptive + Clustering (used)", d: [0.71, 0.93, 0.66], h: [0.72, 0.91, 0.49], c: "var(--s1)" },
+];
+const MET3 = ["F-5 ↑", "F-10 ↑", "CD ↓"];
+const RMET = ["Success ↑", "Pos err (m) ↓", "Rot err (rad) ↓"];
+
+const tabs = [["recon", "Reconstruction"], ["pref", "In-the-wild preference"], ["retg", "Retargeting ablation"], ["abl", "Tracking ablation"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "recon", met = 1, rmet = 0, amet = 2;
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function seg(labels, idx, cb) {
+  const d = document.createElement("div"); d.className = "seg";
+  labels.forEach((l, i) => { const b = document.createElement("button"); b.textContent = l; if (i === idx) b.className = "on"; b.onclick = () => cb(i); d.appendChild(b); });
+  return d;
+}
+const fmt = v => v == null ? "–" : (v >= 1 ? v.toFixed(2) : v.toFixed(2));
+
+// horizontal-bar panel: rows [{m, v, c, tipHtml}]
+function hpanel(parent, title, rows, max, lowerBetter) {
+  const W = Math.max(260, Math.round(parent.clientWidth || 360)), L = 118, R = 40, rowH = 22, H = rows.length * rowH + 44;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title }, parent);
+  txt(svg, 0, 13, title, { class: "ttl" });
+  const x = v => L + (W - L - R) * v / max;
+  const g = el("g", { class: "grid" }, svg);
+  const ticks = max <= 1 ? [0, 0.25, 0.5, 0.75, 1] : [0, 2, 4, 6, 8, 10].filter(t => t <= max);
+  ticks.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 22, y2: H - 18 }, g); txt(svg, x(v), H - 5, String(v), { "text-anchor": "middle" }); });
+  rows.forEach((r, i) => {
+    const y = 24 + i * rowH;
+    txt(svg, L - 6, y + 13, r.m, { class: "cat", "text-anchor": "end" });
+    if (r.v == null) { txt(svg, L + 4, y + 13, "not reported", {}); return; }
+    const b = hbar(svg, L, y + 4, Math.max(x(r.v) - L, 2), 13, r.c);
+    txt(svg, x(r.v) + 5, y + 14, fmt(r.v), { class: "val" });
+    hover(b, r.tip);
+  });
+  if (lowerBetter) txt(svg, W - R + 36, 13, "lower is better", { "text-anchor": "end" });
+}
+
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  tip.hidden = true; panel.innerHTML = "";
+  if (cur === "recon") {
+    panel.insertAdjacentHTML("beforeend", `<h2>Best on both benchmarks, but only a hair ahead of FoundationPose in the same pipeline</h2>
+<p class="sub">Object reconstruction on DexYCB (160 clips) and HOI4D (12 clips). FoundationPose and Any6D replace only the object tracker; everything else is the paper's pipeline.</p>`);
+    panel.appendChild(seg(MET3, met, i => { met = i; render(); }));
+    panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>Ours</span><span><i style="background:var(--s2)"></i>6-DoF tracker swapped into Ours' pipeline</span><span><i style="background:var(--neutral)"></i>Joint hand–object reconstruction</span></div><div class="pair" id="pair"></div>`);
+    const pair = document.getElementById("pair");
+    const col = g => g === "ours" ? "var(--s1)" : g === "tracker" ? "var(--s2)" : "var(--neutral)";
+    const max = met === 2 ? 9 : 1;
+    [["DexYCB", "d"], ["HOI4D", "h"]].forEach(([name, k]) => {
+      const div = document.createElement("div"); pair.appendChild(div);
+      hpanel(div, `${name} · ${MET3[met]}`, RECON.map(r => ({ m: r.m, v: r[k] ? r[k][met] : null, c: col(r.g),
+        tip: `<b>${r.m} · ${name}</b>F-5 ${fmt(r[k]?.[0])} · F-10 ${fmt(r[k]?.[1])} · CD ${fmt(r[k]?.[2])}` })), max, met === 2);
+    });
+    panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>DexYCB F-5 / F-10 / CD</th><th>HOI4D F-5 / F-10 / CD</th></tr>${RECON.map(r => `<tr><td>${r.m}</td><td>${r.d ? r.d.map(fmt).join(" / ") : "– / – / –"}</td><td>${r.h.map(fmt).join(" / ")}</td></tr>`).join("")}</table></details>
+<p class="note">Source: paper Table 2. HO, IHOI, HORSE and MCC-HO numbers are taken from Wu et al.; G-HOP was rerun by the authors. CD = Chamfer distance (unit not stated in the table).</p>`);
+  } else if (cur === "pref") {
+    panel.insertAdjacentHTML("beforeend", `<h2>On in-the-wild video, raters pick Ours over FoundationPose about 4 to 1</h2>
+<p class="sub">150 videos (internet + egocentric + generated). Each video judged by 3 of 5 raters: "which reprojected object tracks the true motion more consistently?" Left/right order randomized.</p><div class="legend"><span><i style="background:var(--s1)"></i>Ours preferred</span><span><i style="background:var(--neutral)"></i>Tie</span><span><i style="background:var(--s2)"></i>FoundationPose preferred</span></div>`);
+    const W = Math.round(Math.min(720, Math.max(330, panel.clientWidth))), H = 92, L = 0;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Preference split" }, panel);
+    const parts = [["Ours", 67, "var(--s1)"], ["Tie", 15, "var(--neutral)"], ["FoundationPose", 18, "var(--s2)"]];
+    let x0 = L;
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: v / 100 * W, x2: v / 100 * W, y1: 4, y2: 52 }, g); txt(svg, Math.min(Math.max(v / 100 * W, 10), W - 14), 68, v + "%", { "text-anchor": "middle" }); });
+    parts.forEach(([n, v, c], i) => {
+      const w = v / 100 * W;
+      const r = el("rect", { x: x0 + (i ? 1 : 0), y: 10, width: w - (i ? 1 : 0), height: 34, rx: 4, fill: c }, svg);
+      txt(svg, x0 + w / 2, 31, W < 520 && i ? `${v}%` : `${n} · ${v}%`, { "text-anchor": "middle", class: "val", style: i === 0 ? "fill:#fff" : "" });
+      hover(r, `<b>${n === "Tie" ? "Tie" : n + " preferred"}</b>${v}% of judgments`);
+      x0 += w;
+    });
+    txt(svg, 0, 86, "share of judgments", {});
+    panel.insertAdjacentHTML("beforeend", `<div class="stats"><span><b>79%</b>win rate among non-tie judgments</span><span><b>75%</b>of videos rated unanimously</span><span><b>κ = 0.65</b>Fleiss' kappa (inter-rater)</span><span><b>1</b>baseline compared (FoundationPose)</span></div>
+<details><summary>Table view</summary><table><tr><th>Outcome</th><th>Share</th></tr>${parts.map(p => `<tr><td>${p[0] === "Tie" ? "Tie" : p[0] + " preferred"}</td><td>${p[1]}%</td></tr>`).join("")}<tr><td>Win rate, ties excluded</td><td>79%</td></tr><tr><td>Unanimous videos</td><td>75%</td></tr><tr><td>Fleiss' κ</td><td>0.65</td></tr></table></details>
+<p class="note">Source: paper Fig. 5 (left), Sec. 4.2, App. C. There is no ground truth here; this is the only in-the-wild reconstruction evidence.</p>`);
+  } else if (cur === "retg") {
+    panel.insertAdjacentHTML("beforeend", `<h2>Warmup alone takes noisy-reference success from 0.25 to 0.66; clean MoCap barely needs it</h2>
+<p class="sub">Each bar adds one component to SPIDER's annealed sampling. Success = mean position error &lt; 0.1 m and mean rotation error &lt; 0.5 rad.</p>`);
+    panel.appendChild(seg(RMET, rmet, i => { rmet = i; render(); }));
+    panel.insertAdjacentHTML("beforeend", `<div class="legend">${RETG.map(r => `<span><i style="background:${r.c}"></i>${r.m}</span>`).join("")}</div>`);
+    const W = Math.round(Math.min(720, Math.max(330, panel.clientWidth))), nar = W < 520, H = 250, T = 16, B = 46, L = 40;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Retargeting ablation" }, panel);
+    const max = rmet === 0 ? 1 : rmet === 1 ? 0.1 : 0.5;
+    const ticks = rmet === 0 ? [0, 0.25, 0.5, 0.75, 1] : rmet === 1 ? [0, 0.025, 0.05, 0.075, 0.1] : [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+    const y = v => T + (H - T - B) * (1 - v / max);
+    const g = el("g", { class: "grid" }, svg);
+    ticks.forEach(v => { el("line", { x1: L, x2: W, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, String(v), { "text-anchor": "end" }); });
+    const groups = nar ? [["Recon. refs (655)", "r"], ["OakInk2 (1,352)", "o"]] : [["Reconstructed in-the-wild refs (655)", "r"], ["OakInk2 MoCap (1,352)", "o"]];
+    const gw = (W - L) / 2, bw = nar ? 22 : 34, gap = nar ? 8 : 14;
+    groups.forEach(([name, k], gi) => {
+      const cx = L + gw * gi + gw / 2, start = cx - (4 * bw + 3 * gap) / 2;
+      RETG.forEach((r, i) => {
+        const v = r[k][rmet], bx = start + i * (bw + gap);
+        const b = vbar(svg, bx, y(v), bw, y(0) - y(v), r.c);
+        txt(svg, bx + bw / 2, y(v) - 5, nar ? v.toFixed(2).replace(/^0/, "") : v.toFixed(2), { class: "val", "text-anchor": "middle" });
+        if (!nar) txt(svg, bx + bw / 2, y(0) + 14, r.short, { "text-anchor": "middle", style: "font-size:10px" });
+        hover(b, `<b>${r.m} · ${name}</b>Success ${r[k][0].toFixed(2)} · Pos ${r[k][1].toFixed(2)} m · Rot ${r[k][2].toFixed(2)} rad`);
+      });
+      txt(svg, cx, H - 8, name, { class: "cat", "text-anchor": "middle" });
+    });
+    panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>Recon. Success / Pos / Rot</th><th>OakInk2 Success / Pos / Rot</th></tr>${RETG.map(r => `<tr><td>${r.m}</td><td>${r.r.map(v => v.toFixed(2)).join(" / ")}</td><td>${r.o.map(v => v.toFixed(2)).join(" / ")}</td></tr>`).join("")}</table></details>
+<p class="note">Source: paper Table 3. Pos in m, Rot in rad (from the success definition in Sec. 4.1). Stronger blue = more components added.</p>`);
+  } else {
+    panel.insertAdjacentHTML("beforeend", `<h2>Adaptive pose guidance matters on HOI4D; clustering ties the expensive likelihood ranking</h2>
+<p class="sub">Two design axes of the tracker: fixed vs point-track-adaptive pose guidance, and how one of N = 25 pose samples is chosen per frame.</p>`);
+    panel.appendChild(seg(MET3, amet, i => { amet = i; render(); }));
+    panel.insertAdjacentHTML("beforeend", `<div class="legend">${ABL.map(r => `<span><i style="background:${r.c}"></i>${r.m}</span>`).join("")}</div><div class="pair" id="pair"></div>`);
+    const pair = document.getElementById("pair");
+    const max = amet === 2 ? 1 : 1;
+    [["DexYCB", "d"], ["HOI4D", "h"]].forEach(([name, k]) => {
+      const div = document.createElement("div"); pair.appendChild(div);
+      hpanel(div, `${name} · ${MET3[amet]}`, ABL.map(r => ({ m: r.m.replace(" (used)", "").replace("Adaptive", "Adapt.").replace("Log-likelihood", "Log-lik."), v: r[k][amet], c: r.c,
+        tip: `<b>${r.m} · ${name}</b>F-5 ${fmt(r[k][0])} · F-10 ${fmt(r[k][1])} · CD ${fmt(r[k][2])}` })), max, amet === 2);
+    });
+    panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Guidance + selection</th><th>DexYCB F-5 / F-10 / CD</th><th>HOI4D F-5 / F-10 / CD</th></tr>${ABL.map(r => `<tr><td>${r.m}</td><td>${r.d.map(fmt).join(" / ")}</td><td>${r.h.map(fmt).join(" / ")}</td></tr>`).join("")}</table></details>
+<p class="note">Source: paper Table 5 (App. C). Log-likelihood ranking costs ≈ 8.7k forward+backward passes per frame; clustering is "up to 30× faster" (Sec. 4.2).</p>`);
+  }
+}
+render();
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 100); });
+</script>
+</body></html>

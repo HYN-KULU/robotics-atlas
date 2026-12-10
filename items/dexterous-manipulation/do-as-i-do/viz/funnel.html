@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Do as I Do · 100DOH filtering funnel</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --b1: #9cc4f0; --loss: #f6c3a8; --neutral: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --b1: #2a5f99; --loss: #7a3c1d; --neutral: #5d5a55;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 13px; margin: 12px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .best { stroke: var(--text-secondary); stroke-dasharray: 4 3; stroke-width: 1.5; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Of 2,000 pre-filtered internet clips, 83 (4%) survive to reconstruction</h2>
+<p class="sub">The paper's "playbook" audit of 100DOH, which is already filtered for hand–object interaction. Two scales: the first cut dwarfs everything after it.</p>
+<div class="legend"><span><i style="background:var(--s1)"></i>clips remaining</span><span><i style="background:var(--loss)"></i>clips lost at this step</span><span><svg width="18" height="10" style="display:inline;vertical-align:-1px;width:18px;margin-right:5px"><rect x="1" y="1" width="16" height="8" rx="2" fill="none" class="best" /></svg>authors' best case</span></div>
+<h3>Step 1 · is there meaningful hand–object interaction at all?</h3>
+<div id="top"></div>
+<h3>Step 2 · what happens to the 187 candidates (waterfall)</h3>
+<div id="wf"></div>
+<details><summary>Table view</summary><table><tr><th>Step</th><th>Clips</th><th>Remaining</th></tr>
+<tr><td>Sampled 10-s clips from 100DOH</td><td>2,000</td><td>2,000</td></tr>
+<tr><td>No meaningful hand–object interaction</td><td>−1,813</td><td>187 (9%)</td></tr>
+<tr><td>Hand or object outside the frame</td><td>−41</td><td>146</td></tr>
+<tr><td>No activity / spans a shot boundary</td><td>−29</td><td>117</td></tr>
+<tr><td>Camera motion</td><td>−14</td><td>103</td></tr>
+<tr><td>SAM 3D failure</td><td>−10</td><td>93</td></tr>
+<tr><td>Other reasons</td><td>−10</td><td>83 (4%)</td></tr>
+<tr><td>Best case if camera-motion + SAM 3D failures are fixed (authors)</td><td></td><td>107 (~5%)</td></tr></table></details>
+<p class="note">Source: paper Sec. 4.5. The paper gives the counts per reason; the running "remaining" column is subtraction (it lands exactly on the paper's 83), and the order of the reasons follows the text. 107 = 83 + 14 + 10, the two failure modes the paper says "may be fixed in the future with better models"; the paper calls this a 20× penalty for not pre-filtering.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+function dims() { const W = Math.round(Math.min(720, Math.max(330, document.querySelector(".viz-root").clientWidth - 36))); const n = W < 520; return { W, n, L: n ? 132 : 190, R: n ? 96 : 110 }; }
+function drawAll() {
+document.getElementById("top").innerHTML = ""; document.getElementById("wf").innerHTML = "";
+// Panel 1: 2,000 -> 187
+(function () {
+  const { W, n, L, R } = dims();
+  const rowH = 26, H = 2 * rowH + 26;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "2,000 clips to 187" }, document.getElementById("top"));
+  const x = v => L + (W - L - R) * v / 2000;
+  const g = el("g", { class: "grid" }, svg);
+  (n ? [0, 1000, 2000] : [0, 500, 1000, 1500, 2000]).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 20 }, g); txt(svg, x(v), H - 6, v.toLocaleString(), { "text-anchor": "middle" }); });
+  const rows = [["Sampled from 100DOH", 2000, "2,000", "2,000 ten-second clips sampled from 100DOH (already filtered for hand–object interaction)."],
+                ["Meaningful HOI", 187, "187 (9%)", "Only 187 clips (9%) actually show meaningful hand–object interaction; 1,813 do not."]];
+  rows.forEach(([m, v, l, d], i) => {
+    const y = i * rowH + 4;
+    txt(svg, L - 8, y + 14, m, { class: "cat", "text-anchor": "end" });
+    if (i === 1) { const lb = hbar(svg, x(187), y + 3, x(2000) - x(187), 15, "var(--loss)"); hover(lb, `<b>Lost: no meaningful HOI</b>1,813 clips`); txt(svg, x(1100), y + 14, n ? "−1,813 no HOI" : "−1,813 no meaningful hand–object interaction", { "text-anchor": "middle", class: "val" }); }
+    const b = hbar(svg, L, y + 3, x(v) - L, 15, "var(--s1)");
+    if (i === 0) txt(svg, x(v) + 6, y + 14, l, { class: "val" }); else txt(svg, x(2000) + 6, y + 14, l, { class: "val" });
+    hover(b, `<b>${m}</b>${d}`);
+  });
+})();
+
+// Panel 2: waterfall of the 187
+(function () {
+  const steps = [
+    { m: "Candidates", v: 187, kind: "total", d: "Clips with meaningful hand–object interaction." },
+    { m: "Hand/object off-frame", v: 41, kind: "loss", d: "Hand or object outside the video boundary." },
+    { m: "No activity / shot cut", v: 29, kind: "loss", d: "No activity, or the activity spans shot boundaries." },
+    { m: "Camera motion", v: 14, kind: "loss", d: "Fails due to camera motion. The paper says this may be fixed by better models." },
+    { m: "SAM 3D failure", v: 10, kind: "loss", d: "SAM 3D fails. The paper says this may be fixed by better models." },
+    { m: "Other", v: 10, kind: "loss", d: "Lost for other reasons." },
+    { m: "Survive quality check", v: 83, kind: "total", d: "83 of 2,000 sampled clips (4%) pass the reconstruction quality check." },
+    { m: "Best case (authors)", v: 107, kind: "best", d: "If the camera-motion (14) and SAM 3D (10) failures were fixed: 107 clips, roughly 5% of 2,000." },
+  ];
+  const { W, n, L, R } = dims();
+  const rowH = 24, H = steps.length * rowH + 28;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Waterfall of the 187 candidate clips" }, document.getElementById("wf"));
+  const x = v => L + (W - L - R) * v / 200;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 50, 100, 150, 200].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 20 }, g); txt(svg, x(v), H - 6, String(v), { "text-anchor": "middle" }); });
+  let run = 187;
+  steps.forEach((s, i) => {
+    const y = i * rowH + 4;
+    txt(svg, L - 8, y + 14, s.m, { class: "cat", "text-anchor": "end" });
+    let b;
+    if (s.kind === "best") {
+      el("rect", { x: L + 0.5, y: y + 3.5, width: x(s.v) - L - 1, height: 14, rx: 4, fill: "none", class: "best" }, svg);
+      b = el("rect", { x: L, y: y + 3, width: x(s.v) - L, height: 15, fill: "transparent" }, svg);
+      txt(svg, x(s.v) + 6, y + 14, "107 (~5%)", { class: "val" });
+    } else if (s.kind === "total") {
+      b = hbar(svg, L, y + 3, x(s.v) - L, 15, "var(--s1)");
+      txt(svg, x(s.v) + 6, y + 14, s.v + (n ? "" : i ? " (4% of 2,000)" : " (9% of 2,000)"), { class: "val" });
+    } else {
+      const after = run - s.v;
+      b = hbar(svg, x(after), y + 3, x(run) - x(after), 15, "var(--loss)");
+      txt(svg, x(run) + 6, y + 14, `−${s.v} → ${after}`, { class: "val" });
+      run = after;
+    }
+    hover(b, `<b>${s.m}</b>${s.kind === "loss" ? "−" : ""}${s.v} clips. ${s.d}`);
+  });
+})();
+}
+drawAll();
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 100); });
+</script>
+</body></html>
