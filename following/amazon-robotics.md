@@ -7,6 +7,8 @@ works:
   note: Amazon FAR
 - id: anchorq
   note: Amazon (all authors; first author's internship work)
+- id: simduoreal
+  note: Amazon FAR (with UCSD, UChicago, CMU, Stanford)
 added: '2026-12-09'
 ---
 

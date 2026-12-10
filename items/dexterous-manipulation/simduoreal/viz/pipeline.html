@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimDuoReal · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stage { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); cursor: pointer; font-size: 12.5px; line-height: 1.35; position: relative; }
+.stage:hover { border-color: var(--text-tertiary); }
+.stage.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.stage .n { font-size: 11px; color: var(--text-tertiary); }
+.stage b { display: block; font-size: 13px; margin: 2px 0 4px; }
+.stage .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.chip { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-secondary); }
+.arrow { text-align: center; color: var(--text-tertiary); font-size: 12px; margin: 2px 0; }
+.where { display: grid; grid-template-columns: 3fr 1fr; gap: 8px; font-size: 11px; color: var(--text-tertiary); margin-bottom: 4px; text-align: center; }
+.where span { border-bottom: 2px solid var(--border); padding-bottom: 2px; }
+.detail { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; min-height: 150px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0; padding-left: 18px; }
+.detail .src { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+th, td { border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: left; vertical-align: top; }
+th { color: var(--text-secondary); font-weight: 600; }
+td.c { text-align: center; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.yes { font-weight: 700; color: var(--s1); }
+.no { color: var(--text-tertiary); }
+.beh { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 10px; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; }
+.card b { display: block; margin-bottom: 3px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 8px; }
+@media (max-width: 560px) { .stages { grid-template-columns: 1fr 1fr; } .where { display: none; } }
+@media (max-width: 700px) { .su { display: none; } }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+</div>
+<script>
+const STAGES = [
+  { n: "1 · sim", t: "Workspace experts (RL)", chips: ["πL", "πR", "πH", "one reward"],
+    h: "Three experts, one reward: only the training environment differs",
+    body: `<ul>
+<li><b>πL / πR</b> (29-D action, one arm + hand): object starts on the table, goals stay inside that arm's workspace. Grasping, in-hand adjustment and regrasping emerge as goals keep changing.</li>
+<li><b>πH</b> (58-D, both arms): one hand already holds the object; the goal moves into the <i>other</i> workspace, outside the overlap zone. A goal only counts once the receiver touches the target region <b>and</b> the giver lets go, so handover is the only way to finish.</li>
+<li>Shared observation: hand–object displacements to a target region S⁺ (handle) and an avoidance region S⁻ (head), plus inter-hand displacements (from GraspXL).</li>
+<li>Shared reward: progress-only pose term (max keypoint distance, as in SimToolReal), target-contact progress, release/separation term with a one-off transfer bonus, success bonus, velocity penalty, scaled down when the arms get close.</li>
+<li>RL: EPO with an asymmetric critic; two-part primitive objects with randomized geometry and inertia; SimToolReal's tolerance curriculum and domain randomization.</li></ul>`,
+    src: "Sec. III-B, Fig. 2A–3, Appendix VI-A" },
+  { n: "2 · sim", t: "Transition-aware refinement", chips: ["state pool", "predecessor end states"],
+    h: "Fix the hand-offs between experts",
+    body: `<ul>
+<li>Chaining the experts with a workspace rule works, but the next expert often starts from a hand configuration it never saw, and wastes time on in-hand adjustment and regrasping.</li>
+<li>States at expert switches (collected in end-to-end cross-workspace scenes) go into a pool; each expert is re-trained from its predecessors' end states, with its original goals and reward.</li>
+<li>Barcode-scanning sim: chained teachers 79.4% → <b>84.3%</b> success, completion 9.1 s → 8.7 s.</li></ul>`,
+    src: "Sec. III-C.2, Sec. IV-C.3, Table II" },
+  { n: "3 · sim", t: "Distill one policy πU", chips: ["DAgger", "+ RL loss", "3 scene types"],
+    h: "One student, taught by routed teachers and its own reward",
+    body: `<ul>
+<li>Every scene has two objects. Scene mix per reset: cross-workspace expert scenes 0.4, end-to-end cross-workspace scenes 0.4 (3–7 shift goals, 2 destination goals), concurrent two-arm scenes 0.2.</li>
+<li>Routing (training only, hidden from πU): same-workspace goal → πL/πR; grasped object with a goal in the other workspace → πH; concurrent → πL and πR actions concatenated.</li>
+<li>Loss = w·DAgger (match routed teacher on student states) + w·policy-gradient on the shared reward.</li>
+<li>Student: <b>85.0%</b> vs refined teachers 84.3%. Without RL loss 81.6%; without expert scenes 68.3%.</li></ul>`,
+    src: "Sec. III-C.1, III-C.3, Table II" },
+  { n: "4 · real", t: "Object commands", chips: ["VR goals", "human video", "60 Hz"],
+    h: "Prompt the policy with how the object should move",
+    body: `<ul>
+<li><b>VR</b>: an operator moves virtual copies of the objects in a Meta Quest 3; goal poses stream at 60 Hz.</li>
+<li><b>Human video</b>: FoundationPose tracks the object in an RGB-D demo; the trajectory is downsampled to waypoints, each held until it is reached.</li>
+<li>Two objects: goals advance independently (concurrent) or together (paired, e.g. insertion). One object: a dummy object whose goal is its current pose.</li>
+<li>Hardware: two Franka Research 3 arms with 22-DoF Sharpa Wave hands; three ZED RGB-D cameras; FoundationPose + Cutie per view, fused with fixed-lag smoothing. Meshes from AR Code or SAM3D; SAM 2 splits body (S⁺) and head (S⁻).</li>
+<li>Real results reported use VR goals (project page).</li></ul>`,
+    src: "Sec. III-D, Sec. IV-A, project page" },
+];
+const BEH = [
+  { c: "--s4", t: "Pre-grasp manipulation", d: "Object rests in an ungraspable pose → the hand first pushes it into a graspable one (Fig. 5b)." },
+  { c: "--s3", t: "In-hand manipulation", d: "Reorients the brush inside the grasp to track later goals when the arm alone is blocked by the table or the other arm (Fig. 5c)." },
+  { c: "--s8", t: "Handover", d: "Giver holds a stable grasp, rotates the object in-hand to expose the handle for the receiver, releases after the receiver settles (Fig. 5a)." },
+  { c: "--s1", t: "Grasping & regrasping", d: "Changes grasp as goals change; on the project page, regrasping also recovers an unstable or failed handover." },
+  { c: "--s7", t: "Bimanual coordination", d: "Two objects at once, e.g. pan held still while the other hand stirs, or peg aligned to a held block." },
+];
+const TASKS = [
+  ["Barcode scanning", true, false, true, "15/20", "3 brushes, start on scanner side or opposite side"],
+  ["Peg insertion", true, true, true, "15/20", "peg + holed block, same or separate workspaces"],
+  ["Cleaning", true, true, false, "16/20", "brush + dustpan, sweep twice"],
+  ["Cooking", false, true, false, "15/20", "spatula + pan in separate workspaces, stir twice"],
+];
+const tabs = [["pipeline", "Pipeline"], ["behaviors", "Emergent behaviors × tasks"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "pipeline", sel = 0;
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.onclick = () => { cur = k; render(); }; b.dataset.k = k; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  if (cur === "pipeline") {
+    panel.innerHTML = `<h2>Train three experts, refine their hand-offs, distill one policy, prompt it with object motion</h2>
+<p class="sub">Click a stage. Every number is from the paper.</p>
+<div class="where"><span>Simulation training</span><span>Real-world deployment</span></div>
+<div class="stages">${STAGES.map((s, i) => `<div class="stage ${i === sel ? "on" : ""}" data-i="${i}" role="button" tabindex="0"><div class="n">${s.n}</div><b>${s.t}</b><div class="chips">${s.chips.map(c => `<span class="chip">${c}</span>`).join("")}</div></div>`).join("")}</div>
+<div class="detail"><h3>${STAGES[sel].h}</h3>${STAGES[sel].body}<div class="src">Source: ${STAGES[sel].src}</div></div>`;
+    panel.querySelectorAll(".stage").forEach(d => { const f = () => { sel = +d.dataset.i; render(); }; d.onclick = f; d.onkeydown = e => { if (e.key === "Enter") f(); }; });
+  } else {
+    panel.innerHTML = `<h2>Which capability each real task exercises</h2>
+<p class="sub">Capability ticks and success counts are Table I; 20 trials per task, unseen objects, one policy.</p>
+<table><tr><th>Task</th><th class="c">Handover</th><th class="c">Two-object coordination</th><th class="c">Precision</th><th class="c">Success</th><th class="su">Setup</th></tr>
+${TASKS.map(r => `<tr><td><b>${r[0]}</b></td>${[1,2,3].map(j => `<td class="c ${r[j] ? "yes" : "no"}">${r[j] ? "✓" : "–"}</td>`).join("")}<td class="c">${r[4]}</td><td class="su">${r[5]}</td></tr>`).join("")}
+<tr><td colspan="4"><b>Average</b></td><td class="c"><b>76.25%</b></td><td class="su">61 of 80 trials</td></tr></table>
+<div class="beh">${BEH.map(b => `<div class="card"><b><span class="dot" style="background:var(${b.c})"></span>${b.t}</b>${b.d}</div>`).join("")}</div>
+<p class="note">Behavior colors follow the paper's Fig. 1 markers. None of these behaviors has its own reward or motion reference; they come from object-pose goals plus the workspace and contact-role rules. Sources: Table I, Fig. 1, Fig. 5, project page.</p>`;
+  }
+}
+render();
+</script>
+</body></html>

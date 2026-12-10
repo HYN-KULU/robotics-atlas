@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimDuoReal · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --b1: #9cc4f0; --b2: #c9ddf5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --b1: #2a5f99; --b2: #23425f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+// horizontal bar with rounded right end (4px)
+function hbar(g, x, y, w, h, fill) { const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+const REAL = [
+  ["Barcode scanning", 15, "handover + precision"],
+  ["Peg insertion", 15, "handover + two-object + precision"],
+  ["Cleaning", 16, "handover + two-object"],
+  ["Cooking", 15, "two-object"],
+];
+const SIM = [
+  { grp: "Chained expert teachers" },
+  { m: "Teacher w/o cross-workspace expert", sr: 60.4, pr: 79.6, t: "9.2 ± 4.9", k: "base", d: "No handover: object is put down in the shared zone and regrasped" },
+  { m: "Teacher w/o transition-aware refinement", sr: 79.4, pr: 88.1, t: "9.1 ± 4.4", k: "base" },
+  { m: "Teacher (refined)", sr: 84.3, pr: 89.8, t: "8.7 ± 4.0", k: "base" },
+  { grp: "Unified student policy" },
+  { m: "Student w/o expert scenes", sr: 68.3, pr: 84.8, t: "8.8 ± 4.4", k: "abl", d: "Composition scenes only: handover degrades" },
+  { m: "Student w/o RL loss", sr: 81.6, pr: 89.5, t: "9.0 ± 4.2", k: "abl", d: "DAgger only" },
+  { m: "SimDuoReal (student)", sr: 85.0, pr: 90.8, t: "8.6 ± 3.9", k: "ours" },
+];
+const tabs = [["real", "Real robot"], ["sim", "Sim ablations"], ["e2e", "Experts vs end-to-end"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "real";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  if (cur === "real") realTab(); else if (cur === "sim") simTab(); else e2eTab();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+
+function realTab() {
+  head("Same policy, four real tasks: 15–16 of 20 each", "One unified policy, unseen objects, randomized starts, VR object goals. No baseline was run on hardware.");
+  const W = 720, L = 150, R = 60, rowH = 34, H = REAL.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Real-world success per task" }, panel);
+  const x = v => L + (W - L - R) * v / 20;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 5, 10, 15, 20].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "successes / 20", { "text-anchor": "end" });
+  REAL.forEach((r, i) => {
+    const y = i * rowH + 6;
+    txt(svg, L - 8, y + 16, r[0], { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, y + 4, x(r[1]) - L, 16, "var(--s1)");
+    txt(svg, x(r[1]) + 6, y + 16, `${r[1]}/20 · ${(r[1] * 5).toFixed(0)}%`, { class: "val" });
+    hover(b, `<b>${r[0]}</b>${r[1]}/20 successful trials<br>Exercises: ${r[2]}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Task</th><th>Successes</th><th>Capabilities (Table I)</th></tr>${REAL.map(r => `<tr><td>${r[0]}</td><td>${r[1]}/20</td><td>${r[2]}</td></tr>`).join("")}<tr><td><b>Average</b></td><td><b>76.25% (61/80)</b></td><td></td></tr></table></details><p class="note">Source: paper Table I.</p>`);
+}
+
+function simTab() {
+  head("Handover expert is the biggest single gain; the student edges past its teachers", "Barcode scanning in sim, 3,072 envs with unseen primitive objects, 7 waypoints each. Hover a bar for progress and time.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>SimDuoReal (student)</span><span><i style="background:var(--b1)"></i>Chained teachers</span><span><i style="background:var(--s2)"></i>Student ablations</span></div>`);
+  const W = 720, L = 270, R = 50, rowH = 28;
+  const rows = SIM; const H = rows.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Simulation success rates" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "SR %", { "text-anchor": "end" });
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4;
+    if (r.grp) { txt(svg, 4, y + 17, r.grp, { class: "grp" }); return; }
+    txt(svg, L - 8, y + 15, r.m, { class: "cat", "text-anchor": "end" });
+    const fill = r.k === "ours" ? "var(--s1)" : r.k === "abl" ? "var(--s2)" : "var(--b1)";
+    const b = hbar(svg, L, y + 4, x(r.sr) - L, 14, fill);
+    txt(svg, x(r.sr) + 6, y + 15, r.sr.toFixed(1), { class: "val" });
+    hover(b, `<b>${r.m}</b>Success ${r.sr}% · Progress ${r.pr}%<br>Time ${r.t} s (successful episodes)${r.d ? "<br>" + r.d : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Method</th><th>SR %</th><th>Prog. %</th><th>Time (s)</th></tr>${rows.filter(r => !r.grp).map(r => `<tr><td>${r.m}</td><td>${r.sr}</td><td>${r.pr}</td><td>${r.t}</td></tr>`).join("")}</table></details><p class="note">Source: paper Table II. SR = reached the final scan pose; Prog. = share of the 7 waypoints reached.</p>`);
+}
+
+function e2eTab() {
+  head("Learning handover from scratch alongside everything else stalls", "Cross-workspace expert RL vs one end-to-end RL policy on all three regimes; same algorithm, env count, initial states and compute, 3 seeds.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>Cross-workspace expert RL</span><span><i style="background:var(--s7)"></i>End-to-end RL (single policy)</span></div>`);
+  const W = 720, L = 200, R = 60, rowH = 40, data = [["Cross-workspace expert RL", 2665, "var(--s1)"], ["End-to-end RL (single policy)", 369, "var(--s7)"]];
+  const H = data.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Final episode reward" }, panel);
+  const x = v => L + (W - L - R) * v / 3000;
+  const g = el("g", { class: "grid" }, svg);
+  [0, 1000, 2000, 3000].forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, L - 8, H - 8, "episode reward", { "text-anchor": "end" });
+  data.forEach((d, i) => {
+    const y = i * rowH + 6;
+    txt(svg, L - 8, y + 18, d[0], { class: "cat", "text-anchor": "end" });
+    const b = hbar(svg, L, y + 6, x(d[1]) - L, 16, d[2]);
+    txt(svg, x(d[1]) + 6, y + 18, d[1], { class: "val" });
+    hover(b, `<b>${d[0]}</b>Final episode reward ${d[1]} (end-of-curve label in Fig. 6)`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Training</th><th>Final episode reward</th></tr>${data.map(d => `<tr><td>${d[0]}</td><td>${d[1]}</td></tr>`).join("")}</table></details><p class="note">Source: paper Fig. 6 (only the two end-of-run values printed on the plot; the curves themselves are not reproduced). Reward, not task success.</p>`);
+}
+render();
+</script>
+</body></html>
