@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHAPE · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17;
+  --h0: #e6f0fc; --h1: #b9d4f5; --h2: #7fb0ec; --h3: #3f88de; --h4: #1d5fae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+    --h0: #1c2a3a; --h1: #1f3f63; --h2: #24578f; --h3: #2c73c2; --h4: #5aa4f0;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.ctrl { display: flex; gap: 6px; font-size: 12.5px; color: var(--text-secondary); align-items: center; margin-bottom: 4px; }
+.ctrl button { font: inherit; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px; color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 9.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; max-width: 780px; }
+.box h3 { font-size: 12.5px; margin: 0 0 4px; color: var(--text-primary); }
+.box .m { display: grid; grid-template-columns: 64px 1fr 1fr; gap: 3px; font-size: 11px; color: var(--text-secondary); align-items: center; }
+.box .c { border-radius: 6px; padding: 8px 4px; text-align: center; font-weight: 700; font-size: 14px; }
+.box .h { text-align: center; }
+.box .r { text-align: right; padding-right: 4px; }
+.box .dl { font-size: 11px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+
+// groups: [[label, [v...], [tipText...]]]; series: [[name, color]]
+function grouped(p, groups, series, opt = {}) {
+  const W = 780, H = opt.H || 250, L = 42, B = H - 30, T = 12, max = opt.max, fmt = opt.fmt || ((v) => v);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, opt.tfmt ? opt.tfmt(v) : v, { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 16, (gw - 10) / series.length - 2);
+  groups.forEach(([label, vals, tips, labs], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 2)) / 2;
+    if (opt.hl && opt.hl === label) el("rect", { x: L + gi * gw + 2, y: T - 8, width: gw - 4, height: B - T + 8, fill: "var(--surface-2)" }, svg);
+    vals.forEach((v, si) => {
+      if (v == null) return;
+      const x = x0 + si * (bw + 2);
+      const path = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      if (v === 0) el("rect", { x, y: B - 2, width: bw, height: 2, fill: series[si][1] }, svg);
+      hover(path, `<b>${series[si][0]} · ${label}</b>${tips ? tips[si] : fmt(v)}`);
+      if (opt.labels !== false) txt(svg, x + bw / 2, y(v) - 3, labs ? labs[si] : fmt(v), { class: "val", "text-anchor": "middle" });
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  return svg;
+}
+
+const C = (n) => `var(--s${n})`;
+// ---------- data (Paper Table 2) ----------
+const tasks = ["Insert Battery", "Reinsert USB", "Reinsert Type-C", "Wipe Bowl", "Open Cabinet", "Close Bottle Cap", "Score"];
+const binary = [true, false, false, true, true, true, false];
+const T2 = { // [model][stream] = [6 task values (counts or credit), score]
+  "SHAPE": { Joint: [16, .55, .64, 18, 18, 20, .80], EEF: [6, .15, .54, 14, 17, 12, .52] },
+  "π0.5": { Joint: [13, .25, .62, 13, 17, 15, .63] },
+  "GR00T N1.7": { Joint: [5, .18, .52, 12, 18, 12, .51] },
+  "w/o human": { Joint: [9, .25, .55, 16, 18, 18, .64], EEF: [7, .15, .42, 10, 15, 13, .47] },
+  "w/o FAST": { Joint: [11, .08, .51, 9, 11, 14, .47], EEF: [6, 0, .20, 1, 13, 2, .22] },
+  "w/o both": { Joint: [6, .33, .35, 10, 12, 9, .42], EEF: [3, .03, .11, 5, 11, 2, .20] },
+};
+const M6 = [["SHAPE", C(1)], ["π0.5", C(2)], ["GR00T N1.7", C(3)], ["w/o human", C(4)], ["w/o FAST", C(5)], ["w/o both", C(6)]];
+
+const tabs = [
+  { name: "Six real tasks", draw: drawSix },
+  { name: "2×2 ablation", draw: draw2x2 },
+  { name: "Human-only transfer (H2R)", draw: drawH2R },
+  { name: "RoboCasa GR-1 (sim)", draw: drawGR1 },
+];
+
+function drawSix(p) {
+  let stream = "Joint";
+  p.innerHTML = `<h2>Six real tasks with robot demos: SHAPE's joint stream is best or tied-best on all six</h2>
+  <p class="sub">Score 0.80 vs 0.63 (π0.5) and 0.51 (GR00T N1.7). Most of the gain over "w/o human" is on Insert Battery and Reinsert USB. Bars are success rate (binary tasks) or mean stage credit (USB, Type-C), 20 trials each.</p>
+  <div class="ctrl">Stream for SHAPE and ablations: <button data-s="Joint" class="on">Joint (direct)</button><button data-s="EEF">EEF (via IK)</button></div>
+  <div id="lg"></div><div id="ch"></div><div id="tb"></div>
+  <p class="note">Source: Paper Table 2 (baselines are fine-tuned on the same 65-d joint actions, so they have no EEF row). Shaded group is the six-task score.</p>`;
+  function render() {
+    const models = M6.filter(([m]) => stream === "Joint" || T2[m].EEF);
+    p.querySelector("#lg").innerHTML = legend(models.map(([m, c]) => [m + (T2[m][stream] ? ` (${stream})` : ""), c]));
+    const ch = p.querySelector("#ch"); ch.innerHTML = "";
+    const groups = tasks.map((t, ti) => {
+      const vals = models.map(([m]) => { const v = T2[m][stream][ti]; return binary[ti] ? v / 20 : v; });
+      const tips = models.map(([m]) => { const v = T2[m][stream][ti]; return binary[ti] ? `${v}/20 trials succeed (${(v * 5)}%)` : ti === 6 ? `Six-task score ${v.toFixed(2)}` : `Mean stage credit ${v.toFixed(2)}`; });
+      return [t, vals, tips];
+    });
+    grouped(ch, groups, models, { max: 1, ticks: [0, .25, .5, .75, 1], tfmt: (v) => v.toFixed(2), fmt: (v) => (v === 0 ? "0" : v.toFixed(2).replace(/^0/, "")), H: 260, bw: 14, hl: "Score" });
+    p.querySelector("#tb").innerHTML = table(models.map(([m]) => [m, stream, ...T2[m][stream].map((v, i) => (binary[i] ? v + "/20" : v.toFixed(2)))]), ["Model", "Stream", ...tasks]);
+  }
+  p.querySelectorAll(".ctrl button").forEach((b) => b.addEventListener("click", () => { stream = b.dataset.s; p.querySelectorAll(".ctrl button").forEach((x) => x.classList.toggle("on", x === b)); render(); }));
+  render();
+}
+
+function draw2x2(p) {
+  // [w/o both, w/o human, w/o FAST, SHAPE]
+  const B = [
+    { name: "Six real tasks · Joint", unit: "score", v: [.42, .64, .47, .80], src: "Table 2", fmt: (v) => v.toFixed(2), lo: .2, hi: .8 },
+    { name: "Six real tasks · EEF", unit: "score", v: [.20, .47, .22, .52], src: "Table 2", fmt: (v) => v.toFixed(2), lo: .2, hi: .8 },
+    { name: "H2R · EEF (3 tasks)", unit: "% success", v: [0, 6.7, 11.7, 35.0], src: "Table 3", fmt: (v) => v.toFixed(1) + "%", lo: 0, hi: 35, n: ["0/60", "4/60", "7/60", "21/60"] },
+    { name: "RoboCasa GR-1 · Joint", unit: "% success", v: [62.0, 65.2, 69.6, 72.2], src: "Table 4", fmt: (v) => v.toFixed(1) + "%", lo: 60, hi: 73 },
+  ];
+  const shade = (v, b) => { const t = Math.max(0, Math.min(1, (v - b.lo) / (b.hi - b.lo))); return `var(--h${Math.round(t * 4)})`; };
+  const ink = (v, b) => ((v - b.lo) / (b.hi - b.lo) > .55 ? "#fff" : "var(--text-primary)");
+  p.innerHTML = `<h2>The 2×2: L<sub>FAST</sub> helps on every benchmark; on the real robot, human data helps mainly when L<sub>FAST</sub> is on</h2>
+  <p class="sub">Same architecture, robot data and budget; only human data and L<sub>FAST</sub> toggle. Darker = better within each benchmark (own scale). Hover a cell for counts.</p>
+  <div class="grid2" id="g2"></div>
+  <div id="tb"></div>
+  <p class="note">Source: Paper Tables 2–4. Real-robot fine-tuning keeps each model's pretraining losses (so "w/o FAST" also lacks L<sub>FAST</sub> when fine-tuning); H2R fine-tuning disables L<sub>FAST</sub> for all four.</p>`;
+  const g2 = p.querySelector("#g2");
+  B.forEach((b) => {
+    const d = document.createElement("div"); d.className = "box";
+    const cell = (i) => `<div class="c" data-i="${i}" style="background:${shade(b.v[i], b)};color:${ink(b.v[i], b)}">${b.fmt(b.v[i])}</div>`;
+    const dF = b.v[3] - b.v[2], dH = b.v[3] - b.v[1];
+    d.innerHTML = `<h3>${b.name}</h3><div class="m"><span></span><span class="h">no L<sub>FAST</sub></span><span class="h">+ L<sub>FAST</sub></span>
+      <span class="r">no human</span>${cell(0)}${cell(1)}<span class="r">+ human</span>${cell(2)}${cell(3)}</div>
+      <div class="dl">FAST on top of human data: <b>${dF > 0 ? "+" : ""}${b.fmt(dF).replace("%", "")}${b.unit.includes("%") ? " pts" : ""}</b><br>Human data on top of FAST: <b>${dH > 0 ? "+" : ""}${b.fmt(dH).replace("%", "")}${b.unit.includes("%") ? " pts" : ""}</b></div>`;
+    const names = ["w/o both", "w/o human", "w/o FAST", "SHAPE"];
+    d.querySelectorAll(".c").forEach((c) => { const i = +c.dataset.i; hover(c, `<b>${names[i]} · ${b.name}</b>${b.fmt(b.v[i])}${b.n ? ` (${b.n[i]})` : ""} · ${b.src}`); });
+    g2.appendChild(d);
+  });
+  p.querySelector("#tb").innerHTML = table(B.map((b) => [b.name, ...b.v.map(b.fmt)]), ["Benchmark", "w/o both", "w/o human (FAST only)", "w/o FAST (human only)", "SHAPE (both)"]);
+}
+
+function drawH2R(p) {
+  const S = [["SHAPE", C(1)], ["w/o human", C(4)], ["w/o FAST", C(5)], ["w/o both", C(6)]];
+  const D = { "SHAPE": [10, 8, 3], "w/o human": [0, 3, 1], "w/o FAST": [3, 2, 2], "w/o both": [0, 0, 0] };
+  const T = ["Pick Eggplant", "Pick Cup", "Stack Cups"], demos = [737, 1187, 188];
+  p.innerHTML = `<h2>Human demos only, zero robot demos: 21/60 for SHAPE, 0/60 without human data and FAST</h2>
+  <p class="sub">EEF stream via IK. Every model's joint stream scores 0/60 here (0/240 overall). Most failures are a too-loose grasp.</p>
+  ${legend(S)}<div id="ch"></div><div id="tb"></div>
+  <p class="note">Source: Paper Table 3 / Table S5 (20 trials per task); human fine-tuning demos per task from Table S3 (train split). L<sub>FAST</sub> is off during this fine-tuning for all models.</p>`;
+  const groups = T.map((t, i) => [`${t} (${demos[i]} demos)`, S.map(([m]) => D[m][i]), S.map(([m]) => `${D[m][i]}/20 trials succeed`)]);
+  groups.push(["Total /60", S.map(([m]) => D[m].reduce((a, b) => a + b) / 3), S.map(([m]) => { const s = D[m].reduce((a, b) => a + b); return `${s}/60 (${(s / 60 * 100).toFixed(1)}%)`; }), S.map(([m]) => D[m].reduce((a, b) => a + b) + "/60")]);
+  grouped(p.querySelector("#ch"), groups, S, { max: 20, ticks: [0, 5, 10, 15, 20], fmt: (v) => v, H: 240, bw: 22, hl: "Total /60" });
+  p.querySelector("#ch").insertAdjacentHTML("beforeend", `<p class="note">Total group is drawn as the per-task mean (out of 20) so it shares the axis; labels give the /60 count.</p>`);
+  p.querySelector("#tb").innerHTML = table(S.map(([m]) => [m, ...D[m].map((v) => v + "/20"), D[m].reduce((a, b) => a + b) + "/60"]), ["Model (EEF)", ...T, "Total"]);
+}
+
+function drawGR1(p) {
+  const S = [["SHAPE", C(1)], ["π0.5", C(2)], ["GR00T N1.7", C(3)], ["w/o human", C(4)], ["w/o FAST", C(5)], ["w/o both", C(6)]];
+  const D = { "SHAPE": [66.6, 74.1, 72.2], "π0.5": [51.4, 69.2, 64.8], "GR00T N1.7": [69.2, 60.4, 62.6], "w/o human": [62.6, 66.1, 65.2], "w/o FAST": [57.1, 73.8, 69.6], "w/o both": [61.4, 62.2, 62.0] };
+  const G = ["Close tasks", "Pick-and-place", "All 24 tasks"];
+  p.innerHTML = `<h2>RoboCasa GR-1 (24 sim tasks): 72.2% vs 64.8% (π0.5); GR00T still leads on Close</h2>
+  <p class="sub">Joint stream, 50 episodes × 3 checkpoints per task. Human data adds +7.0 pts with FAST; FAST adds +2.6 with human data.</p>
+  ${legend(S)}<div id="ch"></div><div id="tb"></div>
+  <p class="note">Source: Paper Table 4.</p>`;
+  const groups = G.map((g, i) => [g, S.map(([m]) => D[m][i]), S.map(([m]) => `${D[m][i].toFixed(1)}% success`)]);
+  grouped(p.querySelector("#ch"), groups, S, { max: 80, ticks: [0, 20, 40, 60, 80], tfmt: (v) => v + "%", fmt: (v) => v.toFixed(1), H: 240, bw: 20, hl: "All 24 tasks" });
+  p.querySelector("#tb").innerHTML = table(S.map(([m]) => [m, ...D[m].map((v) => v.toFixed(1) + "%")]), ["Model", ...G]);
+}
+
+const tb = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => { tb.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; t.draw(panel); }; tb.appendChild(b); if (i === 0) b.classList.add("on"); });
+tabs[0].draw(panel);
+</script>
+</body></html>

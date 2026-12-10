@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHAPE · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --tint1: #e6f0fc; --tint2: #fdeee6; --tint3: #e0f6f1; --tint4: #fdf3dc; --tint7: #ece8fb;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --tint1: #1c2f45; --tint2: #3a2418; --tint3: #133630; --tint4: #3a2e14; --tint7: #2a2547;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); align-items: center; }
+.ctrl button { font: inherit; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; color: var(--text-secondary); cursor: pointer; }
+.ctrl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 860px; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+.node rect { stroke-width: 1.5; transition: opacity .2s; }
+.node { cursor: pointer; transition: opacity .2s; }
+.node .t { fill: var(--text-primary); font-weight: 600; font-size: 12px; }
+.node .d { font-size: 10.5px; }
+.node.sel rect { stroke-width: 3; }
+.dim { opacity: .18; }
+.edge { fill: none; stroke-width: 2; transition: opacity .2s; }
+.lbl { font-size: 10px; }
+#info { margin-top: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12.5px; line-height: 1.5; min-height: 64px; }
+#info b { color: var(--text-primary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.legend i { display: inline-block; width: 16px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+</style></head>
+<body><div class="viz-root">
+<h2>SHAPE: one backbone, discrete tokens to train it, two continuous streams to act</h2>
+<p class="sub">Human data reaches the joint stream only through shared weights. Click any box for details; switch views to see what runs when.</p>
+<div class="ctrl">View:
+  <button data-v="all" class="on">Pretraining</button>
+  <button data-v="ft">Fine-tune on robot demos</button>
+  <button data-v="h2r">Fine-tune on human demos (H2R)</button>
+</div>
+<div class="legend"><span><i style="background:var(--s2)"></i>Human data path (EEF labels only)</span><span><i style="background:var(--s3)"></i>Robot data path (EEF + joint labels)</span><span><i style="background:var(--s1)"></i>Model internals</span></div>
+<svg id="g" viewBox="0 0 860 330"></svg>
+<div id="info"></div>
+<p class="note">Source: Paper Sec. 3, Fig. 2, Table S2 (loss weights, fine-tuning settings). Box layout is a schematic, not to scale.</p>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("g"), info = document.getElementById("info");
+function el(t, a = {}, p = svg) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+// id: [x, y, w, h, title, detail line, colorVar, tintVar, info html]
+const N = {
+  human: [10, 30, 150, 70, "Human data", "2,811 h · 73.1k eps · 320 tasks", "s2", "tint2",
+    "<b>Egocentric human recordings</b> from a head-mounted device: 2,811 h, 73,077 usable episodes, 320 tasks. Hands are fitted with MANO and retargeted to the robot hand, giving <b>EEF labels only</b> (wrist pose + fingertip positions in the current wrist frame). There are no joint labels: retargeted arm postures fall outside the robot's posture distribution. Sampled 1:1 with robot data."],
+  robot: [10, 200, 150, 70, "Robot teleop", "228 h · 10.5k eps · 105 tasks", "s3", "tint3",
+    "<b>Bimanual teleoperation</b>: two 7-DoF arms + two 22-DoF hands, plus torso/neck. 228 h, 10,505 usable episodes, 105 tasks. Each frame has both <b>EEF</b> and <b>joint</b> labels."],
+  vlm: [200, 105, 190, 90, "Qwen3-VL-4B backbone", "0.42B vision + 4.02B LM, 36 layers", "s1", "tint1",
+    "<b>VLM backbone</b> (Qwen3-VL-4B), trained end to end. It reads head-camera images + instruction and is supervised by three heads above it. The action expert reads its KV cache at every layer."],
+  fast: [200, 5, 190, 56, "FAST tokens  λ=0.1", "EEF chunk → DCT + BPE · 1,024 vocab", "s1", "tint1",
+    "<b>Discrete supervision (L<sub>FAST</sub>)</b>: the backbone autoregressively predicts FAST tokens of the 64-step EEF chunk. Same vocabulary for human and robot data, so <b>both supervise the backbone in the same way</b>. Training only: the expert cannot attend to these tokens, and they are not decoded at deployment (decoding them leaves 15% of robot windows invalid). Removing it costs 0.22–0.33 of the six-task score."],
+  aux: [200, 244, 190, 56, "Video + text heads", "Wan2.1 video λ=1 · text λ=0.2", "s7", "tint7",
+    "<b>Other auxiliary losses</b>: a Wan2.1-T2V-1.3B future-video head (λ=1) and a text loss (λ=0.2). Training only; kept fixed across all four matched models, so they do not drive the 2×2 comparisons."],
+  expert: [470, 105, 150, 90, "Action expert 0.6B", "flow matching · 10 Euler steps", "s1", "tint1",
+    "<b>Flow-matching action expert</b> (0.6B, 36 layers, each attending to the backbone KV at the same depth). Predicts 64-step chunks at 60 Hz (1.07 s); 50 steps are executed. An attention mask isolates the two streams from the instruction, the FAST tokens and each other."],
+  eef: [652, 50, 200, 62, "EEF stream  55-d", "per hand: wrist 9 + 5 tips × 3", "s1", "tint1",
+    "<b>EEF stream</b>: per side, wrist position (3) + rotation (6) + five fingertip positions (15), plus 7 torso/neck dims = 55-d. <b>Supervised by human and robot data.</b> At deployment its output goes through IK to joint commands. Only this stream transfers from human-only fine-tuning: 32/240 vs 0/240 for the joint stream."],
+  joint: [652, 190, 200, 62, "Joint stream  65-d", "2 × 7 arm + 2 × 22 hand + 7", "s1", "tint1",
+    "<b>Joint stream</b>: 2 × 7 arm + 2 × 22 hand + 7 torso/neck = 65-d. <b>Robot labels only</b> in pretraining; human data reaches it only through the shared backbone and expert. It is read out directly (no IK) and wins with robot demos: 0.80 vs 0.52 six-task score for SHAPE. Joint beats EEF in 23 of 24 model–task pairs, despite equal open-loop error (11.6 vs 11.5 mm right wrist)."],
+  ik: [652, 125, 200, 40, "IK → robot joints", "15 fingertip values vs 22 hand DoF", "s4", "tint4",
+    "<b>Inverse kinematics</b> maps the EEF stream to joints. The authors trace the joint-vs-EEF gap with robot demos to this step: 15 fingertip coordinates under-constrain a 22-DoF hand."],
+};
+const E = [ // from, to, colorVar, label, tags
+  ["human", "vlm", "s2", "", "all h2r"], ["robot", "vlm", "s3", "", "all ft"],
+  ["vlm", "fast", "s1", "", "all ft"], ["vlm", "aux", "s7", "", "all ft h2r"], ["vlm", "expert", "s1", "KV / layer", "all ft h2r"],
+  ["expert", "eef", "s1", "", "all h2r"], ["expert", "joint", "s1", "", "all ft"],
+  ["eef", "ik", "s4", "deploy", "h2r"],
+];
+const view = {
+  all: { nodes: Object.keys(N).filter((k) => k !== "ik"), msg: "<b>Pretraining (40k steps, batch 1,152).</b> L = L<sub>FM</sub><sup>EEF</sup> + m<sub>J</sub>·L<sub>FM</sub><sup>joint</sup> + 0.1·L<sub>FAST</sub> + 1·L<sub>video</sub> + 0.2·L<sub>text</sub>; m<sub>J</sub> masks the joint loss on human samples. Human:robot sampled 1:1. Click a box for details." },
+  ft: { nodes: ["robot", "vlm", "fast", "aux", "expert", "joint"], msg: "<b>Fine-tuning on robot demos</b> (196–447 per task, 30 epochs): each model keeps its pretraining losses, including L<sub>FAST</sub>. Deploy the <b>joint stream directly</b>. SHAPE scores 0.80 vs π0.5 0.63 on six real tasks." },
+  h2r: { nodes: ["human", "vlm", "aux", "expert", "eef", "ik"], msg: "<b>Fine-tuning on human demos only</b> (188–1,187 per task): L<sub>FAST</sub> is <b>disabled</b> for all four models, so differences come from pretraining. Deploy the <b>EEF stream through IK</b>. SHAPE: 21/60 (35%); joint stream: 0/60." },
+};
+function side(a, b) { // pick anchor points
+  const [ax, ay, aw, ah] = N[a], [bx, by, bw, bh] = N[b];
+  if (bx > ax + aw - 1) return [ax + aw, ay + ah / 2, bx, by + bh / 2];
+  if (by + bh < ay) return [ax + aw / 2, ay, bx + bw / 2, by + bh];
+  if (by > ay + ah) return [ax + aw / 2, ay + ah, bx + bw / 2, by];
+  return [ax + aw, ay + ah / 2, bx, by + bh / 2];
+}
+const defs = el("defs");
+["s1", "s2", "s3", "s4", "s7"].forEach((c) => { const m = el("marker", { id: "a" + c, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs); el("path", { d: "M0,0L10,5L0,10z", fill: `var(--${c})` }, m); });
+const edges = E.map(([a, b, c, l, tags]) => {
+  const [x1, y1, x2, y2] = side(a, b);
+  const vert = Math.abs(x1 - x2) < 2;
+  const d = vert ? `M${x1},${y1}L${x2},${y2}` : `M${x1},${y1}C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2 - 2},${y2}`;
+  const p = el("path", { d, class: "edge", stroke: `var(--${c})`, "marker-end": `url(#a${c})` });
+  let t = null;
+  if (l) t = el("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6, class: "lbl", "text-anchor": "middle" }), (t.textContent = l);
+  return { p, t, tags: tags.split(" ") };
+});
+const nodes = {};
+for (const k in N) {
+  const [x, y, w, h, title, d, c, tint] = N[k];
+  const g = el("g", { class: "node" });
+  el("rect", { x, y, width: w, height: h, rx: 8, fill: `var(--${tint})`, stroke: `var(--${c})` }, g);
+  const t = el("text", { x: x + w / 2, y: y + h / 2 - (h > 45 ? 4 : 2), "text-anchor": "middle", class: "t" }, g); t.textContent = title;
+  const s = el("text", { x: x + w / 2, y: y + h / 2 + (h > 45 ? 13 : 12), "text-anchor": "middle", class: "d" }, g); s.textContent = d;
+  g.addEventListener("click", () => select(k));
+  nodes[k] = g;
+}
+let cur = "all", sel = null;
+function select(k) { sel = k; for (const n in nodes) nodes[n].classList.toggle("sel", n === k); info.innerHTML = N[k][8]; }
+function setView(v) {
+  cur = v; sel = null;
+  document.querySelectorAll(".ctrl button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  for (const n in nodes) { nodes[n].classList.toggle("dim", !view[v].nodes.includes(n)); nodes[n].classList.remove("sel"); }
+  edges.forEach((e) => { const on = e.tags.includes(v); e.p.classList.toggle("dim", !on); if (e.t) e.t.classList.toggle("dim", !on); });
+  info.innerHTML = view[v].msg;
+}
+document.querySelectorAll(".ctrl button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.v)));
+setView("all");
+</script>
+</body></html>

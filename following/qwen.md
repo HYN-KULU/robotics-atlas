@@ -3,6 +3,8 @@ title: Qwen
 group: company
 affiliation: Alibaba's Qwen team
 models_in:
+- id: shape
+  note: Qwen3-VL-4B is the VLM backbone
 - id: fast-rua
   note: Qwen3.8-27B is the base model
 - id: pear

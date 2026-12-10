@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: shape
+  note: π0.5 fine-tuned on the same 65-d joint actions is the main baseline (0.63 vs 0.80 six-task score; 64.8% vs 72.2% on RoboCasa GR-1); SHAPE's auxiliary FAST tokens use PI's FAST tokenizer
 - id: dap
   note: π0.5 fine-tuned on SharpaDex is the VLA baseline (0/50); π0.5 is also the student trained on DaP's own runs (9/10)
 - id: frs

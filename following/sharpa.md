@@ -3,6 +3,8 @@ title: Sharpa
 group: company
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
+- id: shape
+  note: Sharpa Robotics (with CUHK and the SJTU-Sharpa Joint Lab); bimanual robot with two 22-DoF hands, 228 h of teleop + 2.8k h of egocentric human data
 - id: dap
   note: Sharpa Robotics + NTU; built on Sharpa's public SharpaDex v1.0 dataset and run on a Sharpa North with two SharpaWave hands
 - id: wm-craftnet

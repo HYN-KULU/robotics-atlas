@@ -27,6 +27,8 @@ works:
   note: NVIDIA with Tsinghua University
 added: '2026-12-09'
 models_in:
+- id: shape
+  note: GR00T N1.7 (pretrained with ~20k h of egocentric human video) is a baseline (0.51 six-task score; 62.6% on RoboCasa GR-1)
 - id: fp2
   note: GR00T N1.7 as a backbone
 ---
