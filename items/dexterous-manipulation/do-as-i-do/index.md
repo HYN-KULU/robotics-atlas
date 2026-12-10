@@ -11,7 +11,7 @@ code: https://github.com/malik-group/do-as-i-do
 categories: [dexterous-manipulation]
 keywords: [dexterous hand, human video, egocentric video, hand-object reconstruction, object pose tracking, motion retargeting, model predictive control, MuJoCo, data generation, bimanual manipulation]
 tldr: Turns monocular RGB clips (internet, egocentric, generated) into 22-DoF Sharpa Wave hand trajectories. SAM 3D's flow-matching sampler is guided into a video object tracker, and SPIDER-style sampling in MuJoCo Warp, with warmup, force perturbation and a transition reward, retargets the result. Retargeting success on reconstructed references rises from 0.25 to 0.71, and raters prefer its in-the-wild tracking over FoundationPose 67% vs 18%. A 100DOH audit finds only 83 of 2,000 clips (4%) usable.
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

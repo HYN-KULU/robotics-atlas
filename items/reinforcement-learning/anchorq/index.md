@@ -11,7 +11,7 @@ code:
 categories: [reinforcement-learning, foundation-model]
 keywords: [reinforcement learning, flow reversal, noise-space steering, flow matching, frozen VLA, VLA post-training, off-policy RL, pi0.5, LIBERO, real-world RL]
 tldr: Keeps π0.5 frozen and does RL only on the noise that starts its flow decoder. At each step, six Cartesian reference motions (plus "defer") are flow-reversed into noise anchors; each anchor is refined by critic-weighted Gaussian particles, and a learned critic picks the best refined latent. On a held-out LIBERO-90 split it reaches 95.5% vs 48.3% for DSRL at 500k steps, and on a real Franka it gets 52/60 vs 38/60 for DSRL with 100 episodes per task.
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

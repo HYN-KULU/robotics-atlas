@@ -11,7 +11,7 @@ code:
 categories: [code-as-representation, datasets-benchmarks, simulation-real2sim]
 keywords: [articulated objects, asset generation, coding agent, MuJoCo, physics feedback, data scaling, point cloud policy, MimicGen, VLA, sim-to-real]
 tldr: "A coding LLM writes each articulated asset as a Blender program + URDF, and MuJoCo tests (joint sweep, gravity, a floating gripper actually opening every part) feed numeric failure reports back for up to six rounds. The simulator lifts verified assets from 7.5% to 51.0%. A point-cloud policy trained only on generated assets rises from 20.5% to 58.1% on held-out RoboCasa fixtures (3.1% → 50.6% on PartNet-Mobility) as the library grows from 10 to 10,000, and π0.5 fine-tuned on MimicGen demos goes 15.8% → 45.4% with 10 → 100 assets per task."
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-teaser.webp

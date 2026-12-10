@@ -11,7 +11,7 @@ code:
 categories: [agentic-robotics, dexterous-manipulation, code-as-representation]
 keywords: [coding agent, code as policies, dexterous hand, tactile sensing, skill library, teleoperation, bimanual manipulation, data generation, agent memory, pi0.5]
 tldr: Cuts Sharpa's public 300 h SharpaDex teleop dataset (28,993 demos, 59 tasks) at fingertip-contact changes into 211,647 "contact snippets", links them into a graph by compatible hand states, and lets a Claude Opus 5.5 coding agent plan a path per hand, fit each snippet to the object with stereo + touch, and code only the gaps. On a two-arm, two-22-DoF-hand Sharpa robot it succeeds in 40/50 real trials (80%) vs 18% for RAX (same agent, no snippets) and 0% for π0.5 fine-tuned on all of SharpaDex; 50 of its own runs teach π0.5 a new task (9/10).
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

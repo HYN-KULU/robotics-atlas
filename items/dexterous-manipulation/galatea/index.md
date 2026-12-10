@@ -11,7 +11,7 @@ code: https://github.com/boyuan-an/GALATEA
 categories: [dexterous-manipulation, world-action-model, reinforcement-learning]
 keywords: [dexterous hand, video generation, human video, hand-object reconstruction, trajectory tracking, motion retargeting, SAPG, asymmetric actor-critic, teacher-student distillation, DAgger, sim-to-real]
 tldr: Uses Seedance 2.0, prompted with a real first frame and an instruction, to generate hand–object videos, reconstructs them into metric MANO + 6-DoF object trajectories (83% of 2,500 clips usable), and trains SAPG tracking experts in Isaac Gym for a Franka FR3 + 22-DoF Sharpa Wave hand, distilled into one controller. On a 10-object benchmark the experts reach 77.4% mean success and beat ManipTrans on every object; at deployment the video model is the planner, and the tracker succeeds on 27/40 real trials from unseen video plans.
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

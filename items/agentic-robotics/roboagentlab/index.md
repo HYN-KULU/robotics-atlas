@@ -11,7 +11,7 @@ code: https://github.com/RoboAgentLab/RoboAgentLab
 categories: [agentic-robotics, code-as-representation]
 keywords: [agentic robotics, survey, taxonomy, robot-use agent, coding agent, harness, code as policies, self-improvement, skill library, policy evaluation]
 tldr: A survey that sorts agentic robotics into three roles. An Actor directs robot behavior, classified on a 3×3 grid of observation access (sensors / supplied perception / privileged state) × action authority (pick a behavior / orchestrate tools / write code). Infrastructure builds environments, data, training, evaluation and diagnosis. An Evolver revises the system and keeps only validated changes. It ships an open platform built on the pi agent toolkit, but its own experiment is just 18 ManiSkill cube runs with GPT-6 Astra (all succeed in both A2 and A3 modes). The most useful part is the evidence it collects that construction checks, agent completion claims and harness choices can move reported success by 20–90 points.
-status: read
+status: to-read
 added: 2026-12-09
 reviewed: 2026-12-09
 cover: figs/fig1-overview.webp

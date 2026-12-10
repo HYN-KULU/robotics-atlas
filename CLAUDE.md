@@ -108,7 +108,7 @@ short: Short name (shown on cards and in the graph)
 categories: [dexterous-manipulation]    # The first one is the primary category and must match the folder
 keywords: [5–10 English keywords, using standard field terminology; reuse existing keywords where possible]
 tldr: 2–3 sentences in English: what was done, how, and the most important number or conclusion
-status: read                # to-read | skimmed | reading | read | revisit
+status: to-read             # to-read | skimmed | reading | read | revisit. New items are always to-read; only I change it after reading
 added: 2026-12-05
 reviewed: 2026-12-05        # Update after each review
 cover: figs/fig1-overview.png   # Card cover; can be a URL

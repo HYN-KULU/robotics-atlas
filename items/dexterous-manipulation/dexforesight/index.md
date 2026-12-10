@@ -11,7 +11,7 @@ code:
 categories: [dexterous-manipulation, world-action-model]
 keywords: [dexterous hand, world action model, world model, VLA, GR00T, predictive visual representation, representation alignment, teacher-student distillation, bimanual manipulation, spatial grounding]
 tldr: "Trains an action-conditioned 'spatial world model' on training-only signals (offline stereo depth, URDF hand points via forward kinematics, demonstrated future controls) to predict 3D hand-point flow and DINOv3 feature changes, then freezes it and aligns a VLA's learnable policy queries to its world queries; at deployment only the policy runs (RGB + language + state, +3 ms). It lifts GR00T N1.7 from 49.4% to 60.5% on 11 DexJoCo tasks and reaches 58.3% on three real Sharpa-hand tasks vs 50.0% for WLA."
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

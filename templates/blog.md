@@ -9,7 +9,7 @@ date:                       # Publication date, YYYY-MM-DD
 categories: []
 keywords: []
 tldr: 
-status: read
+status: to-read
 added: 
 reviewed: 
 cover: 

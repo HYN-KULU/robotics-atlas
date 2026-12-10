@@ -11,7 +11,7 @@ code: https://github.com/PhanesAI/TouchWAM
 categories: [force-tactile, world-action-model, dexterous-manipulation, foundation-model]
 keywords: [world action model, tactile sensing, visuotactile, dexterous hand, cross-embodiment, tactile representation learning, egocentric video, robot pretraining data, flow matching, contact-rich manipulation]
 tldr: "Pools 29 robot and human datasets (8,048 h) by writing touch, hand joints and arm motion in three shared formats (67 tactile regions read by one encoder, 24 anatomical hand slots, FLU end-effector deltas), labels 4,500 h of egocentric video with estimated touch, and adds a tactile stream to an OpenWAM video-action DiT, plus a sim-trained tactile reflex. It leads all four sim benchmarks (e.g. HandsOn 43.0 vs 29.1, DexJoCo 80.4 vs 65.3) and averages 60.1% vs 45.8% (OpenWAM) on 10 real tasks; unified formats are worth +9.8 real points at full data."
-status: read
+status: to-read
 added: 2026-12-09
 reviewed: 2026-12-09
 cover: figs/fig1-overview.webp

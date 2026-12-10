@@ -11,7 +11,7 @@ code: https://github.com/HCIS-Lab/GaP-alpha-open
 categories: [agentic-robotics, code-as-representation]
 keywords: [coding agent, harness, multi-agent system, code as policies, skill library, computation graph, self-improvement, real-to-sim, LIBERO-Pro, task and motion planning]
 tldr: "A multi-agent coding harness writes a robot policy as a typed computation graph of skill nodes (51-skill library: SAM, GraspGen, cuRobo, ROS nodes…) and then refines it by rehearsing sampled task instances in simulation. On 'Variational Automation' tasks with a known workcell it holds 0.93–0.99 sim success where LIBERO-tuned π0.5/MolmoAct2 fall to 0.10–0.26, reaches 25/25, 28/30 and 18/20 on three real tasks, and self-learning lifts sim popcorn-making from 0.33 to 0.94."
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

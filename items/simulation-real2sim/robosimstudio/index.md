@@ -11,7 +11,7 @@ code:
 categories: [simulation-real2sim, agentic-robotics, datasets-benchmarks]
 keywords: [real-to-sim, coding agent, multiphysics simulation, deformable object manipulation, Newton, human-in-the-loop, force feedback, sim-to-real, harness]
 tldr: "A simulation toolkit on NVIDIA's Newton that keeps solver, contact model and material parameters as editable scene entries, with a browser studio (Viser sliders, Gello force-feedback teleop) for humans and text/visual state feedback for coding agents. The authors build 18 contact-rich sims by hand. In one pilot, Claude Code or Codex rebuilds a bimanual sponge-wiping task from a phone video in about an hour; a GaP policy trained there goes 0% → 100% wiped area in sim and runs on the real robot. All sim-vs-real agreement is qualitative."
-status: read
+status: to-read
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp
