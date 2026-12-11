@@ -2,6 +2,8 @@
 title: Anthropic
 group: company
 models_in:
+- id: x-harness
+  note: Claude Opus 5.5 and Sonnet 5.5 write policy code in most of the seven studies; Opus gives the headline gains (e.g. VLABench +42.8)
 - id: robosimstudio
   note: Claude Fable 5.1 in Claude Code builds the sponge-wiping multi-physics sim from a phone video (one of two agents, about 1 h)
 - id: dap

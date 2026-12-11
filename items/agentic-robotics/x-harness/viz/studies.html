@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X-Harness · Seven design studies</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #b4b0a7;
+  --b1: #a9cdf5; --b2: #5ea2ea; --b3: #1a62b8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862;
+    --b1: #1f4f86; --b2: #2f7bd0; --b3: #8cc0f7;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.studies { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; max-width: 760px; margin-bottom: 10px; }
+.studies button { font: inherit; text-align: left; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 8px; padding: 6px 8px; cursor: pointer; font-size: 12px; line-height: 1.3; }
+.studies button b { display: block; color: var(--text-primary); font-size: 12.5px; }
+.studies button .tag { font-size: 10.5px; color: var(--text-tertiary); }
+.studies button.on { border-color: var(--s1); box-shadow: inset 0 0 0 1px var(--s1); background: var(--surface-1); }
+.take { border-left: 3px solid var(--s1); background: var(--surface-2); padding: 6px 10px; font-size: 12.5px; max-width: 742px; margin: 0 0 8px; border-radius: 0 6px 6px 0; }
+.take .eff { color: var(--text-secondary); display: block; margin-top: 3px; font-size: 12px; }
+.pills { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0 6px; }
+.pills button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.pills button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.ptitle { font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
+.psub { font-size: 12px; color: var(--text-secondary); margin: 0 0 4px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend .dash { width: 14px; height: 0; border-top: 2px dashed var(--text-tertiary); border-radius: 0; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Seven design studies: what each one changed, and by how much</h2>
+<p class="sub">Pick a study, then one of its panels. Every bar is a test success rate (%) or a point change reported in the paper; Flash → Sonnet → Opus are three shades of blue, faintest → strongest (weaker → stronger coder).</p>
+<div class="studies" id="studies"></div>
+<div class="take" id="take"></div>
+<div class="pills" id="panels"></div>
+<div class="ptitle" id="ptitle"></div>
+<p class="psub" id="psub"></p>
+<div class="legend" id="legend"></div>
+<svg id="chart" viewBox="0 0 760 300"></svg>
+<p class="src" id="src"></p>
+<details><summary>Table view</summary><div id="table"></div></details>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+const VLM = ['Flash', 'Sonnet', 'Opus'];
+const VLMC = ['var(--b1)', 'var(--b2)', 'var(--b3)'];
+const STUDIES = [
+ {id: 'T1', name: 'Action level', tag: 'Starting from VLMs',
+  take: 'VLMs know what to do, not how to move. Delegate motion to a VLA through language sub-goals (best with a 2D target point marked on the image); strong coders can instead drive primitives from 3D perception tools.',
+  eff: 'Summary row (Table 1): 17.3 → 51.9 on RoboMME with Flash.',
+  panels: [
+   {name: 'RoboMME (Flash, in-loop)', title: 'Poses fail; sub-goals with a marked target beat the VLA alone',
+    sub: '16 tasks × 50 episodes per bar. The VLM is in the loop every 48 control steps.', series: ['Flash'], colors: ['var(--b1)'],
+    rows: [['Raw gripper poses', [13.1]], ['Key poses + motion planner', [17.3]], ['Sub-goals → VLA', [34.0]], ['Sub-goals + 2D target point', [51.9]]],
+    ref: ['MME-VLA alone', 46.5], src: 'Paper Table 6a (Figure 3a).'},
+   {name: 'Reasoning effort (RoboMME)', title: 'High reasoning effort does not rescue key poses',
+    sub: 'Opus at low and high effort vs Flash at default; same 16 RoboMME tasks.', series: ['Flash', 'Opus low', 'Opus high'], colors: ['var(--b1)', 'var(--b2)', 'var(--b3)'],
+    rows: [['Key poses', [17.3, 21.5, 30.0]], ['Sub-goals + target point', [51.9, 50.3, 53.9]]], src: 'Paper Table 6b (Figure 3b).'},
+   {name: 'RoboDojo (two arms)', title: 'Direct gripper poses fail on two-arm tasks for every VLM',
+    sub: '3 RoboDojo tasks × 50 layouts per bar. The VLA tool is a 250-step π0.5 call.', series: VLM, colors: VLMC,
+    rows: [['VLM outputs gripper poses', [0.7, 0.7, 3.3]], ['VLM calls the VLA tool', [44.7, 40.0, 43.3]]],
+    ref: ['π0.5 alone', 50.7], src: 'Paper Table 6c (Figure 3c). Note: even with the VLA tool, all three VLMs stay below π0.5 alone here.'},
+   {name: 'LIBERO-PRO shifts (code per episode)', title: 'Under scene shifts the VLA tool helps Flash, but Opus does better with primitives only',
+    sub: 'LIBERO-PRO position + task shifts, 320 episodes per bar, unevolved per-episode code.', series: VLM, colors: VLMC,
+    rows: [['Motion primitives only', [10.6, 33.8, 56.9]], ['+ VLA tool', [36.2, 39.4, 48.4]]],
+    ref: ['π0.5 alone', 28.4], src: 'Paper Table 6d (Figure 3d). After eight evolution rounds with both tools, Opus reaches 96.2% on the same 320 episodes (§F.1).'},
+  ]},
+ {id: 'T2', name: 'Context & perception', tag: 'Starting from VLMs',
+  take: 'Many "control" failures are missing context or bad perception. Give the VLM the full video, a short task note and detector outputs before it writes code; primitives-only code needs accurate depth, VLA-calling code tolerates noisy depth.',
+  eff: 'Summary row: 30.3 → 51.9 (full video); camera depth +16.4 points over monocular depth.',
+  panels: [
+   {name: 'Video history', title: 'Two frames miss the events that memory tasks depend on',
+    sub: 'Flash, in-loop sub-goals, 16 RoboMME tasks (800 episodes per arm).', series: ['First + current frame', 'Full video'], colors: ['var(--neutral)', 'var(--s1)'],
+    rows: [['Counting', [54.5, 62.0]], ['Permanence', [37.5, 44.5]], ['Reference', [17.5, 71.5]], ['Imitation', [11.5, 29.5]], ['All', [30.3, 51.9]]], src: 'Paper Table 8a (Figure 4a).'},
+   {name: 'Task note', title: 'A one-line convention note fixes "which side is right"',
+    sub: 'In-loop sub-goals; a scripted controller executes the VLM decisions to isolate decision quality.', series: ['No note', 'With note'], colors: ['var(--neutral)', 'var(--s1)'],
+    rows: [['Swing', [0, 98]], ['Insert', [8, 64]], ['All 16 tasks', [59.5, 72.3]]], src: 'Paper Table 8b (Figure 4b).'},
+   {name: 'Tools before coding', title: 'Showing detector boxes before coding beats calling detectors only at run time',
+    sub: 'Unevolved Offline policy code, RoboMME, 3 candidates per task (2,400 episodes per arm and VLM).', series: ['Flash', 'Opus'], colors: ['var(--b1)', 'var(--b3)'],
+    rows: [['No perception tools', [37.3, 53.1]], ['Detect + track at run time', [36.3, 55.4]], ['Track only at run time', [38.4, 59.5]], ['Tool outputs shown first', [42.3, 65.5]]], src: 'Paper Table 8c (Figure 4c). Opus +12.5 points (significant), Flash +5.0.'},
+   {name: 'Depth source', title: 'Noisy depth hurts primitives-only code three times as much as VLA-calling code',
+    sub: 'The same 186 frozen evolved cells under three depth sources; split by whether the code calls a VLA at run time (123 vs 63 cells).', series: ['Calls VLA', 'Primitives only'], colors: ['var(--s1)', 'var(--s2)'],
+    rows: [['Camera (simulator) depth', [76.4, 78.1]], ['Monocular (Depth Anything V2)', [66.9, 48.3]], ['Multi-view stereo', [64.3, 28.2]]], src: 'Paper Table 11 (Figure 4d). Drop under monocular depth: −9.6 vs −29.8 points.'},
+  ]},
+ {id: 'T3', name: 'Timing of VLM calls', tag: 'Starting from VLMs',
+  take: 'Routine feedback belongs in closed-loop policy code, not step-by-step VLM reasoning that stalls the robot. Call the VLM only when a guard detects a failure.',
+  eff: 'Summary row: 0.5–10 Hz in-loop → 16.7–25 Hz (native rate) with pre-written code; RoboMME episodes 31–35 s vs 43–327 s.',
+  panels: [
+   {name: 'Calling modes (RoboMME)', title: 'More VLM calls per episode do not buy success; evolved Offline code wins with zero calls',
+    sub: 'RoboMME, 14 gripper tasks × 20 episodes. Number in brackets: VLM calls per episode (range over the three VLMs). All rows before evolution except the last.', series: VLM, colors: VLMC,
+    rows: [['Offline policy code (0)', [38.6, 46.4, 64.5]], ['Code + guard (≈1)', [52.5, 46.1, 73.9]], ['Code per episode (1.3–1.7)', [38.9, 55.4, 67.5]], ['Multi-turn code (1.4–2.3)', [36.4, 49.6, 75.4]], ['Tool agent (6.0–7.4)', [58.6, 50.4, 72.1]], ['In-loop sub-goals (10.7–12.4)', [54.3, 46.1, 54.3]], ['Evolved Offline code, 8 rounds (0)', [70.4, 82.9, 90.4]]],
+    src: 'Paper Table 13 (Figure 5a, RoboMME dots); last row Table 23b (first harness version, same 14 tasks).'},
+   {name: 'Open vs closed loop', title: 'Reading live feedback inside the code: +14.5 points',
+    sub: 'Flash, one unevolved candidate per task, 16 RoboMME tasks × 50 episodes. Open-loop code sees only the first frame.', series: ['Open-loop', 'Closed-loop'], colors: ['var(--neutral)', 'var(--s1)'],
+    rows: [['Counting', [38.5, 41.0]], ['Permanence', [38.5, 56.5]], ['Reference', [16.0, 41.5]], ['Imitation', [14.0, 26.0]], ['All', [26.8, 41.3]]], src: 'Paper Table 16b (Figure 5b); McNemar p < 0.0001, 13 of 16 tasks improve.'},
+   {name: 'Guard gain (before evolution)', title: 'A corrective guard helps weak coders most, and only on some benchmarks',
+    sub: 'Gain in points from wrapping one unevolved candidate in a guard that can answer "continue" or give 1–3 corrective actions.', series: VLM, colors: VLMC, signed: true,
+    rows: [['RoboTwin', [19.4, 12.5, 7.5]], ['RoboMME', [13.9, 0.4, 8.9]], ['RoboCasa365', [3.8, 1.3, -4.4]], ['ManiSkill3', [0.6, 3.1, 3.1]], ['RoboDojo', [1.5, 0.0, -1.0]]], src: 'Paper Table 16c (Figure 5c).'},
+  ]},
+ {id: 'T4', name: 'Policy-code form', tag: 'Starting from VLMs',
+  take: 'Match code structure to the coder: templates (behavior trees, PDDL, rules…) guide weak VLMs; free-form Python is better for strong ones.',
+  eff: 'Summary row: template minus free-form = +7.6 (Flash) / −5.9 (Sonnet) / −3.0 (Opus).',
+  panels: [
+   {name: 'Mean template effect', title: 'Templates help Flash and hurt Sonnet and Opus',
+    sub: 'Mean change in unevolved Offline success when the VLM fills one of five templates instead of free-form Python (slice-averaged). Label: significant gains / losses after Holm correction.', series: ['Template − free-form'], colors: ['var(--s1)'], signed: true,
+    rows: [['Flash (13 / 0)', [7.6]], ['Sonnet (3 / 11)', [-5.9]], ['Opus (1 / 5)', [-3.0]]], src: 'Paper Table 17 (Figure 6a–c). Per-candidate means over 888 candidates: +6.2 / −3.7 / −1.7; median shift 0 for all three.'},
+   {name: 'Free-form baseline', title: 'Why: unevolved free-form code is weakest for Flash',
+    sub: 'Unevolved Offline success of free-form Python, the baseline the templates are compared against.', series: VLM, colors: VLMC,
+    rows: [['LIBERO (std.)', [48.1, 81.9, 98.1]], ['LIBERO-PRO position', [30.6, 58.8, 33.8]], ['LIBERO-PRO task', [6.9, 29.4, 63.1]], ['RoboMME', [29.3, 52.5, 74.6]], ['RoboTwin', [21.0, 33.8, 62.7]], ['RoboCasa365', [17.7, 16.2, 24.8]], ['ManiSkill3', [26.9, 41.0, 54.6]]], src: 'Paper Table 18.'},
+   {name: 'Opus on LIBERO-PRO task', title: 'Templates cost Opus up to 22 points on task-shifted LIBERO-PRO',
+    sub: 'Change (points) per template for Opus; the one slice where strong-coder losses are large.', series: ['Opus'], colors: ['var(--b3)'], signed: true,
+    rows: [['Coroutine', [-20.0]], ['Condition–action rules', [-17.5]], ['Behavior tree', [-9.4]], ['PDDL', [-21.2]], ['ReKep', [-21.9]]], src: 'Paper Table 17, LIBERO-PRO task row.'},
+  ]},
+ {id: 'T5', name: 'Where harnesses help', tag: 'Starting from VLAs',
+  take: 'A good harness is a capability-aware router: on trained skills it hands control straight to the VLA; on memory, reasoning or shifted tasks it adds sub-goals and logic or switches to 3D primitives.',
+  eff: 'Summary row: LIBERO-PRO position 23.6 → 97.5 (Opus).',
+  panels: [
+   {name: 'Weaker VLA, bigger gain', title: 'On the same tasks, the weakest base VLA gains most',
+    sub: 'Gain in points over the VLA alone (mean of the three VLMs\' gains, Offline tier). Bracket: VLA-alone success.', series: ['Gain'], colors: ['var(--s1)'], signed: true,
+    rows: [['RoboCasa fixed · π0.5 (29.1)', [5.0]], ['RoboCasa fixed · RLDX-1 (36.2)', [3.9]], ['RoboCasa fixed · XR-1 (54.2)', [0.9]], ['RoboCasa mobile · π0.5 (6.2)', [13.1]], ['RoboCasa mobile · RLDX-1 (19.2)', [4.7]], ['RoboCasa mobile · XR-1 (42.3)', [6.7]], ['RoboDojo · π0.5 (9.6)', [11.7]], ['RoboDojo · DM0.5 (19.6)', [4.8]]], src: 'Paper Table 20b (Figure 7b).'},
+   {name: 'How often code calls the VLA', title: 'Evolved code delegates to the VLA in-distribution and bypasses it on memory tasks',
+    sub: 'Share (%) of solved test episodes that contain at least one VLA step, all three VLMs pooled.', series: ['Solved episodes with a VLA step'], colors: ['var(--s1)'],
+    rows: [['LIBERO standard', [100.0]], ['RoboTwin 2.0', [94.0]], ['RoboCasa fixed base', [92.5]], ['LIBERO-PRO shifts', [66.3]], ['SimplerEnv', [60.5]], ['RoboCasa mobile base', [44.7]], ['RoboMME', [11.3]]], src: 'Paper Table 21. VLABench has no step records.'},
+   {name: 'Stronger coder, bigger gain', title: 'Gain over π0.5 grows with the coding VLM',
+    sub: 'Gain in points over π0.5 alone, Offline tier after eight evolution rounds.', series: VLM, colors: VLMC, signed: true,
+    rows: [['VLABench', [10.8, 26.6, 42.8]], ['LIBERO-PRO (4 shifts)', [23.6, 30.7, 36.8]], ['RoboCasa mobile', [2.7, 13.8, 22.7]], ['RoboDojo (π0.5)', [7.5, 9.2, 18.5]], ['RoboTwin 2.0', [1.6, 4.6, 6.7]]], src: 'Paper Table 20c (Figure 7c).'},
+  ]},
+ {id: 'T6', name: 'Policy-code evolution', tag: 'Starting from VLAs',
+  take: 'Initial code misses physical edge cases even for frontier VLMs. A few rounds of revision from training failures, kept only when training success rises (regression gate), lift weak and strong VLMs alike.',
+  eff: 'Summary row: LIBERO(-PRO) 50.3 → 88.9 → 91.7 at rounds 0 / 4 / 8.',
+  panels: [
+   {name: 'Rounds 0 → 8', title: 'Most of the gain arrives by round 4; round 8 is a plateau', lines: true,
+    sub: 'Offline test success after each number of evolution rounds (x-axis is ordinal: 0, 1, 2, 4, 8). Rounds 16 and 32 (143 cells, later harness version): 76.4 → 77.6 → 77.1.',
+    xs: ['0', '1', '2', '4', '8'],
+    series: ['LIBERO(-PRO)', 'RoboMME', 'RoboTwin', 'ManiSkill3', 'RoboCasa365'], colors: ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s7)'],
+    rows: [['LIBERO(-PRO)', [50.3, 73.5, 83.3, 88.9, 91.7]], ['RoboMME', [52.1, 65.6, 75.6, 79.5, 81.2]], ['RoboTwin', [42.7, 63.5, 71.9, 80.6, 81.7]], ['ManiSkill3', [44.1, 67.0, 69.6, 75.7, 75.4]], ['RoboCasa365', [23.0, 25.7, 27.2, 31.5, 31.1]]],
+    src: 'Paper Table 23a (Figure 8a).'},
+   {name: 'Weak coders catch up', title: 'Eight rounds close most of the Flash–Opus gap',
+    sub: 'Round 0 → round 8 Offline success per VLM (first harness version).', series: ['Round 0', 'Round 8'], colors: ['var(--neutral)', 'var(--s1)'],
+    rows: [['RoboMME · Flash', [29.3, 70.4]], ['RoboMME · Sonnet', [52.5, 82.9]], ['RoboMME · Opus', [74.6, 90.4]], ['LIBERO-PRO task · Flash', [7.5, 73.1]], ['LIBERO-PRO task · Sonnet', [29.4, 83.1]], ['LIBERO-PRO task · Opus', [61.9, 95.6]], ['RoboTwin · Flash', [35.6, 73.1]], ['RoboTwin · Sonnet', [28.8, 86.2]], ['RoboTwin · Opus', [63.8, 85.6]]], src: 'Paper Table 23b (Figure 8b).'},
+   {name: 'Gate, diagnostics, tool bank', title: 'Keep the regression gate; diagnostics and full-code edits are optional',
+    sub: 'Three protocol checks, each on its own set of cells (see source).', series: ['Test success'], colors: ['var(--s1)'],
+    rows: [['RoboDojo: starting candidate', [30.9]], ['RoboDojo: revisions kept with gate', [34.9]], ['RoboDojo: every revision kept', [29.1]], ['144 cells: with sim diagnostics', [76.4]], ['144 cells: without diagnostics', [70.8]], ['166 cells: tool bank, 4 rounds', [63.5]], ['166 cells: full code, 8 rounds', [63.4]]],
+    src: 'Paper Table 24c (RoboDojo DM0.5 with GPT-6 Astra; diagnostics, 144 cells) and Figure 16c (tool bank, 166 non-saturated cells).'},
+  ]},
+ {id: 'T7', name: 'Run-time involvement', tag: 'Starting from VLAs',
+  take: 'After evolution, run the code with no VLM and call the VLM only on failure signals, for a multi-turn rescue. One-shot takeovers that replace evolved code break more episodes than they save.',
+  eff: 'Summary row: 65.6 → 77.3 on RoboCasa365 (three-VLM pool, multi-turn rescue).',
+  panels: [
+   {name: 'Run-time tiers', title: 'Full-online helps, at about 10 VLM calls per episode',
+    sub: 'Gemini 4 Argon with Awomo-0.5I. Semi-online here is a one-shot takeover guard. Calls per episode: RoboCasa365 0 / 0.3 / 9.6; RoboDojo 0 / 2.4 / 11.9.', series: ['Offline', 'Semi-online (takeover)', 'Full-online'], colors: ['var(--b1)', 'var(--b2)', 'var(--b3)'],
+    rows: [['RoboCasa365 (50 tasks)', [65.0, 65.7, 75.2]], ['RoboDojo (42 tasks)', [40.0, 43.9, 49.2]]], ref: null, src: 'Paper Table 25a (Figure 9a). Awomo-0.5I alone (official): 64.4 RoboCasa365, 29.6 RoboDojo.'},
+   {name: 'Multi-turn rescue', title: 'Multi-turn rescue on failure matches Full-online with 42% fewer tokens',
+    sub: 'RoboCasa365, Awomo-0.5I, three-VLM candidate pool, 1,000 test episodes. 51.4% of episodes need no rescue turn.', series: ['Success'], colors: ['var(--s1)'],
+    rows: [['Offline (pool)', [65.6]], ['One-shot takeover (best of 3 runs)', [66.9]], ['Full-online (earlier milestone)', [76.8]], ['Semi-online multi-turn rescue', [77.3]]], ref: ['Awomo-0.5I alone', 64.4],
+    src: 'Paper §G and Table 31. Tokens per episode: 207.3k (rescue) vs 356.9k (Full-online); turns 5.3 vs 8.6.'},
+   {name: 'Where Full-online pays', title: 'Full-online only helps tasks the Offline code already fails in training',
+    sub: 'RoboCasa365 tasks binned by Offline training success (Argon + Awomo-0.5I).', series: ['Offline', 'Semi-online (takeover)', 'Full-online'], colors: ['var(--b1)', 'var(--b2)', 'var(--b3)'],
+    rows: [['Training score < 50% (12 tasks)', [29.2, 29.2, 60.4]], ['50–84% (19 tasks)', [62.1, 63.4, 66.6]], ['≥ 85% (19 tasks)', [90.5, 91.1, 93.2]]], src: 'Paper Table 25b (Figure 9b).'},
+   {name: 'Takeovers break code', title: 'One-shot takeovers break more evolved episodes than they rescue',
+    sub: 'Episodes rescued vs broken by a one-shot takeover (119 cells on LIBERO(-PRO), ManiSkill3, RoboTwin). Flash takes over on 95% of guard triggers, Sonnet 35%, Opus 32%.', series: ['Rescued', 'Broken'], colors: ['var(--s3)', 'var(--s8)'],
+    rows: [['Flash · revision kept', [4, 30]], ['Flash · no revision kept', [7, 2]], ['Sonnet · revision kept', [4, 5]], ['Sonnet · no revision kept', [1, 3]], ['Opus · revision kept', [1, 10]], ['Opus · no revision kept', [11, 2]]], unit: 'episodes', src: 'Paper Table 25c (Figure 9c).'},
+  ]},
+];
+
+const tip = document.getElementById('tip');
+function showTip(e, html){ tip.innerHTML = html; tip.hidden = false; const x = Math.min(e.clientX + 14, innerWidth - 300); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip(){ tip.hidden = true; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text){ const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; parent && parent.appendChild(n); return n; }
+function hBar(x, y, w, h, r){ // rounded on the far end, works for negative w
+  const s = Math.sign(w) || 1, a = Math.abs(w); r = Math.min(r, h / 2, a);
+  const xe = x + w;
+  return `M${x},${y}H${xe - s * r}Q${xe},${y} ${xe},${y + r}V${y + h - r}Q${xe},${y + h} ${xe - s * r},${y + h}H${x}Z`;
+}
+function tableHTML(head, rows){ return '<table><tr>' + head.map(h => `<th>${h}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>'; }
+const fmt = v => (Math.round(v * 10) / 10).toString();
+
+let si = 0, pi = 0;
+const sDiv = document.getElementById('studies');
+STUDIES.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<b>${s.id} · ${s.name}</b><span class="tag">${s.tag}</span>`;
+  b.onclick = () => { si = i; pi = 0; render(); };
+  sDiv.appendChild(b);
+});
+
+function render(){
+  [...sDiv.children].forEach((b, i) => b.classList.toggle('on', i === si));
+  const s = STUDIES[si], p = s.panels[pi];
+  document.getElementById('take').innerHTML = `<b>Takeaway ${s.id.slice(1)}.</b> ${s.take}<span class="eff">${s.eff}</span>`;
+  const pd = document.getElementById('panels'); pd.innerHTML = '';
+  s.panels.forEach((q, i) => { const b = document.createElement('button'); b.textContent = q.name; b.classList.toggle('on', i === pi); b.onclick = () => { pi = i; render(); }; pd.appendChild(b); });
+  document.getElementById('ptitle').textContent = p.title;
+  document.getElementById('psub').textContent = p.sub;
+  document.getElementById('src').textContent = 'Source: ' + p.src;
+  const lg = document.getElementById('legend');
+  lg.innerHTML = p.series.map((n, k) => `<span><i style="background:${p.colors[k]}"></i>${n}</span>`).join('') + (p.ref ? `<span><i class="dash"></i>${p.ref[0]} (${p.ref[1]})</span>` : '');
+  if (p.lines) drawLines(p); else drawBars(p);
+  const head = p.lines ? ['Benchmark', ...p.xs.map(x => 'round ' + x)] : ['Setting', ...p.series];
+  document.getElementById('table').innerHTML = tableHTML(head, p.rows.map(([l, v]) => [l, ...v.map(fmt)])) + (p.ref ? `<p style="margin:4px 0">${p.ref[0]}: ${p.ref[1]}</p>` : '');
+}
+
+function drawBars(p){
+  const svg = document.getElementById('chart'); svg.innerHTML = '';
+  const n = p.series.length, barH = n === 1 ? 16 : n === 2 ? 11 : 9, gap = 2;
+  const rowH = n * (barH + gap) + 10;
+  const L = 232, W = 470, top = 20;
+  const vals = p.rows.flatMap(r => r[1]);
+  let lo = 0, hi = 100;
+  if (p.signed || p.unit) { lo = Math.min(0, ...vals); hi = Math.max(0, ...vals); const span = hi - lo, step = span > 30 ? 10 : 5; lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; }
+  const X = v => L + (v - lo) / (hi - lo) * W;
+  const H = top + p.rows.length * rowH;
+  svg.setAttribute('viewBox', `0 0 760 ${H + 8}`);
+  const g = el('g', {class: 'grid'}, svg);
+  const span = hi - lo, step = span <= 20 ? 5 : span <= 50 ? 10 : 25;
+  for (let v = lo; v <= hi + 1e-9; v += step) { el('line', {x1: X(v), x2: X(v), y1: top - 6, y2: H}, g); el('text', {x: X(v), y: top - 9, 'text-anchor': 'middle'}, svg, (p.signed && v > 0 ? '+' : '') + v + (p.signed || p.unit ? '' : '%')); }
+  p.rows.forEach(([label, v], i) => {
+    const y0 = top + i * rowH + 4;
+    el('text', {x: L - 8, y: y0 + (n * (barH + gap)) / 2 + 3, 'text-anchor': 'end', style: 'fill:var(--text-primary)'}, svg, label);
+    v.forEach((val, k) => {
+      const y = y0 + k * (barH + gap), w = X(val) - X(0);
+      const path = el('path', {d: hBar(X(0), y, Math.abs(w) < 1.5 ? (w < 0 ? -1.5 : 1.5) : w, barH, 4), fill: p.colors[k]}, svg);
+      const tx = w >= 0 ? X(val) + 4 : X(val) - 4;
+      el('text', {x: tx, y: y + barH - 1.5, class: 'val', 'text-anchor': w >= 0 ? 'start' : 'end'}, svg, (p.signed && val > 0 ? '+' : '') + fmt(val));
+      path.onmousemove = e => showTip(e, `<b>${label}</b>${p.series[k]}: ${(p.signed && val > 0 ? '+' : '') + fmt(val)}${p.signed ? ' points' : p.unit ? ' ' + p.unit : '%'}`);
+      path.onmouseleave = hideTip;
+    });
+  });
+  el('line', {x1: X(0), x2: X(0), y1: top - 6, y2: H, class: 'base'}, svg);
+  if (p.ref) {
+    const x = X(p.ref[1]);
+    el('line', {x1: x, x2: x, y1: top - 6, y2: H, stroke: 'var(--text-tertiary)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3'}, svg);
+  }
+}
+
+function drawLines(p){
+  const svg = document.getElementById('chart'); svg.innerHTML = '';
+  const L = 46, W = 520, top = 14, H = 230;
+  svg.setAttribute('viewBox', `0 0 760 ${top + H + 34}`);
+  const X = i => L + i / (p.xs.length - 1) * W, Y = v => top + H - v / 100 * H;
+  const g = el('g', {class: 'grid'}, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el('line', {x1: L, x2: L + W, y1: Y(v), y2: Y(v)}, g); el('text', {x: L - 6, y: Y(v) + 4, 'text-anchor': 'end'}, svg, v + '%'); });
+  p.xs.forEach((x, i) => el('text', {x: X(i), y: top + H + 16, 'text-anchor': 'middle'}, svg, x));
+  el('text', {x: L + W / 2, y: top + H + 31, 'text-anchor': 'middle'}, svg, 'evolution rounds');
+  el('line', {x1: L, x2: L + W, y1: Y(0), y2: Y(0), class: 'base'}, svg);
+  const ends = [];
+  p.rows.forEach(([name, v], k) => {
+    el('polyline', {points: v.map((y, i) => `${X(i)},${Y(y)}`).join(' '), fill: 'none', stroke: p.colors[k], 'stroke-width': 2}, svg);
+    v.forEach((y, i) => {
+      const c = el('circle', {cx: X(i), cy: Y(y), r: 4, fill: p.colors[k], stroke: 'var(--surface-1)', 'stroke-width': 1.5}, svg);
+      c.onmousemove = e => showTip(e, `<b>${name}</b>round ${p.xs[i]}: ${fmt(y)}%`);
+      c.onmouseleave = hideTip;
+    });
+    ends.push({name, y: Y(v[v.length - 1]), c: p.colors[k], v: v[v.length - 1]});
+  });
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+  ends.forEach(e => el('text', {x: L + W + 8, y: e.y + 4, style: `fill:${e.c};font-weight:600`}, svg, `${e.name} ${fmt(e.v)}`));
+}
+render();
+</script>
+</body></html>

@@ -2,6 +2,8 @@
 title: OpenAI
 group: company
 models_in:
+- id: x-harness
+  note: GPT-6 Astra evolves code in the RoboDojo selection-gate study and contributes candidates to the three-VLM pool
 - id: robosimstudio
   note: GPT-6 Astra in Codex builds the sponge-wiping multi-physics sim from a phone video (one of two agents, about 1 h)
 - id: stage

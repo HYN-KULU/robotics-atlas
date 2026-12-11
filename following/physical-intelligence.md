@@ -6,6 +6,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: x-harness
+  note: Six frozen π0.5 fine-tunes and π0 are base policies the harness calls as a tool (π0.5 VLABench 25.5 → 68.3, LIBERO-PRO 58.6 → 95.4)
 - id: tempo
   note: π0.5 is the backbone of all compared policies, and PI's Real-Time Chunking (RTC) is a baseline; adding TEMPO's two temporal inputs lifts Bottle Handover π0.5 26 → 56%, RTC 44 → 80%
 - id: gap

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X-Harness · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+  --neutral: #b4b0a7;
+  --b1: #a9cdf5; --b2: #5ea2ea; --b3: #1a62b8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+    --neutral: #6b6862;
+    --b1: #1f4f86; --b2: #2f7bd0; --b3: #8cc0f7;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.dot { border-radius: 50%; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs">
+  <button class="on" data-t="bench">Eight benchmarks</button>
+  <button data-t="slices">Gain vs base strength</button>
+  <button data-t="scale">Stronger VLAs + rescue</button>
+  <button data-t="unseen">Unseen seeds</button>
+</div>
+
+<section id="bench">
+  <h2>One recipe, eight benchmarks: biggest gains on memory, shifts and reasoning</h2>
+  <p class="sub">Test success (%) of the frozen base policy alone (rerun under the paper's protocol) and of X-Harness Offline code after eight evolution rounds, written by each VLM. No model weights change; zero VLM calls at test time.</p>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>VLA alone (rerun)</span><span><i style="background:var(--b1)"></i>X-Harness · Flash</span><span><i style="background:var(--b2)"></i>· Sonnet</span><span><i style="background:var(--b3)"></i>· Opus</span></div>
+  <svg id="benchChart"></svg>
+  <p class="src">Source: paper Table 2 (top block). RoboTwin 2.0 uses the first harness version (later version: 78.2 / 81.2 / 83.3, Table 26). RoboCasa365 rerun covers 37 fixed + 13 mobile tasks separately. ManiSkill3 has no public multi-task VLA, so it runs on perception + motion primitives only.</p>
+  <details><summary>Table view</summary><div id="benchTable"></div></details>
+</section>
+
+<section id="slices" hidden>
+  <h2>The weaker the base policy on a slice, the more the harness adds</h2>
+  <p class="sub">18 benchmark–VLA slices sorted by VLA-alone success (π0.5 unless named). Grey dot: VLA alone; blue dot: Opus-written Offline code. Above ~85% the code mostly hands control to the VLA, and the change is within a few points either way.</p>
+  <div class="legend"><span><i class="dot" style="background:var(--neutral)"></i>VLA alone</span><span><i class="dot" style="background:var(--s1)"></i>X-Harness (Opus, Offline)</span><span><i style="background:var(--s8)"></i>slice where Opus is below the VLA alone</span></div>
+  <svg id="sliceChart"></svg>
+  <p class="src">Source: paper Table 19 (Figure 7a). On SimplerEnv Bridge, Sonnet (97.5) beats Opus (81.2); hover a row for all three VLMs.</p>
+  <details><summary>Table view</summary><div id="sliceTable"></div></details>
+</section>
+
+<section id="scale" hidden>
+  <h2>Stronger base policies: Offline code adds little; failure-triggered rescue adds most</h2>
+  <p class="sub">Success (%) with stronger base policies. "Argon" = code written by Gemini 4 Argon only; "pool" = best training candidate per task from Opus, GPT-6 Astra and Argon. Semi-online is a one-shot takeover in the Argon rows and multi-turn rescue in the pool rows marked ∥.</p>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>VLA alone (official leaderboard)</span><span><i style="background:var(--b1)"></i>Offline</span><span><i style="background:var(--b2)"></i>Semi-online</span><span><i style="background:var(--b3)"></i>Full-online</span></div>
+  <svg id="scaleChart"></svg>
+  <p class="src">Source: paper Table 2 (bottom block) and Table 31. Gains in the paper's headline (+12.9, +27.2) are "best tier minus official leaderboard". WALL-OSS-1.0-lite values are five-axis macro means.</p>
+  <details><summary>Table view</summary><div id="scaleTable"></div></details>
+</section>
+
+<section id="unseen" hidden>
+  <h2>Fresh seeds: large gains hold on LIBERO-PRO and RoboDojo; RoboCasa365 needs rescue</h2>
+  <p class="sub">Frozen X-Harness code re-run on newly sampled episodes it never saw (2,080 per arm overall). Hover a bar for the paired 95% bootstrap interval of the gain. On RoboCasa365 the Offline gain over Awomo-0.5I is not significant.</p>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>VLA alone</span><span><i style="background:var(--b1)"></i>X-Harness Offline</span><span><i style="background:var(--b3)"></i>X-Harness Semi-online (all tasks)</span></div>
+  <svg id="unseenChart"></svg>
+  <p class="src">Source: paper Table 34 (Figure 10a). Mid-episode disturbances (40 tasks, four benchmarks): evolved Offline code 57.3 / 52.5 / 45.6% (undisturbed / object shifted / object dropped) vs VLA alone 30.1 / 28.4 / 20.9% (§G).</p>
+  <details><summary>Table view</summary><div id="unseenTable"></div></details>
+</section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+const tip = document.getElementById('tip');
+function showTip(e, html){ tip.innerHTML = html; tip.hidden = false; const x = Math.min(e.clientX + 14, innerWidth - 310); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip(){ tip.hidden = true; }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.t);
+});
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text){ const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; parent && parent.appendChild(n); return n; }
+function rightBar(x, y, w, h, r){ r = Math.min(r, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function tableHTML(head, rows){ return '<table><tr>' + head.map(h => `<th>${h}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</table>'; }
+const f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1);
+
+function grouped(svgId, rows, series, colors, opts = {}){
+  const svg = document.getElementById(svgId); svg.innerHTML = '';
+  const n = series.length, barH = n >= 4 ? 7 : 10, gap = 2, rowH = n * (barH + gap) + 9;
+  const L = opts.L || 210, W = 500, top = 20, H = top + rows.length * rowH;
+  svg.setAttribute('viewBox', `0 0 760 ${H + 6}`);
+  const X = v => L + v / 100 * W;
+  const g = el('g', {class: 'grid'}, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el('line', {x1: X(v), x2: X(v), y1: top - 6, y2: H}, g); el('text', {x: X(v), y: top - 9, 'text-anchor': 'middle'}, svg, v + '%'); });
+  rows.forEach((r, i) => {
+    const y0 = top + i * rowH + 4;
+    const lab = el('text', {x: L - 8, y: y0 + n * (barH + gap) / 2 - (r.note ? 3 : -3), 'text-anchor': 'end', style: 'fill:var(--text-primary)'}, svg, r.label);
+    if (r.note) el('text', {x: L - 8, y: y0 + n * (barH + gap) / 2 + 10, 'text-anchor': 'end', style: 'font-size:10.5px;fill:var(--text-tertiary)'}, svg, r.note);
+    r.v.forEach((v, k) => {
+      const y = y0 + k * (barH + gap);
+      if (v == null) { el('text', {x: X(0) + 4, y: y + barH - 1, style: 'font-size:10px;fill:var(--text-tertiary)'}, svg, 'not run'); return; }
+      const p = el('path', {d: rightBar(X(0), y, Math.max(v / 100 * W, 1.5), barH, 4), fill: colors[k]}, svg);
+      el('text', {x: X(v) + 4, y: y + barH - 1, class: 'val', style: n >= 4 ? 'font-size:9.5px' : ''}, svg, f1(v));
+      p.onmousemove = e => showTip(e, `<b>${r.label}</b>${series[k]}: ${f1(v)}%` + (r.tipx ? `<br><span style="color:var(--text-tertiary)">${r.tipx}</span>` : ''));
+      p.onmouseleave = hideTip;
+    });
+  });
+  el('line', {x1: X(0), x2: X(0), y1: top - 6, y2: H, class: 'base'}, svg);
+}
+
+/* ---------- Table 2 top ---------- */
+const bench = [
+  {label: 'RoboMME (16)', note: 'memory · MME-VLA', v: [50.0, 64.7, 77.8, 89.7]},
+  {label: 'LIBERO-PRO (160)', note: 'four shifts pooled · π0.5', v: [58.6, 82.2, 89.3, 95.4]},
+  {label: 'LIBERO standard (40)', note: 'in-distribution · π0.5', v: [97.2, 96.6, 97.5, 96.1]},
+  {label: 'RoboTwin 2.0 (50)', note: 'two arms · π0.5', v: [76.6, 75.9, 83.4, 88.6]},
+  {label: 'RoboCasa365 fixed (37)', note: 'kitchen · π0.5', v: [29.1, 31.1, 33.4, 37.6]},
+  {label: 'RoboCasa365 mobile (13)', note: 'mobile base · π0.5', v: [6.2, 8.8, 20.0, 28.8]},
+  {label: 'RoboDojo (42)', note: 'five skill axes · π0.5', v: [9.6, 17.1, 18.8, 28.1]},
+  {label: 'RoboDojo (42)', note: 'five skill axes · DM0.5', v: [19.6, 21.1, 21.6, 31.1]},
+  {label: 'VLABench (49)', note: 'language, common sense · π0.5', v: [25.5, 36.3, 52.1, 68.3]},
+  {label: 'SimplerEnv (6)', note: 'two robot types · π0', v: [57.5, 83.3, 93.3, 82.5]},
+  {label: 'ManiSkill3 (14)', note: 'contact skills · no VLA', v: [null, 69.6, 81.8, 89.3]},
+];
+const off = {'RoboMME (16)': 44.5, 'RoboTwin 2.0 (50)': 70.7, 'RoboCasa365 fixed (37)': '16.9 (all 50 tasks)', 'RoboDojo (42)|π0.5': 6.9, 'RoboDojo (42)|DM0.5': 19.3};
+bench.forEach(r => { const o = off[r.label] ?? off[r.label + '|' + r.note.split('· ')[1]]; if (o != null) r.tipx = `official leaderboard: ${o}`; });
+const S4 = ['VLA alone (rerun)', 'Flash', 'Sonnet', 'Opus'], C4 = ['var(--neutral)', 'var(--b1)', 'var(--b2)', 'var(--b3)'];
+grouped('benchChart', bench, S4, C4);
+document.getElementById('benchTable').innerHTML = tableHTML(['Benchmark', 'Base', 'VLA alone (rerun)', 'Flash', 'Sonnet', 'Opus', 'Opus − rerun'], bench.map(r => [r.label, r.note, ...r.v.map(f1), r.v[0] == null ? '–' : (r.v[3] - r.v[0] > 0 ? '+' : '') + f1(r.v[3] - r.v[0])]));
+
+/* ---------- Table 19 slices ---------- */
+const slices = [
+  ['RoboCasa mobile (π0.5)', 6.2, 8.8, 20.0, 28.8], ['RoboDojo (π0.5)', 9.6, 17.1, 18.8, 28.1], ['RoboCasa mobile (RLDX-1)', 19.2, 17.3, 21.2, 33.5],
+  ['RoboDojo (DM0.5)', 19.6, 21.1, 21.6, 31.1], ['LIBERO-PRO position', 23.6, 69.1, 87.5, 97.5], ['VLABench', 25.5, 36.3, 52.1, 68.3],
+  ['LIBERO-PRO task', 28.9, 77.8, 84.5, 97.8], ['RoboCasa fixed (π0.5)', 29.1, 31.1, 33.4, 37.6], ['RoboCasa fixed (RLDX-1)', 36.2, 36.5, 38.0, 45.8],
+  ['RoboCasa mobile (XR-1)', 42.3, 47.7, 44.6, 54.6], ['SimplerEnv Bridge (π0)', 42.5, 85.0, 97.5, 81.2], ['RoboMME (MME-VLA)', 50.0, 64.7, 77.8, 89.7],
+  ['RoboCasa fixed (XR-1)', 54.2, 53.2, 55.5, 56.6], ['RoboTwin 2.0', 76.6, 78.2, 81.2, 83.3], ['LIBERO-PRO object', 85.2, 84.2, 86.5, 88.4],
+  ['SimplerEnv Google (π0)', 87.5, 80.0, 85.0, 85.0], ['LIBERO-PRO language', 96.1, 94.0, 96.4, 97.2], ['LIBERO standard', 97.2, 96.6, 97.5, 96.1],
+];
+(function(){
+  const svg = document.getElementById('sliceChart'); svg.innerHTML = '';
+  const L = 190, W = 470, top = 20, rowH = 21, H = top + slices.length * rowH;
+  svg.setAttribute('viewBox', `0 0 760 ${H + 20}`);
+  const X = v => L + v / 100 * W;
+  const g = el('g', {class: 'grid'}, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el('line', {x1: X(v), x2: X(v), y1: top - 6, y2: H}, g); el('text', {x: X(v), y: top - 9, 'text-anchor': 'middle'}, svg, v + '%'); });
+  el('rect', {x: X(85), y: top - 6, width: X(100) - X(85), height: H - top + 6, fill: 'var(--text-tertiary)', 'fill-opacity': .1}, svg);
+  el('text', {x: X(92.5), y: H + 14, 'text-anchor': 'middle', style: 'font-size:10.5px'}, svg, 'VLA alone ≥ 85%');
+  slices.forEach(([name, a, fl, so, op], i) => {
+    const y = top + i * rowH + 10, d = op - a, neg = d < 0;
+    el('text', {x: L - 8, y: y + 4, 'text-anchor': 'end', style: 'fill:var(--text-primary)'}, svg, name);
+    el('line', {x1: X(a), x2: X(op), y1: y, y2: y, stroke: neg ? 'var(--s8)' : 'var(--s1)', 'stroke-width': 2.5, 'stroke-opacity': .55}, svg);
+    el('circle', {cx: X(a), cy: y, r: 5, fill: 'var(--neutral)'}, svg);
+    el('circle', {cx: X(op), cy: y, r: 5, fill: neg ? 'var(--s8)' : 'var(--s1)'}, svg);
+    el('text', {x: Math.max(X(a), X(op)) + 9, y: y + 4, class: 'val'}, svg, (d >= 0 ? '+' : '') + f1(d));
+    const hit = el('rect', {x: 0, y: y - rowH / 2, width: 760, height: rowH, fill: 'transparent'}, svg);
+    hit.onmousemove = e => showTip(e, `<b>${name}</b>VLA alone ${f1(a)}%<br>Flash ${f1(fl)} · Sonnet ${f1(so)} · Opus ${f1(op)}<br>Opus − alone: ${(d >= 0 ? '+' : '') + f1(d)} points`);
+    hit.onmouseleave = hideTip;
+  });
+})();
+document.getElementById('sliceTable').innerHTML = tableHTML(['Slice', 'VLA alone', 'Flash', 'Sonnet', 'Opus'], slices.map(r => [r[0], ...r.slice(1).map(f1)]));
+
+/* ---------- Table 2 bottom ---------- */
+const scale = [
+  {label: 'RoboCasa365 · Argon', note: 'Awomo-0.5I, 50 tasks', v: [64.4, 65.0, 65.7, 75.2]},
+  {label: 'RoboCasa365 · pool ∥', note: 'Awomo-0.5I, 50 tasks', v: [64.4, 65.6, 77.3, null], tipx: 'Semi-online = multi-turn rescue; 42% fewer tokens than an earlier Full-online run at 76.8%'},
+  {label: 'RoboDojo · Argon', note: 'Awomo-0.5I, Pure-RGB', v: [29.6, 40.0, 43.9, 49.2]},
+  {label: 'RoboDojo · pool', note: 'Awomo-0.5I, Pure-RGB', v: [29.6, 45.1, 51.4, 53.2]},
+  {label: 'RoboDojo · pool ∥', note: 'WALL-OSS-1.0-lite, Pure-RGB', v: [35.0, 57.0, 62.2, null], tipx: 'five-axis macro mean; pooled success 57.0 / 62.4'},
+];
+grouped('scaleChart', scale, ['VLA alone (official)', 'Offline', 'Semi-online', 'Full-online'], C4);
+document.getElementById('scaleTable').innerHTML = tableHTML(['Setting', 'Base', 'VLA alone (official)', 'Offline', 'Semi-online', 'Full-online'], scale.map(r => [r.label, r.note, ...r.v.map(f1)]));
+
+/* ---------- Table 34 ---------- */
+const unseen = [
+  {label: 'LIBERO-PRO', note: 'π0.5 · states 40–49 · 240 eps', v: [49.6, 97.1, null], tipx: 'Offline (Opus) gain +47.5 [+36.3, +58.8]'},
+  {label: 'RoboDojo', note: 'WALL-OSS-1.0-lite · 20 new layouts', v: [29.5, 57.8, 58.9], tipx: 'Offline +28.3 [+17.2, +40.1]; Semi-online +29.4 [+17.4, +42.0] (five-axis macro)'},
+  {label: 'RoboCasa365', note: 'Awomo-0.5I · seeds ≥ 2000 · 1,000 eps', v: [64.2, 65.8, 72.6], tipx: 'Offline +1.6 [−1.3, +4.6] (not significant); Semi-online +8.4 [+3.4, +13.8]'},
+];
+grouped('unseenChart', unseen, ['VLA alone', 'X-Harness Offline', 'X-Harness Semi-online'], ['var(--neutral)', 'var(--b1)', 'var(--b3)'], {L: 230});
+document.getElementById('unseenTable').innerHTML = tableHTML(['Benchmark', 'Split', 'VLA alone', 'Offline', 'Semi-online', 'Gains [95% CI]'], unseen.map(r => [r.label, r.note, ...r.v.map(f1), r.tipx]));
+</script>
+</body></html>

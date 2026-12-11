@@ -3,6 +3,8 @@ title: Qwen
 group: company
 affiliation: Alibaba's Qwen team
 models_in:
+- id: x-harness
+  note: Quantized local Qwen3.6-35B/27B for zero-API edge rescue on RoboCasa365 (compiled Offline code still beats local rescue, 65.6 vs 57.3)
 - id: dexforesight
   note: QwenVLA is the real-robot base policy (30.0% → 58.3% on three Sharpa-hand tasks)
 - id: sala
