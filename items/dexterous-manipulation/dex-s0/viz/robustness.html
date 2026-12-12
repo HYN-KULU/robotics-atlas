@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dex-S0 · Robustness to corrupted commands</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctl { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12.5px; color: var(--text-secondary); align-items: center; }
+.ctl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.ctl button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 900px; }
+@media (max-width: 520px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
+.panel h3 { font-size: 12.5px; margin: 0 0 2px; font-weight: 600; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 10px; fill: var(--text-tertiary); }
+svg .lab { font-size: 10.5px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; color: var(--text-primary); }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 9px 2px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>An imprecise command fails on its own but works through Dex-S0</h2>
+<p class="sub">A scripted oracle's wrist commands are corrupted while the hand approaches the object, then run either directly or through Dex-S0. Pick an error type. Notice that Dex-S0 pays a small cost at zero error on Duck (78%) and Toaster (90%).</p>
+<div class="ctl" id="ctl">Error type:</div>
+<div class="legend"><span><i style="background:var(--s7)"></i>behavior policy executed directly</span><span><i style="background:var(--s1)"></i>behavior policy + Dex-S0</span><span>bands: ±1 std (5 training seeds for Dex-S0, 5 evaluation sets for the policy)</span></div>
+<div class="grid4" id="panels"></div>
+<p class="note">Source: paper Table X (10 episodes per point, seeds unseen in training). Points are the measured magnitudes only, joined by straight lines.</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const TASKS = ["Pick-and-place duck", "Pick-and-place pan", "Spray graffiti", "Toaster"];
+// [label, magnitude, [beh mean, beh sd, dex mean, dex sd] x 4 tasks]
+const ROWS = {
+  "Position bias": {unit: "cm", pts: [
+    [0, [100,0,78,4, 100,0,100,0, 100,0,100,0, 100,0,90,7]],
+    [2, [64,19,80,10, 98,4,100,0, 46,22,100,0, 30,7,90,7]],
+    [3, [38,18,84,9, 88,11,100,0, 32,8,98,4, 2,4,88,8]],
+    [5, [12,8,80,10, 50,12,100,0, 18,4,98,4, 0,0,80,7]],
+    [10,[4,5,82,8, 26,11,100,0, 4,5,100,0, 2,4,84,15]]]},
+  "Drift": {unit: "cm (std per axis)", pts: [
+    [0, [100,0,78,4, 100,0,100,0, 100,0,100,0, 100,0,90,7]],
+    [2, [56,11,82,11, 86,5,100,0, 52,26,100,0, 40,7,90,17]],
+    [3, [30,10,86,17, 72,8,100,0, 16,13,100,0, 20,7,92,8]],
+    [5, [6,5,82,13, 48,13,100,0, 8,8,100,0, 12,11,88,8]]]},
+  "Approach direction": {unit: "deg tilt", pts: [
+    [0, [100,0,78,4, 100,0,100,0, 100,0,100,0, 100,0,90,7]],
+    [5, [98,4,82,8, 100,0,100,0, 82,16,100,0, 70,28,76,11]],
+    [10,[72,8,80,12, 98,4,100,0, 32,16,100,0, 52,27,84,9]],
+    [20,[20,10,88,8, 72,16,100,0, 10,12,98,4, 42,20,76,9]],
+    [30,[10,7,86,11, 50,7,100,0, 0,0,100,0, 28,19,80,12]],
+    [45,[2,4,82,8, 26,15,100,0, 0,0,100,0, 22,25,82,8]]]},
+  "Jitter": {unit: "std, normalized actions", pts: [
+    [0,  [100,0,78,4, 100,0,100,0, 100,0,100,0, 100,0,90,7]],
+    [0.2,[20,7,90,12, 90,7,100,0, 52,13,100,0, 58,13,90,7]],
+    [0.4,[4,5,86,11, 50,19,100,0, 2,4,100,0, 2,4,92,8]],
+    [0.6,[0,0,80,16, 28,20,100,0, 0,0,100,0, 2,4,90,7]],
+    [0.8,[0,0,76,15, 16,9,100,0, 0,0,100,0, 0,0,94,9]]]},
+};
+let cur = "Position bias";
+const ctl = document.getElementById("ctl"), panels = document.getElementById("panels"), tip = document.getElementById("tip");
+Object.keys(ROWS).forEach(k => { const b = document.createElement("button"); b.textContent = k; b.onclick = () => { cur = k; draw(); }; ctl.appendChild(b); });
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+function draw() {
+  [...ctl.querySelectorAll("button")].forEach(b => b.classList.toggle("on", b.textContent === cur));
+  const R = ROWS[cur], xs = R.pts.map(p => p[0]), xmax = Math.max(...xs);
+  const W = 210, H = 150, L = 28, B = 22, T = 8, RR = 8;
+  const sx = v => L + (W - L - RR) * v / xmax, sy = v => T + (H - T - B) * (1 - v / 100);
+  panels.innerHTML = "";
+  TASKS.forEach((task, ti) => {
+    const div = document.createElement("div"); div.className = "panel";
+    let s = `<h3>${task}</h3><svg viewBox="0 0 ${W} ${H}"><g class="grid">`;
+    [0, 50, 100].forEach(v => s += `<line x1="${L}" x2="${W - RR}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${L - 4}" y="${sy(v) + 3}" text-anchor="end">${v}</text>`);
+    s += `</g>`;
+    xs.forEach(x => s += `<text x="${sx(x)}" y="${H - 8}" text-anchor="middle">${x}</text>`);
+    [["--s7", 0], ["--s1", 2]].forEach(([c, o]) => {
+      const m = R.pts.map(p => p[1][ti * 4 + o]), sd = R.pts.map(p => p[1][ti * 4 + o + 1]);
+      const up = xs.map((x, i) => `${sx(x)},${sy(Math.min(100, m[i] + sd[i]))}`), dn = xs.map((x, i) => `${sx(x)},${sy(Math.max(0, m[i] - sd[i]))}`).reverse();
+      s += `<polygon points="${up.concat(dn).join(" ")}" fill="var(${c})" opacity="0.15"/>`;
+      s += `<polyline points="${xs.map((x, i) => `${sx(x)},${sy(m[i])}`).join(" ")}" fill="none" stroke="var(${c})" stroke-width="2"/>`;
+      xs.forEach((x, i) => s += `<circle cx="${sx(x)}" cy="${sy(m[i])}" r="3.2" fill="var(${c})" data-t="${task}" data-x="${x}" data-k="${o ? "+ Dex-S0" : "direct"}" data-m="${m[i]}" data-s="${sd[i]}"/>`);
+    });
+    const last = R.pts[R.pts.length - 1][1];
+    s += `<text class="lab" x="${W - RR}" y="${sy(last[ti * 4 + 2]) - 6}" text-anchor="end" fill="var(--s1)" style="fill:var(--s1)">${last[ti * 4 + 2]}</text>`;
+    s += `<text class="lab" x="${W - RR}" y="${Math.min(sy(last[ti * 4]) - 6, H - B - 4)}" text-anchor="end" style="fill:var(--s7)">${last[ti * 4]}</text>`;
+    s += `</svg>`;
+    div.innerHTML = s; panels.appendChild(div);
+  });
+  const lab = document.createElement("div"); lab.className = "note"; lab.style.gridColumn = "1 / -1"; lab.style.marginTop = "0";
+  lab.textContent = `x-axis: ${cur} (${R.unit}) · y-axis: task success (%)`; panels.appendChild(lab);
+  panels.querySelectorAll("circle").forEach(c => {
+    c.addEventListener("mousemove", e => { tip.hidden = false; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px";
+      tip.innerHTML = `<b>${c.dataset.t}</b><br>${cur} ${c.dataset.x} ${R.unit}<br>${c.dataset.k}: ${c.dataset.m}% ± ${c.dataset.s}`; });
+    c.addEventListener("mouseleave", () => tip.hidden = true);
+  });
+  let t = `<table><tr><th>${cur} (${R.unit})</th>${TASKS.map(k => `<th>${k}: direct</th><th>+ Dex-S0</th>`).join("")}</tr>`;
+  R.pts.forEach(p => { t += `<tr><td>${p[0]}</td>`; for (let i = 0; i < 4; i++) t += `<td>${p[1][i * 4]} ± ${p[1][i * 4 + 1]}</td><td>${p[1][i * 4 + 2]} ± ${p[1][i * 4 + 3]}</td>`; t += `</tr>`; });
+  document.getElementById("tbl").innerHTML = t + "</table>";
+}
+draw();
+</script>
+</body></html>

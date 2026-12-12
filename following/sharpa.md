@@ -4,6 +4,8 @@ group: company
 sector: hardware
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
+- id: focus4dex
+  note: "Sharpa + USTC + Shanghai AI Lab + SJTU (corresponding author Kaifeng Zhang of Sharpa); Sharpa North, 65-DoF with two 22-DoF Sharpa W01 hands"
 - id: dexforesight
   note: Sharpa Robotics + SJTU / CUHK / FDU; real tasks on Sharpa North with two 22-DoF Sharpa Wave hands, ~370 h of teleop data
 - id: sala
@@ -18,7 +20,11 @@ works:
   note: Sharpa + UC Berkeley + HKU (Boyuan An, Heyu Guo, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand tracking generated-video HOI references
 - id: dex-x
   note: Co-authors from Sharpa (Feixiang Ruan, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand with fingertip tactile sensors
+- id: rt2c
+  note: SJTU + Sharpa + Shanghai AI Lab (Wanli Xing, Kaifeng Zhang); Sharpa North with two 22-DoF Sharpa W01 hands, fingertip F/T sensors, AE01 glove teleop
 models_in:
+- id: demo2skill
+  note: Gento Luna V2.0 with left and right 22-DoF Sharpa Wave hands for all real-robot results; Sharpa Wave is one of three hands in the cross-morphology test
 - id: real2worlds2real
   note: All eight real-robot tasks run on a Dexmate robot with Sharpa dexterous hands
 - id: dex-dagger
@@ -47,6 +53,8 @@ models_in:
   note: Simulated 28-DoF Sharpa Wave hand as the second embodiment (same recipe, no tuning; 66.2% on grasp-type changes vs 67.8% for MANO)
 - id: dexformer-2
   note: Sharpa is one of the six hands in the 4 × 6 arm–hand grid (Franka–Sharpa is a held-out pair); simulation only
+- id: dex-s0
+  note: 22-DoF Sharpa Wave hand for the real robot and the sim spray and toaster tasks
 added: '2026-12-09'
 ---
 

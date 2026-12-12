@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RT²C · Sliding window and Feedback Replay</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --blue: #257de0; --orange: #f47230; --teal: #00b894; --yellow: #f2a600; --purple: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --blue: #338ced; --orange: #e76624; --teal: #00a888; --yellow: #d28e05; --purple: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 14.5px; margin: 4px 0 2px; }
+h3 { font-size: 13px; margin: 14px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.ctrl button.on { border-color: var(--blue); color: var(--text-primary); font-weight: 600; }
+.ctrl input[type=range] { width: 220px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 270px; z-index: 9; }
+.readout { font-size: 12.5px; color: var(--text-secondary); border-left: 3px solid var(--border); padding: 4px 10px; margin: 6px 0 0; min-height: 34px; }
+.readout b { color: var(--text-primary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 12px 3px 0; text-align: left; }
+details { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2>Where fresh touch enters each command (Illustrative · not paper data)</h2>
+<p class="sub">Takeaway: with Feedback Replay, the first commands of a new chunk get the same three feedback updates as every other command. Without it, they start with only one, so touch drops out at the chunk boundary.</p>
+
+<h3>1 · The RTM's 24-action window at one tick</h3>
+<div class="legend"><span><i style="background:var(--blue)"></i>Flow time τ (noise level) before this tick's update</span><span><i style="background:var(--teal)"></i>Refined this tick (first K = 3)</span></div>
+<svg id="win" viewBox="0 0 760 120" role="img" aria-label="Staircase noise levels across the sliding window"></svg>
+<p class="note">Values from the paper (Sec. 3.2, App. A.2): W = 24, K = 3, δ = 0.1, so τ = 0.1, 0.2, 0.3, 0.3, … Each tick, the first three actions take one Euler step with the newest feedback, the first one reaches τ = 0 and is sent, and the window slides by one. So every command is refined at three consecutive ticks before it is executed.</p>
+
+<h3>2 · Feedback absorbed by each executed command around a chunk switch</h3>
+<div class="ctrl" id="mode"></div>
+<div class="legend"><span><i style="background:var(--orange)"></i>Backbone computing the next plan (request → takeover, d = 4 ticks)</span><span><i style="background:var(--yellow)"></i>Feedback logged during planning, used by replay</span><span><i style="background:var(--teal)"></i>Live feedback</span></div>
+<svg id="tl" viewBox="0 0 760 250" role="img" aria-label="Feedback updates per executed command around a chunk transition"></svg>
+<div class="readout" id="readout">Hover a column to see which ticks' feedback shaped that command.</div>
+<p class="note">Schedule from the paper (Sec. 4.1, App. A.3): 30 Hz control, a new plan requested 4 ticks before each switch, 20 live actions per plan. The plan switch here is at tick 20. Each column is one command sent to the robot; dots mark the ticks whose tactile/torque feedback refined it. "RTC async" executes the backbone's clean plan with no per-step touch.</p>
+
+<details><summary>Measured smoothness at chunk switches (paper Table 3, 5 successful rollouts per task)</summary>
+<table><thead><tr><th>Execution</th><th>Blueberry J ↓</th><th>Blueberry R<sub>t</sub> ↓</th><th>Card J ↓</th><th>Card R<sub>t</sub> ↓</th></tr></thead>
+<tbody><tr><td>RTC async</td><td>1.090</td><td>0.736</td><td>1.103</td><td>0.493</td></tr>
+<tr><td>RTM w/o replay</td><td>1.246</td><td>0.601</td><td>1.187</td><td>0.680</td></tr>
+<tr><td>RTM + replay</td><td>1.111</td><td>0.560</td><td>1.123</td><td>0.542</td></tr></tbody></table>
+<p>J = jump ratio (boundary step size / within-chunk step size); R<sub>t</sub> = transition jerk RMS in 10³ rad/s³. Source: paper Table 3.</p></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+const tip = document.getElementById("tip");
+function hover(n, h, cb) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; mv(e); cb && cb(); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function mv(e) { let x = e.clientX + 12; if (x + 280 > innerWidth) x = e.clientX - 282; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }
+
+// ---- panel 1: window
+(function () {
+  const s = document.getElementById("win");
+  const W = 24, K = 3, d = 0.1, x0 = 40, bw = 28, base = 92, sc = 200;
+  [0, 0.1, 0.2, 0.3].forEach((v) => { el("line", { x1: x0 - 4, x2: x0 + W * bw, y1: base - v * sc, y2: base - v * sc, stroke: "var(--grid)" }, s); txt(s, x0 - 8, base - v * sc + 4, v.toFixed(1), { "text-anchor": "end" }); });
+  txt(s, 4, 10, "τ");
+  for (let j = 0; j < W; j++) {
+    const tau = Math.min((j + 1) * d, K * d), h = tau * sc, x = x0 + j * bw + 6;
+    const r = el("path", { d: `M${x},${base} V${base - h + 4} q0,-4 4,-4 h${bw - 20} q4,0 4,4 V${base} Z`, fill: j < K ? "var(--teal)" : "var(--blue)", opacity: j < K ? 1 : 0.55 }, s);
+    hover(r, `Window position ${j}: τ = ${tau.toFixed(1)} before this tick${j < K ? `; refined now → τ = ${(tau - d).toFixed(1)}${j === 0 ? " (sent to robot)" : ""}` : "; untouched this tick, carried forward"}`);
+    if (j % 3 === 0 || j === W - 1) txt(s, x + (bw - 12) / 2, base + 14, String(j), { "text-anchor": "middle" });
+  }
+  txt(s, x0 + W * bw / 2, base + 28, "window position j (0 = next command)", { "text-anchor": "middle" });
+})();
+
+// ---- panel 2: timeline
+const MODES = [
+  { k: "rtc", n: "RTC async (no RTM)" },
+  { k: "norep", n: "RTM w/o replay" },
+  { k: "rep", n: "RTM + replay" },
+];
+let mode = "rep";
+const mc = document.getElementById("mode");
+mc.append("Execution mode: ");
+MODES.forEach((m) => { const b = document.createElement("button"); b.textContent = m.n; b.dataset.k = m.k; b.onclick = () => { mode = m.k; draw(); }; mc.appendChild(b); });
+
+const T0 = 12, T1 = 30, SW = 20, REQ = 16, K = 3;
+function updates(t) {
+  // ticks whose feedback refined the command executed at tick t
+  if (mode === "rtc") return [];
+  const live = [t - 2, t - 1, t];
+  if (t < SW) return live.map((u) => ({ u, kind: "live" }));
+  // new plan, offset from takeover
+  const o = t - SW;
+  if (mode === "rep") return live.map((u) => ({ u, kind: u < SW ? "replay" : "live" }));
+  // w/o replay: the incoming sequence is initialised at the switch, so only ticks >= SW contribute
+  return live.filter((u) => u >= SW).map((u) => ({ u, kind: "live" }));
+}
+function draw() {
+  [...mc.querySelectorAll("button")].forEach((b) => b.classList.toggle("on", b.dataset.k === mode));
+  const s = document.getElementById("tl"); s.innerHTML = "";
+  const x0 = 70, cw = 36, ytop = 30, base = 200, dh = 34;
+  const X = (t) => x0 + (t - T0) * cw;
+  // backbone bar
+  txt(s, x0 - 8, 18, "Backbone", { "text-anchor": "end" });
+  const bb = el("rect", { x: X(REQ) - cw / 2 + 2, y: 8, width: 4 * cw - 4, height: 14, rx: 4, fill: "var(--orange)", opacity: 0.85 }, s);
+  hover(bb, "Next plan computed from the image at tick 16, conditioned on the 4-action prefix fixed at that moment (84.4 ms on an RTX 4090; budget 133 ms = 4 ticks).");
+  el("line", { x1: X(SW) - cw / 2, x2: X(SW) - cw / 2, y1: 4, y2: base + 6, stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3" }, s);
+  txt(s, X(SW) - cw / 2 + 4, ytop + 4, "plan switch", { fill: "var(--text-tertiary)" });
+  // y axis
+  for (let v = 0; v <= 3; v++) { el("line", { x1: x0 - cw / 2, x2: X(T1) + cw / 2, y1: base - v * dh * 1.3, y2: base - v * dh * 1.3, stroke: "var(--grid)" }, s); txt(s, x0 - cw / 2 - 6, base - v * dh * 1.3 + 4, String(v), { "text-anchor": "end" }); }
+  txt(s, 4, ytop + 18, "updates", {});
+  txt(s, 4, ytop + 30, "per command", {});
+  for (let t = T0; t <= T1; t++) {
+    const us = updates(t), x = X(t);
+    us.forEach((u, i) => {
+      const y = base - (i + 0.5) * dh * 1.3;
+      el("rect", { x: x - 11, y: y - 15, width: 22, height: dh * 1.3 - 6, rx: 4, fill: u.kind === "replay" ? "var(--yellow)" : "var(--teal)" }, s);
+      txt(s, x, y + 4, String(u.u), { "text-anchor": "middle", class: "val", style: "font-size:10px" });
+    });
+    const lab = txt(s, x, base + 16, String(t), { "text-anchor": "middle" });
+    const hit = el("rect", { x: x - cw / 2, y: ytop, width: cw, height: base - ytop + 22, fill: "transparent" }, s);
+    const plan = t < SW ? "old plan" : "new plan";
+    const h = us.length
+      ? `<b>Command at tick ${t}</b> (${plan}): refined with feedback from tick${us.length > 1 ? "s" : ""} ${us.map((u) => u.u + (u.kind === "replay" ? " (logged, replayed)" : "")).join(", ")}.`
+      : `<b>Command at tick ${t}</b> (${plan}): the backbone's clean action, no per-step touch.`;
+    hover(hit, h, () => { document.getElementById("readout").innerHTML = h; });
+  }
+  txt(s, X((T0 + T1) / 2), base + 32, "control tick (30 Hz)", { "text-anchor": "middle" });
+  const msg = { rtc: "No per-step touch anywhere: smooth switches, but the hand cannot react inside a chunk.", norep: "Ticks 20 and 21 get only 1 and 2 updates: the corrections made during planning are lost at the switch.", rep: "Replay feeds the logged ticks 16–19 into the new plan, so every command still gets 3 updates." }[mode];
+  document.getElementById("readout").innerHTML = msg;
+}
+draw();
+</script>
+</body></html>

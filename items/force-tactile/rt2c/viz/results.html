@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RT²C · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --blue: #257de0; --orange: #f47230; --teal: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --blue: #338ced; --orange: #e76624; --teal: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 14.5px; margin: 4px 0 2px; }
+h3 { font-size: 13px; margin: 16px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctrl { font-size: 12.5px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.ctrl button.on { border-color: var(--orange); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; margin: 2px 0 2px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 9px 3px 0; text-align: right; }
+td:first-child, th:first-child { text-align: left; }
+details { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2>RT²C vs baselines on ten real bimanual dexterous tasks</h2>
+<p class="sub">Takeaway: RT²C averages 76.5%, 5 points above its own π0 backbone, but exactly tied with MoDE-VLA (the same group's tactile VLA); the gains are concentrated on Blueberry, Bread and Card.</p>
+<div class="ctrl" id="pick"></div>
+<div class="legend"><span><i style="background:var(--blue)"></i>RT²C (π0 + RTC + RTM)</span><span><i style="background:var(--orange)"></i><span id="bname">baseline</span></span></div>
+<svg id="main" viewBox="0 0 760 230" role="img" aria-label="Success rate per task, RT2C vs a baseline"></svg>
+<p class="note">Success rate (%), 20 trials per task and method; all methods trained on the same ~250 demos per task. Source: paper Tables 1 and 7. Averages computed by Claude from those tables (they match the 76.5 / 37.0 / 46.5 stated in the paper).</p>
+
+<h3>What the RTM needs (Blueberry, Card, Bulb)</h3>
+<p class="sub">Without the explicit clean plan the module collapses (6.7%); without touch it falls below plain π0 on Card (0% vs 55%).</p>
+<svg id="abl" viewBox="0 0 760 170" role="img" aria-label="RTM input ablation"></svg>
+<p class="note">Each variant retrains the RTM. Source: paper Table 2. Bar = average; numbers in brackets = Blueberry / Card / Bulb. Dashed line: π0 alone (Table 1) for reference.</p>
+
+<h3>Same RTM on other frozen backbones</h3>
+<svg id="bb" viewBox="0 0 760 150" role="img" aria-label="Backbone ablation"></svg>
+<p class="note">Base = backbone alone; +RTC = backbone with real-time chunking; +RTC+RTM = with the tactile module. Source: paper Tables 4 and 8.</p>
+
+<details><summary>Table view</summary><div id="tables"></div></details>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+const tip = document.getElementById("tip");
+function hover(n, h) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function mv(e) { let x = e.clientX + 12; if (x + 270 > innerWidth) x = e.clientX - 272; tip.style.left = x + "px"; tip.style.top = e.clientY + 12 + "px"; }
+function bar(s, x, w, y0, v, sc, fill, h) { const hh = v * sc; const p = hh > 4 ? `M${x},${y0} V${y0 - hh + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${y0} Z` : `M${x},${y0} V${y0 - hh} h${w} V${y0} Z`; const r = el("path", { d: p, fill }, s); hover(r, h); return r; }
+
+const TASKS = ["Blueberry", "Bread", "Spray", "Slime", "Dropper", "Card", "Trash", "Bottle cap", "Bulb", "Container"];
+const GROUPS = [["Gentle grasp", 0, 2], ["Tool squeezing", 2, 5], ["Friction & slip", 5, 7], ["Twist & latch", 7, 10]];
+const R = {
+  "π0": [80, 75, 100, 30, 100, 55, 75, 45, 85, 70],
+  "π0.5": [10, 90, 100, 10, 90, 10, 80, 35, 70, 85],
+  "DM0.5": [45, 65, 100, 10, 25, 10, 10, 15, 45, 80],
+  "MoDE-VLA": [80, 95, 100, 45, 95, 75, 60, 60, 80, 75],
+  "REACT": [30, 30, 100, 30, 10, 50, 90, 40, 50, 65],
+  "T-Rex": [10, 20, 85, 25, 15, 65, 60, 10, 60, 20],
+  "OpenWAM": [10, 65, 100, 10, 70, 70, 80, 5, 40, 15],
+};
+const OURS = [95, 95, 100, 30, 100, 75, 75, 30, 90, 75];
+const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+let cur = "π0";
+const pick = document.getElementById("pick");
+pick.append("Compare with: ");
+Object.keys(R).forEach((k) => { const b = document.createElement("button"); b.textContent = `${k} (${avg(R[k]).toFixed(1)})`; b.dataset.k = k; b.onclick = () => { cur = k; drawMain(); }; pick.appendChild(b); });
+
+function drawMain() {
+  [...pick.querySelectorAll("button")].forEach((b) => b.classList.toggle("on", b.dataset.k === cur));
+  document.getElementById("bname").textContent = cur;
+  const s = document.getElementById("main"); s.innerHTML = "";
+  const x0 = 40, base = 170, sc = 1.3, gw = 58, gap = 6;
+  const cols = [...TASKS, "Average"];
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x0, x2: x0 + cols.length * (gw + gap), y1: base - v * sc, y2: base - v * sc, stroke: "var(--grid)" }, s); txt(s, x0 - 6, base - v * sc + 4, String(v), { "text-anchor": "end" }); });
+  cols.forEach((t, i) => {
+    const gx = x0 + i * (gw + gap) + (i === 10 ? 8 : 0);
+    const a = i < 10 ? OURS[i] : avg(OURS), b = i < 10 ? R[cur][i] : avg(R[cur]);
+    const bw = 20;
+    bar(s, gx + 6, bw, base, a, sc, "var(--blue)", `<b>${t}</b><br>RT²C: ${a % 1 ? a.toFixed(1) : a}%<br>${cur}: ${b % 1 ? b.toFixed(1) : b}%<br>Δ = ${(a - b) >= 0 ? "+" : ""}${(a - b).toFixed(i < 10 ? 0 : 1)} pts`);
+    bar(s, gx + 8 + bw, bw, base, b, sc, "var(--orange)", `<b>${t}</b><br>${cur}: ${b % 1 ? b.toFixed(1) : b}%<br>RT²C: ${a % 1 ? a.toFixed(1) : a}%`);
+    txt(s, gx + 6 + bw / 2, base - a * sc - 4, i < 10 ? a : a.toFixed(1), { "text-anchor": "middle", class: "val" });
+    txt(s, gx + 8 + bw * 1.5, base - b * sc - 4, i < 10 ? b : b.toFixed(1), { "text-anchor": "middle", class: "val" });
+    txt(s, gx + gw / 2 + 2, base + 14, t, { "text-anchor": "middle", style: i === 10 ? "font-weight:600" : "" });
+  });
+  GROUPS.forEach(([n, a, b]) => {
+    const xa = x0 + a * (gw + gap) + 4, xb = x0 + b * (gw + gap) - gap - 2;
+    el("line", { x1: xa, x2: xb, y1: base + 24, y2: base + 24, stroke: "var(--text-tertiary)" }, s);
+    txt(s, (xa + xb) / 2, base + 38, n, { "text-anchor": "middle", fill: "var(--text-tertiary)" });
+  });
+}
+drawMain();
+
+// ablation
+(function () {
+  const s = document.getElementById("abl");
+  const V = [["w/o tactile & torque", [60, 0, 80]], ["Frozen request tactile", [65, 45, 90]], ["w/o VLM KV cache", [35, 15, 100]], ["w/o explicit plan", [0, 5, 15]], ["Full RTM", [95, 75, 90]]];
+  const P0 = [80, 55, 85], T = ["Blueberry", "Card", "Bulb"];
+  const x0 = 150, base = 18, rh = 28, sc = 1.6;
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x0 + v * sc, x2: x0 + v * sc, y1: base - 6, y2: base + V.length * rh, stroke: "var(--grid)" }, s); txt(s, x0 + v * sc, base + V.length * rh + 12, String(v), { "text-anchor": "middle" }); });
+  V.forEach(([n, vals], i) => {
+    const y = base + i * rh;
+    txt(s, x0 - 8, y + 12, n, { "text-anchor": "end", style: n === "Full RTM" ? "font-weight:600;fill:var(--text-primary)" : "" });
+    const a = avg(vals);
+    const r = el("rect", { x: x0, y: y + 3, width: Math.max(a * sc, 1), height: 14, rx: 3, fill: n === "Full RTM" ? "var(--blue)" : "var(--text-tertiary)", opacity: n === "Full RTM" ? 1 : 0.6 }, s);
+    hover(r, `<b>${n}</b><br>${T.map((t, j) => `${t}: ${vals[j]}%`).join("<br>")}<br>Average: ${a.toFixed(1)}%`);
+    txt(s, x0 + a * sc + 6, y + 14, `${a.toFixed(1)}  (${vals.join(" / ")})`, { class: "val" });
+  });
+  const p = avg(P0);
+  el("line", { x1: x0 + p * sc, x2: x0 + p * sc, y1: base - 6, y2: base + V.length * rh, stroke: "var(--text-secondary)", "stroke-dasharray": "4 3" }, s);
+  txt(s, x0 + p * sc + 4, base - 8, `π0 alone ${p.toFixed(1)} (80 / 55 / 85)`, {});
+})();
+
+// backbones
+(function () {
+  const s = document.getElementById("bb");
+  const B = { "π0": { Blueberry: [80, 75, 95], Bulb: [85, 80, 90] }, "π0.5": { Blueberry: [10, 25, 35], Bulb: [70, 80, 80] }, "DM0.5": { Blueberry: [45, 35, 40], Bulb: [45, 60, 90] } };
+  const L = ["Base", "+RTC", "+RTC+RTM"], C = ["var(--text-tertiary)", "var(--orange)", "var(--blue)"];
+  const x0 = 40, base = 112, sc = 0.95, bw = 18;
+  [0, 50, 100].forEach((v) => { el("line", { x1: x0, x2: 740, y1: base - v * sc, y2: base - v * sc, stroke: "var(--grid)" }, s); txt(s, x0 - 6, base - v * sc + 4, String(v), { "text-anchor": "end" }); });
+  let gx = x0 + 10;
+  Object.entries(B).forEach(([bk, tasks]) => {
+    Object.entries(tasks).forEach(([t, v]) => {
+      v.forEach((val, j) => { bar(s, gx + j * (bw + 2), bw, base, val, sc, C[j], `<b>${bk} · ${t}</b><br>${L[j]}: ${val}%<br>RTM gain over +RTC: ${v[2] - v[1] >= 0 ? "+" : ""}${v[2] - v[1]} pts`); txt(s, gx + j * (bw + 2) + bw / 2, base - val * sc - 3, String(val), { "text-anchor": "middle", class: "val" }); });
+      txt(s, gx + 30, base + 13, t, { "text-anchor": "middle" });
+      gx += 78;
+    });
+    txt(s, gx - 117, base + 28, bk, { "text-anchor": "middle", style: "font-weight:600;fill:var(--text-primary)" });
+    gx += 22;
+  });
+  const lg = el("g", {}, s);
+  L.forEach((l, j) => { el("rect", { x: 560, y: 10 + j * 16, width: 10, height: 10, rx: 2, fill: C[j] }, lg); txt(lg, 576, 19 + j * 16, l); });
+})();
+
+// tables
+(function () {
+  let h = "<table><thead><tr><th>Method</th>" + TASKS.map((t) => `<th>${t}</th>`).join("") + "<th>Avg</th></tr></thead><tbody>";
+  Object.entries({ ...R, "RT²C": OURS }).forEach(([k, v]) => { h += `<tr><td>${k}</td>${v.map((x) => `<td>${x}</td>`).join("")}<td>${avg(v).toFixed(1)}</td></tr>`; });
+  h += "</tbody></table><p>Paper Tables 1 & 7 (success %, 20 trials). Avg computed from the rows.</p>";
+  document.getElementById("tables").innerHTML = h;
+})();
+</script>
+</body></html>

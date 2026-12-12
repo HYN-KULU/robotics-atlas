@@ -67,6 +67,8 @@ models_in:
   note: GPT-6 Astra / GPT-6.2 Astra / GPT-6 leaderboard results quoted as agent baselines (Bench2Dex, HandsOn)
 - id: opendexgrasp
   note: A GPT model labels OpenDex-Scale grasps (functional yes/no, descriptions, instructions); GPT-5 scores grasp-task alignment
+- id: dex-s0
+  note: GPT-6 Astra (effort high) is the main behavior policy sending skill tokens and coarse paths, in sim and on the real Sharpa hand (spray 0/5 alone vs 4/5 through Dex-S0)
 added: '2026-12-09'
 ---
 

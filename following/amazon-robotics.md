@@ -14,6 +14,8 @@ works:
   note: Amazon FAR (core contributors were FAR interns; with UC Berkeley, MIT, XDOF, CMU); code at github.com/amazon-far/abc
 - id: fpo-control
   note: Amazon FAR (FAR interns + team co-leads Duan, Abbeel, Shi, Liu, Kanazawa; with Berkeley, Stanford, HKU, CMU); code at github.com/amazon-far/fpo-control
+- id: dex-s0
+  note: Amazon FAR (all authors); real robot is a FAR dexbot arm with a Sharpa Wave hand
 added: '2026-12-09'
 ---
 

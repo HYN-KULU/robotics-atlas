@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus4Dex · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 6px; }
+.seg button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 4px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .catb { fill: var(--text-primary); font-size: 11.5px; font-weight: 700; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { if (w <= 0) return el("rect", { x, y, width: 1.5, height: h, fill }, g); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+const TASKS = ["Paper Folding", "Paper Cutting", "Paper Unfolding", "Thread Cutting", "Mean"];
+const T1 = [ // Paper Table 1, 50 trials per task and method
+  { m: "Focus4Dex", c: "var(--s1)", v: [76, 42, 30, 54, 50.5], ours: true, d: "π0.5 + AVR crop via gated suffix AdaRMS" },
+  { m: "π0.5", c: "var(--s2)", v: [62, 36, 18, 36, 38.0], d: "Direct base policy: same backbone, data and training" },
+  { m: "π0", c: "var(--s3)", v: [60, 22, 12, 34, 32.0], d: "Flow-matching VLA" },
+  { m: "DM0.5", c: "var(--s4)", v: [42, 0, 26, 12, 20.0], d: "Dexmal model with a memory design" },
+  { m: "OpenWAM", c: "var(--s5)", v: [18, 0, 12, 48, 19.5], d: "World-action model" },
+  { m: "LingBot-VA", c: "var(--s7)", v: [16, 0, 10, 42, 17.0], d: "Causal video-action world model" },
+];
+const T2 = [ // Paper Table 2, 20 trials per task; all predict regions online
+  { m: "Suffix AdaRMS, AVR (Ours)", c: "var(--s1)", v: [85, 35, 45, 75, 60.00], ours: true, d: "Crop + box geometry modulate the action expert's norms" },
+  { m: "Suffix AdaRMS, object-centric box", c: "var(--s2)", v: [90, 25, 30, 65, 52.50], d: "Same conditioning, SAM3.1 object boxes instead of AVRs (where-to-focus ablation)" },
+  { m: "Suffix Cross-Attention", c: "var(--s3)", v: [80, 0, 30, 70, 45.00], d: "Two gated cross-attn layers after the action transformer" },
+  { m: "Suffix Tokens", c: "var(--s4)", v: [85, 20, 5, 45, 38.75], d: "16 local tokens placed before the noisy action tokens" },
+  { m: "Prefix Resampler", c: "var(--s5)", v: [70, 20, 5, 40, 33.75], d: "16 resampled crop tokens inserted into the VLM prefix" },
+  { m: "Prefix Concatenation", c: "var(--s7)", v: [65, 10, 10, 15, 25.00], d: "256 crop tokens inserted into the VLM prefix" },
+];
+const VIEWS = {
+  main: { label: "Main comparison (Table 1)", data: T1, n: 50,
+    title: "Focus4Dex beats every baseline on all four tasks; +12.5 points over π0.5 on the mean",
+    sub: "Success rate, 50 real trials per task and method. π0.5 is the matched control (same backbone, data, training).",
+    src: "Source: paper Table 1 (50 trials per task and method)." },
+  abl: { label: "Ablation (Table 2)", data: T2, n: 20,
+    title: "Where the crop enters matters more than which crop: a 35-point spread across conditioning routes",
+    sub: "Success rate, 20 real trials per task. All rows predict regions online; Table 2 is a separate evaluation campaign from Table 1.",
+    src: "Source: paper Table 2 (20 trials per task). Same Focus4Dex checkpoint as Table 1, different campaign; compare within a table only (Supp. B.4)." },
+};
+let view = "main", task = 4;
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+function renderTabs() { tabsEl.innerHTML = ""; for (const k in VIEWS) { const b = document.createElement("button"); b.textContent = VIEWS[k].label; b.className = k === view ? "on" : ""; b.onclick = () => { view = k; render(); }; tabsEl.appendChild(b); } }
+function render() {
+  renderTabs();
+  const V = VIEWS[view];
+  panel.innerHTML = `<h2>${V.title}</h2><p class="sub">${V.sub}</p><div class="seg" id="seg"></div>`;
+  const seg = panel.querySelector("#seg");
+  TASKS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t; b.className = i === task ? "on" : ""; b.onclick = () => { task = i; render(); }; seg.appendChild(b); });
+  const rows = [...V.data].sort((a, b) => b.v[task] - a.v[task]);
+  const L = 220, W = 470, bh = 18, gap = 12, top = 6;
+  const H = top + rows.length * (bh + gap) + 22;
+  const svg = el("svg", { viewBox: `0 0 ${L + W + 60} ${H}` }, panel);
+  const grid = el("g", { class: "grid" }, svg);
+  for (let x = 0; x <= 100; x += 25) { el("line", { x1: L + W * x / 100, x2: L + W * x / 100, y1: top - 4, y2: H - 18 }, grid); txt(svg, L + W * x / 100, H - 4, x + "%", { "text-anchor": "middle" }); }
+  rows.forEach((r, i) => {
+    const y = top + i * (bh + gap), v = r.v[task];
+    txt(svg, L - 8, y + bh / 2 + 4, r.m, { "text-anchor": "end", class: r.ours ? "catb" : "cat" });
+    const bar = hbar(svg, L, y, W * v / 100, bh, r.c);
+    txt(svg, L + W * v / 100 + 6, y + bh / 2 + 4, (task === 4 ? v.toFixed(view === "abl" ? 2 : 1) : v) + "%", { class: "val" });
+    const per = TASKS.slice(0, 4).map((t, j) => `${t}: ${r.v[j]}%`).join("<br>");
+    const hit = el("rect", { x: 0, y: y - gap / 2, width: L + W + 60, height: bh + gap, fill: "transparent" }, svg);
+    hover(hit, `<b>${r.m}</b>${r.d}<br><br>${per}<br>Mean: ${r.v[4]}%<br><span style="color:var(--text-tertiary)">${task < 4 ? `${Math.round(v * V.n / 100)}/${V.n} trials on this task` : `${V.n} trials per task`}</span>`);
+  });
+  const det = document.createElement("details");
+  det.innerHTML = `<summary>Table view</summary><table><tr><th>${view === "main" ? "Policy" : "Configuration"}</th>${TASKS.map(t => `<th>${t}</th>`).join("")}</tr>${V.data.map(r => `<tr><td>${r.m}</td>${r.v.map(x => `<td>${x}%</td>`).join("")}</tr>`).join("")}</table>`;
+  panel.appendChild(det);
+  const n = document.createElement("div"); n.className = "note"; n.textContent = V.src; panel.appendChild(n);
+}
+render();
+</script>
+</body></html>

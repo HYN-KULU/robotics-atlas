@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DexWM-Bench · Results by metric</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2c2b29;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; max-width: 760px; }
+.toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 10px; }
+.toggle button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 4px 11px; cursor: pointer; }
+.toggle button:last-child { border-right: none; }
+.toggle button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 14px; max-width: 780px; }
+.panel { border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px 4px; }
+.panel h4 { margin: 0; font-size: 12.5px; }
+.panel .grp { font-size: 11px; color: var(--text-tertiary); }
+svg text { font-family: inherit; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px; color: var(--text-primary); box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none; z-index: 5; }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 8px 0 0; }
+details { margin-top: 8px; font-size: 12px; max-width: 780px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 6px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 600; }
+.view { display: none; } .view.on { display: block; }
+</style></head>
+<body><div class="viz-root">
+<div class="toggle" role="tablist">
+  <button class="on" data-v="core">Core metrics (Table 2)</button>
+  <button data-v="gen">Generalization (Table 4)</button>
+  <button data-v="real">Real robot (Table 5)</button>
+</div>
+
+<div class="view on" id="v-core">
+<h2>Rankings reshuffle from metric to metric, and finger control is ≤ 0.30 for every model</h2>
+<p class="sub">Each panel is one metric (0–1, higher is better). Arm-side control is near-perfect for three models while finger control collapses; the ranking reshuffles from panel to panel. Hover a bar for the value.</p>
+<div class="legend" id="legend"></div>
+<div class="grid" id="core"></div>
+<p class="src">Source: DexWM-Bench paper, Table 2. All models fine-tuned on the same DexJoCo training data. Wan2.2-TI2V and FastWAM take no robot actions, so the two control-accuracy metrics are N/A for them (shown as "N/A").</p>
+<details><summary>Table view</summary><div id="core-table"></div></details>
+</div>
+
+<div class="view" id="v-gen">
+<h2>Under object and task changes, every model scores ~2 out of 5, and collapse is common</h2>
+<p class="sub">MLLM-judged preservation / completion score (1–5) per variation. The text label shows the visual-collapse rate. Lighting is easy; objects and new tasks are not.</p>
+<div class="legend" id="legend2"></div>
+<div class="grid" id="gen"></div>
+<p class="src">Source: DexWM-Bench paper, Table 4 (score / visual-collapse rate). Scale starts at 0 for comparability; the judge's minimum score is 1.</p>
+<details><summary>Table view</summary><div id="gen-table"></div></details>
+</div>
+
+<div class="view" id="v-real">
+<h2>On the real robot, decoded world-model videos succeed 3–7 times out of 10; replaying the demonstrations succeeds 9–10</h2>
+<p class="sub">Open-loop execution on a dual-arm FR3 + XHand rig. The same inverse-dynamics decoder turns either the recorded demo video or a generated video into actions. Only 10 trials per cell.</p>
+<div class="legend" id="legend3"></div>
+<div class="grid" id="real"></div>
+<p class="src">Source: DexWM-Bench paper, Table 5 (successes out of 10 trials).</p>
+<details><summary>Table view</summary><div id="real-table"></div></details>
+</div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const MODELS = [
+  {k:"Wan2.2-TI2V", c:"--c4", kind:"video generator"},
+  {k:"IRASim", c:"--c1", kind:"action-conditioned WM"},
+  {k:"Ctrl-World", c:"--c3", kind:"action-conditioned WM"},
+  {k:"Mask2Real-WM", c:"--c6", kind:"action-conditioned WM (dexterous)"},
+  {k:"FastWAM", c:"--c2", kind:"world action model"},
+  {k:"Cosmos3", c:"--c5", kind:"world action model"},
+];
+// Table 2: [HGA, Arm, Finger, OTS, Outcome, ExecSR, ARF]
+const T2 = {
+  "Wan2.2-TI2V":[0.253,null,null,0.220,0.638,0.140,0.087],
+  "IRASim":[0.570,0.98,0.30,0.458,0.737,0.615,0.326],
+  "Ctrl-World":[0.808,0.98,0.10,0.488,0.716,0.590,0.320],
+  "FastWAM":[0.802,null,null,0.534,0.716,0.315,0.109],
+  "Cosmos3":[0.806,0.48,0.10,0.475,0.674,0.410,0.131],
+  "Mask2Real-WM":[0.511,1.00,0.05,0.461,0.646,0.575,0.351],
+};
+const M2 = [
+  ["Hand geometry accuracy","Fine-grained control"],
+  ["Arm-side control accuracy","Fine-grained control"],
+  ["Finger control accuracy","Fine-grained control"],
+  ["Object trajectory score","Interaction fidelity"],
+  ["Outcome consistency","Interaction fidelity"],
+  ["Execution success rate","Downstream utility"],
+  ["Action recovery fidelity","Downstream utility"],
+];
+// Table 4: [score, collapse%] for Texture, Lighting, Object, Task
+const T4 = {
+  "Wan2.2-TI2V":[[3.973,16.4],[4.918,18.2],[2.520,73.0],[1.917,81.7]],
+  "IRASim":[[2.273,50.0],[4.618,25.5],[1.900,84.0],[2.000,100.0]],
+  "Ctrl-World":[[2.573,0.9],[4.655,3.6],[2.350,33.0],[1.883,63.3]],
+  "FastWAM":[[1.355,80.0],[2.945,32.7],[2.250,38.0],[2.017,73.3]],
+  "Cosmos3":[[1.727,96.4],[3.227,86.4],[2.050,100.0],[1.967,98.3]],
+  "Mask2Real-WM":[[2.836,2.7],[4.991,5.5],[2.140,62.0],[2.017,71.7]],
+};
+const M4 = ["Texture","Lighting","Object","Task"];
+const REAL = {"Place Fruit into Box":{"Demonstration":10,"Cosmos3":5,"Ctrl-World":4,"IRASim":3},
+              "Stack Cups":{"Demonstration":9,"Cosmos3":6,"Ctrl-World":7,"IRASim":4}};
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const tip = document.getElementById("tip");
+function showTip(e, h){ tip.innerHTML = h; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip(){ tip.style.display = "none"; }
+const NS = "http://www.w3.org/2000/svg";
+function el(n, a, p){ const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+
+function legend(id, items){
+  document.getElementById(id).innerHTML = items.map(m => `<span><i style="background:var(${m.c})"></i>${m.k}</span>`).join("");
+}
+// horizontal bar panel
+function barPanel(host, title, grp, rows, max, fmt, tipf){
+  const div = document.createElement("div"); div.className = "panel";
+  div.innerHTML = `<h4>${title}</h4>${grp ? `<div class="grp">${grp}</div>` : ""}`;
+  host.appendChild(div);
+  const W = 205, rowH = 19, L = 84, R = 44, H = rows.length * rowH + 18;
+  const svg = el("svg", {viewBox:`0 0 ${W} ${H}`, width:"100%"}, div);
+  const x = v => L + (W - L - R) * v / max;
+  [0, .25, .5, .75, 1].forEach(f => {
+    el("line", {x1:x(max*f), x2:x(max*f), y1:2, y2:H-14, stroke:css("--grid")}, svg);
+    const t = el("text", {x:x(max*f), y:H-3, "font-size":9, fill:css("--text-tertiary"), "text-anchor":"middle"}, svg); t.textContent = +(max*f).toFixed(2);
+  });
+  rows.forEach((r, i) => {
+    const y = 4 + i * rowH;
+    const lab = el("text", {x:L-6, y:y+11, "font-size":11, fill:css("--text-secondary"), "text-anchor":"end"}, svg); lab.textContent = r.k;
+    if (r.v == null) {
+      const t = el("text", {x:L+2, y:y+11, "font-size":10, fill:css("--text-tertiary")}, svg); t.textContent = "N/A (no actions)";
+      return;
+    }
+    const w = Math.max(1.5, x(r.v) - L);
+    const p = el("path", {d:`M${L},${y+3} h${w-4} a4,4 0 0 1 4,4 v2 a4,4 0 0 1 -4,4 h${-(w-4)} z`, fill:css(r.c)}, svg);
+    const v = el("text", {x:L+w+4, y:y+11, "font-size":11, fill:css("--text-primary")}, svg); v.textContent = fmt(r);
+    [p, lab, v].forEach(n => { n.addEventListener("mousemove", e => showTip(e, tipf(r))); n.addEventListener("mouseleave", hideTip); });
+  });
+}
+function table(id, head, rows){
+  document.getElementById(id).innerHTML = `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+
+legend("legend", MODELS); legend("legend2", MODELS);
+const core = document.getElementById("core");
+M2.forEach(([name, grp], j) => {
+  const rows = MODELS.map(m => ({k:m.k, c:m.c, v:T2[m.k][j], kind:m.kind}));
+  const best = Math.max(...rows.filter(r => r.v != null).map(r => r.v));
+  barPanel(core, name, grp, rows, 1, r => r.v.toFixed(r.v === 1 ? 2 : (j === 1 || j === 2 ? 2 : 3)) + (r.v === best ? " ★" : ""),
+    r => `<b>${r.k}</b> (${r.kind})<br>${name}: ${r.v}${r.v === best ? " (best)" : ""}`);
+});
+table("core-table", ["Model", ...M2.map(m => m[0])], MODELS.map(m => [m.k, ...T2[m.k].map(v => v == null ? "N/A" : v)]));
+
+const gen = document.getElementById("gen");
+M4.forEach((name, j) => {
+  const rows = MODELS.map(m => ({k:m.k, c:m.c, v:T4[m.k][j][0], col:T4[m.k][j][1], kind:m.kind}));
+  barPanel(gen, name, name === "Task" ? "Completion of 3 new tasks" : name === "Object" ? "Replacement-object preservation" : "Appearance preservation", rows, 5,
+    r => `${r.v.toFixed(2)} · ${r.col}%`, r => `<b>${r.k}</b><br>${name} score: ${r.v} / 5<br>Visual collapse: ${r.col}%`);
+});
+table("gen-table", ["Model", ...M4.map(m => m + " (score / collapse)")], MODELS.map(m => [m.k, ...T4[m.k].map(v => `${v[0]} / ${v[1]}%`)]));
+
+const realColors = {"Demonstration":"--text-tertiary", "Cosmos3":"--c5", "Ctrl-World":"--c3", "IRASim":"--c1"};
+legend("legend3", Object.keys(realColors).map(k => ({k: k === "Demonstration" ? "Demonstration video (reference)" : k, c: realColors[k]})));
+const real = document.getElementById("real");
+Object.entries(REAL).forEach(([task, vals]) => {
+  const rows = Object.keys(realColors).map(k => ({k, c:realColors[k], v:vals[k]}));
+  barPanel(real, task, "Successes out of 10", rows, 10, r => `${r.v}/10`, r => `<b>${r.k}</b><br>${task}: ${r.v}/10`);
+});
+table("real-table", ["Task", ...Object.keys(realColors)], Object.entries(REAL).map(([t, v]) => [t, ...Object.keys(realColors).map(k => v[k] + "/10")]));
+
+document.querySelectorAll(".toggle button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".toggle button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+});
+</script>
+</body></html>

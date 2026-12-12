@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air in the line: pressure gradient and compliance</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --a0: #1a5aa6; --a1: #257de0; --a2: #8fbdf0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --a0: #9cc6f6; --a1: #338ced; --a2: #1f5ea8;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 12px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.lbl { color: var(--text-tertiary); font-size: 12px; margin-right: 4px; }
+svg { width: 100%; display: block; }
+svg text { fill: var(--text-secondary); font-size: 12px; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; flex-wrap: wrap; margin: 4px 0; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.takeaway { margin: 8px 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--text-primary); display: none; }
+details { margin-top: 6px; color: var(--text-secondary); font-size: 12px; }
+table { border-collapse: collapse; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: right; }
+td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align: left; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2 id="title"></h2>
+<p class="sub">One finger's base joint, pushed 10→50 mm by a load actuator with the line sealed. Each bar is one run (three initial pressures × three air settings, per tube length); no repeats, so there are no error bars.</p>
+<div class="controls">
+  <span><span class="lbl">Show</span><span class="seg" id="metric"><button data-v="g" class="on">Pressure gradient g<sub>P</sub></button><button data-v="c">Compliance C<sub>P</sub> = 1/g<sub>P</sub></button></span></span>
+</div>
+<div class="legend"><span><i style="background:var(--a0)"></i>No air</span><span><i style="background:var(--a1)"></i>Low air (2 m air front, ~9.8 mL nominal)</span><span><i style="background:var(--a2)"></i>High air (4 m, ~19.6 mL nominal)</span></div>
+<svg id="cv" role="img" aria-label="Grouped bar chart of pressure gradients"></svg>
+<p class="takeaway" id="take"></p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<p class="src">Source: paper Fig. 7 (individual g<sub>P</sub> values) and Table III. C<sub>P</sub> here is 1/g<sub>P</sub> of each bar, computed by Claude.</p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+// g_P in MPa/mm, from paper Fig. 7
+const D = {
+  "50 m": { "No air": [0.0279, 0.0282, 0.0272], "Low air": [0.00733, 0.0153, 0.0193], "High air": [0.00377, 0.0105, 0.0161] },
+  "20 m": { "No air": [0.0299, 0.0321, 0.0326], "Low air": [0.00805, 0.0186, 0.0236], "High air": [0.0041, 0.0123, 0.0179] }
+};
+const P0 = ["0.5 MPa", "1.0 MPa", "1.5 MPa"], AIR = ["No air", "Low air", "High air"], COL = ["--a0", "--a1", "--a2"];
+const cv = document.getElementById("cv"), tip = document.getElementById("tip"), NS = "http://www.w3.org/2000/svg";
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+function el(t, a, txt) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; cv.appendChild(e); return e; }
+function vbar(x, y0, w, h, fill) { const r = Math.min(4, w / 2, h); return el("path", { d: `M${x},${y0} v-${h - r} a${r},${r} 0 0 1 ${r},-${r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${h - r} z`, fill }); }
+let mode = "g";
+function draw() {
+  cv.innerHTML = "";
+  const W = 760, H = 300, top = 22, bot = 54, left = 54, panelW = (W - left - 20) / 2;
+  cv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const val = v => mode === "g" ? v : 1 / v;
+  const max = mode === "g" ? 0.04 : 280, step = mode === "g" ? 0.01 : 50;
+  const sy = v => H - bot - v / max * (H - top - bot);
+  for (let v = 0; v <= max + 1e-9; v += step) {
+    el("line", { x1: left, x2: W - 10, y1: sy(v), y2: sy(v), stroke: css("--grid") });
+    el("text", { x: left - 6, y: sy(v) + 4, "text-anchor": "end" }, mode === "g" ? v.toFixed(2) : v);
+  }
+  el("text", { x: 4, y: 12 }, mode === "g" ? "MPa/mm (lower = softer)" : "mm/MPa (higher = softer)");
+  Object.keys(D).forEach((len, pi) => {
+    const x0 = left + 10 + pi * panelW;
+    el("text", { x: x0 + panelW / 2 - 10, y: H - 8, "text-anchor": "middle", style: "font-weight:600" }, len + " main tube");
+    P0.forEach((p, gi) => {
+      const gx = x0 + gi * (panelW - 20) / 3, bw = 18;
+      el("text", { x: gx + 1.5 * (bw + 4), y: H - bot + 16, "text-anchor": "middle" }, p);
+      AIR.forEach((a, ai) => {
+        const g = D[len][a][gi], v = val(g), x = gx + ai * (bw + 4);
+        const b = vbar(x, sy(0), bw, sy(0) - sy(Math.min(v, max)), css(COL[ai]));
+        if (ai === 2 || ai === 0) el("text", { x: x + bw / 2, y: sy(Math.min(v, max)) - 4, "text-anchor": "middle", style: "font-size:10px" }, mode === "g" ? String(g) : Math.round(v));
+        const ratio = D[len]["No air"][gi] / g;
+        b.addEventListener("mousemove", ev => { tip.style.display = "block"; tip.innerHTML = `<b>${len} · ${a} · ${p}</b><br>g<sub>P</sub> = ${g} MPa/mm<br>C<sub>P</sub> = ${(1 / g).toFixed(1)} mm/MPa<br>${ai ? ratio.toFixed(1) + "× softer than No air" : "baseline"}`; tip.style.left = Math.min(ev.clientX + 12, innerWidth - 220) + "px"; tip.style.top = ev.clientY + 12 + "px"; });
+        b.addEventListener("mouseleave", () => tip.style.display = "none");
+      });
+    });
+  });
+  document.getElementById("title").textContent = mode === "g"
+    ? "Air in the line cuts the pressure gradient up to 7×, but less as the initial pressure rises"
+    : "Seen as compliance, High air at 0.5 MPa is ~7× softer than No air; at 1.5 MPa only ~1.7–1.8×";
+  document.getElementById("take").innerHTML = "<b>What to notice:</b> No air is flat across initial pressures (water barely compresses), while the air conditions stiffen as pressure rises, because the trapped air is already compressed. So the 'adjustable compliance' knob is coupled to the grip pressure: the softest setting is only available at low pressure. Tube length matters less than air: the 50 m line is slightly softer than 20 m with no air (36.1 vs 31.8 mm/MPa mean C<sub>P</sub>).";
+  let rows = "";
+  for (const len in D) for (const a of AIR) rows += `<tr><td>${len}</td><td>${a}</td>${D[len][a].map(g => `<td>${g}</td><td>${(1 / g).toFixed(1)}</td>`).join("")}</tr>`;
+  document.getElementById("tbl").innerHTML = `<table><tr><th>Tube</th><th>Air</th>${P0.map(p => `<th>g<sub>P</sub> @${p}</th><th>C<sub>P</sub></th>`).join("")}</tr>${rows}</table>`;
+}
+document.getElementById("metric").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; document.querySelectorAll("#metric button").forEach(x => x.classList.toggle("on", x === b)); mode = b.dataset.v; draw(); });
+draw();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+</script>
+</body></html>

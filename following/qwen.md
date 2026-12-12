@@ -4,6 +4,8 @@ group: company
 sector: ai-lab
 affiliation: Alibaba's Qwen team
 models_in:
+- id: demo2skill
+  note: Qwen 27B is the downstream robot-use agent that calls the generated thin-rim bowl skill (full task 1/11 → 8/11)
 - id: spar
   note: "Unmodified Qwen3.5-9B is the base model (no action head): ~45B-token embodied CPT, Co-SFT, then multi-turn RL; PEAR's Qwen3.8-27B is the main baseline"
 - id: pyrua-coder

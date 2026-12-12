@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo2Skill · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --neutral: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --neutral: #5d5a55;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .ttl { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const TABS = {
+ exec: {name:"Retargeting & execution",
+  title:"Task success from human video: Demo2Skill vs physics-optimization retargeters",
+  sub:"Biggest margin is on EgoDex task execution (83.3% vs 50.0%); on OakInk2 retargeting it is 23 vs 22 of 25 videos over Do as I Do.",
+  charts:[
+   {t:"OakInk2 retargeting success (25 videos)", u:"%", max:100, rows:[["Demo2Skill",92],["Do as I Do",88],["SPIDER MJWP",24],["SPIDER MJWP-act",8],["Dex-Retargeting",4]], src:"Paper Table 2"},
+   {t:"EgoDex task success in sim (12 sequences)", u:"%", max:100, rows:[["Demo2Skill",83.3],["Do as I Do",50.0],["CHORD",41.6]], src:"Paper Table 3",
+    extra:{"Demo2Skill":"Generation 18.6 min · self-penetration rate 15.29%","Do as I Do":"Generation 21.1 min · self-penetration rate 77.49%","CHORD":"Generation 1618.8 min · self-penetration rate 68.99%"}}
+  ]},
+ real: {name:"Real robot",
+  title:"Real-robot results (11 trials per bar)",
+  sub:"π0.5 trained only on 500 simulated rollouts per task reaches 5–8 of 11; adding one generated grasp skill lifts a Qwen 27B agent from 1 to 8 of 11 on thin-rimmed bowls.",
+  charts:[
+   {t:"π0.5 fine-tuned on sim-only data", u:"%", max:100, rows:[["Pick & place",72.7,"8/11"],["Bimanual pouring",45.5,"5/11"],["In-hand spraying",54.5,"6/11"]], src:"Paper Fig. 6 / Sec. 4.4", single:true},
+   {t:"Qwen 27B agent, thin-rimmed bowl", u:"%", max:100, grouped:true, rows:[["Grasp",81.8,"9/11",27.3,"3/11"],["Full task",72.7,"8/11",9.1,"1/11"]], src:"Paper Fig. 7 / Sec. 4.5"}
+  ]},
+ recon: {name:"Reconstruction",
+  title:"Hand-held object reconstruction, F-score at 0.05 (higher is better)",
+  sub:"Demo2Skill leads on all three datasets; the margin over the best baseline is large on DexYCB (+11.2) and OakInk2 (+12.2) and small on HOI4D (+1.8 over Do as I Do).",
+  charts:[
+   {t:"DexYCB F-5 (25 videos)", u:"", max:70, rows:[["Demo2Skill",57.46],["Any6D",46.30],["Do as I Do",36.45],["MCC-HO",33.93],["HO",31.89],["FoundationPose",31.86]], src:"Paper Table 1"},
+   {t:"OakInk2 F-5 (25 videos)", u:"", max:70, rows:[["Demo2Skill",61.99],["Do as I Do",49.84],["Any6D",47.31],["FoundationPose",30.92],["HO",28.46],["MCC-HO",27.61]], src:"Paper Table 1"},
+  ], note:"HOI4D F-5: Demo2Skill 66.80, Do as I Do 65.00, Any6D 47.32. IHOI, HORSE and G-HOP are omitted from the bars (all lower); see the table."}
+};
+const tip=document.getElementById("tip");
+function showTip(e,h){tip.innerHTML=h;tip.hidden=false;tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+12)+"px";}
+function hideTip(){tip.hidden=true;}
+function bars(c){
+  const W=420, L=120, R=46, rowH=c.grouped?40:24, top=26, H=top+c.rows.length*rowH+22;
+  const x=v=>L+(W-L-R)*v/c.max;
+  let s=`<div><svg viewBox="0 0 ${W} ${H}"><text class="ttl" x="0" y="13">${c.t}</text><g class="grid">`;
+  const step=c.max>=100?25:10;
+  for(let v=0;v<=c.max;v+=step){s+=`<line x1="${x(v)}" x2="${x(v)}" y1="${top-4}" y2="${H-18}"/><text x="${x(v)}" y="${H-6}" text-anchor="middle">${v}${c.u}</text>`;}
+  s+=`</g>`;
+  c.rows.forEach((r,i)=>{
+    const y=top+i*rowH;
+    if(c.grouped){
+      s+=`<text class="cat" x="${L-8}" y="${y+18}" text-anchor="end">${r[0]}</text>`;
+      [[r[1],r[2],"var(--s1)","with skill"],[r[3],r[4],"var(--neutral)","without skill"]].forEach((b,j)=>{
+        const yy=y+3+j*16;
+        s+=`<rect x="${L}" y="${yy}" width="${x(b[0])-L}" height="12" rx="4" fill="${b[2]}" data-h="<b>${r[0]} · ${b[3]}</b>${b[0]}% (${b[1]})"/><text class="val" x="${x(b[0])+4}" y="${yy+10}">${b[0]}% · ${b[1]} ${b[3]}</text>`;});
+    } else {
+      const ours=r[0]==="Demo2Skill"||c.single;
+      const fill=ours?"var(--s1)":"var(--neutral)";
+      const ex=(c.extra&&c.extra[r[0]])?`<br>${c.extra[r[0]]}`:"";
+      s+=`<text class="cat" x="${L-8}" y="${y+13}" text-anchor="end">${r[0]}</text><rect x="${L}" y="${y+3}" width="${Math.max(2,x(r[1])-L)}" height="13" rx="4" fill="${fill}" data-h="<b>${r[0]}</b>${r[1]}${c.u}${r[2]?" ("+r[2]+")":""}${ex}"/><text class="val" x="${x(r[1])+4}" y="${y+13}">${r[1]}${c.u}${r[2]?" · "+r[2]:""}</text>`;
+    }
+  });
+  return s+`</svg><div class="note">${c.src}</div></div>`;
+}
+const TABLES={
+ exec:`<table><tr><th>Method</th><th>OakInk2 SR</th><th>Pos (m)</th><th>Rot (rad)</th><th>EgoDex SR</th><th>Gen (min)</th><th>H-R</th><th>H-D (mm)</th></tr>
+ <tr><td>Demo2Skill</td><td>92%</td><td>0.036</td><td>0.18</td><td>83.3%</td><td>18.6</td><td>15.29%</td><td>0.542</td></tr>
+ <tr><td>Do as I Do</td><td>88%</td><td>0.039</td><td>0.21</td><td>50.0%</td><td>21.1</td><td>77.49%</td><td>2.148</td></tr>
+ <tr><td>CHORD</td><td>–</td><td>–</td><td>–</td><td>41.6%</td><td>1618.8</td><td>68.99%</td><td>1.620</td></tr>
+ <tr><td>SPIDER MJWP</td><td>24%</td><td>0.12</td><td>0.90</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+ <tr><td>SPIDER MJWP-act</td><td>8%</td><td>0.14</td><td>0.53</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+ <tr><td>Dex-Retargeting</td><td>4%</td><td>0.19</td><td>1.30</td><td>–</td><td>–</td><td>–</td><td>–</td></tr></table>
+ <p>Cross-morphology (Table 4): EgoDex SR 83.3% for Wuji (20 DoF), Shadow (20 DoF) and Sharpa Wave (22 DoF); H-R 5.04 / 3.37 / 15.29%.</p>`,
+ real:`<table><tr><th>Setting</th><th>Success</th></tr>
+ <tr><td>π0.5 sim-only · pick & place</td><td>8/11 (72.7%)</td></tr><tr><td>π0.5 sim-only · bimanual pouring</td><td>5/11 (45.5%)</td></tr><tr><td>π0.5 sim-only · in-hand spraying</td><td>6/11 (54.5%)</td></tr>
+ <tr><td>Qwen 27B grasp · with / without skill</td><td>9/11 / 3/11</td></tr><tr><td>Qwen 27B full task · with / without skill</td><td>8/11 / 1/11</td></tr></table>
+ <p>Sim skill coverage (Fig. 8): four skills, 11 → 55 of 61 randomized cases. Separate 60-case test: 33/60 with action references vs 0/60 without.</p>`,
+ recon:`<table><tr><th>Method</th><th>DexYCB F-5/F-10/CD</th><th>HOI4D F-5/F-10/CD</th><th>OakInk2 F-5/F-10/CD</th></tr>
+ <tr><td>HO</td><td>31.89/57.34/4.02</td><td>38.96/65.50/2.72</td><td>28.46/52.18/4.64</td></tr>
+ <tr><td>IHOI</td><td>19.92/39.51/6.44</td><td>16.79/31.69/6.24</td><td>13.22/24.29/7.75</td></tr>
+ <tr><td>HORSE</td><td>20.65/38.90/6.35</td><td>15.60/28.96/7.33</td><td>14.85/31.97/6.94</td></tr>
+ <tr><td>MCC-HO</td><td>33.93/58.21/3.60</td><td>32.77/56.95/3.13</td><td>27.61/50.35/4.14</td></tr>
+ <tr><td>G-HOP</td><td>12.73/22.70/5.47</td><td>41.68/68.53/1.67</td><td>24.69/43.87/4.94</td></tr>
+ <tr><td>FoundationPose</td><td>31.86/57.26/3.57</td><td>38.98/64.37/2.69</td><td>30.92/53.20/4.26</td></tr>
+ <tr><td>Any6D</td><td>46.30/69.62/2.25</td><td>47.32/71.98/1.56</td><td>47.31/68.19/2.91</td></tr>
+ <tr><td>Do as I Do</td><td>36.45/53.97/2.42</td><td>65.00/88.48/0.86</td><td>49.84/61.15/2.24</td></tr>
+ <tr><td>Demo2Skill</td><td>57.46/80.68/1.88</td><td>66.80/89.70/0.78</td><td>61.99/79.28/2.22</td></tr></table><p>CD in 10⁻².</p>`
+};
+const tabs=document.getElementById("tabs"), panel=document.getElementById("panel");
+function render(k){
+  [...tabs.children].forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  const T=TABS[k];
+  const legend=k==="real"?`<div class="legend"><span><i style="background:var(--s1)"></i>Demo2Skill (sim-only policy / with skill)</span><span><i style="background:var(--neutral)"></i>Without skill</span></div>`
+    :`<div class="legend"><span><i style="background:var(--s1)"></i>Demo2Skill</span><span><i style="background:var(--neutral)"></i>Baselines</span></div>`;
+  panel.innerHTML=`<h2>${T.title}</h2><p class="sub">${T.sub}</p>${legend}<div class="pair">${T.charts.map(bars).join("")}</div>${T.note?`<div class="note">${T.note}</div>`:""}<details><summary>Table view</summary>${TABLES[k]}</details>`;
+  panel.querySelectorAll("rect[data-h]").forEach(r=>{r.onmousemove=e=>showTip(e,r.dataset.h);r.onmouseleave=hideTip;});
+}
+Object.entries(TABS).forEach(([k,v])=>{const b=document.createElement("button");b.textContent=v.name;b.dataset.k=k;b.onclick=()=>render(k);tabs.appendChild(b);});
+render("exec");
+</script>
+</body></html>

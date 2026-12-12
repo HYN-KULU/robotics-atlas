@@ -7,6 +7,12 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: focus4dex
+  note: "Built on π0.5 (reference policy for AVR discovery and the base of the action policy); π0.5 and π0 are the main baselines (38.0% and 32.0% vs 50.5%)"
+- id: demo2skill
+  note: π0.5 fine-tuned on 500 simulated trajectories per task with no real data (real success 8/11, 5/11, 6/11)
+- id: rt2c
+  note: "Frozen π0 with training-time RTC is the main backbone; the RTM is also attached to π0.5 (Tables 4, 8)"
 - id: e2rua
   note: "π0 and π0.5 are RoboDojo-Sim leaderboard baselines in Table 6 (progress 6.3 and 13.2 vs 27.1 for GPT-6.1 Sol + H5)"
 - id: spar

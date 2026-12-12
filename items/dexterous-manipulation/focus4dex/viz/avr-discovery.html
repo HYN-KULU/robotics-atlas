@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus4Dex · AVR discovery (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 780px; }
+.row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 6px; }
+.cap { font-size: 12px; color: var(--text-secondary); }
+.cap b { color: var(--text-primary); }
+canvas { border-radius: 6px; border: 1px solid var(--border); display: block; }
+.ctrl { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin: 8px 0 4px; }
+.ctrl input[type=range] { width: 200px; vertical-align: middle; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; margin-right: 5px; vertical-align: 3px; }
+.legend i.d { border-top-style: dashed; }
+.readout { font-size: 12px; color: var(--text-secondary); min-height: 32px; max-width: 420px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; max-width: 780px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); max-width: 780px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; vertical-align: top; }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data — AVR discovery: blur a window, watch the action move</h2>
+<p class="sub">A frozen reference policy is queried on a clean frame and on 256 frames that each blur one 64×64 window. Windows whose blurring shifts the action chunk most form the Action Sensitivity Map. The peak component becomes the teacher AVR, which tracks the blade–contour contact. An object-centric box (SAM-style) just covers the paper.</p>
+<div class="ctrl">
+  <label>Cutting progress <input id="s" type="range" min="0" max="100" value="35"></label>
+  <label><input id="heat" type="checkbox" checked> sensitivity map</label>
+  <label><input id="grid" type="checkbox"> 16×16 perturbation grid</label>
+</div>
+<div class="legend"><span><i style="border-color:var(--s1)"></i>Teacher AVR (from the map)</span><span><i class="d" style="border-color:var(--s2)"></i>Object-centric box (paper)</span><span>Hover the scene to blur one window</span></div>
+<div class="col" style="margin-top:6px">
+  <canvas id="scene" width="480" height="360" style="width:400px;height:300px"></canvas>
+  <div class="readout" id="readout"></div>
+  <div class="row" style="gap:12px">
+    <div class="col"><div class="cap"><b>Global view</b> (frame → 224)</div><canvas id="g224" width="224" height="168" style="width:168px;height:126px"></canvas></div>
+    <div class="col"><div class="cap"><b>AVR crop</b> (→ 224)</div><canvas id="cAvr" width="140" height="140" style="width:126px;height:126px"></canvas></div>
+    <div class="col"><div class="cap"><b>Object crop</b> (→ 224)</div><canvas id="cObj" width="140" height="140" style="width:126px;height:126px"></canvas></div>
+  </div>
+</div>
+<details><summary>Table view: current boxes</summary><table id="tbl"></table></details>
+<div class="note">Illustrative · not paper data. A synthetic scene and a hand-made sensitivity field; only the procedure follows the paper (Sec. 3.1, Supp. Eq. 3–5): a 16×16 grid of overlapping 64×64 blur windows, a soft-mask-weighted map, min–max normalization, threshold max(Q0.85, 0.8·max), the 8-connected component of the peak, +24 px padding clipped to [88, 156], then squared and expanded ×1.2. In the paper, d<sub>j</sub> is the RMS change over the first 20 steps × 65 DoFs of π0.5's action chunk under identical noise.</div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NW = 640, NH = 480; // "native" head-camera frame
+const native = document.createElement("canvas"); native.width = NW; native.height = NH;
+const nx = native.getContext("2d");
+const scene = document.getElementById("scene"), sx = scene.getContext("2d");
+const g224 = document.getElementById("g224").getContext("2d");
+const cAvr = document.getElementById("cAvr").getContext("2d"), cObj = document.getElementById("cObj").getContext("2d");
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const PAPER = [[230, 170], [470, 190], [455, 350], [215, 330]];
+function contour(t) { // cubic bezier on the paper: the line to cut along
+  const P = [[255, 300], [300, 200], [380, 330], [430, 215]];
+  const u = 1 - t;
+  return [0, 1].map(k => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k]);
+}
+function drawScene(s) {
+  nx.fillStyle = "#3a3a3d"; nx.fillRect(0, 0, NW, NH);
+  nx.fillStyle = "#4a4a4e"; nx.beginPath(); nx.ellipse(320, 560, 420, 300, 0, 0, Math.PI * 2); nx.fill();
+  nx.fillStyle = "#f4e9a8"; nx.beginPath(); PAPER.forEach((p, i) => i ? nx.lineTo(...p) : nx.moveTo(...p)); nx.closePath(); nx.fill();
+  // contour: done part grey, remaining part black, 2 px wide (thin in the global view)
+  for (let i = 0; i < 60; i++) {
+    const a = contour(i / 60), b = contour((i + 1) / 60);
+    nx.strokeStyle = i / 60 < s ? "#b9ad6e" : "#111"; nx.lineWidth = 2; nx.beginPath(); nx.moveTo(...a); nx.lineTo(...b); nx.stroke();
+  }
+  // left hand holding the paper edge
+  nx.fillStyle = "#d9d9dc"; nx.beginPath(); nx.ellipse(205, 255, 34, 26, -0.3, 0, Math.PI * 2); nx.fill();
+  for (let k = 0; k < 4; k++) { nx.beginPath(); nx.ellipse(232 + k * 2, 230 + k * 14, 16, 5, 0.2, 0, Math.PI * 2); nx.fill(); }
+  nx.fillStyle = "#bfbfc4"; nx.fillRect(60, 240, 120, 30);
+  // scissors: blades meet at the contour point
+  const [cx, cy] = contour(s);
+  const ang = 0.55; // blades point from the lower right (where the right hand is) to the contact point
+  nx.save(); nx.translate(cx, cy); nx.rotate(ang);
+  nx.fillStyle = "#c8c8cc"; nx.strokeStyle = "#777"; nx.lineWidth = 1;
+  [0.16, -0.16].forEach(o => { nx.save(); nx.rotate(o); nx.beginPath(); nx.moveTo(-14, 0); nx.lineTo(70, -4); nx.lineTo(70, 4); nx.closePath(); nx.fill(); nx.stroke(); nx.restore(); });
+  nx.fillStyle = "#f2c200"; [0.2, -0.2].forEach(o => { nx.beginPath(); nx.ellipse(95, o * 120, 22, 12, 0, 0, Math.PI * 2); nx.fill(); });
+  nx.restore();
+  // right hand on the handles
+  const hx = cx + Math.cos(ang) * 110, hy = cy + Math.sin(ang) * 110;
+  nx.fillStyle = "#d9d9dc"; nx.beginPath(); nx.ellipse(hx, hy, 34, 28, 0, 0, Math.PI * 2); nx.fill();
+  nx.fillStyle = "#bfbfc4"; nx.save(); nx.translate(hx, hy); nx.rotate(ang); nx.fillRect(20, -15, 260, 30); nx.restore();
+  return { cx, cy };
+}
+// hand-made sensitivity field: strongest at the blade/contour contact, weaker at the support hand, faint over the paper
+function field(x, y, c) {
+  const g = (ax, ay, s, a) => a * Math.exp(-((x - ax) ** 2 + (y - ay) ** 2) / (2 * s * s));
+  return g(c.cx, c.cy, 26, 1.0) + g(222, 245, 30, 0.42) + g(340, 260, 110, 0.12);
+}
+const G = 16, WIN = 64, STX = (NW - WIN) / (G - 1), STY = (NH - WIN) / (G - 1);
+function discover(c) {
+  const d = [];
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const x0 = i * STX, y0 = j * STY; let s = 0;
+    for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) s += field(x0 + (a + 0.5) * WIN / 6, y0 + (b + 0.5) * WIN / 6, c);
+    d.push({ i, j, x0, y0, v: s / 36 });
+  }
+  // map at 1/4 native resolution: soft-mask weighted average, min-max normalized
+  const MW = NW / 4, MH = NH / 4, num = new Float32Array(MW * MH), den = new Float32Array(MW * MH);
+  for (const w of d) {
+    const cx = (w.x0 + WIN / 2) / 4, cy = (w.y0 + WIN / 2) / 4, r = WIN / 8;
+    for (let y = Math.max(0, Math.floor(cy - 2 * r)); y < Math.min(MH, cy + 2 * r); y++)
+      for (let x = Math.max(0, Math.floor(cx - 2 * r)); x < Math.min(MW, cx + 2 * r); x++) {
+        const m = Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * r * r));
+        num[y * MW + x] += w.v * m; den[y * MW + x] += m;
+      }
+  }
+  let mn = 1e9, mx = -1e9; const S = new Float32Array(MW * MH);
+  for (let k = 0; k < S.length; k++) { S[k] = num[k] / Math.max(den[k], 1e-6); mn = Math.min(mn, S[k]); mx = Math.max(mx, S[k]); }
+  for (let k = 0; k < S.length; k++) S[k] = (S[k] - mn) / Math.max(mx - mn, 1e-9);
+  const pos = [...S].filter(v => v > 0).sort((a, b) => a - b);
+  const th = Math.max(pos[Math.floor(0.85 * (pos.length - 1))], 0.8);
+  let pk = 0; for (let k = 1; k < S.length; k++) if (S[k] > S[pk]) pk = k;
+  const seen = new Uint8Array(S.length), st = [pk]; seen[pk] = 1; let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1, sw = 0, su = 0, sv = 0;
+  while (st.length) {
+    const k = st.pop(), x = k % MW, y = (k / MW) | 0, w2 = S[k] ** 2;
+    bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); sw += w2; su += w2 * x; sv += w2 * y;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= MW || Y >= MH) continue;
+      const kk = Y * MW + X; if (!seen[kk] && S[kk] >= th) { seen[kk] = 1; st.push(kk); }
+    }
+  }
+  // pad +24 px and clip each side to [88, 156] on the discovery map, then square, expand ×1.2 in native coordinates
+  const clip = v => Math.min(156, Math.max(88, v));
+  const w = clip((bx1 - bx0 + 1) * 4 + 24), h = clip((by1 - by0 + 1) * 4 + 24); // map is 1/4 native; here the discovery image is the native frame
+  const side = Math.max(w, h) * 1.2, ux = su / sw * 4, uy = sv / sw * 4;
+  let X0 = Math.min(NW - side, Math.max(0, ux - side / 2)), Y0 = Math.min(NH - side, Math.max(0, uy - side / 2));
+  return { d, S, MW, MH, th, box: [X0, Y0, X0 + side, Y0 + side] };
+}
+function objBox() { const xs = PAPER.map(p => p[0]), ys = PAPER.map(p => p[1]); const x0 = Math.min(...xs) - 8, y0 = Math.min(...ys) - 8, x1 = Math.max(...xs) + 8, y1 = Math.max(...ys) + 8; const side = Math.max(x1 - x0, y1 - y0); const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return [cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2]; }
+let state = null, hoverWin = null;
+function render() {
+  const s = +document.getElementById("s").value / 100;
+  const c = drawScene(0.05 + 0.85 * s);
+  state = discover(c);
+  const K = scene.width / NW;
+  sx.drawImage(native, 0, 0, scene.width, scene.height);
+  if (hoverWin) { // blurred window preview
+    sx.save(); sx.filter = "blur(6px)"; sx.beginPath(); sx.rect(hoverWin.x0 * K, hoverWin.y0 * K, WIN * K, WIN * K); sx.clip(); sx.drawImage(native, 0, 0, scene.width, scene.height); sx.restore();
+    sx.strokeStyle = "#fff"; sx.setLineDash([3, 3]); sx.strokeRect(hoverWin.x0 * K, hoverWin.y0 * K, WIN * K, WIN * K); sx.setLineDash([]);
+  }
+  if (document.getElementById("heat").checked) {
+    const { S, MW, MH } = state; const img = sx.createImageData(MW, MH);
+    for (let k = 0; k < S.length; k++) { const v = S[k]; img.data[k * 4] = 255; img.data[k * 4 + 1] = 120 * (1 - v); img.data[k * 4 + 2] = 40; img.data[k * 4 + 3] = v > 0.15 ? 170 * v : 0; }
+    const tmp = document.createElement("canvas"); tmp.width = MW; tmp.height = MH; tmp.getContext("2d").putImageData(img, 0, 0);
+    sx.imageSmoothingEnabled = true; sx.drawImage(tmp, 0, 0, scene.width, scene.height);
+  }
+  if (document.getElementById("grid").checked) {
+    sx.strokeStyle = "rgba(255,255,255,.25)"; sx.lineWidth = 1;
+    for (const w of state.d) sx.strokeRect((w.x0 + WIN / 2) * K - 1, (w.y0 + WIN / 2) * K - 1, 2, 2);
+  }
+  const ob = objBox(), ab = state.box;
+  sx.lineWidth = 2; sx.setLineDash([6, 4]); sx.strokeStyle = css("--s2"); sx.strokeRect(ob[0] * K, ob[1] * K, (ob[2] - ob[0]) * K, (ob[3] - ob[1]) * K);
+  sx.setLineDash([]); sx.strokeStyle = css("--s1"); sx.lineWidth = 2.5; sx.strokeRect(ab[0] * K, ab[1] * K, (ab[2] - ab[0]) * K, (ab[3] - ab[1]) * K);
+  // global 224 view (aspect kept: 224×168) and the two crops
+  g224.imageSmoothingEnabled = true; g224.drawImage(native, 0, 0, 224, 168);
+  const crop = (ctx, b) => { ctx.imageSmoothingEnabled = true; ctx.drawImage(native, b[0], b[1], b[2] - b[0], b[3] - b[1], 0, 0, 140, 140); };
+  crop(cAvr, ab); crop(cObj, ob);
+  const pxAvr = (224 / (ab[2] - ab[0])).toFixed(2), pxObj = (224 / (ob[2] - ob[0])).toFixed(2), pxG = (224 / NW).toFixed(2);
+  document.getElementById("tbl").innerHTML = `<tr><th>View</th><th>Box in native px (x0, y0, x1, y1)</th><th>Scale to 224</th><th>2 px contour becomes</th></tr>
+<tr><td>Global</td><td>0, 0, ${NW}, ${NH}</td><td>${pxG}×</td><td>${(2 * pxG).toFixed(2)} px</td></tr>
+<tr><td>Teacher AVR</td><td>${ab.map(v => Math.round(v)).join(", ")}</td><td>${pxAvr}×</td><td>${(2 * pxAvr).toFixed(2)} px</td></tr>
+<tr><td>Object-centric</td><td>${ob.map(v => Math.round(v)).join(", ")}</td><td>${pxObj}×</td><td>${(2 * pxObj).toFixed(2)} px</td></tr>`;
+  if (!hoverWin) document.getElementById("readout").innerHTML = `The 2 px cut line is <b>${(2 * pxG).toFixed(2)} px</b> wide in the 224 global view, <b>${(2 * pxObj).toFixed(2)} px</b> in the object crop and <b>${(2 * pxAvr).toFixed(2)} px</b> in the AVR crop. Move the slider: the AVR follows the blades, the object box doesn't move.`;
+}
+scene.addEventListener("mousemove", e => {
+  const r = scene.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * NW, y = (e.clientY - r.top) / r.height * NH;
+  let best = null, bd = 1e9; for (const w of state.d) { const dd = (w.x0 + WIN / 2 - x) ** 2 + (w.y0 + WIN / 2 - y) ** 2; if (dd < bd) { bd = dd; best = w; } }
+  hoverWin = best; const mx = Math.max(...state.d.map(w => w.v));
+  render();
+  document.getElementById("readout").innerHTML = `Window (${best.i}, ${best.j}) blurred → action shift d<sub>j</sub> = <b>${(best.v / mx).toFixed(2)}</b> of the largest window score. ${best.v / mx > 0.8 ? "This is task-critical evidence." : best.v / mx > 0.3 ? "Moderately used." : "The policy barely looks here."}`;
+});
+scene.addEventListener("mouseleave", () => { hoverWin = null; render(); });
+["s", "heat", "grid"].forEach(id => document.getElementById(id).addEventListener("input", render));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+render();
+</script>
+</body></html>

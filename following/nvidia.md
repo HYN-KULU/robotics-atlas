@@ -44,6 +44,8 @@ works:
   note: NVIDIA GEAR (with UC Berkeley, UT Austin); post-trains GR00T 2 with compliant glove corrections
 added: '2026-12-09'
 models_in:
+- id: dexwm-bench
+  note: "Cosmos3 is one of six world models evaluated; it ignores the commanded arm (arm-side accuracy 0.48) despite strong hand geometry (0.806), but does best on one real-robot task (6/10 Stack Cups, 5/10 Fruit)"
 - id: e2rua
   note: "GR00T N1.7 is a RoboDojo-Sim leaderboard baseline in Table 6 (progress 1.7)"
 - id: dream-what-i-can

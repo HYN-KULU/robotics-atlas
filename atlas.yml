@@ -33,6 +33,9 @@ categories:
   - slug: simulation-real2sim
     name: Simulation & Real2Sim
     desc: Simulators and physics/optimization toolkits, sim-ready asset and scene generation, real-to-sim and sim-to-real pipelines
+  - slug: robot-hardware
+    name: Robot Hardware
+    desc: Hands, grippers, actuators, sensors and teleoperation devices
   - slug: datasets-benchmarks
     name: Datasets & Benchmarks
     desc: Datasets, benchmarks and simulation environments

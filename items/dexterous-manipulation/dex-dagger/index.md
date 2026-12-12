@@ -8,7 +8,7 @@ venue: arXiv
 arxiv: https://arxiv.org/abs/2612.10550
 website: https://research.nvidia.com/labs/gear/dex-dagger/
 code:
-categories: [dexterous-manipulation, force-tactile]
+categories: [dexterous-manipulation, force-tactile, robot-hardware]
 keywords: [dexterous hand, DAgger, human-in-the-loop, interactive imitation learning, compliance control, force feedback, teleoperation, exoskeleton glove, world action model, GR00T]
 tldr: "Human-in-the-loop DAgger for a 22-DoF hand through a 16-DoF active glove that is joint-matched to the robot hand. During a correction the policy keeps running and the glove renders a virtual spring toward its target plus the robot's contact torque, so the human adds a small delta and eases back before hand-back. One round of 20 corrective episodes per task lifts a post-trained GR00T 2 from 0.29 to 0.69 average success on six real tasks, vs 0.30 for 20 extra demos and 0.48 for takeover DAgger on the same glove."
 status: to-read

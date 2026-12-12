@@ -37,6 +37,8 @@ models_in:
   note: Claude Opus 5.5 evaluated
 - id: touchwam
   note: Claude Fable 5.2 leaderboard result quoted as an agent baseline (HandsOn)
+- id: dex-s0
+  note: Claude Opus 5.5 (effort xhigh) is the second behavior policy, sim only (spray 30% and toaster 50% zero-shot through Dex-S0 vs ~0% alone)
 added: '2026-12-09'
 ---
 

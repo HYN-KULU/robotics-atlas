@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BBA vs other dexterous hands</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --muted: #b9b5ad; --band: rgba(0,184,148,.14);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --muted: #55534e; --band: rgba(0,168,136,.18);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 12px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+svg { width: 100%; display: block; }
+svg text { fill: var(--text-secondary); font-size: 12px; }
+.lab-bba { fill: var(--c1); font-weight: 600; }
+.takeaway { margin: 8px 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--text-primary); display: none; max-width: 260px; }
+details { margin-top: 6px; color: var(--text-secondary); font-size: 12px; }
+table { border-collapse: collapse; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: left; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; flex-wrap: wrap; margin: 2px 0 6px; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+</style></head>
+<body><div class="viz-root">
+<h2 id="title"></h2>
+<p class="sub" id="sub"></p>
+<div class="seg" id="tabs"><button data-v="size" class="on">Hand length</button><button data-v="act">Actuation</button><button data-v="rom">Range of motion</button></div>
+<div class="legend" id="legend"></div>
+<svg id="cv" role="img"></svg>
+<p class="takeaway" id="take"></p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<p class="src" id="src"></p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const SIZE = [
+  ["Educational SoftHand-A", 29.44, "LEGO, 4 digits; estimated from its published LEGO assembly"],
+  ["Allegro Xella", 28, ""], ["LEAP", 23.5, ""], ["Shadow", 21, ""], ["CRAFT", 19.8, ""],
+  ["Brick But Agile", 18.4, "this paper"], ["RUKA", 18, ""]];
+const ACT = [ // hand, digits, DOF, DOA, act, spread, grasps, lego
+  ["LEAP", 4, 16, 16, "D", "Individual", "—", false],
+  ["Shadow", 5, 22, 18, "T", "Individual", "—", false],
+  ["Allegro", 4, 16, 16, "D", "Individual", "—", false],
+  ["RUKA", 5, 15, 11, "T", "None", "29/33", false],
+  ["Ruka-v2", 5, 18, 14, "T", "I/R/L indiv.", "—", false],
+  ["ORCA", 5, 16, 16, "T", "Individual", "—", false],
+  ["CRAFT", 5, 20, 15, "T+L", "Individual", "33/33", false],
+  ["DexLink", 5, 20, 16, "L+W", "Individual", "33/33", false],
+  ["Educational SoftHand-A", 4, 12, 2, "T+C", "None", "—", true],
+  ["Brick But Agile", 5, 18, 8, "T+D+L", "Shared", "33/33", true]];
+const ROM = [ // motion, human, bba, note
+  ["Finger MCP flex.", 100, 90, ""], ["Finger PIP flex.", 105, 90, ""], ["Finger DIP flex.", 85, 90, ""],
+  ["Thumb MCP abd./add.", 32, 90, "human: range during opposition–reposition"], ["Thumb IP flex.", 73, 90, ""],
+  ["Index abd.", 16.8, 26.3, "human mean ± 2.6°, rel. to middle finger"], ["Ring abd.", 14.8, 25.5, "human mean ± 2.5°"],
+  ["Little abd.", 32.8, 40.9, "human mean ± 3.8°"]];
+const cv = document.getElementById("cv"), tip = document.getElementById("tip");
+const css = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; (parent || cv).appendChild(e); return e; }
+function hover(e, html) { e.addEventListener("mousemove", ev => { tip.style.display = "block"; tip.innerHTML = html; tip.style.left = Math.min(ev.clientX + 12, innerWidth - 270) + "px"; tip.style.top = (ev.clientY + 12) + "px"; }); e.addEventListener("mouseleave", () => tip.style.display = "none"); }
+function bar(x, y, w, h, fill) { // horizontal bar, 4px rounded at the value end
+  const r = Math.min(4, w / 2, h / 2);
+  return el("path", { d: `M${x},${y} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${h - 2 * r} a${r},${r} 0 0 1 -${r},${r} h-${w - r} z`, fill });
+}
+function table(head, rows) { return "<table><tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" + rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>"; }
+const T = {
+  size: { title: "BBA is the only LEGO hand inside the human size range", sub: "Overall hand length (cm). The shaded band is the 17.9–19.2 cm human reference.",
+    take: "The size claim is the hard part of the design: LEGO's 8 mm stud pitch forces discrete geometry, so the other LEGO hand (Educational SoftHand-A) ends up 1.6× longer with four 145×30 mm digits. BBA's fingers are 104×16 mm.",
+    src: "Paper Fig. 2 (Allegro Xella, LEAP, Shadow, RUKA from RUKA's paper; CRAFT from its paper; SoftHand-A estimated by the authors)." },
+  act: { title: "Eight motors for 18 joint axes, the lowest actuation of any five-finger hand listed", sub: "Degrees of freedom (light) vs degrees of actuation (solid). † Shadow, Ruka-v2 and ORCA exclude the wrist.",
+    take: "BBA trades independent spread (one motor drives index, ring and little through a linkage) and per-joint finger control (one tendon per finger, passive PIP–DIP coupling) for fewer motors, and still reaches 33/33 GRASP types. Grasp coverage was not reported for most of the high-DOA hands, so 33/33 does not separate BBA from them.",
+    src: "Paper Table I." },
+  rom: { title: "BBA's joints mostly match or exceed human range of motion", sub: "Range of motion in degrees: human reference vs BBA.",
+    take: "Finger flexion is capped at 90° by mechanical stops, slightly under human MCP/PIP. Spread exceeds human maxima at full travel; at ~75% of the linkage travel it lands on human means (15.6°, 16.8°, 30.7° for index, ring, little).",
+    src: "Paper Table II and Sec. III-D. Human values from the paper's cited anthropometric sources." }
+};
+function draw(mode) {
+  const t = T[mode];
+  document.getElementById("title").textContent = t.title;
+  document.getElementById("sub").textContent = t.sub;
+  document.getElementById("take").innerHTML = "<b>What to notice:</b> " + t.take;
+  document.getElementById("src").textContent = "Source: " + t.src;
+  cv.innerHTML = ""; const lg = document.getElementById("legend");
+  const W = 760, L = 170, R = 60;
+  if (mode === "size") {
+    lg.innerHTML = `<span><i style="background:${css("--c1")}"></i>Brick But Agile</span><span><i style="background:${css("--muted")}"></i>Other hands</span><span><i style="background:${css("--band")}"></i>Human 17.9–19.2 cm</span>`;
+    const rows = SIZE, bh = 18, gap = 12, H = rows.length * (bh + gap) + 34;
+    cv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const sx = v => L + v / 32 * (W - L - R);
+    for (let v = 0; v <= 30; v += 5) { el("line", { x1: sx(v), x2: sx(v), y1: 0, y2: H - 22, stroke: css("--grid") }); el("text", { x: sx(v), y: H - 6, "text-anchor": "middle" }, null, v + " cm"); }
+    el("rect", { x: sx(17.9), y: 0, width: sx(19.2) - sx(17.9), height: H - 22, fill: css("--band") });
+    rows.forEach((r, i) => {
+      const y = 4 + i * (bh + gap), me = r[0] === "Brick But Agile";
+      el("text", { x: L - 8, y: y + 13, "text-anchor": "end", class: me ? "lab-bba" : "" }, null, r[0]);
+      const b = bar(L, y, sx(r[1]) - L, bh, me ? css("--c1") : css("--muted"));
+      el("text", { x: sx(r[1]) + 6, y: y + 13, class: me ? "lab-bba" : "" }, null, r[1] + " cm");
+      hover(b, `<b>${r[0]}</b><br>${r[1]} cm${r[2] ? "<br>" + r[2] : ""}`);
+    });
+    document.getElementById("tbl").innerHTML = table(["Hand", "Length (cm)", "Note"], rows.map(r => [r[0], r[1], r[2]]));
+  } else if (mode === "act") {
+    lg.innerHTML = `<span><i style="background:${css("--c1")}"></i>BBA actuators (DOA)</span><span><i style="background:${css("--muted")}"></i>Other hands' DOA</span><span><i style="background:${css("--grid")};border:1px solid ${css("--border")}"></i>DOF</span>`;
+    const rows = ACT, bh = 16, gap = 10, H = rows.length * (bh + gap) + 34;
+    cv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const sx = v => L + v / 24 * (W - L - 210);
+    for (let v = 0; v <= 24; v += 4) { el("line", { x1: sx(v), x2: sx(v), y1: 0, y2: H - 22, stroke: css("--grid") }); el("text", { x: sx(v), y: H - 6, "text-anchor": "middle" }, null, v); }
+    el("text", { x: sx(24) + 10, y: H - 6 }, null, "count");
+    rows.forEach((r, i) => {
+      const y = 4 + i * (bh + gap), me = r[0] === "Brick But Agile";
+      el("text", { x: L - 8, y: y + 12, "text-anchor": "end", class: me ? "lab-bba" : "" }, null, r[0]);
+      const f = bar(L, y, sx(r[2]) - L, bh, css("--grid")); f.setAttribute("stroke", css("--border"));
+      const a = bar(L, y + 3, sx(r[3]) - L, bh - 6, me ? css("--c1") : css("--muted"));
+      el("text", { x: sx(r[2]) + 6, y: y + 12, class: me ? "lab-bba" : "" }, null, `${r[2]}/${r[3]} · ${r[1]} digits · grasps ${r[6]}${r[7] ? " · LEGO" : ""}`);
+      const html = `<b>${r[0]}</b><br>${r[1]} digits · DOF ${r[2]} / DOA ${r[3]}<br>Actuation: ${r[4]} · Spread: ${r[5]}<br>GRASP taxonomy: ${r[6]}${r[7] ? "<br>LEGO-built" : ""}`;
+      hover(f, html); hover(a, html);
+    });
+    document.getElementById("tbl").innerHTML = table(["Hand", "Digits", "DOF", "DOA", "Act.", "Active spread", "Grasps", "LEGO"], rows.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] ? "✓" : "✗"]));
+  } else {
+    lg.innerHTML = `<span><i style="background:${css("--c1")}"></i>Brick But Agile</span><span><i style="background:${css("--c2")}"></i>Human reference</span>`;
+    const rows = ROM, bh = 11, gap = 14, H = rows.length * (2 * bh + gap) + 34;
+    cv.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const sx = v => L + v / 110 * (W - L - R);
+    for (let v = 0; v <= 110; v += 20) { el("line", { x1: sx(v), x2: sx(v), y1: 0, y2: H - 22, stroke: css("--grid") }); el("text", { x: sx(v), y: H - 6, "text-anchor": "middle" }, null, v + "°"); }
+    rows.forEach((r, i) => {
+      const y = 4 + i * (2 * bh + gap);
+      el("text", { x: L - 8, y: y + bh + 4, "text-anchor": "end" }, null, r[0]);
+      const h = bar(L, y, sx(r[1]) - L, bh, css("--c2")); el("text", { x: sx(r[1]) + 5, y: y + 9 }, null, r[1] + "°");
+      const b = bar(L, y + bh + 1, sx(r[2]) - L, bh, css("--c1")); el("text", { x: sx(r[2]) + 5, y: y + bh + 10, class: "lab-bba" }, null, r[2] + "°");
+      const html = `<b>${r[0]}</b><br>Human ${r[1]}° · BBA ${r[2]}°${r[3] ? "<br>" + r[3] : ""}`;
+      hover(h, html); hover(b, html);
+    });
+    document.getElementById("tbl").innerHTML = table(["Motion", "Human ROM", "BBA ROM", "Note"], rows.map(r => [r[0], r[1] + "°", r[2] + "°", r[3]]) .concat([["Thumb CMC", "not specified", "170°", ""]]));
+  }
+}
+document.getElementById("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b)); draw(b.dataset.v); });
+draw("size");
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw(document.querySelector("#tabs .on").dataset.v));
+</script>
+</body></html>

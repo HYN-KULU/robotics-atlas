@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo2Skill · Pipeline</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.flow { display: grid; grid-template-columns: 0.8fr 22px 1fr 22px 1fr 22px 1fr; align-items: stretch; gap: 0; }
+.arrow { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); font-size: 16px; }
+.node { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); cursor: pointer; font-size: 12.5px; transition: border-color .15s; }
+.node:hover, .node.on { border-color: var(--c); box-shadow: inset 3px 0 0 var(--c); }
+.node b { display: block; font-size: 13px; margin-bottom: 3px; }
+.node span { color: var(--text-secondary); }
+.tag { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--c); color: var(--c); margin-bottom: 4px; }
+.outs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.outs .node { background: var(--surface-1); }
+.label { font-size: 11.5px; color: var(--text-tertiary); margin: 12px 0 4px; }
+.detail { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.5; min-height: 118px; }
+.detail h3 { margin: 0 0 4px; font-size: 14px; }
+.detail ul { margin: 4px 0 0; padding-left: 18px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 8px; }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); height: 18px; } .outs { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<h2>Demo2Skill pipeline: one egocentric video → scene code → robot trajectory → callable skill</h2>
+<p class="sub">Every stage is a coding agent editing a program and checking it in simulation. Click a box for details. Schematic, drawn from paper Sec. 3–4.</p>
+<div class="flow" id="flow"></div>
+<div class="label">What the verified result is used for (three separate experiments)</div>
+<div class="outs" id="outs"></div>
+<div class="detail" id="detail"></div>
+<p class="note">Source: paper Sec. 3 (method), Sec. 4.4–4.5 (uses). The paper does not name the LLM behind the coding agent.</p>
+</div>
+<script>
+const N = [
+ {id:"in", c:"--s4", tag:"input", t:"Egocentric video", s:"EgoDex / OakInk2 clip or a phone video",
+  d:["Input is a single human demonstration video with hand occlusions and moving objects.","Real-robot π0.5 tasks start from a short mobile-phone RGB video.","Evaluation sets: 25 videos each from DexYCB, HOI4D, OakInk2 (reconstruction); 25 OakInk2 (retargeting); 12 EgoDex (task execution)."]},
+ {id:"r2s", c:"--s1", tag:"stage 1", t:"Agentic code-based real-to-sim", s:"Grounding → Blender refinement → MuJoCo verification",
+  d:["Grounding: VGGT, MoGe3 and SAM3D give camera, layout, shape and scale as a starting reference.","Blender refinement: the agent compares rendered vs observed views over many frames, zooms into the interaction region, and edits meshes and textures as code.","MuJoCo verification: replay the demonstrated interaction; collisions, missing finger clearance or wrong joints trigger more edits.","Physical modeling skill library: verified recipes for mechanisms (helical bolt coupling, hinge limits, spring return torque, cord bending) are retrieved for new scenes and new ones are distilled."]},
+ {id:"traj", c:"--s1", tag:"stage 2", t:"Agent-driven trajectory synthesis", s:"Video orchestration → hand transfer → contact refinement",
+  d:["Video orchestration: split the demo into operations (reach, grasp, pull open…) with hand roles, contacts to keep and a goal state (e.g. door hinge 90° ± 10°).","Hand trajectory transfer: fit 21 wrist/finger landmarks, initialise robot wrist poses and joint targets; fix the wrist if the whole hand is off, single fingers if only a fingertip misses.","Contact-aware refinement: close fingertip gaps using the object mesh, then replay physics trials and check object state and grip slip.","Each operation starts from the grasp the previous one actually produced, not a freshly prepared pose."]},
+ {id:"skill", c:"--s1", tag:"stage 3", t:"Dexterous skill acquisition", s:"Program → callable skill; randomize & roll out",
+  d:["The verified control program becomes a skill that keeps operation order, contact requirements and success condition; wrist targets, grasp and timing stay adjustable.","Randomization: vary object scale and part geometry (e.g. microwave scale 0.75–1.25×, handle bow 0–16 mm, thickness 12–24 mm) and roll out across robots.","Failures (blocked approach, unstable grasp, incomplete motion) send the agent back to edit the program.","Four skills went from 11 to 55 of 61 randomized cases solved during refinement (Fig. 8)."]},
+];
+const O = [
+ {id:"o1", c:"--s3", tag:"use 1", t:"Direct execution on the robot", s:"Six tasks replayed on Gento Luna + Sharpa Wave hands (qualitative)",
+  d:["Simulated trajectories are executed open-loop on the physical robot: insertion, sweeping, squeezing, pouring, screwing, pick & place (Fig. 5).","No success rates are reported for this mode; it is shown as image sequences."]},
+ {id:"o2", c:"--s2", tag:"use 2", t:"Sim-only data for π0.5", s:"500 rollouts per task → 8/11, 5/11, 6/11 real",
+  d:["Each successful randomized rollout becomes a (scene, trajectory) training pair.","500 simulated trajectories per task fine-tune π0.5; no real robot data.","Real success over 11 trials: pick & place 72.7%, bimanual pouring 45.5%, in-hand spraying 54.5%."]},
+ {id:"o3", c:"--s7", tag:"use 3", t:"A skill for a robot-use agent", s:"Qwen 27B + thin-rim bowl grasp: full task 1/11 → 8/11",
+  d:["Qwen 27B runs a general pick-and-place framework with a generic five-finger pinch grasp.","Adding the specialized thin-rimmed-bowl grasp skill: grasp 3/11 → 9/11, full task 1/11 → 8/11.","This is one skill on one object family; the other skills are only evaluated in simulation."]},
+];
+const flow = document.getElementById("flow"), outs = document.getElementById("outs"), det = document.getElementById("detail");
+function mk(n){ const e=document.createElement("div"); e.className="node"; e.style.setProperty("--c",`var(${n.c})`);
+  e.innerHTML=`<div class="tag">${n.tag}</div><b>${n.t}</b><span>${n.s}</span>`; e.onclick=()=>show(n,e); n.el=e; return e; }
+N.forEach((n,i)=>{ flow.appendChild(mk(n)); if(i<N.length-1){const a=document.createElement("div"); a.className="arrow"; a.textContent="→"; flow.appendChild(a);} });
+O.forEach(n=>outs.appendChild(mk(n)));
+function show(n){ [...N,...O].forEach(x=>x.el.classList.toggle("on",x===n));
+  det.innerHTML=`<h3>${n.t}</h3><ul>${n.d.map(x=>`<li>${x}</li>`).join("")}</ul>`; }
+show(N[1]);
+</script>
+</body></html>
