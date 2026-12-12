@@ -96,7 +96,7 @@ Mean ± sd over 5 seeds, 1,000 episodes per embodiment and condition:
 - **Parallel grippers**: 7.6–16.6% mean, but only through a virtual LEAP hand whose thumb–index distance sets the jaw opening. The authors say this shows retargeting, not gripper transfer.
 - **Joint faults**: a finger joint stuck from the start costs 7.27 pp on seen pairs and 5.65 on held-out pairs. Training with faults reduces that drop but lowers held-out success to 34.75%, so the main model is trained without them.
 
-{{viz: viz/results.html height=600 caption="Main split (Table 1), ablations and pairing coverage (Tables 2–3), unseen hands and grippers (Table 4), joint faults and real-robot trials (Tables 5–6)"}}
+{{viz: viz/results.html height=700 caption="Main split (Table 1), ablations and pairing coverage (Tables 2–3), unseen hands and grippers (Table 4), joint faults and real-robot trials (Tables 5–6)"}}
 
 ![Paper Fig. 7: real Flexiv arm with Revo3 (top) and LEAP (bottom)](figs/fig7-real.webp)
 

@@ -68,7 +68,7 @@ Every non-empty subset is a task (R, RT, …, RTGL).
 
 **Task-wise annealed kernel reward.** $r = \exp(-E^2 / 2\sigma^2)$ on a scalar goal distance $E$. Each task has its **own** σ: it starts at 10 and steps down a fixed schedule whenever that task's success at the current σ exceeds 40%. Below σ = 2 the task counts as learned.
 
-{{viz: viz/kernel.html height=560 caption="Illustrative · not paper data: the kernel reward at each step of the paper's σ schedule"}}
+{{viz: viz/kernel.html height=600 caption="Illustrative · not paper data: the kernel reward at each step of the paper's σ schedule"}}
 
 **Two encoding tricks.**
 
@@ -96,7 +96,7 @@ Default = within 5 mm / 5° on both object world pose and hand-object pose, fing
 - **20 everyday objects, zero-shot:** 88.9 / 60.1 / 48.9% (same type / type change / full). Cucumber (11.2% on type change) and water bottle (34.8% same type) fail badly.
 - **Sharpa Wave hand (28 DoF), same recipe and no tuning:** 88.5 / 66.2 / 59.5%, within about 4 pp of MANO.
 
-{{viz: viz/results.html height=640 caption="DexGO vs DexterityGen (Table 1), ablations (Table 4), everyday objects (Supp. Table S4) and the Sharpa hand (Table 3)"}}
+{{viz: viz/results.html height=940 caption="DexGO vs DexterityGen (Table 1), ablations (Table 4), everyday objects (Supp. Table S4) and the Sharpa hand (Table 3)"}}
 
 ![Paper Fig. 4: same start and same object goal, different target grasps produce different motions](figs/fig4-target-grasps.webp)
 
