@@ -4,6 +4,8 @@ group: company
 sector: big-tech
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: needlework
+  note: NVIDIA co-author (Yifan Hou) on a Stanford REAL Lab paper (Juntao Ren, Shuran Song)
 - id: flashreinforce
   note: "NVIDIA-led (Jian Hu, Yi Dong): critic-free single-rollout asynchronous RL recipe for agentic LLMs"
 - id: pyrua-coder

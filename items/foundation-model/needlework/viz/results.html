@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEEDLE results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5; --axis: #c9c4ba;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647; --muted: #b8b3a9;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a; --axis: #4a4844;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263; --muted: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; min-height: 32px; }
+.tabs { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+.tabs button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.tabs button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg text.lab { fill: var(--text-primary); font-size: 12px; }
+svg text.val { fill: var(--text-primary); font-size: 10px; }
+.gridl { stroke: var(--grid); }
+.axisl { stroke: var(--axis); }
+.err { stroke: var(--text-secondary); stroke-width: 1; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 280px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2 id="title"></h2>
+<div class="tabs" id="tabs"></div>
+<p class="sub" id="sub"></p>
+<div class="legend" id="legend"></div>
+<svg id="svg" viewBox="0 0 680 270"></svg>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src" id="src"></p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+// All values from the paper or the project page's data files; [mean, standard error] where given.
+const COL = { "NEEDLE": "--s1", "DP": "--s2", "AWR": "--s3", "SBR": "--s4", "IDQL": "--s5", "SARM": "--s6", "MBTS": "--s7",
+  "Verifier off": "--s8", "No bridge actions": "--muted", "S1 only": "--s4", "S2 only": "--s3", "S3 only": "--s5", "S1+S2": "--s7" };
+const P = {
+  robomimic: {
+    tab: "Robomimic (mixed-quality)",
+    title: "Robomimic Multi-Human, 40 mixed-quality successes + 150 failures: success rate (%)",
+    sub: "Takeaway: NEEDLE is best on all three tasks, +8.4 points over DP on average and +6.9 over the strongest other method per task. No baseline beats plain DP by much; MBTS (the other stitching method) is below DP everywhere.",
+    series: ["NEEDLE", "DP", "SBR", "AWR", "IDQL", "SARM", "MBTS"], ymax: 100, unit: "%",
+    groups: { "Can": [[83.6,1.7],[72.8,0.8],[68.0,1.4],[75.2,1.4],[61.2,4.7],[62.0,0.6],[56.0,0.6]],
+              "Square": [[47.2,1.4],[39.6,1.5],[38.8,0.8],[36.8,1.5],[26.0,3.3],[28.4,1.9],[34.0,1.4]],
+              "Transport": [[53.2,2.2],[46.4,1.6],[46.8,2.2],[48.4,0.7],[43.6,2.1],[38.8,1.4],[45.2,1.4]] },
+    src: "Paper Fig. 6 (exact values from the project page's results.json). Mean ± s.e. over 5 training seeds × 50 starts; each seed's best checkpoint (evaluated every 25 epochs).",
+  },
+  real: {
+    tab: "Real robot",
+    title: "Real bimanual ARX-5, UMI demonstrations: success rate (%), 50 paired starts per policy",
+    sub: "Takeaway: 48/50 sweaters and 44/50 dishes. Most of the dish gain is at the rack (DP and AWR lose 13 and 11 trials there, NEEDLE 3). Mean time among successes: sweater 70.6 / 80.1 / 65.6 s, dish 53.1 / 38.6 / 41.2 s (DP / AWR / NEEDLE).",
+    series: ["NEEDLE", "DP", "AWR"], ymax: 100, unit: "%",
+    groups: { "Sweater folding": [[96],[72],[58]], "Dish racking": [[88],[68],[70]] },
+    counts: { "Sweater folding": ["48/50","36/50","29/50"], "Dish racking": ["44/50","34/50","35/50"] },
+    src: "Paper Fig. 4 and 5; project page for the per-stage breakdown. One checkpoint per method, no seeds; only DP and AWR as real-robot baselines.",
+  },
+  verifier: {
+    tab: "Is it the verifier?",
+    title: "What the bridges and the verifier contribute (Robomimic success, %)",
+    sub: "Takeaway: keep the same number of bridges but skip the verifier and success falls to DP level or below (Transport 53.2 → 20.4). Drop the bridge actions but keep the reweighting and most of the gain also disappears.",
+    series: ["NEEDLE", "Verifier off", "No bridge actions", "DP"], ymax: 100, unit: "%",
+    groups: { "Can": [[83.6],[72.0],[77.2],[72.8]], "Square": [[47.2],[40.4],[42.8],[39.6]], "Transport": [[53.2],[20.4],[45.6],[46.4]] },
+    src: "Paper Fig. 10(c) and Fig. 15 (App. B.4). 5 training seeds; s.e. shown in the paper, not reproduced here.",
+  },
+  stages: {
+    tab: "Which stitches?",
+    title: "Training on subsets of stitch types (Robomimic success, %)",
+    sub: "Takeaway: no single stitch type is enough everywhere. Cross-trajectory transplants (S2) carry Can; failure funnels (S3) add 6–8 points on Square and Transport on top of S1+S2.",
+    series: ["NEEDLE", "S1 only", "S2 only", "S3 only", "S1+S2", "DP"], ymax: 100, unit: "%",
+    groups: { "Can": [[83.6],[73.6],[80.4],[74.4],[81.6],[72.8]], "Square": [[47.2],[40.8],[46.4],[40.4],[41.2],[39.6]], "Transport": [[53.2],[49.2],[46.4],[48.4],[45.6],[46.4]] },
+    src: "Paper Fig. 13 (App. B.2). S1 = within-trajectory shortcut, S2 = cross-trajectory transplant, S3 = failure funnel; NEEDLE = S1+S2+S3.",
+  },
+  near: {
+    tab: "Near-optimal data",
+    title: "DexMimicGen, 100 near-optimal demos + 200 failures: success rate (%)",
+    sub: "Takeaway: with little to recompose, the gain shrinks to 0–4 points; AWR is best on Threading. It does not hurt relative to DP.",
+    series: ["NEEDLE", "DP", "SBR", "AWR", "IDQL", "SARM"], ymax: 100, unit: "%",
+    groups: { "Coffee": [[63.3,0.7],[62.0,1.2],[60.7,2.4],[52.7,1.8],[49.3,1.8],[39.3,1.8]],
+              "Three Piece Assembly": [[55.3,1.8],[51.3,0.7],[44.7,1.8],[47.3,1.3],[43.3,3.5],[26.7,1.8]],
+              "Threading": [[46.0,1.2],[46.0,1.2],[40.7,2.4],[50.0,1.2],[40.0,1.2],[34.0,2.0]] },
+    src: "Paper Table 2 (App. B.5). Mean ± s.e. over 3 training seeds × 50 starts.",
+  },
+  dynamic: {
+    tab: "Dynamic task (web only)",
+    title: "RoboDyna conveyor (place a cup on a moving belt): success rate (%)",
+    sub: "Takeaway: +5.6 points over DP on a non-quasistatic task, and fewer steps per success (244 vs 281 for DP, 274 for AWR). This result is on the project page only, not in the arXiv v1.",
+    series: ["NEEDLE", "DP", "AWR"], ymax: 100, unit: "%",
+    groups: { "RoboDyna conveyor": [[94.0,1.1],[88.4,1.0],[85.2,0.8]] },
+    src: "Project page (app.js data), 5 training seeds, mean ± s.e.; not in the paper.",
+  },
+};
+const order = ["robomimic", "real", "verifier", "stages", "near", "dynamic"];
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; }
+const tip = $("tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = "block"; const x = Math.min(ev.clientX + 12, window.innerWidth - 290); tip.style.left = x + "px"; tip.style.top = (ev.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+let cur = "robomimic";
+function render() {
+  const p = P[cur];
+  $("title").textContent = p.title; $("sub").textContent = p.sub; $("src").textContent = "Source: " + p.src;
+  $("tabs").innerHTML = ""; order.forEach(k => { const b = document.createElement("button"); b.textContent = P[k].tab; if (k === cur) b.className = "on"; b.onclick = () => { cur = k; render(); }; $("tabs").appendChild(b); });
+  $("legend").innerHTML = p.series.map(s => `<span style="--c: var(${COL[s]})">${s}</span>`).join("");
+  const svg = $("svg"); svg.innerHTML = "";
+  const W = 680, H = 270, L = 40, R = 8, T = 14, B = 34, ih = H - T - B;
+  const y = v => T + ih - v / p.ymax * ih;
+  for (let t = 0; t <= p.ymax; t += 25) { el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), class: "gridl" }, svg); el("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, svg, t); }
+  el("line", { x1: L, x2: W - R, y1: y(0), y2: y(0), class: "axisl" }, svg);
+  const gnames = Object.keys(p.groups), gw = (W - L - R) / gnames.length, ns = p.series.length;
+  const bw = Math.min(26, (gw - 24) / ns - 3);
+  gnames.forEach((g, gi) => {
+    const vals = p.groups[g], gx = L + gi * gw + (gw - ns * (bw + 3)) / 2;
+    el("text", { x: L + gi * gw + gw / 2, y: H - B + 18, "text-anchor": "middle", class: "lab" }, svg, g);
+    vals.forEach((v, si) => {
+      const x = gx + si * (bw + 3), top = y(v[0]), h = y(0) - top, r = Math.min(4, h);
+      const path = `M${x},${y(0)} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${y(0)} Z`;
+      const bar = el("path", { d: path, fill: css(COL[p.series[si]]) }, svg);
+      if (v[1] != null) { const cx = x + bw / 2; el("line", { x1: cx, x2: cx, y1: y(v[0] + v[1]), y2: y(v[0] - v[1]), class: "err" }, svg); }
+      el("text", { x: x + bw / 2, y: top - (v[1] != null ? 4 + v[1] / p.ymax * ih : 4), "text-anchor": "middle", class: "val" }, svg, v[0] % 1 ? v[0].toFixed(1) : v[0]);
+      const cnt = p.counts ? ` (${p.counts[g][si]})` : "";
+      bar.addEventListener("mousemove", ev => showTip(ev, `<b>${p.series[si]}</b> · ${g}<br>${v[0]}${p.unit}${v[1] != null ? " ± " + v[1] : ""}${cnt}`));
+      bar.addEventListener("mouseleave", hideTip);
+    });
+  });
+  let t = `<tr><th>Task</th>${p.series.map(s => `<th>${s}</th>`).join("")}</tr>`;
+  gnames.forEach(g => { t += `<tr><td>${g}</td>${p.groups[g].map((v, i) => `<td>${v[0]}${v[1] != null ? " ± " + v[1] : ""}${p.counts ? " (" + p.counts[g][i] + ")" : ""}</td>`).join("")}</tr>`; });
+  $("tbl").innerHTML = t;
+}
+render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body></html>
