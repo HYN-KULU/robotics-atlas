@@ -44,6 +44,8 @@ works:
   note: NVIDIA GEAR (with UC Berkeley, UT Austin); post-trains GR00T 2 with compliant glove corrections
 added: '2026-12-09'
 models_in:
+- id: e2rua
+  note: "GR00T N1.7 is a RoboDojo-Sim leaderboard baseline in Table 6 (progress 1.7)"
 - id: dream-what-i-can
   note: Frozen RADIO features encode observations and subgoals for both the reachability value and the 0.1B goal-conditioned policy
 - id: omniact

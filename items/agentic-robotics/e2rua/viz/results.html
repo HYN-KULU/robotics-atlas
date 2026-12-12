@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>e²RUA · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; white-space: nowrap; }
+.h2h td.pe { color: var(--s2); font-weight: 600; white-space: nowrap; }
+.h2h td.n { color: var(--text-secondary); font-size: 11.5px; }
+.h2h tr { cursor: default; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+var M = [
+  { k: "Sol", name: "GPT-6.1 Sol", c: "var(--s1)" },
+  { k: "DS", name: "DeepSeek-V4.1 Flash", c: "var(--s2)" },
+  { k: "MM", name: "MiniMax-M3.1 Flash", c: "var(--s3)" },
+  { k: "GLM", name: "GLM-5.3 Flash", c: "var(--s4)" },
+  { k: "Luna", name: "GPT-6 Luna", c: "var(--s5)" }
+];
+// Table 3: ID task progress P and SR
+var IDP = [34.5, 19.9, 16.9, 14.5, 8.9], IDSR = [23.3, 11.7, 9.2, 9.2, 5.0];
+// Table 4 (ID) + S4.2 3D-centre statistic
+var DIMS = [
+  { k: "VQA (ID)", v: [72.3, 63.4, 54.2, 56.9, 53.4], src: "Paper Table 4" },
+  { k: "Basic perception", v: [91.6, 73.8, 70.5, 71.3, 65.6], src: "Paper Table 4" },
+  { k: "2D pointing", v: [89.4, 85.1, 91.9, 90.0, 89.4], src: "Paper Table 4" },
+  { k: "3D geometry", v: [61.7, 48.2, 58.4, 58.8, 61.4], src: "Paper Table 4" },
+  { k: "3D centre ≤ 2 cm", v: [44.8, 38.7, 46.3, 52.4, 44.8], src: "Supplement §S4.2 (object-centre questions only, 103 per model)" },
+  { k: "Understanding", v: [85.1, 82.3, 61.8, 67.8, 60.4], src: "Paper Table 4" },
+  { k: "Planning", v: [67.1, 54.6, 19.9, 32.8, 37.7], src: "Paper Table 4" },
+  { k: "Grasp region", v: [64.9, 70.8, 65.4, 72.4, 68.0], src: "Paper Table 4" },
+  { k: "Stage done", v: [34.4, 17.4, 14.3, 11.3, 6.9], src: "Paper Table 4 (process probe)" },
+  { k: "Next step", v: [35.8, 18.7, 15.3, 12.6, 8.7], src: "Paper Table 4 (process probe)" }
+];
+// Table 5: refinement panel (100 cases), P and SR (successes of 100)
+var HV = ["H0", "H1", "H2", "H3", "H4", "H5"];
+var HCH = ["benchmark harness", "bounded servo + measured-state card", "persistent episode memory", "action batching + image zoom", "finger projections + pick-and-lift (regressed)", "object-level scan / pick / place / press skills, holding/empty feedback (revises H3)"];
+var HP = { Sol: [8.2, 18.7, 22.9, 23.3, 7.5, 27.1], DS: [2.3, 3.3, 3.4, 7.6, 3.7, 16.1], MM: [1.8, 3.3, 5.3, 4.6, 1.6, 15.7] };
+var HS = { Sol: [0, 12, 16, 15, 6, 19], DS: [0, 0, 1, 4, 1, 11], MM: [0, 1, 2, 2, 0, 11] };
+var XFER = { Sol: [[34.4, 32], [46.4, 44]], DS: [[19.2, 12], [32.0, 32]], MM: [[18.6, 12], [24.0, 24]] };
+// Table 6: RoboDojo-Sim, ten refinement tasks
+var T6 = [
+  ["GPT-6 Astra (leaderboard)", 35.9, 28.8, "ref"],
+  ["GPT-6.1 Sol + H5", 27.1, 19.0, "h5"],
+  ["OpenWAM-α", 21.6, 15.4, "pol"],
+  ["DeepSeek + H5", 16.1, 11.0, "h5"],
+  ["MiniMax + H5", 15.7, 11.0, "h5"],
+  ["X-VLA", 15.2, 9.8, "pol"],
+  ["π0.5", 13.2, 7.7, "pol"],
+  ["GPT-6.1 Sol + H0", 8.2, 0.0, "h0"],
+  ["X-WAM", 6.8, 2.6, "pol"],
+  ["π0", 6.3, 3.2, "pol"],
+  ["Fast-WAM", 4.4, 2.3, "pol"],
+  ["GR00T N1.7", 1.7, 0.3, "pol"],
+  ["DeepSeek-V4.1 Flash (leaderboard)", 1.4, 0.0, "pol"],
+  ["OpenVLA-OFT", 0.2, 0.0, "pol"]
+];
+var KCOL = { ref: "var(--s2)", h5: "var(--s1)", h0: "var(--b1)", pol: "var(--neutral)" };
+var KNAME = { ref: "Frontier VLM on the official leaderboard", h5: "e²RUA executor + final harness H5", h0: "e²RUA executor + starting harness H0", pol: "VLA / WAM / other leaderboard entry" };
+
+var panel = document.getElementById("panel"), tabsEl = document.getElementById("tabs");
+var TABS = [["Understand ≠ execute", drawProbe], ["Harness H0 → H5", drawHarness], ["vs. VLAs & WAMs", drawT6]];
+var cur = 0, dim = 0, hm = "P", hview = "ref", t6m = "P";
+TABS.forEach(function (t, i) {
+  var b = document.createElement("button"); b.textContent = t[0];
+  b.onclick = function () { cur = i; render(); }; tabsEl.appendChild(b);
+});
+function seg(host, opts, val, cb) {
+  var s = document.createElement("div"); s.className = "seg";
+  opts.forEach(function (o) {
+    var b = document.createElement("button"); b.textContent = o[1]; if (o[0] === val) b.className = "on";
+    b.onclick = function () { cb(o[0]); render(); }; s.appendChild(b);
+  });
+  host.appendChild(s); return s;
+}
+function render() {
+  [].forEach.call(tabsEl.children, function (b, i) { b.className = i === cur ? "on" : ""; });
+  panel.innerHTML = ""; tip.hidden = true; TABS[cur][1]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", "<h2>" + t + "</h2><p class='sub'>" + s + "</p>"); }
+
+function drawProbe() {
+  head("Models answer the questions but don't finish the task",
+    "Pick a probe dimension: the dot is that probe's accuracy, the square is the same model's ID task progress P. Planning and the process probes track progress best (within-task ρ 0.42 for planning); 2D pointing is high for everyone and says little.");
+  var row = document.createElement("div"); row.className = "row"; panel.appendChild(row);
+  var s = document.createElement("div"); s.className = "seg"; s.style.flexWrap = "wrap";
+  DIMS.forEach(function (d, i) {
+    var b = document.createElement("button"); b.textContent = d.k; if (i === dim) b.className = "on";
+    b.onclick = function () { dim = i; render(); }; s.appendChild(b);
+  });
+  row.appendChild(s);
+  panel.insertAdjacentHTML("beforeend", "<div class='legend'><span><i style='background:var(--text-secondary);border-radius:50%'></i>probe accuracy (" + DIMS[dim].k + ")</span><span><i style='background:none;border:2px solid var(--text-secondary);width:7px;height:7px'></i>ID task progress P</span></div>");
+  var W = 720, rowH = 40, T = 22, L = 150, R = 30, H = T + rowH * 5 + 26;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel), iw = W - L - R;
+  function X(v) { return L + v / 100 * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T - 6, y2: T + rowH * 5 }, g); txt(svg, X(t), T + rowH * 5 + 16, t, { "text-anchor": "middle" }); });
+  var D = DIMS[dim];
+  M.forEach(function (m, i) {
+    var y = T + rowH * i + rowH / 2, p = IDP[i], q = D.v[i];
+    txt(svg, L - 10, y + 4, m.name, { "text-anchor": "end", style: "fill:" + m.c + ";font-weight:600" });
+    el("line", { x1: X(Math.min(p, q)), x2: X(Math.max(p, q)), y1: y, y2: y, stroke: "var(--neutral)", "stroke-width": 3, "stroke-linecap": "round", opacity: .55 }, svg);
+    el("rect", { x: X(p) - 6, y: y - 6, width: 12, height: 12, fill: "var(--surface-1)", stroke: m.c, "stroke-width": 2.2, rx: 2 }, svg);
+    el("circle", { cx: X(q), cy: y, r: 7, fill: m.c }, svg);
+    var left = q < p;
+    txt(svg, X(q) + (left ? -11 : 11), y + 4, q.toFixed(1), { "text-anchor": left ? "end" : "start", "class": "val" });
+    txt(svg, X(p) + (left ? 11 : -11), y + 4, p.toFixed(1), { "text-anchor": left ? "start" : "end", style: "font-size:10.5px" });
+    var hit = el("rect", { x: 0, y: y - rowH / 2, width: W, height: rowH, "class": "hit" }, svg);
+    hover(hit, "<b>" + m.name + "</b>" + D.k + ": " + q.toFixed(1) + "<br>ID task progress P: " + p.toFixed(1) + "<br>ID success rate: " + IDSR[i].toFixed(1) + "%<br>gap: " + (q - p).toFixed(1) + " points");
+  });
+  panel.insertAdjacentHTML("beforeend", table(M.map(function (m, i) { return [m.name].concat(DIMS.map(function (d) { return d.v[i].toFixed(1); })).concat([IDP[i].toFixed(1), IDSR[i].toFixed(1)]); }), ["Model"].concat(DIMS.map(function (d) { return d.k; })).concat(["ID P", "ID SR"])));
+  panel.insertAdjacentHTML("beforeend", "<p class='src'>Source: " + D.src + "; task progress and SR from Paper Table 3 (ID condition, 120 cases per model). All on a 0–100 scale.</p>");
+}
+
+function drawHarness() {
+  var ref = hview === "ref";
+  head(ref ? "Five shared harness revisions; one regression, then a jump at H5" : "The frozen H5 also helps on five tasks it never saw",
+    ref ? "GPT-6 Astra (max) diagnosed failures and rewrote the harness; the three executors were never changed. H4 regressed (executors ran out of controls), so H5 branches from H3 and moves metric control into object-level skills."
+        : "Held-out panel: five tasks excluded from refinement, five cases each (25 per executor). H0 vs the frozen H5, same budgets.");
+  var row = document.createElement("div"); row.className = "row"; panel.appendChild(row);
+  seg(row, [["ref", "Refinement panel (100 cases)"], ["xfer", "Held-out tasks (25 cases)"]], hview, function (v) { hview = v; });
+  seg(row, [["P", "Task progress P"], ["SR", "Success rate %"]], hm, function (v) { hm = v; });
+  var ex = M.slice(0, 3);
+  panel.insertAdjacentHTML("beforeend", "<div class='legend'>" + ex.map(function (m) { return "<span><i style='background:" + m.c + "'></i>" + m.name + "</span>"; }).join("") + "<span><i style='background:none;border-top:2px dashed var(--text-tertiary);height:0;border-radius:0'></i>GPT-6 Astra as executor (leaderboard)</span></div>");
+  var W = 720, H = 300, L = 40, R = 150, T = 16, B = 42, iw = W - L - R, ih = H - T - B;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  var max = ref ? 40 : 50;
+  function Y(v) { return T + ih - v / max * ih; }
+  var g = el("g", { "class": "grid" }, svg);
+  for (var t = 0; t <= max; t += 10) { el("line", { x1: L, x2: L + iw, y1: Y(t), y2: Y(t) }, g); txt(svg, L - 6, Y(t) + 4, t, { "text-anchor": "end" }); }
+  if (ref) {
+    var rv = hm === "P" ? 35.9 : 28.8;
+    el("line", { x1: L, x2: L + iw, y1: Y(rv), y2: Y(rv), stroke: "var(--text-tertiary)", "stroke-dasharray": "5 4" }, svg);
+    txt(svg, L + 4, Y(rv) - 5, "GPT-6 Astra as executor " + rv, { style: "font-size:10.5px;fill:var(--text-tertiary)" });
+    var xs = HV.map(function (_, i) { return L + 20 + i * (iw - 40) / 5; });
+    HV.forEach(function (h, i) { txt(svg, xs[i], T + ih + 16, h, { "text-anchor": "middle", style: "font-weight:600" }); });
+    txt(svg, (xs[4] + xs[5]) / 2, T + ih + 32, "H5's parent is H3", { "text-anchor": "middle", style: "font-size:10px;fill:var(--text-tertiary)" });
+    var D = hm === "P" ? HP : HS;
+    ex.forEach(function (m) {
+      var v = D[m.k], pts = v.map(function (y, i) { return [xs[i], Y(y)]; });
+      el("polyline", { points: pts.slice(0, 4).map(String).join(" "), fill: "none", stroke: m.c, "stroke-width": 2.2 }, svg);
+      el("line", { x1: pts[3][0], y1: pts[3][1], x2: pts[4][0], y2: pts[4][1], stroke: m.c, "stroke-width": 1.6, "stroke-dasharray": "4 3", opacity: .7 }, svg);
+      el("line", { x1: pts[3][0], y1: pts[3][1], x2: pts[5][0], y2: pts[5][1], stroke: m.c, "stroke-width": 2.2 }, svg);
+      pts.forEach(function (p, i) { el("circle", { cx: p[0], cy: p[1], r: 4, fill: m.c, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg); });
+    });
+    var ends = ex.map(function (m) { return { m: m, y: Y(D[m.k][5]) }; }).sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    ends.forEach(function (e) { txt(svg, xs[5] + 12, e.y + 4, e.m.name.split(" ")[0] + " " + D[e.m.k][5], { style: "fill:" + e.m.c + ";font-weight:600" }); });
+    HV.forEach(function (h, i) {
+      var hit = el("rect", { x: xs[i] - (iw - 40) / 10, y: T, width: (iw - 40) / 5, height: ih + 20, "class": "hit" }, svg);
+      hover(hit, "<b>" + h + "</b>" + HCH[i] + "<br>" + ex.map(function (m) { return m.name + ": P " + HP[m.k][i] + " · SR " + HS[m.k][i] + "%"; }).join("<br>"));
+    });
+    panel.insertAdjacentHTML("beforeend", table(HV.map(function (h, i) { return [h, HCH[i]].concat(ex.map(function (m) { return HP[m.k][i] + " / " + HS[m.k][i]; })); }), ["Version", "Change", "Sol P / SR", "DeepSeek P / SR", "MiniMax P / SR"]));
+    panel.insertAdjacentHTML("beforeend", "<p class='src'>Source: Paper Table 5 (10 RoboDojo tasks × 10 fixed layouts; SR = successes out of 100) and Table 6 for the GPT-6 Astra line. Version changes summarized from Table 5 / Supplement §S5.</p>");
+  } else {
+    var x0 = L + 60, x1 = L + iw - 60;
+    txt(svg, x0, T + ih + 16, "H0", { "text-anchor": "middle", style: "font-weight:600" });
+    txt(svg, x1, T + ih + 16, "H5 (frozen)", { "text-anchor": "middle", style: "font-weight:600" });
+    var k = hm === "P" ? 0 : 1, ends = [];
+    ex.forEach(function (m) {
+      var a = XFER[m.k][0][k], b = XFER[m.k][1][k];
+      el("line", { x1: x0, y1: Y(a), x2: x1, y2: Y(b), stroke: m.c, "stroke-width": 2.2 }, svg);
+      [[x0, a], [x1, b]].forEach(function (p) { el("circle", { cx: p[0], cy: Y(p[1]), r: 4.5, fill: m.c, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg); });
+      txt(svg, x0 - 9, Y(a) + 4, a, { "text-anchor": "end", "class": "val" });
+      ends.push({ m: m, y: Y(b), v: b });
+      var hit = el("line", { x1: x0, y1: Y(a), x2: x1, y2: Y(b), stroke: "transparent", "stroke-width": 14 }, svg);
+      hover(hit, "<b>" + m.name + "</b>Progress " + XFER[m.k][0][0] + " → " + XFER[m.k][1][0] + "<br>SR " + XFER[m.k][0][1] + "% → " + XFER[m.k][1][1] + "%");
+    });
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (var j = 1; j < ends.length; j++) if (ends[j].y - ends[j - 1].y < 14) ends[j].y = ends[j - 1].y + 14;
+    ends.forEach(function (e) { txt(svg, x1 + 10, e.y + 4, e.m.name.split(" ")[0] + " " + e.v, { style: "fill:" + e.m.c + ";font-weight:600" }); });
+    panel.insertAdjacentHTML("beforeend", table(ex.map(function (m) { return [m.name, XFER[m.k][0][0] + " → " + XFER[m.k][1][0], XFER[m.k][0][1] + "% → " + XFER[m.k][1][1] + "%"]; }), ["Executor", "Progress H0 → H5", "SR H0 → H5"]));
+    panel.insertAdjacentHTML("beforeend", "<p class='src'>Source: Paper Table 5 (held-out rows) and Supplement Fig. S22. Tasks: push T, solve equation, stack bowls, place between references, clear keyboard then close laptop.</p>");
+  }
+}
+
+function drawT6() {
+  head("With H5, a GPT-6.1 Sol executor passes every VLA/WAM on these ten tasks, but not GPT-6 Astra",
+    "RoboDojo-Sim, averaged over the ten refinement tasks. Leaderboard rows come from the official RoboDojo-Sim leaderboard, not re-run by the authors; the e²RUA rows are the authors' own runs on the same tasks (fixed layouts).");
+  var row = document.createElement("div"); row.className = "row"; panel.appendChild(row);
+  seg(row, [["P", "Task progress P"], ["SR", "Success rate %"]], t6m, function (v) { t6m = v; });
+  panel.insertAdjacentHTML("beforeend", "<div class='legend'>" + ["h5", "h0", "ref", "pol"].map(function (k) { return "<span><i style='background:" + KCOL[k] + "'></i>" + KNAME[k] + "</span>"; }).join("") + "</div>");
+  var k = t6m === "P" ? 1 : 2, rows = T6.slice().sort(function (a, b) { return b[k] - a[k]; });
+  var W = 720, rh = 20, T = 6, L = 210, R = 40, H = T + rh * rows.length + 22, iw = W - L - R, max = 40;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  function X(v) { return L + v / max * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 10, 20, 30, 40].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rh * rows.length }, g); txt(svg, X(t), T + rh * rows.length + 15, t, { "text-anchor": "middle" }); });
+  rows.forEach(function (r, i) {
+    var y = T + rh * i, v = r[k], w = Math.max(v / max * iw, 0.5), bh = 11;
+    txt(svg, L - 8, y + rh / 2 + 4, r[0], { "text-anchor": "end", style: r[3] === "h5" || r[3] === "h0" ? "fill:var(--text-primary);font-weight:600" : "" });
+    // horizontal bar, 4px rounded right end
+    el("path", { d: "M" + L + "," + (y + (rh - bh) / 2) + "H" + (L + w - Math.min(4, w)) + "Q" + (L + w) + "," + (y + (rh - bh) / 2) + " " + (L + w) + "," + (y + (rh - bh) / 2 + Math.min(4, w)) + "V" + (y + (rh + bh) / 2 - Math.min(4, w)) + "Q" + (L + w) + "," + (y + (rh + bh) / 2) + " " + (L + w - Math.min(4, w)) + "," + (y + (rh + bh) / 2) + "H" + L + "Z", fill: KCOL[r[3]] }, svg);
+    txt(svg, L + w + 5, y + rh / 2 + 4, v.toFixed(1), { "class": "val" });
+    var hit = el("rect", { x: 0, y: y, width: W, height: rh, "class": "hit" }, svg);
+    hover(hit, "<b>" + r[0] + "</b>" + KNAME[r[3]] + "<br>Progress " + r[1].toFixed(1) + " · SR " + r[2].toFixed(1) + "%");
+  });
+  panel.insertAdjacentHTML("beforeend", table(T6.map(function (r) { return [r[0], r[1].toFixed(1), r[2].toFixed(1), KNAME[r[3]]]; }), ["System", "P", "SR", "Kind"]));
+  panel.insertAdjacentHTML("beforeend", "<p class='src'>Source: Paper Table 6; leaderboard rows averaged over the ten tasks per Supplement §S5.6.</p>");
+}
+render();
+</script>
+</body></html>

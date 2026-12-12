@@ -3,6 +3,8 @@ title: OpenAI
 group: company
 sector: ai-lab
 models_in:
+- id: e2rua
+  note: "GPT-6.1 Sol tops the benchmark (overall 45.6) and GPT-6 Luna is last (24.8); GPT-6 Astra (max) is the agentic evaluator that rewrites the harness"
 - id: spar
   note: "GPT-6 Astra and GPT-6.1 Sol are LIBERO reference baselines (80.6% / 76.2% at max effort, numbers copied from PEAR)"
 - id: pyrua-coder

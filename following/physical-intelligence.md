@@ -7,6 +7,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: e2rua
+  note: "π0 and π0.5 are RoboDojo-Sim leaderboard baselines in Table 6 (progress 6.3 and 13.2 vs 27.1 for GPT-6.1 Sol + H5)"
 - id: spar
   note: "π0.5 is a LIBERO baseline (96.9% LIBERO, 53.3% LIBERO-Pro); SPAR-9B beats it by 25.9 pp on LIBERO-Pro, and π0.5 cannot answer VLM benchmarks"
 - id: pyrua-coder
