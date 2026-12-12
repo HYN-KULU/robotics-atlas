@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashREINFORCE results and ablations</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5; --axis: #c9c4ba;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s7: #6a4ce2; --muted: #b8b3a9;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a; --axis: #4a4844;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s7: #9887ef; --muted: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 14.5px; margin: 0 0 2px; }
+.sub { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; min-height: 32px; }
+.tabs { display: flex; gap: 6px; margin: 4px 0 8px; flex-wrap: wrap; }
+.tabs button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.tabs button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg text.lab { fill: var(--text-primary); font-size: 11.5px; }
+svg text.val { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+.gridl { stroke: var(--grid); }
+.axisl { stroke: var(--axis); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); box-shadow: 0 2px 8px rgba(0,0,0,.15); border-radius: 6px; padding: 5px 8px; font-size: 11.5px; max-width: 280px; line-height: 1.4; display: none; z-index: 5; }
+details { margin-top: 8px; font-size: 12px; }
+details table { border-collapse: collapse; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+.src { font-size: 11px; color: var(--text-tertiary); margin: 6px 0 0; }
+</style></head>
+<body><div class="viz-root">
+<h2 id="title"></h2>
+<div class="tabs" id="tabs"></div>
+<p class="sub" id="sub"></p>
+<div class="legend" id="legend"></div>
+<svg id="svg" viewBox="0 0 680 300"></svg>
+<details><summary>Table view</summary><table id="tbl"></table></details>
+<p class="src" id="src"></p>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+// Each panel: groups of bars. Values only from the paper.
+const PANELS = {
+  ablate: {
+    tab: "Ablations (one switch each)",
+    title: "Switch one FlashREINFORCE choice to its common alternative: every switch hurts",
+    sub: "Takeaway: the four choices fail in different ways. Positive-only kills tool use, token mean bloats length (45.3% truncated), token-level masking collapses reward, minibatch reuse costs 1.65 points.",
+    series: [["FlashREINFORCE choice", "--s1"], ["Common alternative", "--muted"]],
+    unitNote: "Each row has its own scale (bars are relative to the row maximum).",
+    rows: [
+      { g: "Batch centering vs positive-only", m: "Tool-use mean (%), Qwen2.5-7B, step 700", v: [36.2, 9.8] },
+      { g: "Batch centering vs positive-only", m: "Tool calls per trajectory", v: [3.30, 0.00] },
+      { g: "Sample mean vs token mean", m: "Truncated (%) ↓, ~150 updates after step 900", v: [17.2, 45.3], lowerBetter: true },
+      { g: "Sample mean vs token mean", m: "Training reward, same window", v: [0.477, 0.403] },
+      { g: "Sequence gate vs token masking", m: "AMC23 (%) at last step (2,160 vs 1,237)", v: [53.1, 26.3] },
+      { g: "Sequence gate vs token masking", m: "Training reward at last step", v: [0.23, 0.01] },
+      { g: "Fresh batch vs 4 sequential minibatches", m: "3-bench mean (%), equal data and steps", v: [28.45, 26.80] },
+    ],
+    src: "Paper Fig. 1, Tables 6 and 7, Sec. 4.5. Single runs per arm; no seeds or error bars reported.",
+  },
+  tool: {
+    tab: "Tool use vs GRPO",
+    title: "Python-tool RL at the same 128 rollouts per update: FlashREINFORCE (128×1) vs GRPO (32×4)",
+    sub: "Takeaway: on Qwen2.5-7B GRPO stops calling the tool (0.00 calls) and falls 6.7 points behind; on the 30B MoE FlashREINFORCE leads by 6.8 even at lag 8 against GRPO's lag 1.",
+    series: [["FlashREINFORCE", "--s1"], ["GRPO (authors' run)", "--s2"]],
+    unitNote: "avg@32 accuracy (%), shared 0–100 scale.",
+    shared: 100,
+    rows: [
+      { g: "Qwen2.5-7B-Instruct, step 600", m: "AMC23", v: [60.6, 51.2] },
+      { g: "Qwen2.5-7B-Instruct, step 600", m: "Minerva", v: [28.8, 32.3] },
+      { g: "Qwen2.5-7B-Instruct, step 600", m: "AIME25", v: [21.7, 7.5] },
+      { g: "Qwen2.5-7B-Instruct, step 600", m: "Mean", v: [37.0, 30.3] },
+      { g: "Qwen3-30B-A3B (MoE), step 800", m: "AMC23", v: [95.6, 93.8] },
+      { g: "Qwen3-30B-A3B (MoE), step 800", m: "Minerva", v: [44.9, 40.4] },
+      { g: "Qwen3-30B-A3B (MoE), step 800", m: "AIME25", v: [60.8, 46.7] },
+      { g: "Qwen3-30B-A3B (MoE), step 800", m: "Mean", v: [67.1, 60.3] },
+    ],
+    src: "Paper Table 2. Both arms are the authors' own runs; GRPO uses PPO clipping 0.2 and its own (not FlashREINFORCE's) loss. GRPO's Fig. 4 curve has two sharp drops before step 800.",
+  },
+  pub: {
+    tab: "vs published baselines",
+    title: "Against published synchronous baselines (Wu et al. 2026), with half the rollouts",
+    sub: "Takeaway: the 5-benchmark mean lead (38.0 vs 36.3) comes almost entirely from OlympiadBench (+9.6) and Minerva (+4.6); FlashREINFORCE is behind on MATH-500 and AMC23. ALFWorld is the large gap.",
+    series: [["FlashREINFORCE (async, G=1, 256k rollouts)", "--s1"], ["GRPO (sync, G=16, 512k)", "--s2"], ["C-RF + NTF (sync, G=1, 512k)", "--s3"]],
+    unitNote: "avg@32 accuracy / success rate (%), shared 0–100 scale.",
+    shared: 100,
+    rows: [
+      { g: "Qwen2.5-Math-1.5B", m: "MATH-500", v: [69.2, 71.0, 69.6] },
+      { g: "Qwen2.5-Math-1.5B", m: "AMC23", v: [52.5, 57.1, 55.5] },
+      { g: "Qwen2.5-Math-1.5B", m: "Minerva", v: [22.8, 18.2, 18.4] },
+      { g: "Qwen2.5-Math-1.5B", m: "AIME25", v: [10.8, 10.0, 9.4] },
+      { g: "Qwen2.5-Math-1.5B", m: "OlympiadBench", v: [34.5, 24.9, 23.9] },
+      { g: "Qwen2.5-Math-1.5B", m: "Mean", v: [38.0, 36.3, 35.3] },
+      { g: "ALFWorld, Qwen2.5-7B-Instruct", m: "Seen (GRPO G=8)", v: [98.3, 78.6, 90.5] },
+      { g: "ALFWorld, Qwen2.5-7B-Instruct", m: "Unseen (GRPO G=8)", v: [96.5, 76.8, 86.3] },
+    ],
+    src: "Paper Tables 4 and 5. Baseline rows are copied from Wu et al. (2026), trained with veRL; FlashREINFORCE is the authors' run in their own framework (different stack and evaluation harness). ALFWorld FlashREINFORCE is at step 200 (12.8k trajectories).",
+  },
+  trust: {
+    tab: "With vs without gate (long run)",
+    title: "DeepSeek-R1-Distill-Qwen-1.5B at lag 4: AIME24/25 mean with and without the sequence gate",
+    sub: "Takeaway: the two runs are within ~1 point until step ~4,000; afterwards the gated run keeps improving and leads at every evaluation (33.7 vs 30.6 at ~5,900).",
+    series: [["With sequence trust", "--s1"], ["Without trust (token IS only)", "--s2"]],
+    unitNote: "AIME24/25 mean avg@32 (%), axis 20–35.",
+    line: true,
+    xs: [0, 1024, 2048, 3072, 3968, 4992, 5100, 5300, 5400, 5500, 5600, 5800, 5900],
+    rows: [
+      { g: "", m: "With sequence trust", v: [21.67, 25.73, 29.17, 30.00, 30.83, 32.24, 31.35, 32.29, 31.82, 31.25, 32.08, 31.98, 33.70] },
+      { g: "", m: "Without trust", v: [21.56, 25.83, 27.24, 29.79, 30.68, 30.63, 29.11, 31.15, 30.00, 30.47, 30.21, 29.84, 30.57] },
+    ],
+    src: "Paper Table 10 (steps after 5,000 are approximate, aligned across arms). Single run per arm. Points are joined by straight lines between the evaluated checkpoints only.",
+  },
+};
+const order = ["ablate", "tool", "pub", "trust"];
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle($(".viz-root")).getPropertyValue(v).trim();
+const tip = $("#tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 12, innerWidth - 290) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+const NS = "http://www.w3.org/2000/svg";
+function el(t, a, txt) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; }
+const fmt = v => (Math.abs(v) < 1 && v !== 0 ? v.toFixed(3).replace(/0+$/, "").replace(/\.$/, "") : (Number.isInteger(v) ? v.toFixed(0) : v.toString()));
+
+let cur = PANELS[location.hash.slice(1)] ? location.hash.slice(1) : "ablate";
+function render() {
+  const P = PANELS[cur];
+  $("#title").textContent = P.title; $("#sub").textContent = P.sub; $("#src").textContent = "Source: " + P.src + " " + P.unitNote;
+  $("#legend").innerHTML = P.series.map(([n, c]) => `<span style="--c:var(${c})">${n}</span>`).join("");
+  const svg = $("#svg"); svg.innerHTML = "";
+  if (P.line) return renderLine(P, svg);
+  const ns = P.series.length, rowH = ns * 11 + 12, top = 6, labW = 250, x0 = labW + 10, x1 = 600;
+  let y = top, lastG = null;
+  const items = [];
+  P.rows.forEach(r => { if (r.g !== lastG) { items.push({ head: r.g }); lastG = r.g; } items.push(r); });
+  const H = items.reduce((s, it) => s + (it.head ? 18 : rowH), 0) + top + 4;
+  svg.setAttribute("viewBox", `0 0 680 ${H}`);
+  items.forEach(it => {
+    if (it.head) { svg.appendChild(el("text", { x: 0, y: y + 12, class: "lab", "font-weight": "600" }, it.head)); y += 18; return; }
+    const max = P.shared || Math.max(...it.v) || 1;
+    svg.appendChild(el("text", { x: 8, y: y + rowH / 2 + 1 }, it.m.length > 46 ? it.m.slice(0, 45) + "…" : it.m)).appendChild(el("title", {}, it.m));
+    svg.appendChild(el("line", { x1: x0, x2: x0, y1: y, y2: y + rowH - 6, class: "axisl" }));
+    it.v.forEach((v, i) => {
+      const w = Math.max((v / max) * (x1 - x0), v === 0 ? 0 : 1.5), by = y + i * 11;
+      const r = el("rect", { x: x0, y: by, width: w, height: 8, rx: 2, fill: css(P.series[i][1]) });
+      r.addEventListener("mousemove", e => showTip(e, `<b>${P.series[i][0]}</b><br>${it.m}${it.g ? "<br>" + it.g : ""}<br>Value: <b>${fmt(v)}</b>${it.lowerBetter ? " (lower is better)" : ""}`));
+      r.addEventListener("mouseleave", hideTip);
+      svg.appendChild(r);
+      svg.appendChild(el("text", { x: x0 + w + 4, y: by + 8, class: "val" }, fmt(v)));
+    });
+    y += rowH;
+  });
+  table(P);
+}
+function renderLine(P, svg) {
+  const W = 680, H = 260, l = 46, r = 20, t = 10, b = 34, ymin = 20, ymax = 35, xmax = 6000;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const X = v => l + v / xmax * (W - l - r), Y = v => H - b - (v - ymin) / (ymax - ymin) * (H - t - b);
+  for (let g = 20; g <= 35; g += 5) { svg.appendChild(el("line", { x1: l, x2: W - r, y1: Y(g), y2: Y(g), class: "gridl" })); svg.appendChild(el("text", { x: l - 6, y: Y(g) + 4, "text-anchor": "end" }, g)); }
+  for (let g = 0; g <= 6000; g += 1000) svg.appendChild(el("text", { x: X(g), y: H - b + 16, "text-anchor": "middle" }, g.toLocaleString()));
+  svg.appendChild(el("text", { x: (W + l) / 2, y: H - 4, "text-anchor": "middle" }, "Optimizer updates"));
+  svg.appendChild(el("line", { x1: X(5000), x2: X(5000), y1: t, y2: H - b, class: "axisl", "stroke-dasharray": "3 3" }));
+  svg.appendChild(el("text", { x: X(5000) - 4, y: t + 10, "text-anchor": "end" }, "continued from step 5,000"));
+  P.rows.forEach((row, i) => {
+    const c = css(P.series[i][1]);
+    svg.appendChild(el("polyline", { points: P.xs.map((x, k) => X(x) + "," + Y(row.v[k])).join(" "), fill: "none", stroke: c, "stroke-width": 2 }));
+    P.xs.forEach((x, k) => {
+      const d = el("circle", { cx: X(x), cy: Y(row.v[k]), r: 3.5, fill: c });
+      d.addEventListener("mousemove", e => showTip(e, `<b>${P.series[i][0]}</b><br>Step ≈ ${x.toLocaleString()}<br>AIME24/25 mean: <b>${row.v[k].toFixed(2)}</b>`));
+      d.addEventListener("mouseleave", hideTip);
+      svg.appendChild(d);
+    });
+    const lastK = P.xs.length - 1;
+    svg.appendChild(el("text", { x: X(P.xs[lastK]) - 6, y: Y(row.v[lastK]) + (i ? 14 : -7), "text-anchor": "end", class: "val" }, row.v[lastK].toFixed(1)));
+  });
+  const tb = $("#tbl");
+  tb.innerHTML = "<tr><th>Step</th>" + P.series.map(s => `<th>${s[0]}</th>`).join("") + "</tr>" +
+    P.xs.map((x, k) => `<tr><td>${x.toLocaleString()}</td>${P.rows.map(r => `<td>${r.v[k].toFixed(2)}</td>`).join("")}</tr>`).join("");
+}
+function table(P) {
+  $("#tbl").innerHTML = "<tr><th>Group</th><th>Metric</th>" + P.series.map(s => `<th>${s[0]}</th>`).join("") + "</tr>" +
+    P.rows.map(r => `<tr><td>${r.g}</td><td>${r.m}</td>${r.v.map(v => `<td>${fmt(v)}</td>`).join("")}</tr>`).join("");
+}
+$("#tabs").innerHTML = order.map(k => `<button data-k="${k}">${PANELS[k].tab}</button>`).join("");
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { cur = b.dataset.k; sync(); });
+function sync() { document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.k === cur)); render(); }
+sync();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body></html>

@@ -4,6 +4,8 @@ group: company
 sector: big-tech
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: flashreinforce
+  note: "NVIDIA-led (Jian Hu, Yi Dong): critic-free single-rollout asynchronous RL recipe for agentic LLMs"
 - id: pyrua-coder
   note: NVIDIA co-authors (Duomin Wang, Zhen Dong) on a Peking University DAGroup paper
 - id: fewer-tokens

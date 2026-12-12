@@ -4,6 +4,8 @@ group: company
 sector: ai-lab
 affiliation: Alibaba's Qwen team
 models_in:
+- id: flashreinforce
+  note: Qwen2.5-Math-1.5B, Qwen2.5-7B-Instruct and Qwen3-30B-A3B are the trained models (math, Python tool use, ALFWorld)
 - id: demo2skill
   note: Qwen 27B is the downstream robot-use agent that calls the generated thin-rim bowl skill (full task 1/11 → 8/11)
 - id: spar
