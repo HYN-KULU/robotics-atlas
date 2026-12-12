@@ -1,6 +1,7 @@
 ---
 title: Anthropic
 group: company
+sector: ai-lab
 models_in:
 - id: articraft
   note: Claude Opus 4.7 appears in the single-prompt model ablation (43 visual elements, $1.97)

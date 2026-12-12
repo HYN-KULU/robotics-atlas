@@ -1,6 +1,7 @@
 ---
 title: Meta
 group: company
+sector: ai-lab
 added: '2026-12-09'
 models_in:
 - id: self-adaptive-vla

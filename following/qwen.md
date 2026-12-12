@@ -1,6 +1,7 @@
 ---
 title: Qwen
 group: company
+sector: ai-lab
 affiliation: Alibaba's Qwen team
 models_in:
 - id: insync

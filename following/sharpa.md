@@ -1,6 +1,7 @@
 ---
 title: Sharpa
 group: company
+sector: hardware
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
 - id: dexforesight

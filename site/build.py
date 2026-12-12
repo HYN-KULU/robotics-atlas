@@ -159,6 +159,9 @@ def load_all(cfg):
         d = Doc("follow", fid, md, f"following/{fid}", fm, body)
         if d.group not in ("researcher", "company"):
             warn(f"{fid}: group must be researcher or company")
+        sectors = {s["slug"] for s in cfg.get("company_sectors") or []}
+        if d.group == "company" and sectors and fm.get("sector") not in sectors:
+            warn(f"{fid}: sector must be one of {sorted(sectors)}")
         if fid in docs:
             warn(f"duplicate id: {fid}")
         docs[fid] = d
@@ -693,17 +696,37 @@ def following_index(cfg, docs, root):
     def tile(d):
         rows = d.works[:4] if d.works else d.models[:4]
         lis = "".join(f'<li><a href="{it.url(root)}">{esc(it.label)}</a></li>' for it, _ in rows)
-        extra = f" · {len(d.models)} use their models" if d.group == "company" and d.models else ""
+        if d.group == "company":
+            parts = [f"{len(d.works)} by them" if d.works else "", f"{len(d.models)} use their models" if d.models else ""]
+            stats = " · ".join(p for p in parts if p)
+            aff = esc(d.fm.get("affiliation") or "")
+            sub = " · ".join(x for x in (aff, stats) if x)
+            count = len(d.works) + len(d.models)
+        else:
+            sub, count = esc(d.fm.get("affiliation") or ""), len(d.works)
         return (f'<div class="cat-tile"><a class="card-link" href="{d.url(root)}" aria-label="{esc(d.title)}"></a>'
-                f'<div class="cat-tile-head"><h3>{esc(d.title)}</h3><span class="count">{len(d.works)}</span></div>'
-                f'<p class="muted">{esc(d.fm.get("affiliation") or "")}{extra}</p>'
+                f'<div class="cat-tile-head"><h3>{esc(d.title)}</h3><span class="count">{count}</span></div>'
+                f'<p class="muted">{sub}</p>'
                 f'<ul>{lis or "<li class=muted>Nothing in the library yet</li>"}</ul></div>')
-    def section(group, title):
-        ds = sorted([d for d in fs if d.group == group], key=lambda d: (-len(d.works) - len(d.models), d.title.lower()))
-        return f'<section><h2 class="sec-title">{title} <span class="muted">({len(ds)})</span></h2><div class="cat-grid">{"".join(tile(d) for d in ds)}</div></section>'
+    rank = lambda d: (-len(d.works) - len(d.models), d.title.lower())
+    def grid(ds):
+        return f'<div class="cat-grid">{"".join(tile(d) for d in sorted(ds, key=rank))}</div>'
+    researchers = [d for d in fs if d.group == "researcher"]
+    companies = [d for d in fs if d.group == "company"]
+    sectors = cfg.get("company_sectors") or []
+    comp_html = ""
+    for s in sectors:
+        ds = [d for d in companies if d.fm.get("sector") == s["slug"]]
+        if ds:
+            comp_html += f'<h3 class="sub-sec">{esc(s["name"])} <span class="muted">({len(ds)})</span></h3>{grid(ds)}'
+    rest = [d for d in companies if d.fm.get("sector") not in {s["slug"] for s in sectors}]
+    if rest:
+        comp_html += (f'<h3 class="sub-sec">Other <span class="muted">({len(rest)})</span></h3>' if sectors else "") + grid(rest)
     body = (f'<section class="page-head"><h1>Following</h1><p class="muted">People and companies I follow, linked to their work in the library. '
-            f'Papers are matched by author name automatically; the count is items they authored. Affiliations are last known and may be out of date. Files live in <code>following/</code>.</p></section>'
-            + section("researcher", "Researchers") + section("company", "Companies & labs"))
+            f'Papers are matched by author name automatically. A researcher\'s count is items they authored; a company\'s count is items by them plus items that use their models. '
+            f'Affiliations are last known and may be out of date. Files live in <code>following/</code>.</p></section>'
+            f'<section><h2 class="sec-title">Researchers <span class="muted">({len(researchers)})</span></h2>{grid(researchers)}</section>'
+            f'<section><h2 class="sec-title">Companies &amp; labs <span class="muted">({len(companies)})</span></h2>{comp_html}</section>')
     return page(cfg, root, "Following", body, "following")
 
 

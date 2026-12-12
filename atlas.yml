@@ -53,3 +53,14 @@ statuses:
   reading: Reading
   read: Read
   revisit: Revisit
+
+# Sectors for "Companies & labs" on the Following page (following/<id>.md `sector:`), in display order
+company_sectors:
+  - slug: ai-lab
+    name: Frontier AI labs
+  - slug: big-tech
+    name: Big-tech robotics
+  - slug: robot-ai
+    name: Robot foundation-model companies
+  - slug: hardware
+    name: Robot & hand makers

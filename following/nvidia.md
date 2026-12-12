@@ -1,6 +1,7 @@
 ---
 title: NVIDIA
 group: company
+sector: big-tech
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
 - id: recova

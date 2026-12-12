@@ -311,3 +311,5 @@ div.math { overflow-x: auto; margin: 12px 0; }
 
 .follow-table td { vertical-align: top; }
 .follow-table td:first-child { white-space: nowrap; color: var(--text-3); }
+.sub-sec { font-size: 15px; font-weight: 600; color: var(--text-2); margin: 22px 0 10px; }
+.sub-sec:first-of-type { margin-top: 4px; }

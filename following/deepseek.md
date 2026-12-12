@@ -1,6 +1,7 @@
 ---
 title: DeepSeek
 group: company
+sector: ai-lab
 models_in:
 - id: ora
   note: DeepSeek-V4.1-Flash as the open-weight agent

@@ -1,6 +1,7 @@
 ---
 title: OpenAI
 group: company
+sector: ai-lab
 models_in:
 - id: articraft
   note: GPT-5.4 and GPT-5.5 are the coding backends that wrote nearly all of Articraft-10K (9,731 of 10,018 kept assets); plain Codex (GPT-5.5) is a baseline

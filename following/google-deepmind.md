@@ -1,6 +1,7 @@
 ---
 title: Google DeepMind (Gemini)
 group: company
+sector: ai-lab
 works:
 - id: x-harness
   note: Google-led harness study; Gemini 4 Argon, 3.8 Flash and 3.5 Flash-Lite are three of the six VLMs (Flash is the "weak coder" in most studies, Argon writes the real-robot code)

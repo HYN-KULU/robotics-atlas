@@ -1,6 +1,7 @@
 ---
 title: RobotEra
 group: company
+sector: hardware
 affiliation: Jianyu Chen's company
 works:
 - id: fast-rua

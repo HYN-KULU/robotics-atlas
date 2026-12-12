@@ -13,7 +13,7 @@ items/<category-slug>/<item-id>/
     index.md                      Note (frontmatter + body)
     figs/                         Figures cropped from the PDF / website (png/webp/svg)
     viz/                          Interactive visualizations drawn by Claude (single-file HTML)
-following/<id>.md                 People and companies I follow (Following page); group: researcher | company
+following/<id>.md                 People and companies I follow (Following page); group: researcher | company; companies also need sector: (list in atlas.yml company_sectors)
 templates/paper.md                Template for papers
 templates/blog.md                 Template for blog posts, long-form articles and videos
 templates/short.md                Template for news and tweets/threads
