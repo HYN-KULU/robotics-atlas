@@ -3,6 +3,8 @@ title: OpenAI
 group: company
 sector: ai-lab
 models_in:
+- id: pyrua-coder
+  note: "GPT-6 Astra writes the 2,048 SFT trajectories and is the EEF-as-Action reference (77.5% LIBERO, 73.1% LIBERO-PRO); GPT-6.1 Sol and GPT-6.2 Astra appear in the perception ablation"
 - id: articraft
   note: GPT-5.4 and GPT-5.5 are the coding backends that wrote nearly all of Articraft-10K (9,731 of 10,018 kept assets); plain Codex (GPT-5.5) is a baseline
 - id: omniact

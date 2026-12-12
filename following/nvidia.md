@@ -4,6 +4,10 @@ group: company
 sector: big-tech
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: pyrua-coder
+  note: NVIDIA co-authors (Duomin Wang, Zhen Dong) on a Peking University DAGroup paper
+- id: fewer-tokens
+  note: PyRUA-Lean, Peking University DAGroup with NVIDIA co-authors
 - id: recova
   note: NVIDIA-led (Sifei Liu, Linxi Fan, Yuke Zhu); agent-built digital twins discover recovery skills, then a VLM monitor runs real-robot DAgger with separate task and recovery π0.5 policies
 - id: real2worlds2real

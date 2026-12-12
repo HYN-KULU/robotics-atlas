@@ -7,6 +7,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: pyrua-coder
+  note: π0 (0.1%) and π0.5 (1.2%) are RoboTwin 2.0 randomized baselines, copied from Open-HumanWAM
 - id: flomo
   note: π0.5 (fine-tuned end-to-end) is the VLA baseline on RoboTwin (44.8% avg vs FloMo 63.6%)
 - id: recova

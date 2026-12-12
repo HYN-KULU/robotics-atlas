@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyRUA-Coder 1.0 · Key Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s7: #6a4ce2; --s8: #ec4647;
+  --neutral: #aca89f; --b1: #b9d6f7; --b2: #84b9f3; --b3: #257de0;
+  --ok: #008a17; --warn: #f2a600; --bad: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s7: #9887ef; --s8: #eb6263;
+    --neutral: #6b6862; --b1: #1b4a85; --b2: #2160ad; --b3: #338ced;
+    --ok: #0aac23; --warn: #d28e05; --bad: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; background: var(--surface-1); color: var(--text-secondary); border: none; border-right: 1px solid var(--border); padding: 3px 10px; cursor: pointer; }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; paint-order: stroke; stroke: var(--surface-1); stroke-width: 3px; stroke-linejoin: round; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+.hit { fill: transparent; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.h2h { width: 100%; max-width: 760px; font-size: 12px; }
+.h2h th { color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.h2h td.us { color: var(--s1); font-weight: 600; white-space: nowrap; }
+.h2h td.pe { color: var(--s2); font-weight: 600; white-space: nowrap; }
+.h2h td.n { color: var(--text-secondary); font-size: 11.5px; }
+.h2h tr { cursor: default; }
+.h2h tr:hover td { background: var(--surface-2); }
+.pill { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+var NS = "http://www.w3.org/2000/svg";
+var tip = document.getElementById("tip");
+function el(tag, attrs, parent) {
+  var e = document.createElementNS(NS, tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs) { var a = attrs || {}; a.x = x; a.y = y; var t = el("text", a, parent); t.textContent = s; return t; }
+function moveTip(ev) { var x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = ev.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(node, html) {
+  node.addEventListener("mouseenter", function (e) { tip.innerHTML = html; tip.hidden = false; moveTip(e); });
+  node.addEventListener("mousemove", moveTip);
+  node.addEventListener("mouseleave", function () { tip.hidden = true; });
+}
+function barPath(x, y, w, h, r) {
+  r = Math.min(r || 4, h, w / 2);
+  if (h <= 0) return "M" + x + "," + y + "H" + (x + w);
+  return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+}
+function table(rows, head) {
+  return "<details><summary>Table view</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" +
+    rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>";
+}
+function fmt(v, unit) { return (unit === "%" ? v.toFixed(1) + "%" : v.toLocaleString("en-US") + (unit ? " " + unit : "")); }
+
+// Vertical bar chart: items = [{label, sub, v, col, tip}], max, unit
+function barChart(host, items, opt) {
+  var W = 720, H = opt.h || 250, L = 40, R = 8, T = 16, B = opt.bottom || 46;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opt.aria || "bar chart" }, host);
+  var iw = W - L - R, ih = H - T - B, n = items.length, slot = iw / n, bw = Math.min(30, slot * 0.5);
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) {
+    var y = T + ih - t / opt.max * ih;
+    el("line", { x1: L, x2: W - R, y1: y, y2: y }, g);
+    txt(svg, L - 6, y + 4, opt.tickFmt ? opt.tickFmt(t) : t, { "text-anchor": "end" });
+  });
+  el("line", { x1: L, x2: W - R, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  items.forEach(function (it, i) {
+    var cx = L + slot * i + slot / 2, h = it.v / opt.max * ih, y = T + ih - h;
+    el("path", { d: barPath(cx - bw / 2, y, bw, h, 4), fill: it.col }, svg);
+    txt(svg, cx, y - 4, opt.valFmt ? opt.valFmt(it.v) : fmt(it.v, opt.unit), { "text-anchor": "middle", "class": "val" });
+    var lines = it.label.split("\n");
+    lines.forEach(function (ln, j) { txt(svg, cx, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:10.5px" }); });
+    var hit = el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg);
+    hover(hit, it.tip);
+  });
+  return svg;
+}
+
+// Grouped vertical bars: groups = [{label, bars:[{v, col, name, tip}]}], opt {max, ticks, h, unit, ref:[{g, v, label}]}
+function groupChart(host, groups, opt) {
+  var W = 720, H = opt.h || 250, L = opt.ref ? 60 : 44, R = 8, T = 18, B = opt.bottom || 34;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" }, host);
+  var iw = W - L - R, ih = H - T - B, slot = iw / groups.length;
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) {
+    var y = T + ih - t / opt.max * ih; el("line", { x1: L, x2: W - R, y1: y, y2: y }, g);
+    txt(svg, L - 6, y + 4, opt.tickFmt ? opt.tickFmt(t) : t, { "text-anchor": "end" });
+  });
+  el("line", { x1: L, x2: W - R, y1: T + ih, y2: T + ih, "class": "base" }, svg);
+  groups.forEach(function (gr, i) {
+    var n = gr.bars.length, bw = Math.min(opt.bw || 26, slot * 0.7 / n), gap = 3, tot = n * bw + (n - 1) * gap;
+    var x0 = L + slot * i + slot / 2 - tot / 2;
+    (opt.ref || []).forEach(function (r) {
+      if (r.g !== i) return;
+      var y = T + ih - r.v / opt.max * ih;
+      el("line", { x1: x0 - 6, x2: x0 + tot + 6, y1: y, y2: y, stroke: "var(--text-secondary)", "stroke-dasharray": "4 3", "stroke-width": 1.3 }, svg);
+      txt(svg, x0 - 9, y + 3.5, r.label, { "text-anchor": "end", style: "font-size:10px;fill:var(--text-tertiary)" });
+    });
+    gr.bars.forEach(function (b, j) {
+      var x = x0 + j * (bw + gap), h = Math.max(b.v / opt.max * ih, 0), y = T + ih - h;
+      el("path", { d: barPath(x, y, bw, h, 4), fill: b.col }, svg);
+      txt(svg, x + bw / 2, y - 4, opt.valFmt ? opt.valFmt(b.v) : b.v, { "text-anchor": "middle", "class": "val", style: "font-size:10.5px" });
+    });
+    gr.label.split("\n").forEach(function (ln, j) { txt(svg, L + slot * i + slot / 2, T + ih + 14 + j * 12, ln, { "text-anchor": "middle", style: "font-size:11px;fill:var(--text-primary)" }); });
+    hover(el("rect", { x: L + slot * i, y: T, width: slot, height: ih + B, "class": "hit" }, svg), gr.tip);
+  });
+  return svg;
+}
+// Horizontal bars: items [{label, v, col, tip, vf}]
+function hbar(host, items, opt) {
+  var W = 720, rowH = opt.rowH || 22, L = opt.left || 230, R = 70, T = 6, H = T + rowH * items.length + 22;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" }, host);
+  var iw = W - L - R;
+  function X(v) { return L + v / opt.max * iw; }
+  var g = el("g", { "class": "grid" }, svg);
+  opt.ticks.forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: T, y2: T + rowH * items.length }, g); txt(svg, X(t), T + rowH * items.length + 14, t, { "text-anchor": "middle" }); });
+  items.forEach(function (it, i) {
+    var y = T + rowH * i, bh = rowH - 8, w = Math.max(X(it.v) - L, 0);
+    txt(svg, L - 8, y + rowH / 2 + 4, it.label, { "text-anchor": "end", style: "fill:var(--text-primary);" + (it.bold ? "font-weight:600" : "") });
+    var r = Math.min(4, w / 2, bh / 2);
+    el("path", { d: w > 0 ? "M" + L + "," + (y + 4) + "H" + (L + w - r) + "Q" + (L + w) + "," + (y + 4) + " " + (L + w) + "," + (y + 4 + r) + "V" + (y + 4 + bh - r) + "Q" + (L + w) + "," + (y + 4 + bh) + " " + (L + w - r) + "," + (y + 4 + bh) + "H" + L + "Z" : "M" + L + "," + y, fill: it.col }, svg);
+    txt(svg, L + w + 5, y + rowH / 2 + 4, it.vf || it.v, { "class": "val" });
+    hover(el("rect", { x: 0, y: y, width: W, height: rowH, "class": "hit" }, svg), it.tip);
+  });
+  return svg;
+}
+function legend(items) { var d = document.createElement("div"); d.className = "legend"; d.innerHTML = items.map(function (s) { return "<span><i style='background:" + s[1] + "'></i>" + s[0] + "</span>"; }).join(""); return d; }
+function segCtl(opts, cur, cb) {
+  var row = document.createElement("div"); row.className = "row";
+  var seg = document.createElement("div"); seg.className = "seg";
+  opts.forEach(function (p) { var b = document.createElement("button"); b.textContent = p[1]; if (p[0] === cur) b.className = "on"; b.addEventListener("click", function () { cb(p[0]); }); seg.appendChild(b); });
+  row.appendChild(seg); return row;
+}
+function add(html) { var d = document.createElement("div"); d.innerHTML = html; panel.appendChild(d); return d; }
+
+var tabs = [
+  { id: "pear", name: "vs PEAR" },
+  { id: "stages", name: "Base → SFT → RL" },
+  { id: "rt", name: "RoboTwin zero-shot" },
+  { id: "rcr", name: "RCR ablation" },
+  { id: "perc", name: "Perception ablation" },
+  { id: "lat", name: "Latency" }
+];
+var tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach(function (t) {
+  var b = document.createElement("button"); b.textContent = t.name; b.setAttribute("data-id", t.id);
+  b.addEventListener("click", function () { show(t.id); }); tabsEl.appendChild(b);
+});
+function show(id) {
+  Array.prototype.forEach.call(tabsEl.children, function (b) { b.classList.toggle("on", b.getAttribute("data-id") === id); });
+  panel.innerHTML = ""; tip.hidden = true; R[id]();
+}
+var R = {};
+
+// ---------- vs PEAR ----------
+var BM = ["LIBERO", "LIBERO-PRO", "RoboDojo", "RoboTwin 2.0", "RoboLab-120"];
+var PE = [
+  // [ours success, PEAR success, ours tok k, PEAR tok k, ratio, PEAR own-paper number or null]
+  [88.5, 75.5, 1.7, 48, 29.2, "74.4"], [80.6, 62.4, 1.8, 55, 30.3, null], [34.1, 2.6, 8.8, 160, 18.1, "3.9"],
+  [57.1, 12.2, 3.9, 176, 44.9, null], [61.2, 33.3, 7.2, 142, 19.7, "37.3"]
+];
+var pearM = "sr";
+R.pear = function () {
+  var sr = pearM === "sr";
+  panel.innerHTML = "<h2>" + (sr ? "Success rate vs PEAR (%)" : "Generated tokens per episode, reasoning included (k)") + "</h2><p class='sub'>" +
+    (sr ? "PyRUA-Coder wins on all five benchmarks; the gap is largest where PEAR runs out of context (RoboDojo, RoboTwin), not on LIBERO." :
+      "18–45× fewer tokens. PEAR's own 256k-token budget is hit by about two-thirds of its RoboDojo and RoboTwin episodes.") + "</p>";
+  panel.appendChild(segCtl([["sr", "Success"], ["tok", "Tokens / episode"]], pearM, function (m) { pearM = m; R.pear(); }));
+  panel.appendChild(legend([["PyRUA-Coder 1.0", "var(--s1)"], ["PEAR (re-run by the authors, xhigh)", "var(--s2)"]]));
+  var host = document.createElement("div"); panel.appendChild(host);
+  groupChart(host, BM.map(function (b, i) {
+    var p = PE[i];
+    return { label: b + (i >= 3 ? "\n(unseen)" : ""), bars: [{ v: sr ? p[0] : p[2], col: "var(--s1)" }, { v: sr ? p[1] : p[3], col: "var(--s2)" }],
+      tip: "<b>" + b + "</b>Success: " + p[0] + "% vs " + p[1] + "% (+" + (p[0] - p[1]).toFixed(1) + ")<br>Tokens/episode: " + p[2] + "k vs " + p[3] + "k (" + p[4] + "× fewer)" + (p[5] ? "<br>PEAR's own paper reports " + p[5] + "%" : "") + (i === 3 ? "<br>PEAR's protocol ported to RoboTwin by these authors" : "") };
+  }), sr ? { max: 100, ticks: [0, 25, 50, 75, 100], valFmt: function (v) { return v.toFixed(1); } } :
+    { max: 200, ticks: [0, 50, 100, 150, 200], valFmt: function (v) { return v + "k"; }, tickFmt: function (t) { return t + "k"; } });
+  add("<p class='src'>Paper Fig. 5 and Table 3 (same protocol for both: success if the check holds at any step within the budget). PEAR's own paper reports 74.4% LIBERO, 3.9% RoboDojo, 37.3% RoboLab-120.</p>" +
+    table(BM.map(function (b, i) { var p = PE[i]; return [b, p[0], p[1], p[2] + "k", p[3] + "k", p[4] + "×"]; }), ["Benchmark", "Ours (%)", "PEAR (%)", "Ours tokens", "PEAR tokens", "Fewer"]));
+};
+
+// ---------- Stages ----------
+var ST = [
+  ["LIBERO", 3.0, 75.5, 88.5, { v: 77.5, l: "77.5" }, "GPT-6 Astra, max effort, PEAR's EEF protocol (these authors' run; PEAR reports 80.6)."],
+  ["LIBERO-PRO", 3.6, 66.1, 80.6, { v: 73.1, l: "73.1" }, "GPT-6 Astra, max effort, PEAR's EEF protocol, 21.2k tokens/episode. In this paper's own code harness at max effort it reaches 79.1%."],
+  ["RoboDojo", 2.6, 19.6, 34.1, { v: 22.5, l: "22.5*" }, "*Public leaderboard, medium effort, official protocol on another episode set: not the same protocol. Astra in this harness at max effort: 53.0%."],
+  ["RoboTwin 2.0\n(unseen)", 23.3, 48.6, 57.1, null, "Unseen robot (Aloha-AgileX) and engine (SAPIEN 3)."],
+  ["RoboLab-120\n(unseen)", 20.0, 52.5, 61.2, null, "Unseen benchmark, gripper and viewpoint."]
+];
+R.stages = function () {
+  panel.innerHTML = "<h2>Success after each post-training stage (%)</h2><p class='sub'>SFT on 2,048 GPT-6 Astra trajectories does most of the work; multi-sim RL adds 8.5–14.5 points, including on the two benchmarks it never trains on.</p>";
+  panel.appendChild(legend([["Qwen3.8-27B base (direct code)", "var(--b1)"], ["+ SFT (RCR distillation)", "var(--b2)"], ["+ RL = PyRUA-Coder 1.0", "var(--b3)"], ["dashed line = GPT-6 Astra acting on the end effector directly (* leaderboard, other protocol)", "transparent;border:1px dashed var(--text-secondary)"]]));
+  var host = document.createElement("div"); panel.appendChild(host);
+  var refs = [];
+  ST.forEach(function (s, i) { if (s[4]) refs.push({ g: i, v: s[4].v, label: s[4].l }); });
+  groupChart(host, ST.map(function (s) {
+    return { label: s[0], bars: [{ v: s[1], col: "var(--b1)" }, { v: s[2], col: "var(--b2)" }, { v: s[3], col: "var(--b3)" }],
+      tip: "<b>" + s[0].replace("\n", " ") + "</b>Base " + s[1] + "% → SFT " + s[2] + "% → RL " + s[3] + "%<br>" + s[5] };
+  }), { max: 100, ticks: [0, 25, 50, 75, 100], ref: refs, bw: 22, valFmt: function (v) { return v.toFixed(1); } });
+  add("<p class='src'>Paper Fig. 4 (in-domain) and Fig. 7 (unseen). RL trains on all 40 LIBERO tasks and 21 of the 54 RoboDojo tasks; LIBERO is evaluated on held-out initial states, RoboDojo on unseen layouts.</p>" +
+    table(ST.map(function (s) { return [s[0].replace("\n", " "), s[1], s[2], s[3], s[4] ? s[4].v : "—"]; }), ["Benchmark", "Base", "SFT", "RL", "GPT-6 Astra ref."]));
+};
+
+// ---------- RoboTwin ----------
+R.rt = function () {
+  var N = "var(--neutral)", W = "var(--s7)";
+  var it = [
+    ["InternVLA-A1.5", 0.0, N, "VLA"], ["Hy-VLA-UMI", 0.0, N, "VLA"], ["π0", 0.1, N, "VLA"], ["π0.5", 1.2, N, "VLA"], ["Pelican-VLA 0.5", 4.0, N, "VLA"],
+    ["InternW0-Δ", 0.0, W, "WAM"], ["Zero-WAM", 0.0, W, "WAM"], ["HumanWAM-Goal (robot only)", 11.6, W, "WAM"], ["HumanWAM-Goal (human + robot)", 14.2, W, "WAM"], ["Dream-1", 15.0, W, "WAM"],
+    ["PEAR", 12.2, "var(--s2)", "Robot-use agent"], ["PyRUA-Coder 1.0", 57.1, "var(--s1)", "Robot-use agent"]
+  ];
+  panel.innerHTML = "<h2>RoboTwin 2.0 randomized, zero-shot: success (%)</h2><p class='sub'>No method has seen RoboTwin data. 57.1% is ~3.8× the best WAM, but the VLA/WAM rows come from another paper's protocol.</p>";
+  panel.appendChild(legend([["VLA", "var(--neutral)"], ["World action model", "var(--s7)"], ["PEAR", "var(--s2)"], ["PyRUA-Coder 1.0", "var(--s1)"]]));
+  hbar(panel, it.map(function (r) {
+    var own = r[3] === "Robot-use agent";
+    return { label: r[0], v: r[1], col: r[2], bold: r[0] === "PyRUA-Coder 1.0", vf: r[1].toFixed(1),
+      tip: "<b>" + r[0] + "</b>" + r[3] + " · " + r[1].toFixed(1) + "%<br>" + (own ? "This paper's protocol: 245 episodes (5 seeds × 50 tasks, 5 infeasible excluded)." : "Copied from Open-HumanWAM (50 episodes per task); not re-run.") };
+  }), { max: 60, ticks: [0, 10, 20, 30, 40, 50, 60], rowH: 21, left: 200 });
+  add("<p class='src'>Paper Table 5. Different episode counts and harness conditions between the copied VLA/WAM rows and the two robot-use agents; treat the 3.8× as indicative.</p>" +
+    table(it.map(function (r) { return [r[0], r[3], r[1].toFixed(1), r[3] === "Robot-use agent" ? "this paper" : "Open-HumanWAM"]; }), ["Method", "Type", "Success (%)", "Source"]));
+};
+
+// ---------- RCR ----------
+var rcrM = "sr";
+R.rcr = function () {
+  var D = {
+    sr: { t: "SFT with vs without RCR: success (%)", s: "Same 2,048 trajectories, annotations stripped or kept. In-domain is a wash (±1 point); unseen benchmarks gain 6.6 and 12.1 points.",
+      g: [["LIBERO", 76.5, 75.5], ["LIBERO-PRO", 65.1, 66.1], ["RoboDojo", 18.9, 19.6], ["RoboTwin 2.0\n(unseen)", 42.0, 48.6], ["RoboLab-120\n(unseen)", 40.4, 52.5]], max: 100, ticks: [0, 25, 50, 75, 100] },
+    loop: { t: "Repetition-loop rate on unseen benchmarks (%, lower is better)", s: "Without RCR the model gets stuck repeating identical cells; RCR nearly removes this (35.8% → 3.3% on RoboLab).",
+      g: [["RoboTwin 2.0", 12.7, 0.4], ["RoboLab-120", 35.8, 3.3]], max: 40, ticks: [0, 10, 20, 30, 40] },
+    fin: { t: "Share of correct finish(\"success\") calls on unseen benchmarks (%)", s: "RCR also makes the agent better at knowing when it is done.",
+      g: [["RoboTwin 2.0", 43.0, 56.1], ["RoboLab-120", 54.6, 69.9]], max: 100, ticks: [0, 25, 50, 75, 100] }
+  }[rcrM];
+  panel.innerHTML = "<h2>" + D.t + "</h2><p class='sub'>" + D.s + "</p>";
+  panel.appendChild(segCtl([["sr", "Success"], ["loop", "Loop rate"], ["fin", "Correct finish"]], rcrM, function (m) { rcrM = m; R.rcr(); }));
+  panel.appendChild(legend([["SFT without RCR (code only)", "var(--neutral)"], ["SFT with RCR", "var(--s1)"]]));
+  var host = document.createElement("div"); panel.appendChild(host);
+  groupChart(host, D.g.map(function (r) {
+    return { label: r[0], bars: [{ v: r[1], col: "var(--neutral)" }, { v: r[2], col: "var(--s1)" }],
+      tip: "<b>" + r[0].replace("\n", " ") + "</b>w/o RCR " + r[1] + "% · w/ RCR " + r[2] + "% (" + (r[2] - r[1] >= 0 ? "+" : "") + (r[2] - r[1]).toFixed(1) + ")" };
+  }), { max: D.max, ticks: D.ticks, h: 230, bw: 30, valFmt: function (v) { return v.toFixed(1); } });
+  add("<p class='src'>Paper Table 4, Fig. 6 and Section 4.2. Cost: RCR replies are 52–85% longer, so episodes use 13–66% more tokens. Both checkpoints are SFT only (no RL).</p>" +
+    table(D.g.map(function (r) { return [r[0].replace("\n", " "), r[1], r[2]]; }), ["Benchmark", "w/o RCR (%)", "w/ RCR (%)"]));
+};
+
+// ---------- Perception ----------
+var percB = "lp";
+var PC = {
+  lp: [["Qwen3.8-27B (xhigh)", [28.8, 22.5, 12.5, 0.0], "var(--s1)"], ["GPT-6 Astra (high)", [69.3, 66.0, 67.1, 36.9], "var(--s2)"], ["GPT-6.1 Sol (high)", [70.0, 69.9, 65.4, 22.4], "var(--s3)"], ["GPT-6.2 Astra (high)", [81.8, 85.8, 81.4, 77.6], "var(--s4)"]],
+  rd: [["Qwen3.8-27B (xhigh)", [8.5, 6.3, 2.2, 0.4], "var(--s1)"], ["GPT-6 Astra (high)", [46.7, 44.1, 38.9, 22.6], "var(--s2)"], ["GPT-6.1 Sol (high)", [44.1, 37.0, 38.1, 22.6], "var(--s3)"], ["GPT-6.2 Astra (high)", [60.7, 57.8, 52.6, 44.8], "var(--s4)"]]
+};
+R.perc = function () {
+  var LV = ["Full", "−SAM3", "−Depth", "−Calib"], D = PC[percB];
+  panel.innerHTML = "<h2>Removing perception layers one at a time: success (%) on " + (percB === "lp" ? "LIBERO-PRO" : "RoboDojo (54 tasks)") + "</h2><p class='sub'>Weaker models need stronger harnesses: the base 27B model collapses to ~0 without camera calibration, while GPT-6.2 Astra loses only 4.2 points on LIBERO-PRO.</p>";
+  panel.appendChild(segCtl([["lp", "LIBERO-PRO"], ["rd", "RoboDojo"]], percB, function (m) { percB = m; R.perc(); }));
+  panel.appendChild(legend(D.map(function (d) { return [d[0], d[2]]; })));
+  var W = 720, H = 240, L = 44, Rr = 150, T = 12, B = 28, ih = H - T - B, iw = W - L - Rr;
+  var svg = el("svg", { viewBox: "0 0 " + W + " " + H }, panel);
+  function X(i) { return L + 30 + i * (iw - 60) / 3; } function Y(v) { return T + ih - v / 100 * ih; }
+  var g = el("g", { "class": "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: L, x2: L + iw, y1: Y(t), y2: Y(t) }, g); txt(svg, L - 6, Y(t) + 4, t, { "text-anchor": "end" }); });
+  LV.forEach(function (l, i) { txt(svg, X(i), T + ih + 16, l, { "text-anchor": "middle", style: "fill:var(--text-primary)" }); });
+  D.forEach(function (d) {
+    el("polyline", { points: d[1].map(function (v, i) { return X(i) + "," + Y(v); }).join(" "), fill: "none", stroke: d[2], "stroke-width": 2.2 }, svg);
+    d[1].forEach(function (v, i) { el("circle", { cx: X(i), cy: Y(v), r: 4, fill: d[2], stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg); });
+  });
+  // direct labels at the right end, de-overlapped
+  var ends = D.map(function (d) { return { y: Y(d[1][3]), d: d }; }).sort(function (a, b) { return a.y - b.y; });
+  for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13;
+  ends.forEach(function (e) { txt(svg, X(3) + 10, e.y + 4, e.d[0].replace(/ \(.*\)/, "") + " " + e.d[1][3].toFixed(1), { style: "font-size:10.5px;fill:" + e.d[2] + ";font-weight:600" }); });
+  LV.forEach(function (l, i) {
+    hover(el("rect", { x: X(i) - (iw - 60) / 6, y: T, width: (iw - 60) / 3, height: ih, "class": "hit" }, svg),
+      "<b>" + l + "</b>" + D.map(function (d) { return d[0] + ": " + d[1][i].toFixed(1) + "%"; }).join("<br>"));
+  });
+  add("<p class='src'>Paper Table 2 / Fig. 3. −SAM3 drops segmentation; −Depth also drops metric depth back-projection (camera matrices kept); −Calib leaves raw RGB only. This is the untrained base model at xhigh reasoning, not PyRUA-Coder. GPT-6 Astra at max effort in the full harness: 79.1% LIBERO-PRO, 53.0% RoboDojo.</p>" +
+    table(D.map(function (d) { return [d[0]].concat(d[1].map(function (v) { return v.toFixed(1); })).concat([(d[1][3] - d[1][0]).toFixed(1)]); }), ["Model", "Full", "−SAM3", "−Depth", "−Calib", "Δ"]));
+};
+
+// ---------- Latency ----------
+R.lat = function () {
+  var it = [
+    ["GPT-6 Astra API (max effort)", 22.3, "var(--neutral)", "Measured via its API on the authors' robot; 123 turns."],
+    ["PEAR · RTX 5090", 12.9, "var(--s2)", "PEAR at its reported speed."],
+    ["PEAR · GB300", 3.8, "var(--s2)", "PEAR at its reported speed."],
+    ["PyRUA-Coder · RTX 4090 48 GB", 0.91, "var(--s1)", "Local, sharing the GPU with SAM 3 and ZED-M stereo depth; FP8 weights, distilled MTP draft head."],
+    ["PyRUA-Coder · 2× B300", 0.15, "var(--s1)", "Cloud, with FlashRobo's serving recipe."]
+  ];
+  panel.innerHTML = "<h2>Seconds per LIBERO turn</h2><p class='sub'>~0.9 s locally on one consumer-class GPU: 14× faster than PEAR on an RTX 5090 and 24× faster than the GPT-6 Astra API. Per action the gap is larger, since a cell averages 1.43 motion commands.</p>";
+  hbar(panel, it.map(function (r) { return { label: r[0], v: r[1], col: r[2], vf: r[1] + " s", bold: r[2] === "var(--s1)", tip: "<b>" + r[0] + "</b>" + r[1] + " s per turn<br>" + r[3] }; }), { max: 24, ticks: [0, 6, 12, 18, 24], rowH: 26, left: 220 });
+  add("<p class='src'>Paper Fig. 8 and Section 5.1. Behind the speed: 154 tokens per turn vs 2,850 for PEAR; distilled MTP acceptance 3.75 → 5.75 tokens/step (peak 7.90 with Block Verification on live Franka runs). Different GPUs per bar, so this is a deployment comparison, not a controlled one.</p>" +
+    table(it.map(function (r) { return [r[0], r[1]]; }), ["Configuration", "s / turn"]));
+};
+
+show("pear");
+</script>
+</body></html>

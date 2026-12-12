@@ -4,6 +4,8 @@ group: company
 sector: ai-lab
 affiliation: Alibaba's Qwen team
 models_in:
+- id: pyrua-coder
+  note: "Qwen3.8-27B (vision encoder frozen) is the base model: SFT on GPT-6 Astra traces, then multi-sim GRPO; same base as PEAR and Fast-RUA"
 - id: insync
   note: Qwen3.5-4B is the System 2 planner RL-trained with InSync (EB-ALFRED 83.7%, RoboLab-120 vague 30.3% / 40.8%)
 - id: simsure
