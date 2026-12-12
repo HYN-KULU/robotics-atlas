@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, RoboDojo, bimanual manipulation, Isaac Sim, sim-and-real evaluation, leaderboard, VLA, world action model, domain randomization, policy evaluation]
 tldr: "A bimanual manipulation benchmark with 42 Isaac Sim tasks in five capability dimensions (Generalization, Memory, Precision, Long-Horizon, and Open, which has no training data) plus 18 real tasks on a standardized remote-evaluation rig across three arm types. Of 30 fine-tuned policies, the best reaches 8.80% average success in sim (Hy-Embodied-0.5-VLA) and 12.8% in the real world (π0.5), against 76.03% and 100% for expert teleoperators. The overall score is a mean over dimensions, so the 8 Open tasks carry a fifth of it."
 status: to-read
+tier: B
+tier_why: "Know the five dimensions and that 'Open' changes what 'trained on' means"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

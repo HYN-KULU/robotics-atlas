@@ -12,6 +12,8 @@ categories: [foundation-model]
 keywords: [VLA, midtraining, adversarial data collection, behavioral coverage, recovery behavior, teleoperation, behavior cloning, self-improvement, test-time compute, bimanual manipulation]
 tldr: Collects β-DATA by adversarial teleoperation (a second person undoes progress or changes the goal while the operator keeps going) and midtrains π0.5 on it with subtask labels and action history. At matched hours it beats standard demos everywhere (sim OOD 62.7 → 79.2%, real LEGO 5/20 → 19/20) and needs far fewer online rollouts to improve.
 status: to-read
+tier: A
+tier_why: "A data-collection rule (adversarial teleop) with a clean matched-hours comparison; cheap to adopt"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-lego-cbc.webp

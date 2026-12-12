@@ -12,6 +12,9 @@ categories: [simulation-real2sim, datasets-benchmarks]
 keywords: [sim-ready assets, articulated objects, behavior specification, physics verification, collision geometry, MuJoCo, Newton, asset generation, data generation, interaction profile]
 tldr: "Defines a behavior specification for 3D assets (settles, doesn't tip, doors stay shut but open under a plausible force, colliders don't jam) and tests it in MuJoCo/Newton. Failing assets get targeted fixes: carved colliders, joint friction, rest pose, authored joints. Across 8 public datasets (145K assets) only 2% pass as released and 36% after adding colliders and masses; refinement raises this to 80%, giving SimSure-100K (104,904 verified assets). Selecting objects by their measured interaction profile roughly doubles downstream policy success (pick & place 45% vs 23%)."
 status: to-read
+tier: A
+tier_why: "A testable definition of 'sim-ready' for assets; colliders, not physics parameters, are the main failure"
+idea: assets-as-code
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

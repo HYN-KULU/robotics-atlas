@@ -12,6 +12,9 @@ categories: [force-tactile, dexterous-manipulation, foundation-model]
 keywords: [tactile sensing, visuotactile, VLA, dexterous hand, bimanual manipulation, mixture of transformers, flow matching, midtraining, egocentric video, contact-rich manipulation]
 tldr: "A bimanual dexterous VLA (two 22-DoF Sharpa Wave hands) with three experts: a slow action expert does the first 6 of 10 flow-matching steps once per chunk, and a light tactile expert finishes the last 4 at ~20 Hz with fresh fingertip force and deformation. Trained as human-video pretraining → 100 h tactile mid-training → ~100 demos per task, it averages 65 vs 35 (EgoScale) on 12 real contact-rich tasks."
 status: to-read
+tier: B
+tier_why: "Cascaded flow steps with a fast tactile expert; same split, dexterous hands"
+idea: fast-touch-loop
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

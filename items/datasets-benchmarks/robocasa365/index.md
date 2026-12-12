@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, simulation, mobile manipulation, household robotics, MuJoCo, MimicGen, multi-task learning, lifelong learning, VLA, robot pretraining data]
 tldr: "Scales RoboCasa to 365 kitchen tasks (65 atomic, 300 composite) in 2,500 pretraining kitchens plus 10 held-out target kitchens, with 612 h of human demos and 1,615 h of MimicGen data for a mobile Franka. Benchmarks cover multi-task training (best: GR00T N1.5 at 20.0% average, composite tasks under 10%), pretraining → fine-tuning (51.1% vs 43.7% without pretraining, about 3× data efficiency) and lifelong learning (strong forgetting). The 1,615 h of synthetic data do not help downstream (Human300 alone: 52.5%)."
 status: to-read
+tier: B
+tier_why: "Negative finding worth remembering: 1,615 h of MimicGen data don't help"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

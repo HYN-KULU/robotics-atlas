@@ -104,12 +104,13 @@
   const lib = $("#library");
   if (lib) {
     const cards = $$("#cards .card");
-    const fText = $("#f-text"), fStatus = $("#f-status"), fSort = $("#f-sort"), fCat = $("#f-cat"), fType = $("#f-type"), fCount = $("#f-count");
+    const fText = $("#f-text"), fStatus = $("#f-status"), fSort = $("#f-sort"), fCat = $("#f-cat"), fType = $("#f-type"), fTier = $("#f-tier"), fCount = $("#f-count");
     const active = new Set();
     const params = new URLSearchParams(location.search);
     if (params.get("kw")) active.add(params.get("kw"));
     if (params.get("type") && fType) fType.value = params.get("type");
     if (params.get("status")) fStatus.value = params.get("status");
+    if (params.get("tier") && fTier) fTier.value = params.get("tier");
     if (params.get("q")) fText.value = params.get("q");
     $$(".kw-toggle").forEach((b) => {
       if (active.has(b.dataset.kw)) b.classList.add("on");
@@ -137,6 +138,7 @@
           (!q || c.dataset.title.includes(q) || c.dataset.kw.toLowerCase().includes(q)) &&
           (!fStatus.value || c.dataset.status === fStatus.value) &&
           (!fType || !fType.value || c.dataset.type === fType.value) &&
+          (!fTier || !fTier.value || (fTier.value === "-" ? !c.dataset.tier : c.dataset.tier === fTier.value)) &&
           (!fCat || !fCat.value || c.dataset.cats.split("|").includes(fCat.value)) &&
           [...active].every((k) => kws.includes(k));
         c.hidden = !ok;
@@ -151,7 +153,7 @@
         return b.dataset.added.localeCompare(a.dataset.added);
       }).forEach((c) => grid.appendChild(c));
     }
-    [fText, fStatus, fSort, fCat, fType].forEach((el) => el && el.addEventListener("input", apply));
+    [fText, fStatus, fSort, fCat, fType, fTier].forEach((el) => el && el.addEventListener("input", apply));
     apply();
   }
 

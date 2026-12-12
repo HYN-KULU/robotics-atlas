@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [robot-use agent, harness, frozen VLA, code as policies, policy orchestration, self-improvement, frontier VLM, RoboDojo, LIBERO-Pro, RoboCasa365]
 tldr: "A Google-led ablation study of the 'policy harness' that lets a VLM drive frozen VLAs/WAMs, perception tools and motion primitives: 470K+ rollouts, 8 sim benchmarks (267 tasks), 6 VLMs, 15 checkpoints, 7 controlled studies. The composed recipe, X-Harness (closed-loop Python written and evolved before test, zero VLM calls at run time, VLM rescue only on failure), lifts frozen base policies by up to +42.8 points (VLABench π0.5 25.5 → 68.3) and is flat where the VLA is already strong (LIBERO 97.2 → 96.1)."
 status: to-read
+tier: S
+tier_why: "The one controlled, large-scale study of harness choices (470K rollouts, 6 VLMs); read it instead of the ten single-harness papers"
+idea: harness-design
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

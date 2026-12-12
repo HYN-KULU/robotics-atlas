@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, RL pretraining, play data, precise assembly, tight insertion, sim-to-real, sparse reward, SAPG]
 tldr: A multi-fingered hand first "plays" in simulation, moving 1000 objects to random 6D goal poses to learn a general in-hand manipulation prior, then is finetuned to precise assembly with sparse rewards only. This is 33x more sample-efficient than training from scratch (even with dense rewards) and reaches 60% zero-shot success on real 0.5 mm-clearance insertion.
 status: read
+tier: A
+tier_why: "Goal-pose 'play' as a pretraining prior, then sparse-reward finetuning for precision"
+idea: object-goal-dex-rl
 added: 2026-12-05
 reviewed: 2026-12-05
 cover: https://play2perfect.github.io/static/images/interactive-preview.png

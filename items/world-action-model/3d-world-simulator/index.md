@@ -12,6 +12,9 @@ categories: [world-action-model, force-tactile]
 keywords: [world model, interactive world model, point cloud, Gaussian splatting, visuotactile, novel view synthesis, policy evaluation, synthetic data, model predictive control, deformable object manipulation]
 tldr: "An action-conditioned world model whose state is a small 3D voxel latent encoded from fused RGB-D + tactile point clouds. A 3D U-Net steps the latent forward and a particle-voxel decoder turns it into Gaussians (any camera view) and tactile particles, at 50 Hz. It beats 2D video and 3D particle baselines on all ALOHA metrics (PSNR 23.24 vs 20.59; object Chamfer 11.52 vs 15.97), and sim-vs-real policy scores correlate at r = 0.86–0.97."
 status: to-read
+tier: B
+tier_why: "3D voxel latent state with touch; one state, many sensors"
+idea: wm-evaluation
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

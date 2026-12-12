@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, LIBERO, continual learning, lifelong learning, imitation learning, behavior cloning, procedural generation, knowledge transfer, simulation benchmark]
 tldr: "A Robosuite-based benchmark for lifelong robot learning: 130 language-conditioned manipulation tasks with 50 human demos each, in suites that isolate spatial (LIBERO-Spatial), object (LIBERO-Object) and goal (LIBERO-Goal) knowledge, plus LIBERO-100 (LIBERO-90 + LIBERO-Long). The original study finds sequential fine-tuning has the best forward transfer, PackNet/ER the best overall AUC, and LIBERO-90 pretraining hurts downstream lifelong learning. Today the four suites are mostly used as a multitask success-rate benchmark, where demo-trained policies mostly report 94–99%."
 status: to-read
+tier: B
+tier_why: "Know the four suites"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-suites.webp

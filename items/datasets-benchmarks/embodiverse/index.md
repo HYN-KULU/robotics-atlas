@@ -12,6 +12,9 @@ categories: [datasets-benchmarks, agentic-robotics]
 keywords: [benchmark, simulation benchmark, cross-embodiment, frontier VLM, robot-use agent, robustness evaluation, real-to-sim, Isaac Sim, API cost, robot safety]
 tldr: "A simulation benchmark of 1,000 real-world tasks on 143 embodiments (cranes, harvesters, surgical robots, Mars rovers, soft robots, hands…) that frontier models drive zero-shot through an MCP interface, plus hidden faults (no URDF, corrupted sensors, broken actuators). The best model, GPT-6.2 Astra, solves 47.0% of EmbodiVerse-100; on the 12-task disruption subset GPT-6 Astra falls from 58.3% nominal to 34.5% (single faults) and 25.0% (paired faults)."
 status: to-read
+tier: B
+tier_why: "1,000 tasks on 143 embodiments; the asset pipeline is the contribution"
+idea: agent-benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

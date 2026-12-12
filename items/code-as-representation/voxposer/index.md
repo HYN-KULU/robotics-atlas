@@ -12,6 +12,9 @@ categories: [code-as-representation, agentic-robotics]
 keywords: [code as policies, value maps, affordance, model predictive control, motion planning, open-vocabulary detection, LLM planning, zero-shot, dynamics learning, tabletop manipulation]
 tldr: GPT-4 writes Code-as-Policies-style Python that calls an open-vocabulary perception stack (OWL-ViT, SAM, XMem) and NumPy to paint 3D voxel value maps (affordance, avoidance, rotation, velocity, gripper); a greedy planner inside a 5 Hz MPC loop turns them into 6-DoF end-effector trajectories with no training. On a real Franka it succeeds in 88% of trials (70% with disturbances) on 5 tasks vs 24% / 0% for an LLM-plus-primitives baseline, and in simulation it keeps 58.8–77.5% on unseen instructions where a learned costmap drops to 0%.
 status: to-read
+tier: B
+tier_why: "Historical: LLM output as an objective (value maps) rather than an action"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-method.webp

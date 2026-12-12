@@ -12,6 +12,9 @@ categories: [code-as-representation, agentic-robotics]
 keywords: [code as policies, coding agent, self-improvement, explicit state, skill library, model-free execution, RoboDojo, bimanual manipulation, data generation]
 tldr: Treats robot + world as a Turing machine whose tape is the measured state, and lets Claude Opus 5.5 coding agents write and improve, offline, a shared Python library (~66k lines) that measures that state from RGB and proprioception and makes every decision with no VLM or VLA at run time (Code-Only-as-Policy, COAP). On RoboDojo's 42 bimanual tasks it scores 70.24% vs 31.38% for the previous best (PhysicalRSI). The code relies on the benchmark's published cameras, meshes and object sizes, and the results are simulation-only.
 status: to-read
+tier: B
+tier_why: "Agents grow a large perception library offline; mostly task-specific code"
+idea: agent-as-engineer
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

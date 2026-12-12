@@ -10,6 +10,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, grasp transition, regrasping, goal-conditioned RL]
 tldr: Co-first author Hui Zhang (ETH Zurich) announces DexGO, a single RL policy that reaches a target grasp while moving the object to a desired pose, trained from scratch without motion data. Full write-up in the DexGO paper note.
 status: to-read
+tier: B
+tier_why: "Announcement tweet for DexGO"
+idea: object-goal-dex-rl
 added: 2026-12-11
 reviewed:
 related:

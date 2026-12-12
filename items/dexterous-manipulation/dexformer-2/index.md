@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, cross-embodiment, multi-embodiment, reinforcement learning, PPO, morphology-aware policy, sim-to-real, teacher-student distillation, DAgger, zero-shot transfer]
 tldr: "One PPO grasping policy (Isaac Lab) for 4 arms × 6 dexterous hands. Every robot is mapped to 29 canonical joint slots with validity masks and 16-D per-joint morphology descriptors; attention is biased by kinematic-tree distance, and a 16-step Transformer-XL memory infers dynamics. Trained on 18 of the 24 arm–hand pairs: 89.0% stable success on seen pairs and 51.2% on the 6 held-out pairs (GRU 31.3%, DexFormer 1.0 14.2%). Brand-new hands get 17% zero-shot. A distilled depth student on a real Flexiv arm grasps 23/25 with LEAP and 17/25 with the held-out Revo3."
 status: to-read
+tier: B
+tier_why: "One grasping policy across 4 arms × 6 hands; the coverage curve is the result"
+idea: object-goal-dex-rl
 added: 2026-12-11
 reviewed:
 cover: figs/fig1-overview.webp

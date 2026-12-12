@@ -12,6 +12,9 @@ categories: [agentic-robotics, datasets-benchmarks]
 keywords: [robot-use agent, benchmark, frontier VLM, harness, self-improvement, RoboDojo, Isaac Sim, bimanual manipulation, 3D perception, policy evaluation]
 tldr: "A benchmark that asks a VLM robot agent capability questions (perception, 3D/2D grounding, understanding, planning, progress) and then has it execute the same episode, on 24 dual-arm Isaac Sim tasks under ID / visual / semantic / behavioral shifts and failure recovery (391 cases × 5 VLMs). Models understand far more than they execute: best ID progress is 34.5 (GPT-6.1 Sol) while 2D pointing is 85–92 for all. A GPT-6 Astra 'Doctor/Engineer/Tester' evaluator then rewrites the shared harness in five rounds, raising three fixed executors' progress by 13.8–18.9 points (Sol 8.2 → 27.1)."
 status: to-read
+tier: B
+tier_why: "Benchmark confirming 'execution, not perception, is the bottleneck'"
+idea: agent-benchmarks
 added: 2026-12-12
 reviewed: 2026-12-12
 cover: figs/fig1-overview.webp

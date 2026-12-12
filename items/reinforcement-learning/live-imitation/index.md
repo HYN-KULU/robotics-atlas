@@ -12,6 +12,8 @@ categories: [reinforcement-learning]
 keywords: [interactive imitation learning, human-in-the-loop, HG-DAgger, real-world RL, residual RL, diffusion policy, asynchronous training, wall-clock efficiency, bimanual manipulation, kinesthetic teaching]
 tldr: "Trains a diffusion policy from random weights while the operator intervenes by hand, with no offline demos: gradient steps run concurrently with collection and the newest weights serve every policy query (median policy lag 115 ms, custom CUDA kernels). On nine real bimanual tasks it reaches 88–100% on seven in 17–40 min from power-on (63–69% on the two hardest within an hour), and on 3 of 4 comparison tasks it is done before HG-DAgger / EXPO-FT / HIL-SERL even start online learning; at equal online minutes it beats the best of them by 12–25 points. When human corrections are too fine (threading a needle), residual RL on the buffer it already collected lifts success 6% → 63% in 30 min."
 status: to-read
+tier: B
+tier_why: "Train a diffusion policy live from interventions; systems + protocol"
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

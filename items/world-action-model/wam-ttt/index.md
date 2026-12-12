@@ -12,6 +12,9 @@ categories: [world-action-model]
 keywords: [world action model, test-time training, fast weights, human video, egocentric video, meta-learning, video prediction, bimanual manipulation, dexterous hand, cross-embodiment]
 tldr: "Adds fast-weight (TTT) layers to a world action model's video expert and meta-trains them on paired human–robot episodes, so one SGD step of video prediction on unlabeled human videos steers the frozen policy. On 9 real tasks in household scenes: 46.2% progress vs 32.5% (backbone), 14.8% (π0.5) and 7.1% (same videos in context)."
 status: to-read
+tier: B
+tier_why: "Test-time training on human video steers a frozen WAM"
+idea: world-action-models
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

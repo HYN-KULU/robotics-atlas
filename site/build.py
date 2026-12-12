@@ -146,6 +146,12 @@ def load_all(cfg):
                 warn(f"{pid}: unknown category '{c}' (add it to atlas.yml)")
         if types and d.type not in types:
             warn(f"{pid}: unknown type '{d.type}' (add it to atlas.yml)")
+        tiers = cfg.get("tiers") or {}
+        if fm.get("tier") and tiers and str(fm["tier"]).strip().upper() not in tiers:
+            warn(f"{pid}: tier must be one of {list(tiers)}")
+        ideas = {i["slug"] for i in cfg.get("ideas") or []}
+        if fm.get("idea") and fm["idea"] not in ideas:
+            warn(f"{pid}: unknown idea '{fm['idea']}' (add it to atlas.yml ideas)")
         for f in ("title", "tldr", "keywords"):
             if not fm.get(f):
                 warn(f"{pid}: missing field '{f}'")
@@ -165,6 +171,9 @@ def load_all(cfg):
         if fid in docs:
             warn(f"duplicate id: {fid}")
         docs[fid] = d
+    for i in cfg.get("ideas") or []:
+        if i.get("rep") not in docs:
+            warn(f"idea {i['slug']}: rep '{i.get('rep')}' does not exist")
     return docs
 
 
@@ -422,6 +431,7 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
     nav = [
         ("index.html", "Home", "home"),
         ("library/index.html", "Library", "library"),
+        ("reading/index.html", "Reading", "reading"),
         ("graph/index.html", "Graph", "graph"),
         ("following/index.html", "Following", "following"),
         ("tags/index.html", "Keywords", "tags"),
@@ -460,6 +470,74 @@ def page(cfg, root, title, body, active="", extra_head="", math=False):
 
 def chip(kw, root):
     return f'<a class="chip" href="{root}library/index.html?kw={esc(kw)}">{esc(kw)}</a>'
+
+
+def tier_pill(cfg, d):
+    t = str(d.fm.get("tier") or "").strip().upper()
+    if not t:
+        return ""
+    desc = (cfg.get("tiers") or {}).get(t, "")
+    why = str(d.fm.get("tier_why") or "")
+    tip = f"Tier {t}: {desc}" + (f" — {why}" if why else "")
+    return f'<span class="tier tier-{esc(t.lower())}" title="{esc(tip)}">{esc(t)}</span>'
+
+
+def idea_of(cfg, d):
+    slug = d.fm.get("idea")
+    return next((i for i in cfg.get("ideas") or [] if i["slug"] == slug), None) if slug else None
+
+
+def tier_box(cfg, d, docs, root):
+    t = str(d.fm.get("tier") or "").strip().upper()
+    if not t:
+        return ""
+    desc = (cfg.get("tiers") or {}).get(t, "")
+    why = d.fm.get("tier_why") or ""
+    idea = idea_of(cfg, d)
+    idea_h = ""
+    if idea:
+        r = docs.get(idea.get("rep"))
+        rep_h = "" if not r or r.id == d.id else f' · read <a href="{r.url(root)}">{esc(r.label)}</a> for this idea'
+        role = " (representative)" if r and r.id == d.id else ""
+        idea_h = (f'<div class="tier-idea">Idea{role}: <a href="{root}reading/index.html#idea-{esc(idea["slug"])}">'
+                  f'{esc(idea["name"])}</a>{rep_h}</div>')
+    return (f'<div class="tier-box">{tier_pill(cfg, d)}<span class="tier-desc">{esc(desc)}</span>'
+            f'{f"<div class=tier-why>{esc(why)}</div>" if why else ""}{idea_h}</div>')
+
+
+def reading_page(cfg, docs, root):
+    items = [d for d in docs.values() if d.kind == "item"]
+    order = {k: i for i, k in enumerate(cfg.get("tiers") or {})}
+    tkey = lambda d: (order.get(str(d.fm.get("tier") or "").upper(), 9), d.label.lower())
+
+    def row(d, show_idea=False):
+        idea = idea_of(cfg, d) if show_idea else None
+        extra = f' <span class="muted">· {esc(idea["name"])}</span>' if idea else ""
+        return (f'<li>{tier_pill(cfg, d)} <a href="{d.url(root)}">{esc(d.label)}</a>{extra}'
+                f'<div class="muted reading-why">{esc(d.fm.get("tier_why") or "")}</div></li>')
+
+    s_items = sorted([d for d in items if str(d.fm.get("tier") or "").upper() == "S"], key=tkey)
+    blocks = []
+    for idea in cfg.get("ideas") or []:
+        mem = sorted([d for d in items if d.fm.get("idea") == idea["slug"]], key=lambda d: (d.id != idea.get("rep"), tkey(d)))
+        if not mem:
+            continue
+        blocks.append(f'<section class="idea-block" id="idea-{esc(idea["slug"])}"><h3>{esc(idea["name"])} '
+                      f'<span class="muted">({len(mem)})</span></h3><p class="idea-inc">{esc(idea.get("increment", ""))}</p>'
+                      f'<ul class="reading-list">{"".join(row(d) for d in mem)}</ul></section>')
+    loose = sorted([d for d in items if not d.fm.get("idea")], key=tkey)
+    untiered = [d for d in items if not d.fm.get("tier")]
+    tiers = "".join(f"<li><b>{esc(k)}</b> · {esc(v)}</li>" for k, v in (cfg.get("tiers") or {}).items())
+    counts = Counter(str(d.fm.get("tier") or "-").upper() for d in items)
+    body = f"""<section class="page-head"><h1>Reading</h1>
+<p class="muted">Track idea increments, not paper increments. Claude assigns each item a tier; recalibrate by editing <code>tier:</code> / <code>tier_why:</code> in its frontmatter.
+{' · '.join(f'{k}: {counts.get(k, 0)}' for k in (cfg.get("tiers") or {}))}{f' · untiered: {len(untiered)}' if untiered else ''}</p>
+<ul class="tier-legend">{tiers}</ul></section>
+<section><h2 class="sec-title">Read closely (S)</h2><ul class="reading-list">{"".join(row(d, True) for d in s_items) or '<li class="muted">None</li>'}</ul></section>
+<section><h2 class="sec-title">Ideas <span class="muted">({len(blocks)})</span></h2>
+<p class="muted">Each idea lists its representative first; the rest of a cluster is usually enough at title-and-abstract level.</p>{"".join(blocks)}</section>
+<section><h2 class="sec-title">Standalone <span class="muted">({len(loose)})</span></h2><ul class="reading-list">{"".join(row(d) for d in loose)}</ul></section>"""
+    return page(cfg, root, "Reading", body, "reading")
 
 
 def status_pill(cfg, st):
@@ -514,7 +592,7 @@ def card(cfg, d: Doc, root, show_cat=True):
     stars = f'<span class="rating" title="Rating">{"★" * int(rating)}</span>' if rating else ""
     return f"""<article class="card" data-title="{esc((d.title + ' ' + d.short + ' ' + d.tldr).lower())}"
  data-kw="{esc('|'.join(d.keywords))}" data-status="{esc(d.status)}" data-year="{esc(d.year or 0)}"
- data-added="{esc(d.added or '')}" data-type="{esc(d.type)}" data-cats="{esc('|'.join(d.categories))}">
+ data-added="{esc(d.added or '')}" data-tier="{esc(str(d.fm.get('tier') or '').strip().upper())}" data-type="{esc(d.type)}" data-cats="{esc('|'.join(d.categories))}">
 <a class="card-link" href="{d.url(root)}" aria-label="{esc(d.title)}"></a>
 {f'<div class="card-cover"><img src="{esc(cover_src)}" alt="" loading="lazy" onerror="this.parentElement.remove()"></div>' if cover_src else ''}
 <div class="card-body">
@@ -522,7 +600,7 @@ def card(cfg, d: Doc, root, show_cat=True):
 <h3>{f'<span class="short">{esc(d.short)}</span>' if d.short else ''}<span class="full">{esc(d.title)}</span></h3>
 <p class="tldr">{esc(d.tldr)}</p>
 <div class="chips">{kws}</div>
-<div class="card-foot">{status_pill(cfg, d.status)}{stars}{f'<span class="todo-badge">☐ {open_todos}</span>' if open_todos else ''}</div>
+<div class="card-foot">{tier_pill(cfg, d)}{status_pill(cfg, d.status)}{stars}{f'<span class="todo-badge">☐ {open_todos}</span>' if open_todos else ''}</div>
 </div></article>"""
 
 
@@ -532,6 +610,7 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
     kw_counts = Counter(k for p in papers for k in p.keywords)
     top_kw = [k for k, _ in kw_counts.most_common(30)]
     statuses = cfg.get("statuses", {})
+    tier_opts = "".join(f'<option value="{esc(k)}" title="{esc(v)}">Tier {esc(k)}</option>' for k, v in (cfg.get("tiers") or {}).items())
     status_opts = "".join(f'<option value="{esc(k)}">{esc(v)}</option>' for k, v in statuses.items())
     cat_opts = ""
     if cats_filter:
@@ -547,6 +626,7 @@ def library_body(cfg, papers, root, title, desc="", show_cat=True, cats_filter=F
 <input id="f-text" type="search" placeholder="Filter this list…">
 {type_opts}{cat_opts}
 <select id="f-status"><option value="">All statuses</option>{status_opts}</select>
+<select id="f-tier"><option value="">All tiers</option>{tier_opts}<option value="-">Untiered</option></select>
 <select id="f-sort"><option value="added">Recently added</option><option value="year">Year</option><option value="title">Title</option></select>
 <span class="muted" id="f-count"></span>
 </div>
@@ -621,7 +701,7 @@ def item_page(cfg, d: Doc, docs, backlinks, root):
     if todo_items:
         side += f'<div class="side-block"><h4>Open TODOs</h4><ul class="side-todos">{"".join(todo_items)}</ul></div>'
 
-    meta_bits = [status_pill(cfg, d.status)]
+    meta_bits = [tier_pill(cfg, d), status_pill(cfg, d.status)]
     if fm.get("rating"):
         meta_bits.append(f'<span class="rating">{"★" * int(fm["rating"])}</span>')
     if d.added:
@@ -639,6 +719,7 @@ def item_page(cfg, d: Doc, docs, backlinks, root):
 <div class="chips">{''.join(chip(k, root) for k in d.keywords)}</div>
 <div class="paper-meta">{' '.join(meta_bits)}</div>
 {f'<div class="tldr-box"><span class="tldr-label">TL;DR</span>{esc(d.tldr)}</div>' if d.tldr else ''}
+{tier_box(cfg, d, docs, root)}
 </header>
 <div class="paper-layout three">
 <nav class="paper-toc">{f'<div class="side-block"><h4>Contents</h4>{d.toc}</div>' if d.toc else ''}</nav>
@@ -895,6 +976,7 @@ def build(strict=False):
             page(cfg, "../../", c["name"], library_body(cfg, ps, "../../", c["name"], c.get("desc", ""), show_cat=False), "library"),
         )
     write("following/index.html", following_index(cfg, docs, "../"))
+    write("reading/index.html", reading_page(cfg, docs, "../"))
     write("tags/index.html", tags_page(cfg, docs, "../"))
     write("graph/index.html", graph_page(cfg, docs, backlinks, "../"))
 

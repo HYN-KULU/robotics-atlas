@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, LIBERO, LIBERO-Pro, VLA, robustness evaluation, generalization, memorization, distribution shift, simulation benchmark]
 tldr: "A plug-in re-evaluation of LIBERO's four suites under five perturbations (object attributes, initial positions, instruction paraphrases, new tasks in the same scene, environments). Six VLAs that score 87–98% on LIBERO keep most of their success under paraphrases and appearance changes but drop to ~0% when objects swap places or the task changes (π0.5: 20.8% position, 0.75% task). Agentic methods in this library (PEAR, ASPIRE, RAX) now use it as their main generalization test."
 status: to-read
+tier: A
+tier_why: "Shows LIBERO scores are mostly memorization; you need this to read every LIBERO number in the library"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig6-overview.webp

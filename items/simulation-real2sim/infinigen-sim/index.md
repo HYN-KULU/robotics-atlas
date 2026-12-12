@@ -12,6 +12,9 @@ categories: [simulation-real2sim, datasets-benchmarks]
 keywords: [articulated objects, procedural generation, asset generation, PartNet-Mobility, movable part segmentation, reinforcement learning, PPO, imitation learning, sim-to-real, data generation]
 tldr: "Infinigen-Articulated (first released as Infinigen-Sim) adds revolute/prismatic joint nodes to Blender's Geometry Nodes, plus an exporter to URDF / USD / MJCF, and ships procedural generators for 18 articulated categories. Mixing in its images lifts movable-part segmentation on unseen PartNet assets from 48.23 to 50.13 mAP (doubling PartNet: 48.46), RL policies trained on its assets average 2.86× the success of PartNet-Mobility ones, and zero-shot real Franka policies go from 3/90 to 39/90 successes."
 status: to-read
+tier: B
+tier_why: "Procedural articulated generators; know it exists as an asset source"
+idea: assets-as-code
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-categories.webp

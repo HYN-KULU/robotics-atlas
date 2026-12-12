@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, simulation benchmark, RoboLab, generalist robot policy, VLA, DROID, Isaac Sim, sensitivity analysis, partial credit, policy evaluation]
 tldr: "NVIDIA's Isaac Sim benchmark for policies trained only on real data: RoboLab-120 has 120 hand-made DROID-style tabletop tasks rated simple/moderate/complex and tagged visual/relational/procedural, scored by success plus partial credit. In the paper the best DROID policy, π0.5, reaches 28.0% (vs 5.0% for π0). On the live leaderboard (2026-12-09) an agentic LM leads at 86.0%; in this library Fast-RUA reports 50.8% and PEAR 37.3%."
 status: to-read
+tier: B
+tier_why: "Real-data-only protocol; know the protocol, not the tasks"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

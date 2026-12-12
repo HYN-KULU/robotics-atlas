@@ -10,6 +10,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, tool use, 3D perception, supervised fine-tuning, GRPO, score centering, asynchronous RL, concise reasoning, sim-to-real]
 tldr: A Chinese walkthrough of Fast-RUA that reads its released code. Two things the paper does not say. The harness is one Python tool where looking and measuring are free and moving costs steps. The RL is PEAR's recipe (REINFORCE with GRPO advantages, no KL, lr 1e-6, 128 × 8) plus skipping already-solved start states.
 status: read
+tier: B
+tier_why: "Code-reading companion to Fast-RUA; skim only for the two facts the paper omits"
+idea: open-rua
 added: 2026-12-09
 reviewed:
 cover:

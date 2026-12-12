@@ -12,6 +12,9 @@ categories: [agentic-robotics]
 keywords: [multi-agent system, LLM agent, equal-budget evaluation, multi-agent debate, self-improvement, supervised fine-tuning, credit assignment, Shapley value, test-time compute, HiddenBench]
 tldr: Grades LLM agent teams against independent copies at the same token budget on a 3-level ladder (beat one agent, the majority vote, pass@n). Debate-style methods never beat the vote when everyone sees the task, but forwarding split facts beats pass@n (27B, HiddenBench 0.959 vs 0.65). Training each generation on its own group's verified turns, with no labels, climbs the ladder (9B SplitBench margin −0.253 → +0.159) and keeps improving for 4–6 gated generations on PlanBench, HiddenBench and Hanabi.
 status: to-read
+tier: B
+tier_why: "Grading agent teams against independent copies; borrow the ladder if you build multi-agent systems"
+idea: agent-benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-equal-budget-ladder.webp

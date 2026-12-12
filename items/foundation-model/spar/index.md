@@ -12,6 +12,9 @@ categories: [foundation-model, agentic-robotics, reinforcement-learning]
 keywords: [robot-use agent, VLM, continual pre-training, co-training, supervised fine-tuning, reinforcement learning, credit assignment, chain of thought, LIBERO-Pro, real-time control]
 tldr: Trains an unmodified Qwen3.5-9B (no action head, no harness) to output JSON end-effector deltas through a full foundation-model pipeline. The stages are ~45B tokens of joint robot+VLM continual pre-training on ~500K real trajectories, 7-suite Co-SFT with VLM data, and multi-turn RL with a new credit scheme (FDPO). SPAR-9B scores 99.5% on LIBERO with zero thinking tokens (PEAR-27B 74.4%), 79.2% on LIBERO-Pro (π0.5 53.3%), 87.5% on RoboDojo-2, +5 pp on 16 VLM benchmarks, and runs at 92 ms per step on one RTX 5090D.
 status: to-read
+tier: A
+tier_why: "The 'native model, no harness' bet: full CPT + SFT + RL pipeline, zero CoT. The opposite design choice to Fast-RUA"
+idea: open-rua
 added: 2026-12-12
 reviewed: 2026-12-12
 cover: figs/fig1-overview.webp

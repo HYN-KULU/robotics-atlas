@@ -47,6 +47,8 @@ I usually give you a link (arXiv, blog, X/Twitter, YouTube, news site) or a PDF 
 
    - **Following**: papers link to followed researchers automatically by author name (add name variants to `aliases:` in `following/<id>.md` if a match is missed). If the item is *by* a followed company, add it to that company's `works:`; if it uses a followed company's model or hardware (e.g. GPT-6 Astra, Claude, Qwen, π0.5), add it to `models_in:` with a one-line note.
 
+4b. **Assign a reading tier** (see "Reading tiers" below): set `tier`, `tier_why` and, if it fits one, `idea`.
+
 5. **Write the note**: copy the template for the type (`templates/paper.md`, `templates/blog.md` or `templates/short.md`) to `items/<category>/<id>/index.md` and fill it in following the type-specific steps below and the format further down.
 
 6. **Check**: `python site/build.py --strict` **must produce 0 warnings**. For papers and anything with visualizations, open the page with `python site/build.py --serve` and look it over (or check via screenshots).
@@ -109,6 +111,9 @@ categories: [dexterous-manipulation]    # The first one is the primary category 
 keywords: [5–10 English keywords, using standard field terminology; reuse existing keywords where possible]
 tldr: 2–3 sentences in English: what was done, how, and the most important number or conclusion
 status: to-read             # to-read | skimmed | reading | read | revisit. New items are always to-read; only I change it after reading
+tier: B                     # S | A | B reading depth, assigned by Claude (see "Reading tiers"); I recalibrate
+tier_why: "One line: what idea this adds, or which item already covers it"
+idea: harness-design        # Optional idea cluster from atlas.yml `ideas`
 added: 2026-12-05
 reviewed: 2026-12-05        # Update after each review
 cover: figs/fig1-overview.png   # Card cover; can be a URL
@@ -190,6 +195,18 @@ Leave a blank line between callouts.
 - Visualize only the data you actually have; if data points are sparse, plot just those points; don't interpolate a curve that looks complete.
 - Put anything uncertain in a `[!question]`; never make things up.
 - Never commit PDFs (`pdfs/` is gitignored).
+
+## Reading tiers
+
+I don't have time to read everything; I track **idea increments, not paper increments**. Claude assigns every item a tier; I read S closely, and recalibrate the rest by editing the frontmatter. The Reading page lists S items, then idea clusters (representative first), then standalone items.
+
+- **S**: could change my technical direction (close read, derive, reproduce). Rare: a handful across the whole library, usually the representative of an important idea.
+- **A**: a technique worth borrowing, or the representative of an idea cluster (abstract, method, core experiments).
+- **B**: trend awareness (title, abstract, conclusion). The default for a paper whose idea is already covered by an item in the library, and for announcement tweets, blogs and companions of a paper note.
+- Judge by what the item adds to the field's ideas, not by venue, hype or how much work went into it. If ten papers say the same thing, one is A/S and the other nine are B.
+- `idea:` puts the item into a cluster from `atlas.yml` `ideas` (slug / name / increment / rep). Add a new cluster when a new idea has 2+ items, and change `rep` when a clearly better representative arrives (then demote the old one if needed).
+- `tier_why`: one line, saying what idea it adds, or which item already covers it. No `[[links]]` in it.
+- When I change a tier, don't change it back; note what my change implies for similar items, and apply it to future calibration.
 
 ## During discussion
 

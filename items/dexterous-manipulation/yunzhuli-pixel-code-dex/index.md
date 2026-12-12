@@ -10,6 +10,9 @@ categories: [dexterous-manipulation, code-as-representation]
 keywords: [code as policies, coding agent, dexterous hand, in-hand manipulation, classical computer vision, visuomotor policy]
 tldr: "Yunzhu Li shows Pixel Code Policy extended over a weekend (by Hanxiao Jiang) to a dexterous hand: in-hand object manipulation and dynamic ping-pong under external disturbances, still with no neural network at inference. Video only; no numbers, and this extension is not in the paper."
 status: to-read
+tier: B
+tier_why: "Video-only extension of Pixel Code Policy to a dexterous hand"
+idea: agent-as-engineer
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

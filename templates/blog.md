@@ -10,6 +10,9 @@ categories: []
 keywords: []
 tldr: 
 status: to-read
+tier: B
+tier_why: ""
+idea:
 added: 
 reviewed: 
 cover: 

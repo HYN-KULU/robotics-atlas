@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, agentic-robotics]
 keywords: [dexterous hand, VLM, residual RL, trajectory tracking, keypoint plans, PPO, sim-to-real, in-context learning, reward shaping, domain randomization]
 tldr: Gemini 2.5 Flash Thinking points to task keypoints and writes a coarse 3D plan for them and the wrist; a residual PPO policy learns in sim to track it, rewarded only by keypoint distance and fingertip contact. No demos, no task rewards. 8 Allegro-hand sim tasks average 72% zero-shot, 81% few-shot (oracle plans 98%); 3 real tasks 65–90%.
 status: to-read
+tier: B
+tier_why: "VLM keypoint plan + residual RL tracker; a division of labor, mostly power grasps"
+idea: object-goal-dex-rl
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [world-action-model]
 keywords: [video generation, visual planning, subgoal discovery, goal-conditioned policy, hierarchical policy, offline RL, reachability, dynamic programming, test-time compute, LIBERO]
 tldr: "A LoRA-tuned Wan2.2-5B video model plans a short sequence of sparse subgoal images, and a 0.1B goal-conditioned policy executes them. The subgoals are discovered without labels: a reachability value (action-free goal-conditioned offline RL) and a task-progress value score every frame, and dynamic programming picks K frames that trade the two off. With the same policy, these subgoals beat language, dense-video and uniform-subgoal plans everywhere (LIBERO-Long 91.2% vs 82.4–84.0%; real bimanual tasks 40–65% vs ≤ 25%)."
 status: to-read
+tier: B
+tier_why: "Video subgoals discovered by reachability from action-free video"
+idea: world-action-models
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

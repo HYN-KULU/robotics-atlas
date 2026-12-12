@@ -12,6 +12,9 @@ categories: [agentic-robotics, foundation-model]
 keywords: [VLA, frozen VLA, coding agent, harness, primitive library, agent memory, robot-use agent, LIBERO-Pro, RoboCasa365, RoboTwin]
 tldr: A coding agent (Claude Code or Codex) controls the robot only through a fixed JSON primitive library. Six analytic motions handle staging and transport, and a single VLA_ACT call runs a frozen VLA for short contact-rich bursts. Per-task memory comes from one exploration seed. The same frozen π0.5 goes from 50.0% to 82.4% on LIBERO-Pro with Opus 4.7 (92.6% with a GPT-6 Astra planner), and RLDX-1 goes from 30.0% to 57.2% on RoboCasa365. Gains on unseen composite tasks are small except with Astra (13.8–15.0% → 42.5%).
 status: to-read
+tier: B
+tier_why: "VLA as one tool call in a coding agent's primitive set; same idea as STAGE, less clean"
+idea: planner-over-vla
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

@@ -10,6 +10,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, policy orchestration, reinforcement learning, frozen VLA, world action model]
 tldr: "Co-lead Tsung-Han Wu announces InSync, billed as the first RL framework that aligns a System 2 planner with System 1 policies (VLAs/WAMs), because the planner 'often loses track of what System 1 did'. Only the first post of the 6-post thread could be fetched."
 status: to-read
+tier: B
+tier_why: "Announcement thread for InSync; read the paper note instead"
+idea: planner-over-vla
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

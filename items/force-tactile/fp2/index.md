@@ -12,6 +12,9 @@ categories: [force-tactile, foundation-model]
 keywords: [VLA, frozen VLA, VLA post-training, hybrid force-position control, force feedback, contact-rich manipulation, world action model, GR00T, pi0.5, real-time control]
 tldr: Keeps a task-adapted robot foundation model (π0, π0.5, GR00T N1.7, LaWAM) as the frozen source of motion and adds a 50 Hz force-control policy that only outputs hybrid force-position parameters (interaction frame, selection mask, target wrench), conditioned on one compressed RFM token plus wrench/proprio history. On four real contact-rich tasks it lifts every backbone's average score (π0 LoRA 15% → 80%, π0.5 42% → 75%) and beats force-aware VLAs built on the same π0 (TA-VLA 40%, ForceVLA 27%).
 status: to-read
+tier: B
+tier_why: "Force Policy on top of a frozen foundation model; the same idea"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

@@ -12,6 +12,8 @@ categories: [foundation-model, reinforcement-learning, world-action-model]
 keywords: [neural ODE, action representation, action chunking, imitation learning, flow matching, VLA, world action model, reinforcement learning, real-time control, LIBERO]
 tldr: "Instead of predicting action values, the policy learns a vector field ȧ = f(a, s, z) and integrates each action from the previous one (chunks of 8 steps, trained through the solver, with a contractive perturbation and a small multi-modal 'diversity head'). On LIBERO it reaches 79.2% after one epoch vs 13.5% for a matched flow-matching DiT and ≤ 43.2% for any baseline, passes 85% at epoch 2 (FM-DiT: 30), and as a 13.7M head on π0.5 hits 96.0% after one epoch (FM expert 88.0% pretrained, 75.5% from scratch). It wins all 14 real tasks on four robots and lifts SuperMimic's RL return (0.885 vs 0.845)."
 status: to-read
+tier: B
+tier_why: "Policy integrates its own previous command; curious cross-lab dexterous results, early"
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

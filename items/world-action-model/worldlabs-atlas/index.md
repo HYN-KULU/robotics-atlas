@@ -57,6 +57,8 @@ categories: [world-action-model]
 keywords: [world model, novel view synthesis, 3D reconstruction, autoregressive video generation, video diffusion model, teacher forcing, camera encoding, Gaussian splatting, metric depth, distribution matching distillation]
 tldr: World Labs' 14B autoregressive diffusion model generates posed views one at a time, conditioned on any prefix of text, images, depth and earlier views, so reconstruction and generation become one task. Best LPIPS at every count from 2 to 128 input views on Mip-NeRF 360 and DL3DV-140; 85.8 overall on Orbia vs 80.9 for the next model.
 status: to-read
+tier: B
+tier_why: "Novel-view generation model; marginal for robotics"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-spectrum.webp

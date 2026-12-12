@@ -12,6 +12,9 @@ categories: [foundation-model, dexterous-manipulation]
 keywords: [VLA, egocentric video, human video, dexterous hand, bimanual manipulation, flow matching, action representation, cross-embodiment, robot pretraining data, pi0.5]
 tldr: "A dexterous VLA (Qwen3-VL-4B + 0.6B flow-matching expert) pretrained on 2.8k h of egocentric human data and 228 h of bimanual robot teleop. The backbone also predicts discrete FAST tokens of the end-effector chunk, and the expert outputs two executable streams, EEF (human + robot labels) and joint (robot labels only). In a matched 2×2 study FAST is the bigger lever (+0.22–0.33 six-task score); SHAPE's joint stream scores 0.80 vs 0.63 for π0.5, and its EEF stream reaches 35% on three tasks learned from human demos alone."
 status: to-read
+tier: A
+tier_why: "Representative: egocentric human data + FAST tokens for a dexterous VLA; the stream result travels"
+idea: human-data-vla
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

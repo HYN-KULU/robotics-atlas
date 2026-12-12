@@ -12,6 +12,9 @@ categories: [foundation-model, reinforcement-learning]
 keywords: [flow reversal, noise-space steering, flow matching, frozen VLA, VLA post-training, pi0.5, behavior cloning, reinforcement learning, LIBERO, DROID]
 tldr: A human or VLM gives only a coarse directional action; FRS runs the frozen π0.5 flow ODE backward from that action to find its noise, then denoises it forward, so the VLA outputs a nearby action it actually knows how to do. Zero-shot it lifts 11 of 42 near-zero LIBERO tasks by ≥10 points (vs 4 for partial noising), and the recovered noises can be distilled by plain BC (DSBC) or used to seed DSRL. On a real Franka, DSBC from 10 human-steered successes raises the 6-task average by 60 points.
 status: to-read
+tier: B
+tier_why: "Snap a coarse action to the VLA's nearby mode by flow reversal"
+idea: steer-frozen-vla
 added: 2026-12-10
 reviewed:
 cover: figs/fig1-teaser.webp

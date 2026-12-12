@@ -12,6 +12,8 @@ categories: [datasets-benchmarks, foundation-model]
 keywords: [behavior cloning, teleoperation, bimanual manipulation, dataset, VLA, diffusion policy, flow matching, DAgger, sim-and-real evaluation, policy evaluation]
 tldr: "An open behavior-cloning stack from Amazon FAR, UC Berkeley, MIT and XDOF: ABC-130K (3,553 h, 134,806 teleop episodes, 195 tasks on one ~$8k bimanual YAM station), 400 h of sim teleop in MuJoCo, training/inference code, and >100 h of released eval rollouts. Real-world ablations pick a pooled-adaLN Gemma-3 VLA and a DINOv3 cross-attention DiT (61.4% / 67.5% mean progress vs 11.7% for plain VLA cross-attention); validation action error (r = −0.89) and sim (r = 0.85–0.91) predict real success, validation loss does not (r ≈ 0)."
 status: to-read
+tier: B
+tier_why: "Open BC stack and dataset from Amazon FAR; 'trust action error, not validation loss' is the takeaway"
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-teaser.webp

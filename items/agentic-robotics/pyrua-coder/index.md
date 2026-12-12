@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation, reinforcement-learning]
 keywords: [robot-use agent, code as policies, token efficiency, GRPO, supervised fine-tuning, sim-to-real, zero-shot transfer, cross-embodiment, real-time control, speculative decoding]
 tldr: "Post-trains Qwen3.8-27B to act by writing short Python cells against a 12-function Robot API, with line-level comments (\"Residual Contextual Reasoning\") instead of a chain of thought: SFT on 2,048 GPT-6 Astra trajectories, then binary-reward GRPO in LIBERO + RoboDojo. It beats a re-run PEAR on all five sim benchmarks with 18–45× fewer tokens (LIBERO 88.5 vs 75.5, RoboTwin 2.0 zero-shot 57.1 vs 12.2), runs at ~0.9 s/turn on one RTX 4090, and transfers zero-shot to a real dual-arm Franka (7/10 and 8/10 on two repeated tasks)."
 status: to-read
+tier: B
+tier_why: "Fast-RUA's recipe with line comments instead of CoT; useful as an open, fast checkpoint, not a new idea"
+idea: open-rua
 added: 2026-12-12
 reviewed: 2026-12-12
 cover: figs/fig1-overview.webp

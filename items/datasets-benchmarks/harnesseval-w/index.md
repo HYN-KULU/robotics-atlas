@@ -12,6 +12,9 @@ categories: [datasets-benchmarks, world-action-model]
 keywords: [benchmark, world model, interactive world model, video generation, agentic evaluation, VLM-as-judge, harness, subagents, human alignment, physical plausibility]
 tldr: A world-model benchmark whose judge is an agent harness. A planner routes each of 330 auto-authored cases to skills from an 11-skill library, VLM sub-agents answer narrow sub-questions, and every score comes with an evidence tree. Over 18 models, text-prompted video generators lead (Seedance 2.0 75.5 overall) while interactive world models win exploration and revisit but score ≤57 on commanded transitions. Against human A/B choices it reaches ρ = 0.93 / 0.87 and lifts Physical pairwise accuracy from 31.9% (WBench protocol) to 71.7%, mostly by cutting ties.
 status: to-read
+tier: B
+tier_why: "World-model benchmark judged by an agent harness"
+idea: agent-benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

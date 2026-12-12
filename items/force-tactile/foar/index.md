@@ -13,6 +13,9 @@ categories: [force-tactile]
 keywords: [contact-rich manipulation, force feedback, imitation learning, diffusion policy, point cloud, multimodal fusion, contact prediction, robustness evaluation, teleoperation]
 tldr: Adds a 100 Hz force/torque branch to the RISE point-cloud policy, but lets a separate future-contact predictor decide how much of it reaches the action head; in free space the force slot is replaced by a learned neutral embedding. At deployment the same contact probability triggers a simple position nudge (6 mm) when contact is expected but too little force is felt. With 50 demos it scores 0.875 vs 0.500 (RISE) on wiping and 0.756 vs 0.377 on peeling.
 status: to-read
+tier: B
+tier_why: "Force is phase-dependent: gate it with a contact predictor"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

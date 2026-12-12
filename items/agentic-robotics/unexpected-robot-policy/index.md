@@ -12,6 +12,9 @@ categories: [agentic-robotics]
 keywords: [frontier VLM, robot-use agent, RoboDojo, end-effector control, in-context learning, robustness, benchmark, bimanual manipulation, physical commonsense, robot safety]
 tldr: Zero-shot GPT-6 Astra, acting as the whole policy on all 42 RoboDojo-Sim tasks, ranks first at 22.48% average success (DM0.5 19.34%), while GPT-5.5 and DeepSeek-Flash with the same interface score 0.88% and 1.92%. The lead comes from Open and Generalization tasks; Precision is 4.0%, and real-robot trials were stopped after unsafe actions damaged hardware.
 status: to-read
+tier: S
+tier_why: "The cleanest evidence that a zero-shot frontier VLM already out-ranks trained VLAs; the 25× gap between LLMs on one interface is the number to remember"
+idea: frontier-as-policy
 added: 2026-12-09
 reviewed:
 cover: figs/fig3-capabilities-limits.webp

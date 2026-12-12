@@ -12,6 +12,9 @@ categories: [foundation-model, dexterous-manipulation]
 keywords: [VLA, latent action, human video, egocentric video, cross-embodiment, action representation, bimanual manipulation, dexterous hand, RoboTwin, flow matching, robot pretraining data]
 tldr: A latent-action tokenizer trained on unpaired human and robot clips, where a robot-only action decoder grounds robot latents and a language-similarity soft-neighbourhood loss pulls human latents onto robot latents with the same atomic action. Its latents then supervise a Qwen3-VL-4B VLA on 2,678 h of human video. SALA reaches 64.4% average on RoboTwin 2.0 (π0.5 58.7%, WAMs collapse to 3–4% on Random) and 72.5% on four real dexterous bimanual tasks (OpenWAM-α 63.75%, GR00T N1.7 41.25%).
 status: to-read
+tier: B
+tier_why: "Latent actions aligned across human and robot clips; language still does better at retrieval"
+idea: human-data-vla
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

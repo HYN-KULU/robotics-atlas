@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning, world-action-model]
 keywords: [dexterous hand, sim-to-real, goal-conditioned RL, point tracking, object-centric policy, video generation, teacher-student distillation, DAgger, zero-shot transfer, PPO]
 tldr: "Trains one task-agnostic 'Anypose-to-Anypose' policy in Isaac Gym (3,200 UniDexGrasp objects, xArm6 + LEAP hand) that moves any rigid object to a target pose given as 3D point tracks, encoding each current point concatenated with its target point (Paired Point Encoding). At test time Wan2.6 generates a task video, which is lifted to object point tracks and followed closed-loop with CoTracker3. Zero-shot on real tasks it gets 45/80 vs 24/80 for the best baseline; decoupling the point sets instead drops simulated success from 0.60 to 0.20."
 status: to-read
+tier: B
+tier_why: "Any-pose-to-any-pose policy conditioned on point tracks; same reduction"
+idea: object-goal-dex-rl
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

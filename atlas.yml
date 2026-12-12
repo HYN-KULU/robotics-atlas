@@ -47,6 +47,89 @@ types:
   video: Video
   primer: Primer
 
+# Reading tiers (frontmatter `tier:` + one-line `tier_why:`). Claude assigns them when adding an item,
+# by idea increment for the field (not by paper count); I recalibrate by editing tier/tier_why.
+tiers:
+  S: Could change my technical direction (close read, derive, reproduce if needed)
+  A: Technique worth borrowing (abstract, method, core experiments)
+  B: Trend awareness (title, abstract, conclusion)
+
+# Idea clusters (frontmatter `idea:`): "ten papers, one idea". `rep` is the item to read for that idea;
+# the rest of the cluster is usually tier B. Shown on the Reading page.
+ideas:
+  - slug: frontier-as-policy
+    name: Frontier models as robot policies
+    increment: A zero-shot frontier VLM with a decent interface already rivals or beats trained VLAs on sim benchmarks; the open gap is deployment (latency, cost, real-world robustness), not capability.
+    rep: unexpected-robot-policy
+  - slug: harness-design
+    name: The harness matters as much as the model
+    increment: How the agent sees and acts (Python cells over perception and motion primitives, execution feedback, context management) moves success as much as which model you use.
+    rep: x-harness
+  - slug: planner-over-vla
+    name: A planner supervising a frozen VLA
+    increment: Keep the VLA for short contact-rich bursts and let a VLM decide when to call it, continue, advance or recover; RL can then target the planner alone.
+    rep: stage
+  - slug: open-rua
+    name: Open robot-use agents
+    increment: Distill frontier agent traces into a 4–27B open model, then RL; the interface (concise code vs long CoT and raw poses) matters more than the training recipe, and teacher-free sim RL is a real alternative.
+    rep: fast-rua
+  - slug: agent-as-engineer
+    name: The agent builds the stack, not the controller
+    increment: Coding agents work offline (build sim scenes, write teachers and programs, generate data, run the learning loop) and hand a cheap, fast policy to the robot.
+    rep: cleo
+  - slug: agentic-real2sim
+    name: Agentic real-to-sim-to-real
+    increment: An agent turns RGB or video of a real task into simulated worlds, varies them, and trains policies with little or no real data.
+    rep: real2worlds2real
+  - slug: assets-as-code
+    name: Assets and worlds as programs
+    increment: Objects and scenes written as code and checked by a simulator are editable, verifiable, and usable as data and reward sources.
+    rep: code-as-world
+  - slug: object-goal-dex-rl
+    name: Object-pose goals for dexterous RL
+    increment: Reduce dexterous skills to "move the object to a goal pose" and train one sim RL policy; perception and goal generation become the bottleneck.
+    rep: simtoolreal
+  - slug: video-to-dex
+    name: Video to dexterous trajectories
+    increment: Reconstruct hand–object motion from human or even generated video, retarget it, and track it with RL in sim.
+    rep: galatea
+  - slug: human-data-vla
+    name: Human data in VLA pretraining
+    increment: Align human and robot actions (shared formats, latent actions, FAST tokens) to co-train VLAs on cheap egocentric human data.
+    rep: shape
+  - slug: force-as-output
+    name: Force as an output, not an input
+    increment: The policy outputs force-control structure (frame, selection mask, stiffness, wrench) to a fast controller, instead of only reading force.
+    rep: force-policy
+  - slug: fast-touch-loop
+    name: Slow planner, fast touch loop
+    increment: Feed fresh touch or force at a higher rate than the vision policy, inside or after the action chunk.
+    rep: rdp
+  - slug: world-action-models
+    name: Video pretraining as an action backbone
+    increment: Video-generation models (or their 3D scene-flow variants) serve as the backbone that predicts actions.
+    rep: flomo
+  - slug: wm-evaluation
+    name: World models and twins as policy evaluators
+    increment: Learned video models or physics twins rank real policies well enough to replace some real-world trials.
+    rep: ctrl-world
+  - slug: steer-frozen-vla
+    name: Improving a frozen VLA
+    increment: Do RL or steering on a small residual, the initial noise, or the flow objective, while the large VLA stays frozen or barely moves.
+    rep: pld
+  - slug: llm-rl-recipes
+    name: LLM RL recipes
+    increment: GRPO-family fixes and length control from LLM reasoning, now borrowed by robot-agent training.
+    rep: dapo
+  - slug: benchmarks
+    name: Benchmarks and protocols
+    increment: Know each benchmark's protocol to read its numbers; scores across papers rarely share one.
+    rep: libero-pro
+  - slug: agent-benchmarks
+    name: Maps and benchmarks for agentic robotics
+    increment: Taxonomies and agent-specific benchmarks; the map tells you where each new agent paper sits.
+    rep: roboagentlab
+
 statuses:
   to-read: To read
   skimmed: Skimmed

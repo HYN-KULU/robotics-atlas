@@ -12,6 +12,9 @@ categories: [world-action-model]
 keywords: [world model, action-conditioned video prediction, test-time adaptation, system identification, environment latent, latent optimization, flow matching, video diffusion model]
 tldr: "Gives a video world model (Wan2.2-5B via BWM) one free 32-D latent per environment, trained by alternating model and latent updates. At test time the model is frozen and only a new latent is fitted from 1–2 random-action trajectories. Action success rises from 37.9% to 74.2% in 7 simulated tasks and from 26.5% to 70.8% in 4 real ones."
 status: to-read
+tier: B
+tier_why: "A tiny per-environment latent fitted at test time"
+idea: world-action-models
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

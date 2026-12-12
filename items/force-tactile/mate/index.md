@@ -12,6 +12,9 @@ categories: [force-tactile]
 keywords: [diffusion policy, policy composition, multi-rate control, asynchronous inference, force feedback, contact-rich manipulation, action representation, point cloud, real-time control]
 tldr: Composes independently trained diffusion policies (a 5 Hz point-cloud vision policy and a 25 Hz force/torque policy) by fusing their noise predictions at the fast policy's rate. Stale predictions are cut to the overlapping horizon and rebased into the current end-effector frame with a derived rule (noise is only rotated; noisy samples get a √ᾱ-scaled offset). On real Flip and Polish Curve it reaches 60% and 55% vs 25% / 25% for synchronous composition and 35% / 45% for RDP.
 status: to-read
+tier: B
+tier_why: "Fuse a slow vision and fast force policy at the noise level"
+idea: fast-touch-loop
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-overview.webp

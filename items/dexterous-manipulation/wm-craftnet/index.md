@@ -12,6 +12,8 @@ categories: [dexterous-manipulation, world-action-model, force-tactile]
 keywords: [dexterous hand, in-hand rotation, world model, RSSM, visuotactile, tactile sensing, depth denoising, asymmetric actor-critic, PPO, sim-to-real]
 tldr: Trains a Dreamer-style RSSM ("World Synesthesia Model") on proprioception, binary touch, noisy wrist depth and actions, reconstructing clean depth and predicting reward, and feeds its detached recurrent state to a PPO in-hand rotation policy on a 22-DoF Sharpa hand. With the WSM pretrained on nine objects, z-axis return rises to 753.3 vs 236–387 for reimplemented baselines (414.3 when trained from scratch), and the real hand succeeds in 175/200 rotation trials over 20 objects vs 33–53/200.
 status: to-read
+tier: B
+tier_why: "World-model state for in-hand rotation; gain mostly from pretraining"
 added: 2026-12-06
 reviewed:
 cover: figs/fig1-overview.webp

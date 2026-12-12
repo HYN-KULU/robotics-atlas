@@ -12,6 +12,9 @@ categories: [code-as-representation, agentic-robotics]
 keywords: [code as policies, language model programs, few-shot prompting, hierarchical code generation, LLM planning, open-vocabulary detection, spatial reasoning, tabletop manipulation, HumanEval, tool use]
 tldr: Few-shot prompts a code LLM (Codex code-davinci-002) to turn language commands into Python that calls perception APIs (open-vocabulary detectors), control primitives and NumPy/Shapely, with undefined helper functions written recursively on demand ("hierarchical code-gen"). In a simulated blocks-and-bowls benchmark it keeps 80.0% / 62.0% on unseen long-horizon / spatial-geometric tasks where a 30k-demo CLIPort drops to ≈0, code beats chain-of-thought on spatial reasoning (98% vs 58%), and hierarchical generation reaches 39.8% pass@1 on HumanEval; real robots are shown only as demos.
 status: to-read
+tier: B
+tier_why: "The 2022 ancestor of every harness here; you know the idea already"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

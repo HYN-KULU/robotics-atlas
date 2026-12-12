@@ -12,6 +12,9 @@ categories: [code-as-representation, world-action-model, agentic-robotics]
 keywords: [executable world representation, neural renderer, world model, video diffusion model, autoregressive video generation, distribution matching distillation, playbook, self-improvement, frontier VLM, hide-and-seek]
 tldr: Builds "code worlds" in which a simulator or game engine owns all state and rules, and a shared real-time neural renderer (Cosmos 3-Nano distilled with "Adversarial Forcing") turns the engine's depth or normal maps into the frames an agent sees, at 36.5 frames/s on one H100. A pretrained agent that sees only those frames and keeps Markdown playbooks between rounds builds shelters in hide-and-seek by round 4 and uses ramps by round 10 (self-play RL, ≈25M and ≈100M episodes), and improves from round 1 to 4 in four more worlds, with one episode per round.
 status: to-read
+tier: B
+tier_why: "Engine owns state, a neural renderer makes it look real; an interesting architecture, thin evidence"
+idea: assets-as-code
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

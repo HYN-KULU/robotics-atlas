@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, dexterous grasping, PPO, curriculum learning, reverse curriculum, teacher-student distillation, DAgger, grasp diversity, regrasping, sim-to-real]
 tldr: "A plain MLP trained with PPO and a lift-height-only reward learns many different grasps of the same object, because training starts beside 9,036 Dexonomy grasps and the start state is walked backwards (open the fingers, back the hand off, move the object). On 5,031 unseen objects (xArm7 + XHand, mjlab) the teacher reaches 92.1% and the deployable student 88.1% vs 80.9% for the best baseline, and 14–19% of its successes come from regrasping after a failed first attempt, which no baseline does."
 status: to-read
+tier: B
+tier_why: "Reset distribution from a grasp dataset gives diverse grasps with plain PPO; a trick to remember"
+idea: object-goal-dex-rl
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

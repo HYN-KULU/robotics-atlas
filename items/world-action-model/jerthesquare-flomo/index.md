@@ -10,6 +10,9 @@ categories: [world-action-model]
 keywords: [world action model, scene flow, human video, video diffusion model]
 tldr: "Jeremy Collins announces FloMo: world action models usually learn to act by predicting videos, but predicting how the scene moves in 3D works better, so FloMo uses 3D motion as the bridge between video pre-training and robot control. Only the first post was fetchable."
 status: to-read
+tier: B
+tier_why: "Announcement thread for FloMo"
+idea: world-action-models
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

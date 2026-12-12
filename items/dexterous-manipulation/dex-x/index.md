@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, force-tactile]
 keywords: [dexterous hand, visuotactile, human video, sim-to-real, motion retargeting, PPO, teacher-student distillation, DAgger, point cloud, tool use]
 tldr: Reconstructs hand–object motion from monocular human videos, retargets it to a Franka FR3 + 22-DoF Sharpa Wave hand, and trains a demo-tracking PPO teacher in IsaacLab that feels simulated fingertip forces ("simulation as a tactile completion engine"). A DAgger student on a point cloud with embedded fingertip forces runs zero-shot on hardware. Sim teacher averages 65.9% over six task categories (ManipTrans-style 21.9%); real cube picking 28/30, squeegee table-cleaning 16/30, and cube picking drops to 11/30 without touch.
 status: to-read
+tier: B
+tier_why: "Human videos + simulated touch for a demo-following policy; same pipeline as GALATEA"
+idea: video-to-dex
 added: 2026-12-09
 reviewed: 2026-12-09
 cover: figs/fig1-overview.webp

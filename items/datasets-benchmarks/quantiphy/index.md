@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, quantitative physical reasoning, VLM, kinematic inference, MRA, metric scale estimation, input faithfulness, counterfactual prior, QuantiPhy]
 tldr: "A video benchmark (569 videos, 3,355 QA) where a VLM is given one physical quantity in world units (an object's size, velocity or acceleration) and must infer another numerically, scored by Mean Relative Accuracy over four categories (2D/3D × static/dynamic prior). The best of 21 VLMs, ChatGPT-5.1, reaches 53.1 MRA vs 55.6 for humans. Probes suggest models lean on memorized world knowledge: with the prior scaled counterfactually, ChatGPT-5.1 drops from 56.1 to 15.4."
 status: to-read
+tier: B
+tier_why: "Physical-quantity video QA; used by Code-as-World"
+idea: benchmarks
 added: 2026-12-06
 reviewed:
 cover: figs/fig2-task-types.webp

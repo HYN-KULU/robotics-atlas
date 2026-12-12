@@ -12,6 +12,9 @@ categories: [agentic-robotics, reinforcement-learning, foundation-model]
 keywords: [robot-use agent, reasoning model, concise reasoning, length control, GRPO, reward shaping, speculative decoding, real-time control, LIBERO-Pro, RoboLab]
 tldr: Takes PEAR-27B (Qwen3.8-27B RL-trained to output end-effector poses after a chain of thought) and makes it decide faster with three pieces. They are GRPO with a length reward that only applies once over half of a scene's rollouts succeed, a DFlash2 drafter fine-tuned on the policy's own rollouts, and PEAR's decode megakernel extended to two GPUs with NVFP4 weights. Thinking per LIBERO decision falls from 18.2 s (plain decoding) or 4.3 s (PEAR as published) to 1.3 s, and the median decision takes 0.73 s. At a 128k budget success is 74.3% LIBERO, 63.6% LIBERO-Pro and 33.3% RoboLab-120, +4.4 points over PEAR-27B on average across 8 benchmark × budget pairs, with a gap that closes at 256k.
 status: to-read
+tier: B
+tier_why: "Makes PEAR faster with a length reward; gains vanish at PEAR's own budget"
+idea: open-rua
 added: 2026-12-09
 reviewed: 2026-12-09
 cover: figs/fig1-time-per-decision.webp

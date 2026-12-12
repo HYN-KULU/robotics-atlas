@@ -12,6 +12,9 @@ categories: [world-action-model, foundation-model]
 keywords: [world action model, scene flow, human video, egocentric video, video diffusion model, flow matching, bimanual manipulation, RoboTwin, inverse dynamics, point tracking]
 tldr: "A world action model that predicts 3D scene flow instead of future video: cumulative point displacements are rendered as RGB, encoded by the frozen Wan 2.2 VAE, and flow-matched jointly with actions by a LoRA-tuned Wan 2.2 5B DiT co-trained on ~81 h of egocentric human video plus bimanual YAM teleop. Same backbone and data: motion+action averages 91% in-distribution vs 51% (video+motion+action) and 40% (video+action); out of distribution 18/30 vs 6/30 for DreamZero and AMPLIFY; RoboTwin average 63.6% vs 44.8% for π0.5."
 status: to-read
+tier: A
+tier_why: "Representative: predict 3D scene flow, not video, as the bridge from video pretraining to action; the matched ablation is clean"
+idea: world-action-models
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

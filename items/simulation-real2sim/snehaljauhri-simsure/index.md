@@ -10,6 +10,9 @@ categories: [simulation-real2sim]
 keywords: [sim-ready assets, articulated objects, behavior specification, physics verification, asset generation]
 tldr: "First author's announcement thread for SimSure: a rigorous, simulation-tested definition of \"sim-ready\" for 3D assets, plus the SimSure-100K dataset. Only the first post was fetchable."
 status: to-read
+tier: B
+tier_why: "Announcement thread for SimSure"
+idea: assets-as-code
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

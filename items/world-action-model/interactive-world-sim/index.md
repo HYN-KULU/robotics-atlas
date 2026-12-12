@@ -12,6 +12,9 @@ categories: [world-action-model]
 keywords: [world model, interactive world model, action-conditioned video prediction, consistency model, policy evaluation, synthetic data, play data, imitation learning, bimanual manipulation]
 tldr: "A small action-conditioned video model (CNN encoder, consistency-model decoder and dynamics in a 2D latent) trained per task on ~600 play episodes. It runs at 15 FPS on one RTX 4090, stays stable for 10+ minutes, and beats Cosmos, UVA, Dreamer4 and DINO-WM on every metric (FVD 243 vs 799 for Cosmos). Policies trained on 100 simulated demos score close to 100 real demos (DP 87.9% vs 90.3%), and sim-vs-real policy scores correlate at r = 0.85–0.99."
 status: to-read
+tier: B
+tier_why: "Small per-task video model as an evaluator; physics twins reach similar correlations"
+idea: wm-evaluation
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, coding agent, harness, ROS 2, code as policies, zero-shot, LIBERO-Pro, CaP-Bench, RoboCasa365, test-time compute]
 tldr: Gives an off-the-shelf coding agent (Claude Code or Codex) nothing but a terminal on the robot's native ROS 2 stack plus a workspace of docs and six starter scripts, and lets it write its own perception and control programs during each episode. With Claude Opus 5 it scores 99.0% on CaP-Bench, 87.0% on LIBERO-PRO (91.8% on the six Object/Spatial/Goal cells) and 39.4% on RoboCasa365, with no demonstrations, prior experience or success oracle. Simulation only; ~$8–22 per LIBERO-10 episode at list prices.
 status: to-read
+tier: B
+tier_why: "'Zero abstraction' over raw ROS 2; the advantage mostly disappears against same-model baselines"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

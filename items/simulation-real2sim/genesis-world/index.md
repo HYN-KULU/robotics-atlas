@@ -10,6 +10,8 @@ categories: [simulation-real2sim, datasets-benchmarks]
 keywords: [simulation, physics simulator, multiphysics simulation, policy evaluation, sim-and-real evaluation, real-to-sim, photorealistic rendering, GPU parallelism, incremental potential contact, differentiable simulation]
 tldr: "Genesis AI's release of Genesis World 1.0 (formerly the academic Genesis simulator): the Genesis World multi-physics engine, the Nyx path-traced renderer and the Quadrants Python-to-GPU compiler. The post's argument is that simulation should first be an evaluation engine, not a data generator: their sim evaluation (trained on real data only) reaches Pearson 0.90 with real success and MMRV 0.017 over 3 models × 14 tasks, and cuts one evaluation pass from >200 robot-hours to <0.5 h."
 status: to-read
+tier: B
+tier_why: "Simulator release; remember the zero-shot real-to-sim argument, not the engine"
 added: 2026-12-11
 reviewed:
 cover: https://www.datocms-assets.com/199265/1779826527-shorter_diagram.png?auto=format&q=75&w=1125&h=422

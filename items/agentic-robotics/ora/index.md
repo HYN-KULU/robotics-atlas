@@ -10,6 +10,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, harness, open-weight models, ReAct, context management, tool use, LIBERO-Pro, RoboTwin, RoboDojo, prompt caching]
 tldr: A ReAct-style robot-use harness (seven-layer prompt bundle, 20 perception/measurement/motion tools, four-layer context management) that runs the open-weight DeepSeek-V4.1-Flash zero-shot, with no VLA, robot training or task memory. It reaches 69.2% on RoboTwin C2R (above RPent with GPT-5.5 / Opus-4.7) and 81.4% on LIBERO-Pro (RPent + GPT-6 Astra 92.6%) at about $0.30–0.35 API-equivalent per solved case. It is slow (median 14–25 min per episode) and solves only 18/126 rounds in a first RoboDojo scan.
 status: to-read
+tier: B
+tier_why: "Another ReAct harness, notable only for running an open DeepSeek model zero-shot"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/cover.webp

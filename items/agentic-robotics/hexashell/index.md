@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [robot-use agent, coding agent, harness, tool use, 3D perception, SAM 3, task skills, frontier VLM, RoboDojo, LIBERO-Pro]
 tldr: A thin, task-agnostic harness in which a frontier VLM (GPT-6-Astra) writes one Python cell per turn against 14 shared robot calls (motion, SAM 3 + geometry perception, state); a new simulator or robot needs only a 350–1,450-line adapter and a prompt, and each task optionally gets a one-page Markdown skill distilled from earlier runs. Without skills it reaches 69.9% on RoboDojo (same model in the RoboDojo team's harness 22.5%); with skills 85.0% / 85.6% / 96.7% / 96.8% on RoboDojo / RoboCasa365 / LIBERO-PRO / RoboTwin 2.0 (own evaluations), and 76/90 on real dual-arm PiPER-X robots.
 status: to-read
+tier: B
+tier_why: "Thin Python-cell harness; same idea as Fast-RUA's harness. Remember the noise-floor finding"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

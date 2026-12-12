@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, grasp transition, regrasping, goal-conditioned RL, curriculum learning, reward shaping, PPO, in-hand rotation, tool use, MANO]
 tldr: "One PPO policy (Isaac Lab, 26-DoF MANO hand, 48 h on one RTX 4090) takes only a final target grasp plus a desired object world pose and must switch grasp while relocating the object, with no reference motion. A prerequisite graph over four capabilities (reorient, translate, grasp-type change, relocate) unlocks the 15 combination tasks progressively, and each task anneals its own kernel-reward width. On 46 unseen sim objects it reaches 92.1% on same-grasp-type goals and 67.8% on grasp-type changes, where the adapted DexterityGen gets 44.0% and 0.2%. Simulation only."
 status: to-read
+tier: B
+tier_why: "Grasp switching while relocating the object; per-task reward precision"
+idea: object-goal-dex-rl
 added: 2026-12-11
 reviewed:
 cover: figs/fig1-screwdriver.webp

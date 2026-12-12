@@ -12,6 +12,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, harness, subagents, context management, visual prompting, grasp selection, playbook, continual learning, RoboLab, frontier VLM]
 tldr: A robot-agent harness where a main agent plans in language and hands each subgoal to a subagent that picks targets, grasp candidates and pose edits on images, while the backend does geometry, planning and control; a refiner edits a persistent Markdown playbook between episodes. With Gemini-3.8-Flash it reaches 45.0% on 40 RoboLab tasks (CaP-X 38.3%, Cosmos 3 42.3%) at about 3× CaP-X's API cost, loses only 12.5 points when the grasp tool is removed (CaP-X 27.5), and subagents cut tokens 4.9× vs one long conversation.
 status: to-read
+tier: B
+tier_why: "Main agent + image-space subagent; small margin over CaP-X at 3× cost"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

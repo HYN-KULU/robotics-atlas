@@ -13,6 +13,9 @@ categories: [dexterous-manipulation]
 keywords: [dexterous hand, tool use, sim-to-real, goal-conditioned RL, procedural generation, in-hand rotation, human video, SAPG, asymmetric actor-critic, benchmark]
 tldr: One LSTM RL policy is trained in IsaacGym to move procedurally generated handle-plus-head primitives to random goal poses, seeing only the object pose and a grasp box. At test time it follows tool poses tracked from one human RGB-D video, with no per-tool or per-task training. On 24 real tasks (120 rollouts, 22-DoF Sharpa hand on a KUKA arm) Task Progress ranges from 37.9% to 100% per task, and on a brush task it beats a fixed-grasp baseline 98.0 vs 61.0 (no rotation) and 82.7 vs 10.8 (90° rotation).
 status: to-read
+tier: A
+tier_why: "Representative: reduce tool use to 'move the object to a goal pose', train one RL policy, follow poses tracked from a human video"
+idea: object-goal-dex-rl
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

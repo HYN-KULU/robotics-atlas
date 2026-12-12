@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [policy orchestration, frozen VLA, code as policies, harness, frontier VLM, long-horizon manipulation, recovery behavior, LIBERO-Pro, RoboCasa365]
 tldr: An inference-time harness in which a frozen GPT-6 Astra planner keeps a persistent "stage" (fixed VLA instruction + completion criterion) and, every ≤ 40 actions, decides to continue, advance or recover, while freely swapping a frozen VLA and Code-as-Policy primitives inside the stage and keeping the VLA's context across those swaps. With no fine-tuning and no cross-episode memory it gets 80.0% on LIBERO-PRO Long (memory-using HarnessVLA 78.5%) and 65.0% on RoboCasa365 Composite with XR-1, vs 21.88% for the same harness's RPent-Hybrid reproduction.
 status: to-read
+tier: A
+tier_why: "Best matched comparison of a frontier planner supervising a frozen VLA (continue / advance / recover); the representative of this design"
+idea: planner-over-vla
 added: 2026-12-10
 reviewed:
 cover: figs/fig5-coupled-goals.webp

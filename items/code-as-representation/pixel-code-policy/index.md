@@ -12,6 +12,9 @@ categories: [code-as-representation, agentic-robotics]
 keywords: [code as policies, coding agent, imitation learning, visuomotor policy, classical computer vision, interpretability, bimanual manipulation, RoboTwin, pi0.5, program synthesis]
 tldr: "A coding agent (GPT-6.1 Sol) reads 50 teleop demos per task and writes a pure-Python visuomotor policy from classical vision (colour masks, PCA, optical flow, template matching) plus ridge-regression / nearest-demo motion fitting and explicit stage logic, with no neural network at inference (<19 ms per call on a CPU). On 15 real ALOHA/YAM/xArm tasks it gets 84.7% vs 41.7% for a per-task fine-tuned π0.5, and on RoboTwin 2.0 78.2% vs 70.7% for co-trained π0.5."
 status: to-read
+tier: A
+tier_why: "Agent writes a no-neural-network visuomotor policy from 50 demos that rivals π0.5; a provocative result about what scenes actually need"
+idea: agent-as-engineer
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

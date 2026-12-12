@@ -12,6 +12,9 @@ categories: [force-tactile]
 keywords: [contact-rich manipulation, hybrid force-position control, interaction frame, force feedback, imitation learning, peg-in-hole, real-time control, point cloud, teleoperation]
 tldr: Splits a contact-rich policy in two. A frozen 5 Hz vision policy (RISE-2) handles free-space motion; on contact, a 50 Hz local policy predicts an interaction frame, a force/position selection mask and a reference wrench for a hybrid force-position controller. Frame labels are recovered from teleop demos with an energy-based rule plus a Gemini call. On three real tasks (four settings) it finishes 95% / 65% / 100% / 90% vs at most 62.5% / 10% / 80% / 20% for six baselines.
 status: to-read
+tier: A
+tier_why: "Representative: the policy outputs an interaction frame, selection mask and wrench for hybrid control"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

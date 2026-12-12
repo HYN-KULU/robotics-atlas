@@ -10,6 +10,9 @@ categories: [simulation-real2sim]
 keywords: [real-to-sim, sim-to-real, coding agent, digital twin, digital cousins]
 tldr: "Co-first author's announcement thread for Real2Worlds2Real: fixed Real2Sim pipelines break when geometry, physics or tasks shift, so a self-improving agentic framework turns an RGB input into diverse sim worlds and real-robot policies."
 status: to-read
+tier: B
+tier_why: "Announcement thread for Real2Worlds2Real"
+idea: agentic-real2sim
 added: 2026-12-11
 reviewed:
 related:

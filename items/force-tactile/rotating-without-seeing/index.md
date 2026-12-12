@@ -12,6 +12,8 @@ categories: [force-tactile, dexterous-manipulation]
 keywords: [dexterous hand, in-hand rotation, tactile sensing, binary contact, sim-to-real, PPO, asymmetric actor-critic, domain randomization, system identification, shape reconstruction]
 tldr: Covers one side of an Allegro hand (palm, links, fingertips) with 16 cheap force-sensing resistors, thresholds each to touch / no touch, and trains a PPO in-hand rotation policy in IsaacGym on touch + proprioception only. With no vision, the real hand turns seen objects 2–4.9 rounds and unseen ones (apple, soup can, duck) 1.1–4.3 rounds in 30 s, while no-touch and open-loop baselines mostly stay under half a round.
 status: to-read
+tier: B
+tier_why: "Binary touch is enough for blind in-hand rotation; a 2023 sim-to-real argument"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

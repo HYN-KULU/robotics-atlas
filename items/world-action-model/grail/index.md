@@ -12,6 +12,8 @@ categories: [world-action-model, datasets-benchmarks, simulation-real2sim]
 keywords: [humanoid, whole-body control, video generation, human video, data generation, hand-object reconstruction, motion retargeting, PPO, sim-to-real, Isaac Sim]
 tldr: "Builds a fully specified 3D scene (Infinigen room, object asset, a human shaped like a Unitree G1), lets an image-to-video model (Kling) act out the interaction, then reconstructs metric 4D human–object motion using everything known about the scene, retargets it to the G1 and trains task-general trackers on top of the SONIC controller. Over 20,000 sequences; tracking success 81.4% vs ~49% for HDMI/ResMimic; RGB policies trained only on this data reach 84% pick-up (80% unseen objects) and 90% stair-climbing on a real G1."
 status: to-read
+tier: B
+tier_why: "Video generation → 4D human–object motion → humanoid; niche"
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

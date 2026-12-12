@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [robot-use agent, harness, coding agent, self-improvement, skill library, tool use, token efficiency, RoboDojo, LIBERO, real-to-sim]
 tldr: Opus 5.5 coding agents evolve one shared robot harness (strategy text + executable tool library) with frozen controller weights, then consolidate recurring tool chains into checked native skills such as carry(object, target). On 34 RoboDojo configurations Opus 5.5 goes 9.1% → 38.5% (pre-trained) → 49.4% (consolidated, 45.5% cheaper on jointly solved layouts), and the same harness lifts GPT-6.2 Astra 40.0% → 65.3% and PEAR 2.1% → 24.4% without backbone-specific tuning. Per-task strategy post-training on ten RoboWild tasks reaches 0.488 mean progress vs 0.293 from scratch.
 status: to-read
+tier: B
+tier_why: "Self-improving harness with skill consolidation; headline is a training-set number"
+idea: agent-as-engineer
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

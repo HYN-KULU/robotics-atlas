@@ -12,6 +12,9 @@ categories: [reinforcement-learning]
 keywords: [reinforcement learning, offline RL, classifier-free guidance, diffusion policy, flow matching, behavior cloning, goal-conditioned RL, policy extraction, hierarchical imitation learning, OGBench]
 tldr: Classifier-free guidance on an optimality-conditioned diffusion/flow policy samples π̂(a|s)·p(o|s,a)^w, which provably improves on the data policy, with w as a test-time knob. Added to goal-conditioned BC without any value function (w = 3), it beats flow GCBC on 13 of 17 state-based OGBench tasks.
 status: to-read
+tier: B
+tier_why: "Classifier-free guidance as policy improvement; the win is in goal-conditioned BC"
+idea: steer-frozen-vla
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-guided-policy.webp

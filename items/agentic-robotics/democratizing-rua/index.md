@@ -12,6 +12,9 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, harness, open-weight models, tool use, RoboDojo, spatial grounding, camera calibration, pipelined execution, frontier VLM, real-world evaluation]
 tldr: uni-robot-agent is a modular harness (shared motion, perception, skill and episode tools; one adapter per environment; reasoning pipelined with motion) evaluated without simulator depth or verifier feedback. Out of the box, open-weight Qwen3.8-Flash-Next scores 31.39 on RoboDojo, above the RoboDojo team's published GPT-6 Astra result (28.97) and listed VLA/WAMs, at $1.09 vs $21.29 per episode for Astra in the same harness (51.90). On 19 real dual-arm tasks it scores 53.50/100 vs 47.75 for fine-tuned π0.5, and a sweep over 13 models ties robot use to general visual, grounding, geometry-coding and embodied-reasoning skills.
 status: to-read
+tier: B
+tier_why: "Open-weight model in a modular harness ≈ Astra; one more data point for 'harness > model'"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

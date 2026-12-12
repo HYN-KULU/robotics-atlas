@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, data generation, bimanual manipulation, domain randomization, SAPIEN, code generation, VLM feedback, sim-to-real, cross-embodiment, RoboTwin]
 tldr: "A SAPIEN-based bimanual data generator and 50-task benchmark. An LLM writes task programs against a skill API and repairs them from execution logs plus a VLM observer, a 731-object library (RoboTwin-OD) supplies clutter, and scenes are randomized in clutter, lighting, 11k textures, table height and language. Single-task policies trained on 50 clean demos collapse under randomized evaluation (Pi0 46.4% → 16.3%, DP3 55.2% → 5.0%), and adding 1k randomized sim trajectories to 10 real demos lifts real RDT success from 9.0% to 42.0% in the hardest setting."
 status: to-read
+tier: B
+tier_why: "Bimanual robustness benchmark; know the setting"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

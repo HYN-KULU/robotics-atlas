@@ -12,6 +12,9 @@ categories: [agentic-robotics, reinforcement-learning]
 keywords: [robot-use agent, policy orchestration, frozen VLA, world action model, reinforcement learning, GRPO, credit assignment, multi-turn interaction, RoboLab, LIBERO-Pro]
 tldr: "RL-trains only the System 2 VLM planner (Qwen3.5-4B / Gemma-4-E4B) on top of a frozen System 1 (symbolic skills, π0.5 or Cosmos3-Nano-Policy). A rule-based, training-only world-state verifier flags commands that contradict the gripper/object state, and the penalty is assigned to the flagged turn inside GRPO. EB-ALFRED 83.7% (GRPO 72.7%), RoboLab-120 vague 30.3% with π0.5 (zero-shot planner 13.9%) and 40.8% with Cosmos3; a π0.5-trained planner lifts Cosmos3 from 20.6% to 35.8% with no retraining."
 status: to-read
+tier: A
+tier_why: "RL on only the System-2 planner with a training-only verifier for credit assignment; transfer across System-1 policies is the new bit"
+idea: planner-over-vla
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

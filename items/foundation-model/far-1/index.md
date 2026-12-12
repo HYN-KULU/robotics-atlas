@@ -12,6 +12,8 @@ categories: [foundation-model]
 keywords: [omni-model, any-to-any, mixture of experts, discrete tokens, frontier VLM, open-vocabulary segmentation, metric depth, multi-view stereo, world model, GRPO]
 tldr: A 62B robotics base model from Amazon FAR. A 1.1B ViT-g encoder feeds segmentation, geometry, image and text decoders, and its features are tokenized (up to 2^64-entry RGB codebook) for a fully discrete 60B any-to-any MoE that can call those decoders as tools while thinking. It sets state of the art on multi-view and dynamic depth and reaches 58.1 cgF1 on SA-Co/Gold in thinking mode (62.5 with a harness; Claude Fable 5.2 gets 46.4 without tools, 59.0 with SAM 3 as a tool), but trails frontier APIs on embodied reasoning by 7–21 points. Weights are not released.
 status: to-read
+tier: B
+tier_why: "62B robotics base model; perception wins come from a 2B backbone"
 added: 2026-12-06
 reviewed:
 cover: figs/fig1-overview.webp

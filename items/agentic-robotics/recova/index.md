@@ -12,6 +12,9 @@ categories: [agentic-robotics, simulation-real2sim]
 keywords: [recovery behavior, DAgger, coding agent, digital twin, real-to-sim, code as policies, human-in-the-loop, VLA, pi0.5, LIBERO-Pro]
 tldr: "A coding agent rebuilds each workstation as a MuJoCo digital twin, explores the task there, and turns failures into named recovery skills: code-as-policy programs plus rollouts for a separate language-conditioned recovery policy. On real bimanual YAM stations a Gemini 3.8 Flash monitor detects failures, calls a learned or programmatic recovery, verifies the scene and only then asks a human; the data feeds DAgger for separate π0.5 task and recovery policies. Real success 23.8% → 77.5% (DAgger) → 87.5% (+ recovery skills); simulation 78.8% on LIBERO-Pro and 64.9% on MolmoSpaces vs published baselines at 71.7% and 38.0%."
 status: to-read
+tier: B
+tier_why: "Agent turns failures into recovery skills; on real robots DAgger is the main story"
+idea: agent-as-engineer
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

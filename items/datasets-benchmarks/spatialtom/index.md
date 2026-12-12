@@ -12,6 +12,9 @@ categories: [datasets-benchmarks]
 keywords: [benchmark, theory of mind, spatial reasoning, VLM, frontier VLM, perspective taking, belief attribution, multi-agent coordination, VirtualHome, agent memory]
 tldr: A VirtualHome VQA benchmark (1,172 questions, 14 tasks in Perception / Cognition / Action tiers) where a model watching agent i's egocentric video must infer what another agent j can see, knows, believes and will do. The best setup, Gemini4-Argon with a CoT memory, reaches 71.65% macro accuracy; Belief Revision tops out at 71.4% and Information Selection at 62.1%. Giving GPT6-Astra the simulator's records instead of video lifts it from 61.1% to 87.1%, but belief uncertainty stays unsolved.
 status: to-read
+tier: B
+tier_why: "Theory-of-mind VQA; perception-side prerequisite"
+idea: benchmarks
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, bimanual manipulation, object-centric policy, handover, goal-conditioned RL, sim-to-real, teacher-student distillation, DAgger, asymmetric actor-critic, tool use]
 tldr: Extends SimToolReal's "move the object to a goal pose" recipe to two Franka + 22-DoF Sharpa hands. Three RL experts (left, right, handover) share one object-centric reward and differ only in where goals are sampled, so grasping, in-hand adjustment and handover emerge; they are refined on each other's end states and distilled (DAgger + RL) into one policy prompted by object trajectories from VR or human video. On hardware, 61/80 (76.3%) over four tasks with unseen objects; sim barcode scanning 85.0% vs 60.4% without the handover expert.
 status: to-read
+tier: B
+tier_why: "SimToolReal extended to two hands with handover"
+idea: object-goal-dex-rl
 added: 2026-12-10
 reviewed:
 cover: figs/fig1-overview.webp

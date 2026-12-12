@@ -12,6 +12,8 @@ categories: [force-tactile, dexterous-manipulation]
 keywords: [tactile sensing, visuotactile, point cloud, diffusion policy, bimanual manipulation, imitation learning, contact-rich manipulation, multimodal fusion, teleoperation]
 tldr: Puts cheap (~$20) 16×16 piezoresistive pads on soft bimanual grippers and turns each sensing unit into a 3D point (via forward kinematics) in the camera point cloud, fed to a PointNet++ Diffusion Policy. On four long-horizon real tasks it reaches 0.80–0.90 whole-task success vs 0.45–0.65 vision-only; continuity matters more than resolution.
 status: to-read
+tier: B
+tier_why: "Touch as points in the scene point cloud; know the representation"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

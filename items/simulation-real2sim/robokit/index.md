@@ -12,6 +12,8 @@ categories: [simulation-real2sim, dexterous-manipulation]
 keywords: [differentiable optimization, GPU parallelism, inverse kinematics, trajectory optimization, motion retargeting, grasp synthesis, camera calibration, model predictive control, MuJoCo, teacher-student distillation]
 tldr: A Warp-based GPU toolkit that solves many robot optimization problems (IK, trajectory optimization, hand and humanoid retargeting, grasp synthesis, rendering-based calibration, sampling MPC through MuJoCo Warp) with one multi-seed solver, swappable optimizers and composable PyTorch-differentiable costs. It is 2–60× faster than task-specific baselines (e.g. 4,096 grasps in 2.97 s vs 178.45 s for Dex1B; IK 7.1 vs 86.2 ms at batch 2000 vs PyRoKi), and policies distilled from its costs run 9–240× faster than the optimizer.
 status: to-read
+tier: B
+tier_why: "GPU optimization toolkit (IK, retargeting, grasp synthesis); a tool to know about"
 added: 2026-12-10
 reviewed:
 cover: figs/fig1-teaser.webp

@@ -12,6 +12,9 @@ categories: [reinforcement-learning]
 keywords: [reasoning model, length control, concise reasoning, reinforcement learning, PPO, off-policy RL, reward shaping, chain of thought, math reasoning, test-time compute]
 tldr: Fine-tunes long-thought models off-policy (PPO-style loss on pre-sampled reference solutions), rewarding shortness relative to the reference mean plus λ times the accuracy gain. On MATH/GSM8K/GaoKao, Marco-o1-7B gets 40.5% shorter (932 → 554 tokens) while accuracy rises 73.4 → 76.8%; QwQ-32B-Preview gets 34.7% shorter at 88.2 → 89.3%.
 status: to-read
+tier: B
+tier_why: "Off-policy length shortening; background"
+idea: llm-rl-recipes
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-method.webp

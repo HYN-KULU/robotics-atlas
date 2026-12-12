@@ -12,6 +12,9 @@ categories: [code-as-representation, agentic-robotics]
 keywords: [coding agent, DAgger, recovery behavior, data generation, imitation learning, pi0.5, RoboDojo, sim-to-real, bimanual manipulation]
 tldr: "A coding agent (Codex + GPT-6 Astra) watches ten failed π0.5 rollouts per task and writes one simulator program that injects parameterized versions of those errors (e.g. shift the bowl 3–10 cm before a grasp) and then scripts the recovery. The frozen program mass-produces recovery trajectories with no further agent calls; one shared π0.5 trained on them plus expert demos lifts six-task RoboDojo success from 25.7% to 59.3% and perturbed-state recovery from 23.3% to 52.0%. Adding the sim recovery data to 100 real demos lifts a real dual-arm Piper from 52% to 70%."
 status: to-read
+tier: B
+tier_why: "Agent scripts recovery data from observed failures; 'scripted recovery data', not DAgger"
+idea: agent-as-engineer
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig2-overview.webp

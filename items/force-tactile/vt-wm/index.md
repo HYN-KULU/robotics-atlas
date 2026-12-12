@@ -12,6 +12,8 @@ categories: [force-tactile, world-action-model]
 keywords: [world model, visuotactile, tactile sensing, contact-rich manipulation, latent dynamics, model predictive control, cross-entropy method, object permanence, zero-shot, tactile representation learning]
 tldr: A multi-task latent world model that predicts next Cosmos (vision) and Sparsh-X (Digit 360 touch) latents from actions, then plans with CEM against a goal image. Compared with the same model without touch, imagined rollouts are ~33% better at object permanence and ~29% better at keeping untouched objects still; real-robot plan success is equal on reaching and 8–24 points higher on contact tasks (e.g. 69% → 93% on reach & push).
 status: to-read
+tier: B
+tier_why: "Touch in a latent world model as a contact detector"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

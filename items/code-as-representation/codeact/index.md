@@ -12,6 +12,9 @@ categories: [code-as-representation]
 keywords: [code as action, tool use, LLM agent, multi-turn interaction, self-debugging, instruction tuning, supervised fine-tuning, agent benchmark, code as policies]
 tldr: Proposes CodeAct, where every agent action is a block of Python executed in a persistent interpreter and the printed output or traceback comes back as the next observation. Across 17 LLMs, code actions beat JSON/text on the new 82-task multi-tool benchmark M3ToolEval for 12 of 17 models (gpt-4-1106-preview 74.4% vs 53.7%, with 5.5 vs 7.7 turns), but matter little for single atomic calls. Fine-tuning Mistral-7B on 7k error-then-recover trajectories (CodeActInstruct) gives CodeActAgent, which improves agent tasks without hurting general benchmarks.
 status: to-read
+tier: B
+tier_why: "LLM-side origin of 'actions as executable Python'; know the claim, skip the paper"
+idea: harness-design
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-code-vs-json.webp

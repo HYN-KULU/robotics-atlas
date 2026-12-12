@@ -10,6 +10,9 @@ categories: [agentic-robotics, foundation-model]
 keywords: [agentic robotics, frontier VLM, end-effector control, computer use, RLVR, RoboDojo, high-level planning, bitter lesson, real-time control, robot pretraining data]
 tldr: Kevin Black (Physical Intelligence, writing personally) argues that frontier VLMs directly outputting end-effector poses (GPT-6 Astra, Claude Fable 5), the year's most discussed topic at CoRL, is not a shock but a capability that arrived years late. He attributes it to a targeted push (likely computer-use RL environments plus purchased robot data), not magic. The open problems remain robot pretraining data, RL environments and real-time control.
 status: to-read
+tier: A
+tier_why: "The best short argument for why this happened now and what it means for VLA companies; 10 minutes"
+idea: frontier-as-policy
 added: 2026-12-06
 reviewed:
 related:

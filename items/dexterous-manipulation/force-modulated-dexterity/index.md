@@ -12,6 +12,9 @@ categories: [dexterous-manipulation, force-tactile]
 keywords: [dexterous hand, compliance control, admittance control, force feedback, teleoperation, tactile sensing, contact-rich manipulation, tool use, behavior cloning, diffusion policy]
 tldr: A robot-side controller for glove teleoperation of a 22-DoF hand on a 7-DoF arm. Operator commands are treated as nominal actions, and force errors along hand-picked task/contact directions are turned into admittance corrections, leaving all other directions stiff. Screwdriving goes from 4.2 to 34.7 turns per teleop episode, and BC policies trained on the corrected actions beat stiff-control demonstrations (bolt-nut 60.8 vs 24.5 turns, screwdriving 6.3 vs 0.6).
 status: to-read
+tier: B
+tier_why: "Admittance corrections for glove teleop of a hand"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

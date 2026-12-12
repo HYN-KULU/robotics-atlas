@@ -12,6 +12,9 @@ categories: [foundation-model]
 keywords: [VLA, test-time training, fast weights, long-context policy, robot memory, in-context learning, DAgger, bimanual manipulation, flow matching, GR00T]
 tldr: "Adds test-time-training layers across timesteps to GR00T N1.7's action head, keeping up to 8K timesteps of history in fast weights at constant per-step cost. On three real bimanual assembly tasks it scores 79.4% vs 42.4% (single-step GR00T) and 56.2% (Gated DeltaNet memory); 1K → 8K pretraining context lifts it from 43.9% to 71.5%."
 status: to-read
+tier: B
+tier_why: "TTT layers for long history in a VLA action head; cousin of WAM-TTT"
+idea: world-action-models
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

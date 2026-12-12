@@ -12,6 +12,9 @@ categories: [force-tactile, foundation-model]
 keywords: [VLA, force feedback, contact-rich manipulation, mixture of experts, multimodal fusion, flow matching, pi0, VLA post-training, teleoperation]
 tldr: Fine-tunes π0 with one 6-axis force token, fused with the VLM's output tokens by a small transformer + 4-expert top-1 MoE (FVLMoE) and added to the action expert's input. On five real contact-rich tasks it averages 60.5% vs 37.3% for π0 without force and 40.2% with naive force. Adding force before the VLM fails (MoE before the VLM scores 0%).
 status: to-read
+tier: B
+tier_why: "Force as one input token to π0; shows naive force can hurt"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

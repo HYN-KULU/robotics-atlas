@@ -12,6 +12,9 @@ categories: [simulation-real2sim, code-as-representation, datasets-benchmarks]
 keywords: [articulated objects, asset generation, coding agent, harness, URDF, CadQuery, data generation, PartNet-Mobility, Isaac Sim]
 tldr: "An off-the-shelf LLM writes one Python program per articulated object against a domain SDK (parts, CadQuery-style geometry, joints, self-written geometric tests), inside a tiny harness (one writable file, 5 tools, structured compile/QC feedback, no rendering). It produces Articraft-10K: 10,018 human-kept assets across 245 categories for about $12.4K of API cost. In a 125-student study it is ranked first 42% of the time (GPT-5.5), while plain Codex with the same model ranks second to last; adding the data lifts Particulate's rest-pose gIoU from 0.332 to 0.394."
 status: to-read
+tier: B
+tier_why: "LLM writes articulated objects against an SDK; harness matters more than model, again"
+idea: assets-as-code
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-articraft10k.webp

@@ -13,6 +13,9 @@ categories: [force-tactile, world-action-model]
 keywords: [visuotactile, tactile sensing, world model, contact-rich manipulation, diffusion policy, slow-fast policy, tactile representation learning, UMI, robot pretraining data]
 tldr: Releases OmniViTac (21,879 visuo-tactile-action trajectories, 86 tasks, 6 contact patterns) and OmniVTA, a slow-fast policy. A diffusion world model predicts the next ~0.4 s of touch, a diffusion policy plans from the gap between predicted and current touch, and a 0.1M-param 60 Hz reflex corrects actions. It is best or tied in 13 of 15 real-robot conditions; the reflex lifts perturbation scores from 0.20–0.25 to 0.40–0.63.
 status: to-read
+tier: B
+tier_why: "Touch predictor as a feature + reflex; the dataset is the bigger release"
+idea: fast-touch-loop
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

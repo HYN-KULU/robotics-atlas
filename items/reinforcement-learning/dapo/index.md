@@ -12,6 +12,9 @@ categories: [reinforcement-learning]
 keywords: [reinforcement learning, GRPO, PPO, RLVR, post-training, entropy collapse, dynamic sampling, long chain-of-thought, reward shaping, math reasoning]
 tldr: ByteDance Seed and Tsinghua AIR release a full LLM RL recipe (algorithm, verl code, 17K-problem math set) that takes Qwen2.5-32B base from naive GRPO's 30 to 50 on AIME 2024, above DeepSeek-R1-Zero-Qwen-32B (47). Four fixes do it, Clip-Higher, Dynamic Sampling, token-level loss and overlong reward shaping, plus dropping the KL term. Dynamic Sampling (drop all-correct/all-wrong groups) is the largest single step, +8.
 status: to-read
+tier: A
+tier_why: "The GRPO fixes (dynamic sampling, clip-higher, overlong filtering) that robot-agent RL now copies"
+idea: llm-rl-recipes
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-aime-curve.webp

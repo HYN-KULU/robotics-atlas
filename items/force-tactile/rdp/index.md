@@ -12,6 +12,9 @@ categories: [force-tactile]
 keywords: [tactile sensing, visuotactile, force feedback, contact-rich manipulation, diffusion policy, slow-fast policy, imitation learning, teleoperation, real-time control, bimanual manipulation]
 tldr: A slow latent Diffusion Policy plans action chunks at 1–2 Hz, and a fast GRU decoder turns each latent chunk into actions at 24 Hz using the newest tactile or force reading. Demos come from TactAR, a $499 Quest 3 teleop setup that shows touch in AR. On Peeling, Wiping and Bimanual Lifting, RDP raises the overall score from 0.44 / 0.57 / 0.00 (Diffusion Policy) to 0.95 / 0.87 / 0.70 with force input.
 status: to-read
+tier: A
+tier_why: "Representative: slow diffusion planner, fast decoder that reacts to fresh touch inside the chunk"
+idea: fast-touch-loop
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [dexterous-manipulation]
 keywords: [dexterous hand, grasp pretraining, tool use, articulated objects, hierarchical imitation learning, diffusion policy, point cloud, cross-embodiment, MimicGen, benchmark]
 tldr: Turns 9.5M static Dexonomy grasps into 355k simulated approach–grasp–lift trajectories (G2D-Pretrain) and uses them to pretrain the low-level diffusion controller of a hierarchical policy whose high level predicts 16 hand keypoints as sub-goals. On the new six-task DexCraft articulated tool-use benchmark it averages 64.6% with 100 demos (hierarchy from scratch 58.0%, DP3 19.1%), and on three real tasks it reaches 40.7% full-task success vs 25.9% (scratch) and 7.4% (DP3).
 status: to-read
+tier: B
+tier_why: "Static grasps → trajectories for hierarchical pretraining; most gain is the hierarchy"
+idea: object-goal-dex-rl
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-teaser.webp

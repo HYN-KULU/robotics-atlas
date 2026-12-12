@@ -12,6 +12,9 @@ categories: [simulation-real2sim, agentic-robotics]
 keywords: [real-to-sim, sim-to-real, coding agent, harness, digital twin, digital cousins, system identification, data generation, DAgger, skill library, self-improvement, dexterous hand]
 tldr: "A GPT-6 Astra coding agent in a tool-orchestration harness turns RGB images or video into a digital twin, expands it into diverse 'digital cousins', calibrates physics against the video, then picks its own way to make a policy (code-as-policy, RL, MPC, ACT/Diffusion Policy + DAgger) and stores what worked as reusable skills. On 8 real tasks (Dexmate + Sharpa hands, 30 trials each) it beats PolaRiS/SimFoundry twins and ASPIRE/ENPIRE, e.g. Gear 93.3% vs 60.0% best Real2Sim baseline; physics-from-video error 4.2% vs 25.4% for Claude Opus 5.5 asked directly."
 status: to-read
+tier: A
+tier_why: "Representative: an agent turns RGB into twins and 'digital cousins', then picks how to make the policy; Table 1(a) is the persuasive part"
+idea: agentic-real2sim
 added: 2026-12-11
 reviewed:
 cover: figs/fig1-overview.webp

@@ -12,6 +12,8 @@ categories: [dexterous-manipulation, datasets-benchmarks]
 keywords: [dexterous hand, task-oriented grasping, functional grasping, open-vocabulary, affordance, flow matching, VLM, grasp synthesis, teleoperation, data generation]
 tldr: "Generates a 22-DoF dexterous grasp directly from a free-form task instruction, three object views and a point cloud: Qwen3-VL-4B hidden states condition a flow-matching DiT, and a point-level affordance head supervises the same latent only at training time. Trained 'coverage then alignment' on 1.24M auto-synthesized, VLM-labelled grasps then 27.4k teleoperated + transferred ones; beats a CLIP-conditioned DexGraspNet 2.0 on penetration volume (≈4× lower) and simulated hold success (68.1% vs 50.9% functional-seen), and 72% vs 59% grasp-and-lift on a real Sharpa Wave hand."
 status: to-read
+tier: B
+tier_why: "Instruction-conditioned dexterous grasp generation; grasp stability, not task success"
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

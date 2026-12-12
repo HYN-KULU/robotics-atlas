@@ -10,6 +10,8 @@ categories: [foundation-model]
 keywords: [VLM, open-weight models, 3D perception, spatial grounding]
 tldr: "Ai2's launch post for Molmo 3: a VLM family that adds 3D perception and grounding to Molmo's image and video understanding, released as 4B and 8B models with training data and code. Full technical details are in the tech report note."
 status: to-read
+tier: B
+tier_why: "Launch post for Molmo 3"
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

@@ -12,6 +12,9 @@ categories: [agentic-robotics, foundation-model]
 keywords: [frontier VLM, robot-use agent, policy orchestration, VLA, dexterous hand, mobile manipulation, vision-language navigation, humanoid, whole-body control, RoboDojo]
 tldr: Galbot tests GPT-6 Astra in six simulated domains, alone (Direct) or steering π0.5 / frozen whole-body controllers (Hybrid). Supervising π0.5 lifts RoboDojo-subset success to 48% (Direct 26%), and Astra alone gets 98% on 10 RoboLab tasks. Contact-rich control fails, e.g. in-hand rotation at goal 0.5–4.4% of steps vs 64–77% for RL.
 status: to-read
+tier: B
+tier_why: "Direct vs hybrid split across six domains; confirms what STAGE shows more cleanly"
+idea: planner-over-vla
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-gripper-results.webp

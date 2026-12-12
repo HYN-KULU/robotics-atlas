@@ -12,6 +12,8 @@ categories: [foundation-model, simulation-real2sim]
 keywords: [cross-embodiment, procedural generation, embodiment scaling, kinematic graph, flow matching, zero-shot transfer, sim-to-real, MolmoSpaces]
 tldr: "One 400M flow-matching policy is trained on ~1M simulated trajectories from ~800K procedurally generated, filtered 6–8-DoF arms, and conditions on a scene-grounded kinematic graph (each joint's position and axis in every camera frame). On held-out arms and scenes it gets 63.0% vs 57.9% for a UMI baseline with the same data and 17.8% for π0.5; zero-shot on real robots it gets 14/20 on Franka (tying DROID-trained models) and 13/20 on an unseen OpenYAM, where the YAM-trained MolmoAct2 gets 7/20."
 status: to-read
+tier: A
+tier_why: "One policy from ~1M procedurally generated arms controls unseen real robots; the data engine is a new route to cross-embodiment"
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [force-tactile]
 keywords: [compliance control, admittance control, force feedback, contact-rich manipulation, diffusion policy, imitation learning, kinesthetic teaching, bimanual manipulation]
 tldr: A diffusion policy that outputs a reference pose, a virtual target pose and one stiffness value, which a high-rate admittance controller executes as a direction-dependent stiffness. Training labels come from a simple rule (soft only along the measured force, stiff elsewhere), proved to avoid large internal forces. On a UR5e it flips items 96% of the time (stiff / uniform-compliant Diffusion Policy 14% / 23%) and wipes a vase 93.75% (compliant 43.75%).
 status: to-read
+tier: B
+tier_why: "Outputs stiffness for admittance control; the labeling rule is the contribution"
+idea: force-as-output
 added: 2026-12-09
 reviewed:
 cover: figs/fig2-method-comparison.webp

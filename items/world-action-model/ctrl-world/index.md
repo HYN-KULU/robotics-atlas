@@ -12,6 +12,9 @@ categories: [world-action-model]
 keywords: [world model, action-conditioned video prediction, policy evaluation, synthetic data, video diffusion, Stable Video Diffusion, multi-view prediction, DROID, VLA, pi0.5]
 tldr: Fine-tunes Stable Video Diffusion on DROID into an action-conditioned world model that jointly predicts two third-person views and the wrist view, with pose-conditioned memory and frame-level action conditioning, so off-the-shelf π0 / π0-FAST / π0.5 policies can roll out in imagination. Imagined instruction-following rates track real ones (fit y = 0.87x − 0.04 over 3 policies × 7 tasks) but success is underestimated; fine-tuning π0.5 on human-selected imagined successes raises success on new instructions and objects from 38.7% to 83.4%.
 status: to-read
+tier: A
+tier_why: "Representative: a world model that speaks the VLA's input format, so you can evaluate and improve policies in imagination"
+idea: wm-evaluation
 added: 2026-12-07
 reviewed:
 cover: figs/fig1-overview.webp

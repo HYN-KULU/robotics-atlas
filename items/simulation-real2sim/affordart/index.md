@@ -12,6 +12,9 @@ categories: [simulation-real2sim, datasets-benchmarks]
 keywords: [articulated objects, 3D asset generation, affordance, PartNet-Mobility, flow matching, real-to-sim, sim-to-real, data generation, Isaac Sim, cross-embodiment]
 tldr: "From one image, its 2D part masks and the part count K, generates an articulated 3D asset (mesh, parts, joints) plus voxel-level prehensile / non-prehensile contact regions, trained on 2,347 PartNet-Mobility assets it re-annotates semi-automatically. Beats PhysX-3D / PhysX-Anything / Articulate-Anything mainly on parts and kinematics (Part IoU 66.4 vs 44.9, joint-type F1 84.4 vs 60.0). Its contact regions give 73.8% trajectory-collection success in Isaac Sim (uniform part sampling 55.3%), and 120/120 sim trajectories replay successfully on 6 real objects."
 status: to-read
+tier: B
+tier_why: "Single image to articulated asset + contact regions; generation, not a new idea"
+idea: assets-as-code
 added: 2026-12-10
 reviewed: 2026-12-10
 cover: figs/fig1-overview.webp

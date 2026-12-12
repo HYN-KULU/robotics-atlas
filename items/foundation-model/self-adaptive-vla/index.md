@@ -12,6 +12,8 @@ categories: [foundation-model]
 keywords: [VLA, test-time adaptation, hardware shift, system identification, robot memory, flow matching, AdaLN, bimanual manipulation, dexterous hand, robustness evaluation]
 tldr: "A post-training recipe that lets a memoryless flow-matching VLA compensate for miscalibrated hardware (actuation bias, mis-zeroed joint encoders). Rollouts under injected joint offsets are paired with expert demos whose actions are pre-compensated for the same offset; a small context encoder turns a whole failed trial into one token added to the DiT's AdaLN timestep conditioning, and tokens from several failed trials are simply summed. On four real tasks the shifted base policy falls to 5–8% average success; one trial of context brings it to 45–46%, summed context over up to 6 trials to 72.5–75%, vs 30–41% for Gated Memory Policy."
 status: to-read
+tier: B
+tier_why: "Data recipe for hardware miscalibration; narrow"
 added: 2026-12-11
 reviewed:
 cover: figs/fig1-teaser.webp

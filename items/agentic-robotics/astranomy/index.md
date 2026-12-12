@@ -10,6 +10,9 @@ categories: [agentic-robotics]
 keywords: [frontier VLM, robot-use agent, RoboLab, end-effector control, action representation, in-context learning, policy orchestration, real-time control, API cost, prompt engineering]
 tldr: NVIDIA SRL runs GPT-6 Astra zero-shot on all 120 RoboLab tasks in three roles; a persistent Codex session reaches 74.8%, 23.8 points above the best leaderboard entry (Lakeside, 51.0%). Each decision takes 11–22 s and inference is ~97% of episode time.
 status: to-read
+tier: B
+tier_why: "Same finding on RoboLab (74.8%); adds the latency/cost gap. Remember the number, skip the details"
+idea: frontier-as-policy
 added: 2026-12-09
 reviewed:
 cover: figs/three-views.webp

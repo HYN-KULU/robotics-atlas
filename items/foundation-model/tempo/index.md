@@ -12,6 +12,8 @@ categories: [foundation-model, datasets-benchmarks]
 keywords: [VLA, pi0.5, dynamic manipulation, asynchronous inference, real-time control, video foundation model, proprioceptive history, state aliasing, bimanual manipulation, flow matching]
 tldr: Single-frame VLAs fail on moving objects for two reasons the authors name motion ambiguity (one frame has no velocity) and state aliasing (identical frames at different task phases need opposite actions). TEMPO adds two small inputs to a π0.5-family VLA — a motion token from a frozen SAM 2.1-Tiny attending over cached past frames, and 10 bucket means of the last 300 proprioceptive commands — for 2M extra parameters and ~1.5 ms. On four real bimanual tasks (50 rollouts each) Bottle Handover goes 38% (VLASH) → 74%, and on untrimmed Flick Catch / Wine Pour both async baselines score 0% vs 68% / 97.6%.
 status: to-read
+tier: B
+tier_why: "Two small inputs fix single-frame VLAs on moving objects"
 added: 2026-12-10
 reviewed:
 cover: figs/fig1-overview.webp

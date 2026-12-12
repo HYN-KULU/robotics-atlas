@@ -10,6 +10,9 @@ categories: [dexterous-manipulation, reinforcement-learning]
 keywords: [dexterous hand, cross-embodiment, reinforcement learning, sim-to-real]
 tldr: First author Lixin Xu announces DexFormer 2.0, one RL grasping policy trained on 18 arm–hand combinations (4 arms × 6 hands) with 89.01% stable success on seen combinations, 51.18% zero-shot on 6 unseen pairs, transfer to new hands and grippers, and sim-to-real on a Flexiv arm. Full write-up in the DexFormer 2.0 paper note.
 status: to-read
+tier: B
+tier_why: "Announcement tweet for DexFormer 2.0"
+idea: object-goal-dex-rl
 added: 2026-12-11
 reviewed:
 related:

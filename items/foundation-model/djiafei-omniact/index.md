@@ -10,6 +10,8 @@ categories: [foundation-model]
 keywords: [cross-embodiment, procedural generation, embodiment scaling, zero-shot transfer]
 tldr: "Jiafei Duan announces OmniAct: a single policy trained on a million procedurally generated arms that controls unseen real-world robots zero-shot. Only the first post of the thread was fetchable."
 status: to-read
+tier: B
+tier_why: "Announcement thread for OmniAct"
 added: 2026-12-11
 reviewed: 2026-12-11
 related:

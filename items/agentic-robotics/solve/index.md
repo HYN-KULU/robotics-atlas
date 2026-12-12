@@ -12,6 +12,8 @@ categories: [agentic-robotics]
 keywords: [robot-use agent, frontier VLM, end-effector control, action representation, keypose, 3D perception, self-improvement, RoboDojo, RoboLab, API cost]
 tldr: A training-free agent in which a frontier LLM writes up to five absolute 6-DoF end-effector keyposes per call, grounded by a few queried pixels (epipolar triangulation, Depth Anything 3 or stereo), a motion planner joins them with straight lines, and the agent looks before writing the next batch; frozen rules merged from its own rollouts add the last few points. With GPT-6 Astra it gets 74.5% on the official RoboDojo evaluation (best entry 56.4%) and 84.5% on RoboLab (best entry 57.1%), and 75/85 zero-shot episodes on a real UR12e, at $1.7 per episode vs $21.1 for a step-wise Astra agent.
 status: to-read
+tier: A
+tier_why: "A distinct action granularity (sparse 6-DoF keyposes + planner) that is cleanly isolated; worth borrowing as an interface"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

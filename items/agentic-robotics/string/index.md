@@ -12,6 +12,9 @@ categories: [agentic-robotics, dexterous-manipulation]
 keywords: [coding agent, harness, subagents, physical schemas, multiphysics simulation, deformable object manipulation, dexterous hand, bimanual manipulation, real-to-sim, human video]
 tldr: "A coding agent watches one human demo, rehearses it in STRING World (its own FEM, MPM, string and air simulator), keeps physical schemas rather than skills, then follows the rehearsed trajectory on the robot subgoal by subgoal. 50.0% over 10 real dexterous tasks vs 2.5% for GPT-6 Astra; 43.8% vs 27.5% for FACT on the 4 hardest."
 status: to-read
+tier: B
+tier_why: "Rehearse a human demo in an agent-built deformable simulator; the simulator may outlast the schema idea"
+idea: agent-as-engineer
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

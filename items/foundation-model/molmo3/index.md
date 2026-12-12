@@ -12,6 +12,8 @@ categories: [foundation-model]
 keywords: [VLM, open-weight models, 3D perception, metric depth, spatial grounding, spatial reasoning, affordance, open-vocabulary segmentation, VLA backbone, embodied reasoning]
 tldr: "Ai2's fully open 4B/8B VLM (Qwen3 LLM + SigLIP 2) that answers with points, masks, depths, surface normals, motion directions and 3D boxes through a pointing head rather than text coordinates, trained on 11 new point-level-verified 3D and grounding datasets. Molmo3-8B gets 83.0 point-to-depth δ1.25 vs 62.0 for Gemini 4 Argon (89.0 vs ≤51.5 on robot images) and is the best open model on embodied reasoning, but still trails the frontier APIs there (75.8 vs 88.9 avg). As a drop-in 4B VLA backbone it ties Qwen on LIBERO and leads on RoboTwin 2.0 Hard (28.7% vs 16.3% with OFT)."
 status: to-read
+tier: B
+tier_why: "Open VLM that answers with points, depths and 3D boxes; the output format is the robotics hook"
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-capability-radar.webp

@@ -12,6 +12,9 @@ categories: [reinforcement-learning]
 keywords: [reinforcement learning, flow matching, PPO, policy gradient, sim-to-real, humanoid, whole-body control, entropy collapse, behavior cloning, post-training]
 tldr: "FPO++ trains flow-matching policies with PPO-style RL without ever computing action likelihoods: the ratio is exp(old CFM loss − new CFM loss), now clipped per (τ, ε) sample and with an asymmetric trust region (PPO clip for good actions, SPO's pull-back penalty for bad ones). It is stable where vanilla FPO collapses on IsaacLab locomotion (Go2, Spot, H1, G1), gives the first humanoid sim-to-real with a flow policy trained only by RL (Booster T1 walking, Unitree G1 motion tracking), and finetunes BC flow policies faster than DPPO-style baselines — but it is slower than Gaussian PPO (23 vs 19 min) and its ASPO trust region hurts in manipulation (Lift sparse 0.07 vs 0.73)."
 status: to-read
+tier: A
+tier_why: "PPO for flow policies without likelihoods, made reliable; a technique to borrow when you RL a flow head"
+idea: steer-frozen-vla
 added: 2026-12-11
 reviewed: 2026-12-11
 cover: figs/fig1-overview.webp

@@ -12,6 +12,9 @@ categories: [code-as-representation, world-action-model]
 keywords: [executable world representation, code as world model, agentic discovery, real-to-sim, inverse simulation, MuJoCo, quantitative physical reasoning, VLM, GRPO, QuantiPhy]
 tldr: Represents a physical scene as executable code (objects and physical parameters, dynamics, camera/appearance) and recovers it from text or real video with an LLM agent that proposes, simulates in MuJoCo, renders, verifies and refines the world. The verified worlds then label world-space VQA for training a VLM, which reaches 55.4 MRA on QuantiPhy at 9B (vs 54.8 for Gemini-3.1 Flash) and 58.6 with a 27B reasoning variant.
 status: to-read
+tier: A
+tier_why: "A scene as executable code recovered from video: an editable, verifiable world usable as data and reward source"
+idea: assets-as-code
 added: 2026-12-06
 reviewed: 2026-12-06
 cover: figs/fig1-teaser.webp

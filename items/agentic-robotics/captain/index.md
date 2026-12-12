@@ -12,6 +12,9 @@ categories: [agentic-robotics, code-as-representation]
 keywords: [robot-use agent, code as policies, supervised fine-tuning, reinforcement learning, credit assignment, asymmetric actor-critic, LIBERO-Pro, sim-to-real, real-time control]
 tldr: Post-trains Qwen3.5-4B into a robot-use agent that writes Python against 22 low-level perception, measurement and guarded-motion primitives (no grasp skills, no VLA). It uses in-harness SFT on mostly GPT-6 Astra episodes, then multi-turn RL in which a critic reading privileged simulator state credits each request by its change in predicted success. Held-out LIBERO goes 0% → 55.4% (SFT) → 73.8% (RL), LIBERO-PRO reaches 78.5% (GPT-6 Astra in the same harness 68.5%), critic-free GRPO ends below its SFT start, and the local model finishes SO-101 twin tasks 4–15× faster than frontier models.
 status: to-read
+tier: B
+tier_why: "4B agent on low-level primitives; the credit-assignment idea is better shown by InSync"
+idea: open-rua
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp

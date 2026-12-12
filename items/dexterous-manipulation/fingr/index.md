@@ -12,6 +12,8 @@ categories: [dexterous-manipulation, force-tactile]
 keywords: [dexterous hand, Rubik's cube, imitation learning, flow matching, teleoperation, tactile sensing, contact-rich manipulation, finger-relative geometry, future prediction, long-horizon manipulation]
 tldr: A flow policy for real-world layer turns of a 2×2×2 Rubik's cube on an xArm7 + 22-joint Sharpa hand, learned from 435 teleoperated turns. Two additions to a transformer encoder. Each finger sees the cube as points relative to its fingertip, and learned future tokens are trained (training only) to predict contact-force change, turn progress and joint motion 0.1/0.5/1.0 s ahead. Layer-turn success rises from 79.7% (Base Flow) to 99.0% over 300 attempts, and with a solver plus scripted regrasp the system solves 10/10 scrambles in 136.63 s on average.
 status: to-read
+tier: B
+tier_why: "Per-finger geometry for a Rubik's-cube flow policy; narrow task"
 added: 2026-12-10
 reviewed:
 cover: figs/fig1-layer-turn.webp

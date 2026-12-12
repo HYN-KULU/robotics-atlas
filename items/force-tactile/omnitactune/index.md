@@ -13,6 +13,8 @@ categories: [force-tactile, reinforcement-learning]
 keywords: [tactile sensing, residual RL, real-world RL, contact-rich manipulation, visuotactile, human video, reward shaping, peg-in-hole, pi0.5, soft actor-critic]
 tldr: Keeps a vision-only policy (trained on human videos or teleop) frozen and learns a small tactile residual on top of it with real-world SAC. A 12-minute warm-start first trains the critic and tactile encoder on the base policy's own rollouts (no tactile demos). On four GelSight insertion and tool tasks, success goes from 5–40% to 85–100% in 40–80 minutes; PLD-style baselines reach 35–65%.
 status: to-read
+tier: B
+tier_why: "Real-world SAC tactile residual with a warm start; the warm start is the contribution"
 added: 2026-12-09
 reviewed:
 cover: figs/fig1-overview.webp
