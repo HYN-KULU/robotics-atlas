@@ -2,6 +2,18 @@
 title: OpenAI
 group: company
 models_in:
+- id: articraft
+  note: GPT-5.4 and GPT-5.5 are the coding backends that wrote nearly all of Articraft-10K (9,731 of 10,018 kept assets); plain Codex (GPT-5.5) is a baseline
+- id: omniact
+  note: GPT-6 Astra (max thinking) is a zero-shot baseline driving unseen arms; trails OmniAct 41.1% vs 64.7% at 500 steps
+- id: pixel-code-policy
+  note: GPT-6.1 Sol (Ultra mode; GPT-6.2 Sol for Knot Tying, Toast, full Coffee) is the coding agent that writes every no-neural-network policy from demos
+- id: real2worlds2real
+  note: GPT-6 Astra is the coding agent inside the harness that builds twins/cousins, calibrates physics, and develops the policies
+- id: code-as-dagger
+  note: Codex with GPT-6 Astra (xhigh) writes each task's perturbation-and-recovery program ($1k–3k per task); also the ~$20-per-rollout direct-agent alternative it is costed against
+- id: simsure
+  note: GPT 6.1 Sol second-reviews every kept authored joint (48,505 calls) and is one of two blind joint judges; GPT 6 Astra is also tested as a PhysX-Bench judge
 - id: x-harness
   note: GPT-6 Astra evolves code in the RoboDojo selection-gate study and contributes candidates to the three-VLM pool
 - id: robosimstudio

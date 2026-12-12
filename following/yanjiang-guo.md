@@ -3,9 +3,9 @@ title: Yanjiang Guo
 group: researcher
 affiliation: Tsinghua University · RobotEra
 keywords: [researcher, world action model, video prediction, world model, robot-use agent]
-tldr: Final-year Tsinghua PhD student (advisor Jianyu Chen; visited Chelsea Finn at Stanford Mar 2025 – Jan 2026), also at RobotEra. His line of work runs from video-prediction policies to a controllable world model to robot-use agents; four papers in the library, read in chronological order.
+tldr: Final-year Tsinghua PhD student (advisor Jianyu Chen; visited Chelsea Finn at Stanford Mar 2025 – Jan 2026), also at RobotEra. His line of work runs from video-prediction policies to a controllable world model to robot-use agents and agent-written recovery data; five papers in the library, read in chronological order.
 added: 2026-12-07
-related: [vpp, ctrl-world, vpp2, fast-rua]
+related: [vpp, ctrl-world, vpp2, fast-rua, code-as-dagger]
 ---
 
 ## Who
@@ -28,6 +28,7 @@ related: [vpp, ctrl-world, vpp2, fast-rua]
 - [ ] [[ctrl-world]]: Ctrl-World, controllable generative world model (ICLR 2026)
 - [ ] [[vpp2]]: Video Prediction Policy 2 (2026)
 - [x] [[fast-rua]]: Fast-RUA, real-time robot-use agent (Dec 2026)
+- [ ] [[code-as-dagger]]: Code as DAgger, agent-written programs that generate recovery data for π0.5 (Dec 2026, co-first author)
 
 ## Elsewhere in the library
 

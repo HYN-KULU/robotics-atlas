@@ -30,6 +30,8 @@ related:
     note: Earlier voxel-level affordance maps for manipulation, composed by an LLM at test time instead of generated with the asset
   - id: grasps-to-dexterity
     note: Articulated-object manipulation benchmark (DexCraft) on the policy side; AffordArt is the asset side
+  - id: articraft
+    note: Agentic code-based articulated asset generation (10K assets, 245 categories); the coding-agent alternative to a learned generator
 ---
 
 ## Summary
@@ -157,7 +159,7 @@ The paper has no limitations section. Things the setup itself makes explicit:
 - PhysX-3D / PhysX-Anything (Cao et al., NeurIPS 2025 / CVPR 2026): the dual-branch base and part-level-affordance baselines
 - URDF-Anything+ (arXiv 2603.14010) and SINGAPO (ICLR 2025): the other articulated-asset baselines
 - AffordCraft (arXiv 2610.06643): task-ready simulation assets from single images, cited as motivation
-- Articraft (arXiv 2605.15187): agentic code-based articulated asset generation, closest in spirit to [[robocodeverse]]
+- [[articraft]] (arXiv 2605.15187): agentic code-based articulated asset generation, closest in spirit to [[robocodeverse]]
 
 ## TODO
 

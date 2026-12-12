@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Imitation · Where the wall-clock goes</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.seg { display: flex; gap: 2px; margin: 4px 0 6px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 12.5px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+.seg button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 11px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Live imitation finishes before the baselines start learning online</h2>
+<p class="sub">Wall-clock minutes from robot power-on, split by stage. Every method gets the same online learning time on a task; the label at the right is final success after it.</p>
+<div class="seg" id="seg"></div>
+<div class="legend" id="leg"></div>
+<div id="chart"></div>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+<p class="note">Source: paper Table 4 (total minutes and final success), Sec. 4.3 (45 min offline policy training, 20 min reward-classifier training, 15–48 min of demonstrations), Sec. 2.1 (15 min of demos on cutting paper). Per-task demo minutes for the other three tasks are not stated; they are derived as Table 4 total − 45 − online minutes, and the same value then reproduces every EXPO-FT and HIL-SERL total exactly. "Live imitation" is the best variant per task (+ IDQL on taking a photo, + residual RL on striking a match), as in the paper's Figure 6.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+
+const ST = { demo: ["Collect demonstrations", "var(--s4)"], train: ["Train policy offline", "var(--s3)"], rc: ["Train reward classifier", "var(--s7)"], live: ["Online learning (live imitation)", "var(--s1)"], on: ["Online learning (baseline)", "var(--s2)"] };
+// demo minutes: cut paper stated (15); others derived from Table 4
+const TASKS = [
+  { name: "Cut paper", demo: 15, online: 20, demoNote: "stated (Sec. 2.1)", res: { live: [100, "Live imitation"], hg: 88, expo: 69, hil: 0 } },
+  { name: "Pour wine", demo: 25, online: 22, demoNote: "derived", res: { live: [100, "Live imitation"], hg: 75, expo: 31, hil: 0 } },
+  { name: "Take a photo", demo: 48, online: 50, demoNote: "derived", res: { live: [69, "Live imitation + IDQL"], hg: 50, expo: 25, hil: 0 } },
+  { name: "Strike a match", demo: 21, online: 17, demoNote: "derived", res: { live: [88, "Live imitation + residual RL"], hg: 75, expo: 75, hil: 0 } },
+];
+function rows(t) {
+  return [
+    [t.res.live[1], [["live", t.online]], t.res.live[0]],
+    ["Online HG-DAgger", [["demo", t.demo], ["train", 45], ["on", t.online]], t.res.hg],
+    ["EXPO-FT", [["demo", t.demo], ["train", 45], ["rc", 20], ["on", t.online]], t.res.expo],
+    ["HIL-SERL", [["demo", t.demo], ["rc", 20], ["on", t.online]], t.res.hil],
+  ];
+}
+document.getElementById("leg").innerHTML = Object.values(ST).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("");
+const seg = document.getElementById("seg");
+TASKS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => draw(i); seg.appendChild(b); });
+
+function draw(ti) {
+  [...seg.children].forEach((b, j) => b.classList.toggle("on", ti === j));
+  const t = TASKS[ti], R = rows(t);
+  const box = document.getElementById("chart"); box.innerHTML = "";
+  const W = 780, L = 168, Rm = 92, T = 8, rh = 40, H = T + R.length * rh + 30;
+  const max = 170;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, box);
+  const x = (v) => L + (v / max) * (W - L - Rm);
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += 20) { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 24 }, g); txt(svg, x(v), H - 10, v + " min", { "text-anchor": "middle" }); }
+  // marker: when live imitation is done
+  el("line", { x1: x(t.online), x2: x(t.online), y1: T, y2: H - 24, stroke: "var(--s1)", "stroke-dasharray": "4 3" }, svg);
+  R.forEach(([name, segs, succ], i) => {
+    const yy = T + i * rh + 10;
+    txt(svg, L - 8, yy + 13, name, { class: "cat", "text-anchor": "end" });
+    let acc = 0;
+    segs.forEach(([k, m], si) => {
+      const last = si === segs.length - 1;
+      const r = el("rect", { x: x(acc) + (si ? 1 : 0), y: yy, width: Math.max(1, x(acc + m) - x(acc) - (si ? 1 : 0)), height: 18, rx: last || si === 0 ? 3 : 0, fill: ST[k][1] }, svg);
+      const what = k === "demo" ? `${m} min (${t.demoNote})` : `${m} min`;
+      hover(r, `<b>${name}</b>${ST[k][0]}: ${what}<br>minutes ${acc}–${acc + m} from power-on`);
+      if (m >= 14) txt(svg, (x(acc) + x(acc + m)) / 2, yy + 13, m, { "text-anchor": "middle", style: "font-size:10px;font-weight:600;fill:#fff", "pointer-events": "none" });
+      acc += m;
+    });
+    txt(svg, x(acc) + 6, yy + 13, `${succ}% at ${acc} min`, { class: "val" });
+  });
+  txt(svg, x(t.online) + 4, H - 26, "live imitation done", { style: "font-size:10px;fill:var(--s1)" });
+  document.getElementById("tbl").innerHTML = `<table><tr><th>Task</th><th>Method</th><th>Demos</th><th>Offline train</th><th>Reward clf.</th><th>Online</th><th>Total min</th><th>Final success</th></tr>${TASKS.flatMap((tt) => rows(tt).map(([n, s, succ]) => { const m = Object.fromEntries(s); const tot = s.reduce((a, b) => a + b[1], 0); return `<tr><td>${tt.name}</td><td>${n}</td><td>${m.demo ?? "—"}</td><td>${m.train ?? "—"}</td><td>${m.rc ?? "—"}</td><td>${m.live ?? m.on}</td><td>${tot}</td><td>${succ}%</td></tr>`; })).join("")}</table>`;
+}
+draw(0);
+</script>
+</body></html>

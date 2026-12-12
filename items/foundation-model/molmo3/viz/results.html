@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Molmo3 · results that matter for robotics</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 2px 0 6px; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 4px 10px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 12px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; align-items: center; }
+.legend svg { width: 12px; height: 12px; display: inline-block; vertical-align: -1px; margin-right: 4px; }
+svg.chart { display: block; width: 100%; max-width: 800px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 130 > innerHeight) y = ev.clientY - 120; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+// marker shapes so colour is never the only cue
+function marker(p, shape, x, y, r, fill) {
+  if (shape === "circle") return el("circle", { cx: x, cy: y, r, fill }, p);
+  if (shape === "square") return el("rect", { x: x - r * 0.9, y: y - r * 0.9, width: r * 1.8, height: r * 1.8, rx: 1.5, fill }, p);
+  if (shape === "tri") return el("path", { d: `M${x},${y - r * 1.1}L${x + r},${y + r * 0.8}L${x - r},${y + r * 0.8}Z`, fill }, p);
+  if (shape === "diamond") return el("path", { d: `M${x},${y - r * 1.15}L${x + r},${y}L${x},${y + r * 1.15}L${x - r},${y}Z`, fill }, p);
+  if (shape === "tri-down") return el("path", { d: `M${x},${y + r * 1.1}L${x + r},${y - r * 0.8}L${x - r},${y - r * 0.8}Z`, fill }, p);
+  return el("path", { d: `M${x - r},${y - r}L${x + r},${y + r}M${x + r},${y - r}L${x - r},${y + r}`, stroke: fill, "stroke-width": 2.4, fill: "none" }, p); // cross
+}
+function legendHTML(models) {
+  return `<div class="legend">${models.map((m) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "-6 -6 12 12"); marker(s, m.shape, 0, 0, m.shape === "cross" ? 4 : 5, m.color); return `<span>${s.outerHTML}${m.name}</span>`; }).join("")}</div>`;
+}
+
+const M = [
+  { key: "molmo", name: "Molmo3-8B", color: "var(--s1)", shape: "circle" },
+  { key: "astra", name: "GPT-6 Astra", color: "var(--s2)", shape: "square" },
+  { key: "argon", name: "Gemini 4 Argon", color: "var(--s3)", shape: "tri" },
+  { key: "fable", name: "Claude Fable 5.2", color: "var(--s4)", shape: "diamond" },
+  { key: "qwen", name: "Qwen3.8-27B", color: "var(--s5)", shape: "tri-down" },
+  { key: "spec", name: "Best specialist", color: "var(--s7)", shape: "cross" },
+];
+
+// dot plot: one row per benchmark, one marker per model
+function dotPlot(p, rows, opt) {
+  const W = 800, L = 182, R = 18, T = 22, rh = opt.rh || 30, H = T + rows.length * rh + 22;
+  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` }, holder(p));
+  const x = (v) => L + ((v - opt.min) / (opt.max - opt.min)) * (W - L - R);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: T - 6, y2: H - 20 }, g); txt(svg, x(v), H - 6, v, { "text-anchor": "middle" }); });
+  if (opt.min < 0) el("line", { x1: x(0), x2: x(0), y1: T - 6, y2: H - 20, stroke: "var(--text-tertiary)", "stroke-dasharray": "3 3" }, svg);
+  txt(svg, W - R, 10, opt.axis, { "text-anchor": "end", style: "font-size:10px" });
+  rows.forEach((r, i) => {
+    const yy = T + i * rh + rh / 2;
+    txt(svg, L - 10, yy - 2, r.name, { class: "cat", "text-anchor": "end" });
+    txt(svg, L - 10, yy + 10, r.metric, { "text-anchor": "end", style: "font-size:9.5px;fill:var(--text-tertiary)" });
+    const vals = M.map((m) => r[m.key]).filter((v) => v != null);
+    el("line", { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: yy, y2: yy, stroke: "var(--border)", "stroke-width": 2 }, svg);
+    [...M].reverse().forEach((m) => {
+      const v = r[m.key]; if (v == null) return;
+      const n = marker(svg, m.shape, x(v), yy, m.key === "molmo" ? 6 : 5, m.color);
+      if (m.key !== "molmo" && m.shape !== "cross") n.setAttribute("opacity", 0.92);
+      const extra = m.key === "spec" ? ` (${r.specName})` : "";
+      hover(n, `<b>${r.name} · ${r.metric}</b>${m.name}${extra}: ${v}`);
+    });
+    const v = r.molmo;
+    txt(svg, x(v) + (v > opt.max - 10 ? -10 : 9), yy - 8, v, { class: "val", "text-anchor": v > opt.max - 10 ? "end" : "start", style: "fill:var(--s1)" });
+  });
+  return svg;
+}
+
+const PERCEPTION = [
+  { name: "Point-to-depth", metric: "Depth-Eval δ1.25", molmo: 83.0, astra: 57.8, argon: 62.0, fable: 49.1, qwen: 36.7, spec: 63.9, specName: "MoGe-2" },
+  { name: "Surface normal", metric: "Normal-Eval, % < 11.25°", molmo: 74.7, astra: 56.7, argon: 56.6, fable: 39.0, qwen: 23.4, spec: 72.4, specName: "Metric3D v2" },
+  { name: "3D point distance", metric: "Distance-Eval δ1.25", molmo: 76.0, astra: 55.2, argon: 58.3, fable: 56.9, qwen: 36.3 },
+  { name: "Multi-view pointing, 2D", metric: "2D MVP-Eval Loc. J (src)", molmo: 83.4, astra: 68.8, argon: 64.8, fable: 54.9, qwen: 7.9, spec: 75.9, specName: "VGGT" },
+  { name: "Multi-view pointing, 3D", metric: "3D MVP-Eval Loc. J (src)", molmo: 66.6, astra: 12.3, argon: 7.1, fable: -12.3, qwen: -9.9 },
+  { name: "Free-form pointing", metric: "PixMoPoints-Eval2 F1", molmo: 86.8, astra: 83.4, argon: 89.0, fable: 83.2, qwen: 69.8, spec: 57.6, specName: "SAM 3" },
+  { name: "Object + refusal pointing", metric: "SA-Co/Gold F1", molmo: 87.0, astra: 73.0, argon: 94.7, fable: 87.7, qwen: 74.4, spec: 92.9, specName: "SAM 3" },
+  { name: "Referring 3D boxes", metric: "RefDet3D-Eval LET F1", molmo: 61.7, astra: 19.0, argon: 9.8, fable: 22.6, qwen: 5.3, spec: 28.7, specName: "WildDet3D" },
+  { name: "3D detection", metric: "Omni3D AP3D", molmo: 32.1, astra: 13.4, argon: 12.8, fable: 16.3, qwen: 20.8, spec: 38.9, specName: "LocateAnything3D" },
+];
+
+const EMBODIED = [
+  { name: "Embodied avg (12 bench.)", metric: "pointing + QA, %", molmo: 75.8, astra: 82.3, argon: 88.9, fable: 82.9, qwen: 73.9, spec: 70.2, specName: "Hy-Embodied-VLM" },
+  { name: "Where2Place", metric: "free-space pointing, %", molmo: 80.0, astra: 72.0, argon: 86.5, fable: 80.6, qwen: 69.1 },
+  { name: "RefSpatial-Bench", metric: "spatial referring, %", molmo: 67.5, astra: 78.8, argon: 92.0, fable: 76.1, qwen: 61.6 },
+  { name: "VABench-P", metric: "goal-location pointing, %", molmo: 70.5, astra: 66.8, argon: 73.6, fable: 68.6, qwen: 53.8 },
+  { name: "ERQA", metric: "embodied QA, %", molmo: 53.5, astra: 80.0, argon: 87.2, fable: 80.0, qwen: 65.8 },
+  { name: "Planning (4 bench.)", metric: "EgoPlan2, RoboVQA, Cosmos-R., RoboFAC", molmo: 61.2, astra: 64.1, argon: 71.0, fable: 63.2, qwen: 55.8, spec: 64.6, specName: "Embodied-R1.5" },
+  { name: "Spatial avg (7 bench.)", metric: "spatial QA, %", molmo: 64.9, astra: 65.9, argon: 70.6, fable: 68.2, qwen: 55.1, spec: 51.3, specName: "SenseNova-SI" },
+  { name: "Object affordance (3 bench.)", metric: "pointing F1", molmo: 87.3, astra: 79.5, argon: 82.4, fable: 77.6, qwen: 64.4 },
+  { name: "DoPoints step guides", metric: "SUS (points + motion)", molmo: 39.8, astra: 25.1, argon: 36.3, fable: 32.7, qwen: 21.0 },
+];
+
+function tableFor(rows) {
+  return table(rows.map((r) => [r.name, r.metric, ...M.map((m) => r[m.key] == null ? null : (m.key === "spec" ? `${r[m.key]} (${r.specName})` : r[m.key]))]), ["Benchmark", "Metric", ...M.map((m) => m.name)]);
+}
+
+const DEPTH = {
+  domains: ["Indoor & outdoor", "Driving", "Ego & exo video", "Robot", "Simulation"],
+  series: [
+    ["Molmo3-8B", "var(--s1)", [83.6, 87.9, 69.8, 89.0, 95.5]],
+    ["GPT-6 Astra", "var(--s2)", [79.5, 59.8, 39.9, 49.1, 39.8]],
+    ["Gemini 4 Argon", "var(--s3)", [82.3, 58.9, 46.4, 51.5, 66.8]],
+    ["MoGe-2 (specialist)", "var(--s7)", [90.7, 72.4, 48.2, 31.2, 57.0]],
+    ["Qwen3.8-27B", "var(--s5)", [58.2, 34.2, 23.4, 24.7, 27.6]],
+  ],
+};
+
+function grouped(p, groups, series, opt) {
+  const W = 800, H = opt.H || 250, L = 40, B = H - 30, T = 18;
+  const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` }, holder(p));
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 16) / series.length - 3);
+  groups.forEach((label, gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    series.forEach(([name, color, vals], si) => {
+      const v = vals[gi]; if (v == null) return;
+      const xx = x0 + si * (bw + 3);
+      const b = el("path", { d: vbar(xx, y(v), bw, B - y(v)), fill: color }, svg);
+      txt(svg, xx + bw / 2, y(v) - 3, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle", style: `font-size:${opt.fs || 9}px` });
+      hover(b, `<b>${name}</b>${label}: ${v}${opt.unit || ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+function barLegend(series) { return `<div class="legend">${series.map((s) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+
+const BACKBONE = {
+  OFT: { src: "Paper Table 7 (OFT action head)", vals: { "Molmo3-4B": [98.2, 86.2, 78.9, 28.7, 62.8], "Qwen3.5-4B": [98.3, 85.1, 78.2, 16.3, 58.0], "Qwen3-VL-4B-Instruct": [97.9, 82.2, 74.7, 9.3, 56.2] } },
+  "π0-style expert": { src: "Paper Table 50 (π0-style flow-matching expert; better of two backbone LRs)", vals: { "Molmo3-4B": [98.1, 85.6, 78.1, 25.0, 63.6], "Qwen3.5-4B": [98.4, 85.4, 79.4, 20.5, 63.3], "Qwen3-VL-4B-Instruct": [98.0, 80.9, 78.1, 21.8, 52.3] } },
+};
+const BB_TASKS = ["LIBERO", "LIBERO-Plus", "RoboTwin 2.0 Easy", "RoboTwin 2.0 Hard", "RoboSPA-Spatial"];
+const BB_COL = { "Molmo3-4B": "var(--s1)", "Qwen3.5-4B": "var(--s3)", "Qwen3-VL-4B-Instruct": "var(--s2)" };
+
+const MSB = {
+  tasks: ["MSProc", "Classic", "Filament", "RandCam", "Into", "Next-To", "Color"],
+  series: [
+    ["Molmo3Bot-Img", "var(--s1)", [93.0, 69.0, 64.8, 71.5, 66.0, 51.2, 69.7]],
+    ["MolmoBot-Img", "var(--s2)", [92.2, 63.5, 61.4, 62.1, 63.0, 21.0, 67.8]],
+    ["MolmoBot-Pi0", "var(--s3)", [66.2, 35.7, 33.3, 39.8, 44.7, 24.7, 46.2]],
+    ["π0.5-Finetuned", "var(--s4)", [48.0, 28.3, 25.8, 29.7, 43.5, 28.4, 48.3]],
+    ["π0.5", "var(--s5)", [18.1, 6.4, 7.0, 8.0, 11.7, 8.2, 10.4]],
+  ],
+};
+const REAL = [["tape-in-brown-bowl", 10, 9], ["copper-mug-on-tray", 7, 5], ["apple-next-to-can", 7, 4], ["lemon-in-white-bowl", 6, 3]];
+
+const TABS = [
+  { name: "3D perception & grounding", draw(p) {
+    p.innerHTML = `<h2>On metric 3D geometry the 8B open model beats every frontier API by a wide margin</h2>
+      <p class="sub">The big gaps are depth, normals, 3D multi-view and referring 3D boxes. On plain 2D pointing and SA-Co segmentation Gemini 4 Argon is still ahead, and specialists win where they are in-domain (SAM 3, 3D detectors).</p>` + legendHTML(M);
+    dotPlot(p, PERCEPTION, { min: -20, max: 100, ticks: [-20, 0, 20, 40, 60, 80, 100], axis: "score (higher is better)" });
+    p.insertAdjacentHTML("beforeend", `<p class="note">Loc. J (multi-view) = accuracy on visible views + abstention on hidden ones − 1, so it can go negative. "Best specialist" is a different model per row (hover). Source: paper Tables 3 and 4; API models with high reasoning effort.</p>` + tableFor(PERCEPTION));
+  } },
+  { name: "Robot & sim scenes (depth)", draw(p) {
+    p.innerHTML = `<h2>The lead is largest exactly on robot and simulated scenes</h2>
+      <p class="sub">Point-to-depth δ1.25 (% of 10 queried points within 1.25× of true distance) by image domain. Frontier VLMs and even the specialist MoGe-2 drop to 31–52% on robot images; Molmo3-8B stays at 89%.</p>` + barLegend(DEPTH.series);
+    grouped(p, DEPTH.domains, DEPTH.series, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", bw: 20 });
+    p.insertAdjacentHTML("beforeend", `<p class="note">Robot = AgiBot, RH20T, FMB; Simulation = MolmoSpaces renders. Caveat: robot and sim depth sources are also in Molmo3's DepthPoints training data (held-out splits), unlike for the baselines. Source: paper Table 30.</p>` +
+      table(DEPTH.series.map((s) => [s[0], ...s[2]]), ["Model", ...DEPTH.domains]));
+  } },
+  { name: "Embodied reasoning", draw(p) {
+    p.innerHTML = `<h2>Best open model on embodied reasoning, but frontier APIs still lead on most of it</h2>
+      <p class="sub">Molmo3 beats every model only on affordance pointing and DoPoints. On Where2Place and VABench-P it beats GPT-6 Astra and Claude Fable 5.2 but not Gemini 4 Argon; on QA-style ERQA and planning the APIs are clearly ahead.</p>` + legendHTML(M);
+    dotPlot(p, EMBODIED, { min: 0, max: 100, ticks: [0, 20, 40, 60, 80, 100], axis: "score (higher is better)" });
+    p.insertAdjacentHTML("beforeend", `<p class="note">Qwen3.8-27B shown with thinking (the setting Table 5 reports). Trajectory prediction (RMSE, lower is better) is not plotted: Molmo3-8B 124.1 vs 121.4 Gemini 4 Argon, 134.7 GPT-6 Astra, 220.4 Qwen3.8-27B, 114.0 Embodied-R1.5. Source: paper Tables 5, 48 and 49.</p>` + tableFor(EMBODIED));
+  } },
+  { name: "As a VLA backbone", draw(p) {
+    let head = "OFT";
+    p.innerHTML = `<h2>Swapping in Molmo3-4B as the VLA backbone helps most where spatial generalization matters</h2>
+      <p class="sub">Same action head and recipe, only the 4B backbone changes. Near-identical on LIBERO and RoboTwin Easy; the gap opens on RoboTwin 2.0 Hard (randomized scenes), and shrinks a lot with a π0-style head.</p>
+      <div class="seg" id="seg"></div>`;
+    const seg = p.querySelector("#seg"), box = holder(p);
+    function render() {
+      seg.innerHTML = Object.keys(BACKBONE).map((k) => `<button class="${k === head ? "on" : ""}">${k}</button>`).join("");
+      [...seg.children].forEach((b) => (b.onclick = () => { head = b.textContent; render(); }));
+      const d = BACKBONE[head];
+      const series = Object.entries(d.vals).map(([n, v]) => [n, BB_COL[n], v]);
+      box.innerHTML = barLegend(series);
+      grouped(box, BB_TASKS, series, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", bw: 24 });
+      box.insertAdjacentHTML("beforeend", `<p class="note">Success rate (%), one seed per run. ${d.src}.</p>` + table(series.map((s) => [s[0], ...s[2]]), ["Backbone", ...BB_TASKS]));
+    }
+    render();
+  } },
+  { name: "Full robot policy", draw(p) {
+    p.innerHTML = `<h2>Same DROID-platform data and compute, Molmo3 backbone: better on every MolmoSpaces column and 30/40 vs 21/40 real</h2>
+      <p class="sub">Molmo3Bot-Img (Molmo3-4B + flow-matching action expert) vs Ai2's earlier MolmoBot-Img. The biggest jump is the spatial "Next-To" placement task (51.2% vs 21.0%).</p>` + barLegend(MSB.series);
+    grouped(p, MSB.tasks, MSB.series, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", bw: 16, H: 260, fs: 8.5 });
+    const W = 800, L = 150, rh = 26, H = 20 + REAL.length * rh + 18;
+    p.insertAdjacentHTML("beforeend", `<h3>Real DROID robot, one zero-shot scene, successes out of 10</h3>`);
+    const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 10) * (W - L - 60);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 2, 4, 6, 8, 10].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 6, y2: H - 18 }, g); txt(svg, x(v), H - 4, v, { "text-anchor": "middle" }); });
+    REAL.forEach(([n, a, b], i) => {
+      const yy = 10 + i * rh;
+      txt(svg, L - 8, yy + 14, n, { class: "cat", "text-anchor": "end" });
+      [[a, "var(--s1)", "Molmo3Bot-Img", 0], [b, "var(--s2)", "MolmoBot-Img", 1]].forEach(([v, c, name, k]) => {
+        const r = el("path", { d: `M${L},${yy + 3 + k * 10}H${x(v) - 3}Q${x(v)},${yy + 3 + k * 10} ${x(v)},${yy + 6 + k * 10}V${yy + 9 + k * 10}Q${x(v)},${yy + 12 + k * 10} ${x(v) - 3},${yy + 12 + k * 10}H${L}Z`, fill: c }, svg);
+        txt(svg, x(v) + 5, yy + 11 + k * 10, `${v}/10`, { class: "val", style: "font-size:9.5px" });
+        hover(r, `<b>${name}</b>${n}: ${v} / 10`);
+      });
+    });
+    p.insertAdjacentHTML("beforeend", `<p class="note">MolmoSpaces-Bench (simulated Franka), oracle success over 1,000 episodes per column; first four are Pick, last three Pick &amp; Place. Real DROID, 10 trials each, one zero-shot scene: ${REAL.map((r) => `${r[0]} ${r[1]}/10 vs ${r[2]}/10`).join("; ")} (Molmo3Bot vs MolmoBot). Source: paper Tables 8 and 9.</p>` +
+      table(MSB.series.map((s) => [s[0], ...s[2]]), ["Policy", ...MSB.tasks]) +
+      table(REAL.map((r) => [r[0], `${r[1]} / 10`, `${r[2]} / 10`]), ["Real task", "Molmo3Bot-Img", "MolmoBot-Img"]));
+  } },
+];
+
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(0);
+</script>
+</body></html>

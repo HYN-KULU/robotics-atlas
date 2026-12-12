@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dex-DAgger · Takeover vs compliant correction (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s6: #008a17; --s8: #ec4647; --band: rgba(37,125,224,.08);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s6: #0aac23; --s8: #eb6263; --band: rgba(51,140,237,.12);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12.5px; color: var(--text-secondary); align-items: center; margin-bottom: 6px; }
+.ctrl label { display: flex; gap: 6px; align-items: center; }
+.seg button { font: inherit; font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); padding: 4px 10px; cursor: pointer; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 800px; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.readout { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+.readout b { font-variant-numeric: tabular-nums; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data: why takeover leaves a gap at hand-back</h2>
+<p class="sub">One finger joint. The policy keeps turning (green) during the shaded intervention. In a takeover, the human's own motion replaces the policy's; with Dex-DAgger, a virtual spring pulls the glove toward the running policy, so the human only adds a delta and eases back before hand-back.</p>
+<div class="ctrl">
+  <span class="seg" id="mode"><button data-m="takeover">Takeover</button><button data-m="compliant" class="on">Remote compliant (Dex-DAgger)</button></span>
+  <label>Human push <input type="range" id="push" min="0" max="1" step="0.05" value="0.6"></label>
+  <label id="klab">Spring stiffness K <input type="range" id="k" min="0.5" max="3" step="0.1" value="1.5"></label>
+</div>
+<div class="legend"><span><i style="background:var(--s6)"></i>policy target q<sub>π</sub></span><span><i id="cmdkey" style="background:var(--s1)"></i>robot command q<sub>cmd</sub></span><span><i style="background:var(--s8)"></i>step at hand-back</span></div>
+<svg id="plot" viewBox="0 0 800 250"></svg>
+<div class="readout"><span>Step at intervention start: <b id="r0"></b></span><span>Step at hand-back: <b id="r1"></b></span><span>Max deviation from policy: <b id="r2"></b></span></div>
+<p class="note">Toy model, arbitrary units. Takeover: the human turns with their own rhythm (a different period), starting from the synchronized pose. Compliant: deviation = push / K while the human pushes, and the human eases off over the last part of the window, as operators were instructed. The paper's measured counterpart is Table 2: 3.19° vs 10.12° RMS at hand-back.</p>
+<details><summary>How the toy is computed</summary><p>q<sub>π</sub>(t) = sin(2πt/4). Intervention window t ∈ [3, 9]. Takeover: q<sub>cmd</sub> = q<sub>π</sub>(3) + (1 + 0.3·push)·(sin(2π(t−3)/3.4 − π/2) + 1): the human's own turns, slightly larger and with a 3.4 s instead of 4 s period, so they drift out of phase with the policy. Compliant: q<sub>cmd</sub> = q<sub>π</sub>(t) + (push/K)·w(t), with w ramping up over 0.5 s and back to ~0.05 over the last 1.5 s. Outside the window q<sub>cmd</sub> = q<sub>π</sub>.</p></details>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("plot");
+const css = (v) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+let mode = "compliant";
+const t0 = 3, t1 = 9, Tend = 12;
+const qp = (t) => Math.sin((2 * Math.PI * t) / 4);
+function w(t) { const up = Math.min(1, (t - t0) / 0.5); const down = t > t1 - 1.5 ? 0.05 + 0.95 * (1 - (t - (t1 - 1.5)) / 1.5) : 1; return Math.max(0, Math.min(up, down)); }
+function qcmd(t, push, K) {
+  if (t < t0 || t > t1) return qp(t);
+  if (mode === "takeover") return qp(t0) + (1 + 0.3 * push) * (Math.sin((2 * Math.PI * (t - t0)) / 3.4 - Math.PI / 2) + 1);
+  return qp(t) + (push / K) * w(t) * (0.6 + 0.4 * Math.sin((2 * Math.PI * t) / 4 + 1));
+}
+function draw() {
+  const push = +document.getElementById("push").value, K = +document.getElementById("k").value;
+  document.getElementById("klab").style.opacity = mode === "takeover" ? 0.4 : 1;
+  document.getElementById("cmdkey").style.background = mode === "takeover" ? css("--s2") : css("--s1");
+  svg.innerHTML = "";
+  const L = 40, R = 790, T = 10, B = 220, ymin = -2.2, ymax = 2.2;
+  const x = (t) => L + (t / Tend) * (R - L), y = (v) => B - ((v - ymin) / (ymax - ymin)) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [-2, -1, 0, 1, 2].forEach((v) => { el("line", { x1: L, x2: R, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  [0, 2, 4, 6, 8, 10, 12].forEach((t) => txt(svg, x(t), B + 16, t + " s", { "text-anchor": "middle" }));
+  el("rect", { x: x(t0), y: T, width: x(t1) - x(t0), height: B - T, fill: css("--band") }, svg);
+  txt(svg, (x(t0) + x(t1)) / 2, T + 13, "intervention", { "text-anchor": "middle" });
+  const N = 480, pts = (f) => Array.from({ length: N + 1 }, (_, i) => { const t = (i / N) * Tend; return `${x(t)},${y(f(t))}`; }).join(" ");
+  el("polyline", { points: pts(qp), fill: "none", stroke: css("--s6"), "stroke-width": 2, "stroke-dasharray": "5 3" }, svg);
+  const segPts = (a, b) => Array.from({ length: 241 }, (_, i) => { const t = a + ((b - a) * i) / 240; return `${x(t)},${y(qcmd(t, push, K))}`; }).join(" ");
+  const cc = mode === "takeover" ? css("--s2") : css("--s1");
+  el("polyline", { points: segPts(t0, t1), fill: "none", stroke: cc, "stroke-width": 2.5 }, svg);
+  const endCmd = qcmd(t1, push, K), endPol = qp(t1);
+  el("line", { x1: x(t1), x2: x(t1), y1: y(endCmd), y2: y(endPol), stroke: css("--s8"), "stroke-width": 3 }, svg);
+  el("circle", { cx: x(t0), cy: y(qcmd(t0 + 1e-6, push, K)), r: 4, fill: css("--s1") }, svg);
+  el("circle", { cx: x(t1), cy: y(endCmd), r: 4, fill: css("--s6") }, svg);
+  const gap = Math.abs(endCmd - endPol);
+  if (gap > 0.08) txt(svg, x(t1) + 7, (y(endCmd) + y(endPol)) / 2 + 4, "gap", { fill: css("--s8") });
+  let maxDev = 0; for (let i = 0; i <= 600; i++) { const t = t0 + ((t1 - t0) * i) / 600; maxDev = Math.max(maxDev, Math.abs(qcmd(t, push, K) - qp(t))); }
+  document.getElementById("r0").textContent = Math.abs(qcmd(t0 + 1e-6, push, K) - qp(t0)).toFixed(2);
+  document.getElementById("r1").textContent = gap.toFixed(2);
+  document.getElementById("r2").textContent = maxDev.toFixed(2);
+}
+document.querySelectorAll("#mode button").forEach((b) => (b.onclick = () => { mode = b.dataset.m; document.querySelectorAll("#mode button").forEach((c) => c.classList.toggle("on", c === b)); draw(); }));
+["push", "k"].forEach((id) => document.getElementById(id).addEventListener("input", draw));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+draw();
+</script></body></html>

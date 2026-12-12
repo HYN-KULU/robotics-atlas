@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniAct · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0; --b2: #5fa0e8; --gray: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #24538a; --b2: #2d6fb8; --gray: #5d5a55;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .catb { fill: var(--text-primary); font-size: 11.5px; font-weight: 700; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const panel = document.getElementById("panel");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 130 > innerHeight) y = ev.clientY - 120; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function tableHTML(cols, rows, label) { return `<details><summary>${label || "Table view"}</summary><table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function xAxis(svg, L, W, top, bottom, max, step, suffix) {
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += step) { const x = L + v / max * W; el("line", { x1: x, x2: x, y1: top, y2: bottom }, g); txt(svg, x, bottom + 13, v + (suffix || ""), { "text-anchor": "middle" }); }
+}
+
+// ---------- data (all from the paper) ----------
+// Table 3: OmniAct-Bench (embodiment AND scene held out), 2,000 episodes, 500-step cap, "All" column
+const BENCH = [
+  ["MolmoAct2-YAM", 4.4, 1.8, "Embodiment-specific VLA (YAM)"],
+  ["DreamZero (DROID)", 10.0, 5.5, "World action model, DROID"],
+  ["MolmoAct2-DROID", 14.7, 8.0, "Embodiment-specific VLA (Franka)"],
+  ["π0.5-DROID", 17.8, 10.1, "Generalist VLA, DROID"],
+  ["UMI", 21.1, 20.3, "Embodiment-agnostic EE policy, trained on OmniAct's sim data, wrist view only"],
+  ["UMI-on-Air", 21.4, 20.8, "UMI + embodiment-aware guidance, same data"],
+  ["UMI (all views)", 57.9, 60.1, "Same sim data and 3 camera views as OmniAct, but no kinematic graph"],
+  ["OmniAct", 63.0, 64.7, "This paper"],
+];
+// Table 3: GPT-6 Astra (max thinking) only on Pick, PnP, Open ("Common"); by step cap
+const ASTRA = [["GPT-6 Astra", 200, 9.6], ["GPT-6 Astra", 500, 41.1], ["GPT-6 Astra", 1000, 54.8], ["OmniAct", 200, 43.9], ["OmniAct", 500, 64.7]];
+// Table 5: real robots, 20 setups each, 1000-step horizon. null = N/S (fails / unsafe on every attempt; embodiment unsupported)
+const REAL = [
+  ["MolmoBot", 8, null, "4B", 142, "seen"], ["LAP-3B", 8, 0, "3B", 241, "seen"], ["π0.5", 13, null, "3B", 165, "seen"],
+  ["DreamZero", 15, null, "14B", 194, "seen"], ["MolmoAct2", 14, 7, "5B", 356, "seen"],
+  ["UMI", 1, 0, "0.6B", 152, "unseen"], ["UMI-on-Air", 1, 0, "0.6B", 298, "unseen"], ["UMI (all views)", 11, 0, "0.6B", 166, "unseen"],
+  ["OmniAct", 14, 13, "0.4B", 177, "unseen"],
+];
+// Table 2: MolmoSpaces full scenes, Franka DROID config (seen by every baseline, never by OmniAct), 2,622 episodes
+const MSTASKS = ["Pick", "PnP", "PnPC", "PnPN", "Open", "Close", "All"];
+const MS = [
+  ["DreamZero-DROID", [5.9, 2.1, 2.5, 3.0, 20.5, 66.3, 13.2]],
+  ["MolmoAct2-DROID", [27.4, 18.6, 10.4, 12.8, 19.0, 76.3, 22.5]],
+  ["π0.5-DROID", [29.5, 17.2, 14.1, 16.0, 43.1, 73.4, 28.2]],
+  ["MolmoBot", [90.4, 78.9, 78.7, 42.4, 18.3, 61.1, 63.0]],
+  ["OmniAct", [89.2, 79.3, 79.2, 57.9, 43.2, 52.8, 69.1]],
+];
+// Table 6: OmniAct-Bench, success at 200/300/500 steps; scaled-down rows are full minus the reported deltas
+const STEPS = [200, 300, 500];
+const FULL = [40.9, 53.8, 63.0];
+const SCALE = [["1/8 (≈100K)", [-17.4, -23.8, -26.8]], ["1/2 (≈400K)", [-5.8, -6.7, -6.5]], ["All (≈800K)", [0, 0, 0]]];
+const ABL = [["OmniAct (full)", [0, 0, 0]], ["w/o scene-grounded graph", [-4.6, -6.0, -5.1]], ["w/o graph & w/o exo views", [-29.0, -37.9, -41.9]]];
+
+const isOurs = n => n.startsWith("OmniAct");
+const tabs = [["bench", "Unseen robots (sim)"], ["real", "Real robots"], ["franka", "Franka in sim"], ["scale", "Scaling & ablations"]];
+const tabEl = document.getElementById("tabs");
+let cur = location.hash.slice(1) || "bench";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() { [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur)); panel.innerHTML = ""; tip.hidden = true; ({ bench: benchTab, real: realTab, franka: frankaTab, scale: scaleTab })[cur](); }
+
+function benchTab() {
+  head("OmniAct-Bench: robots and scenes no policy has trained on",
+    "OmniAct leads (63.0%), but a UMI baseline given the same sim data and camera views gets 57.9%: the data, not the graph, does most of the work.");
+  const L = 128, W = 520, bh = 14, gap = 8, top = 6;
+  const H = top + BENCH.length * (bh + gap) + 22;
+  const svg = el("svg", { viewBox: `0 0 700 ${H}` }); panel.appendChild(svg);
+  xAxis(svg, L, W, top - 2, H - 20, 70, 10, "%");
+  BENCH.forEach(([n, v, c, d], i) => {
+    const y = top + i * (bh + gap);
+    txt(svg, L - 8, y + bh - 3, n, { "text-anchor": "end", class: isOurs(n) ? "catb" : "cat" });
+    const fill = isOurs(n) ? "var(--s1)" : n === "UMI (all views)" ? "var(--s3)" : "var(--gray)";
+    const b = hbar(svg, L, y, v / 70 * W, bh, fill);
+    txt(svg, L + v / 70 * W + 5, y + bh - 3, v.toFixed(1) + "%", { class: "val" });
+    hover(b, `<b>${n}</b>${d}<br>All tasks: ${v}%<br>Common tasks (Pick/PnP/Open): ${c}%`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<h2 style="margin-top:10px">vs GPT-6 Astra on the three tasks it was run on</h2><p class="sub">Astra (max thinking, replanning every 5 steps) needs twice the step budget and still trails by 9.9 points.</p>`);
+  const L2 = 128, H2 = 6 + ASTRA.length * 22 + 22;
+  const s2 = el("svg", { viewBox: `0 0 700 ${H2}` }); panel.appendChild(s2);
+  xAxis(s2, L2, W, 4, H2 - 20, 70, 10, "%");
+  ASTRA.forEach(([n, st, v], i) => {
+    const y = 6 + i * 22;
+    txt(s2, L2 - 8, y + 11, `${n} · ${st} steps`, { "text-anchor": "end", class: isOurs(n) ? "catb" : "cat" });
+    const fill = isOurs(n) ? (st === 500 ? "var(--s1)" : "var(--b2)") : "var(--s2)";
+    const b = hbar(s2, L2, y, v / 70 * W, 14, fill);
+    txt(s2, L2 + v / 70 * W + 5, y + 11, v.toFixed(1) + "%", { class: "val" });
+    hover(b, `<b>${n}, ${st}-step cap</b>Pick + PnP + Open: ${v}%${n === "GPT-6 Astra" ? "<br>Budget of 200 model calls; the 200/500 rows truncate the same 1,000-step episodes" : ""}`);
+  });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Model", "All (500 steps)", "Common: Pick/PnP/Open"], BENCH.map(r => [r[0], r[1] + "%", r[2] + "%"]).concat(ASTRA.filter(r => r[0] === "GPT-6 Astra").map(r => [`GPT-6 Astra (${r[1]} steps)`, "–", r[2] + "%"]))));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 3 (2,000 OmniAct-Bench episodes; ±1.1 or less for policies, ±5.8 for Astra). Gray = baselines; teal = the closest ablation-like baseline.</p>`);
+}
+
+function realTab() {
+  head("Zero-shot on two physical arms (20 pick-and-place setups each)",
+    "On Franka OmniAct ties the DROID-trained models without ever seeing a Franka; on the unseen OpenYAM it gets 13/20, nearly twice the YAM-trained MolmoAct2.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>Franka (OmniAct)</span><span><i style="background:var(--b1)"></i>OpenYAM (OmniAct)</span><span><i style="background:var(--gray)"></i>Franka (baselines)</span><span><i style="background:var(--s2)"></i>OpenYAM (baselines)</span><span>N/S = unsupported, fails or unsafe on every attempt</span></div>`);
+  const L = 120, W = 520, bh = 9, gh = 34, top = 6;
+  const H = top + REAL.length * gh + 22;
+  const svg = el("svg", { viewBox: `0 0 700 ${H}` }); panel.appendChild(svg);
+  xAxis(svg, L, W, top - 2, H - 20, 20, 5, "");
+  REAL.forEach(([n, f, y2, p, st, seen], i) => {
+    const y = top + i * gh;
+    if (i === 5) el("line", { x1: 0, x2: L + W, y1: y - 6, y2: y - 6, stroke: "var(--border)", "stroke-dasharray": "3 3" }, svg);
+    txt(svg, L - 8, y + 13, n, { "text-anchor": "end", class: isOurs(n) ? "catb" : "cat" });
+    txt(svg, L - 8, y + 25, seen === "seen" ? "trained on a target arm" : "no target arm seen", { "text-anchor": "end", class: "grp" });
+    [[f, "Franka", isOurs(n) ? "var(--s1)" : "var(--gray)"], [y2, "OpenYAM", isOurs(n) ? "var(--b1)" : "var(--s2)"]].forEach(([v, arm, fill], j) => {
+      const yy = y + 3 + j * (bh + 3);
+      if (v === null) { txt(svg, L + 4, yy + bh - 1, "N/S", { class: "grp" }); return; }
+      const b = hbar(svg, L, yy, v / 20 * W, bh, fill);
+      txt(svg, L + Math.max(v / 20 * W, 1) + 5, yy + bh - 1, `${v}/20`, { class: "val" });
+      hover(b, `<b>${n} · ${arm}</b>${v}/20 successes<br>${p} params · median ${st} steps`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Model", "Franka", "OpenYAM", "Overall", "Params", "Median steps"], REAL.map(r => [r[0], r[1] + "/20", r[2] === null ? "N/S" : r[2] + "/20", `${r[1] + (r[2] || 0)}/40`, r[3], r[4]])));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 5. MolmoAct2 uses its DROID model on Franka and its BimanualYAM model (both arms + standard cameras) on OpenYAM. OpenYAM's fine-tip flange gripper appears in no policy's training data.</p>`);
+}
+
+function frankaTab() {
+  head("MolmoSpaces Franka benchmark (full scenes)",
+    "On the robot every baseline was trained on and OmniAct never saw, OmniAct still has the best overall score (69.1%), mostly from Open and PnP-next-to; it is the weakest of all five on Close (52.8%).");
+  const sel = document.createElement("div"); sel.className = "tabs"; sel.style.borderBottom = "none";
+  let task = 6;
+  MSTASKS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => { task = i; draw(); }; sel.appendChild(b); });
+  panel.appendChild(sel);
+  const holder = document.createElement("div"); panel.appendChild(holder);
+  function draw() {
+    [...sel.children].forEach((b, i) => b.classList.toggle("on", i === task));
+    holder.innerHTML = "";
+    const L = 128, W = 520, bh = 14, top = 6, H = top + MS.length * 22 + 22;
+    const svg = el("svg", { viewBox: `0 0 700 ${H}` }); holder.appendChild(svg);
+    xAxis(svg, L, W, 4, H - 20, 100, 20, "%");
+    MS.forEach(([n, vals], i) => {
+      const v = vals[task], y = top + i * 22;
+      txt(svg, L - 8, y + 11, n, { "text-anchor": "end", class: isOurs(n) ? "catb" : "cat" });
+      const b = hbar(svg, L, y, v / 100 * W, bh, isOurs(n) ? "var(--s1)" : "var(--gray)");
+      txt(svg, L + v / 100 * W + 5, y + 11, v.toFixed(1) + "%", { class: "val" });
+      hover(b, `<b>${n} · ${MSTASKS[task]}</b>${v}%`);
+    });
+  }
+  draw();
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Model", ...MSTASKS], MS.map(r => [r[0], ...r[1].map(v => v.toFixed(1))])));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 2 (2,622 held-out episodes, 500-step cap; PnPC = pick-and-place by color, PnPN = next to a reference object). Every baseline has trained on this Franka configuration; OmniAct has not.</p>`);
+}
+
+function scaleTab() {
+  head("More embodiments help; the kinematic graph is a small extra",
+    "Cutting the training robots to 1/8 costs 26.8 points; removing the scene-grounded graph costs only 5.1, and removing the outside cameras too costs 41.9.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--b1)"></i>200 steps</span><span><i style="background:var(--b2)"></i>300 steps</span><span><i style="background:var(--s1)"></i>500 steps</span></div>`);
+  const shades = ["var(--b1)", "var(--b2)", "var(--s1)"];
+  function block(title, rows) {
+    panel.insertAdjacentHTML("beforeend", `<div class="sub" style="margin-top:6px;font-weight:600;color:var(--text-primary)">${title}</div>`);
+    const L = 170, W = 470, bh = 8, gh = 34, top = 4, H = top + rows.length * gh + 20;
+    const svg = el("svg", { viewBox: `0 0 700 ${H}` }); panel.appendChild(svg);
+    xAxis(svg, L, W, 2, H - 18, 70, 10, "%");
+    rows.forEach(([n, d], i) => {
+      const y = top + i * gh;
+      txt(svg, L - 8, y + 17, n, { "text-anchor": "end", class: d[2] === 0 ? "catb" : "cat" });
+      STEPS.forEach((st, j) => {
+        const v = +(FULL[j] + d[j]).toFixed(1), yy = y + j * (bh + 2);
+        const b = hbar(svg, L, yy, v / 70 * W, bh, shades[j]);
+        txt(svg, L + v / 70 * W + 5, yy + bh - 1, v.toFixed(1), { class: "val" });
+        hover(b, `<b>${n} · ${st} steps</b>${v}%${d[j] ? ` (${d[j]} vs full)` : ""}`);
+      });
+    });
+  }
+  block("Number of training embodiments", SCALE);
+  block("Removing inputs (all embodiments)", ABL);
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Variant", "200 steps", "300 steps", "500 steps"], SCALE.concat(ABL.slice(1)).map(([n, d]) => [n, ...d.map((x, j) => `${(FULL[j] + x).toFixed(1)} (${x >= 0 ? "+" : ""}${x})`)])));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 6 and Fig. 6 (same held-out OmniAct-Bench episodes). Table 6 reports deltas; absolute values here are full-model score + delta. Only three data sizes were run.</p>`);
+}
+render();
+</script>
+</body></html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InSync · Turn-level credit explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s8: #ec4647; --ok: #008a17;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s8: #eb6263; --ok: #0aac23;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.ctrl { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 8px; }
+.ctrl input[type=range] { width: 120px; vertical-align: middle; }
+.ctrl b { color: var(--text-primary); }
+button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+button:hover { background: var(--surface-2); }
+.ro { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: start; border-top: 1px solid var(--border); padding: 7px 0; max-width: 780px; }
+.ro .meta { font-size: 12px; color: var(--text-secondary); }
+.ro .meta b { color: var(--text-primary); font-size: 12.5px; }
+.turns { display: flex; gap: 6px; flex-wrap: wrap; }
+.turn { width: 172px; border: 1px solid var(--border); border-radius: 8px; padding: 5px 6px; font-size: 11.5px; cursor: pointer; user-select: none; background: var(--surface-1); }
+.turn.bad { border-color: var(--s8); background: color-mix(in srgb, var(--s8) 10%, var(--surface-1)); }
+.turn .lab { display: flex; justify-content: space-between; color: var(--text-secondary); margin-bottom: 3px; }
+.adv { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 3px; height: 15px; font-size: 10.5px; color: var(--text-tertiary); }
+.track { position: relative; height: 9px; background: var(--surface-2); border-radius: 3px; }
+.track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-tertiary); }
+.track .bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.adv .v { text-align: right; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.verdict { font-size: 12.5px; margin: 8px 0 2px; max-width: 760px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; max-width: 760px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Turn-level credit explorer · Illustrative · not paper data</h2>
+<p class="sub">InSync's advantage (Eq. 3–4) vs plain GRPO on a toy group of rollouts. Click a turn to add verifier-flagged inconsistencies, toggle success, change λ and φ. Takeaway: when every rollout succeeds, GRPO gets no signal at all (the group is discarded), while InSync still pushes the inconsistent turn down and keeps the others positive.</p>
+<div class="ctrl">
+  <label>penalty λ <input type="range" id="lam" min="0" max="1" step="0.05"> <b id="lamv"></b></label>
+  <label>success floor φ <input type="range" id="phi" min="0.05" max="1" step="0.05"> <b id="phiv"></b></label>
+  <span>Presets:
+    <button data-p="paper">Paper example</button>
+    <button data-p="mixed">Success + failure</button>
+    <button data-p="fails">All fail</button></span>
+  <button id="add">+ rollout</button>
+</div>
+<div class="legend"><span><i style="background:var(--s2)"></i>GRPO advantage (episode-level, shared by all turns)</span><span><i style="background:var(--s1)"></i>InSync advantage (turn-level)</span><span><i style="background:var(--s8)"></i>flagged turn</span></div>
+<div id="list"></div>
+<div class="verdict" id="verdict"></div>
+<p class="note">Formula from the paper: R = S − λV, floored at φ if S = 1; w = v_t/V (or 1/K if V = 0); A = K̄[(S−S̄)/K − (S−R)·w + (S̄−R̄)/K]. GRPO is the same with λ = 0. Groups whose rewards are all equal are dropped (dynamic sampling). The "Paper example" preset (λ = 0.5, φ = 0.2) reproduces the advantages printed in Section 2.3: (+0.25, +0.25) and (−0.75, +0.25). Rollouts, turn counts and flags are toy inputs. The paper uses λ = 0.5, φ = 0.2 on EB-ALFRED and λ = 0.25, φ = 0.6 on RoboLab.</p>
+<details><summary>Table view</summary><div id="tbl"></div></details>
+</div>
+<script>
+let G = [];
+const lam = document.getElementById("lam"), phi = document.getElementById("phi");
+const PRESETS = {
+  paper: { l: 0.5, f: 0.2, g: [{ s: 1, v: [0, 0] }, { s: 1, v: [1, 0] }] },
+  mixed: { l: 0.5, f: 0.2, g: [{ s: 1, v: [0, 0, 0] }, { s: 1, v: [0, 1, 0] }, { s: 0, v: [0, 2, 1] }, { s: 0, v: [0, 0, 0, 0] }] },
+  fails: { l: 0.5, f: 0.2, g: [{ s: 0, v: [0, 0, 0] }, { s: 0, v: [1, 0, 1] }, { s: 0, v: [0, 2, 0] }] },
+};
+function load(k) { const p = PRESETS[k]; lam.value = p.l; phi.value = p.f; G = p.g.map(r => ({ s: r.s, v: [...r.v] })); draw(); }
+document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => load(b.dataset.p));
+document.getElementById("add").onclick = () => { if (G.length < 6) { G.push({ s: 0, v: [0, 0] }); draw(); } };
+lam.oninput = phi.oninput = draw;
+
+function compute(lmb, fl) {
+  const R = G.map(r => { const V = r.v.reduce((a, b) => a + b, 0); let x = r.s - lmb * V; if (r.s === 1) x = Math.max(x, fl); return x; });
+  const n = G.length, Sb = G.reduce((a, r) => a + r.s, 0) / n, Rb = R.reduce((a, b) => a + b, 0) / n, Kb = G.reduce((a, r) => a + r.v.length, 0) / n;
+  const dropped = R.every(x => Math.abs(x - R[0]) < 1e-9);
+  const A = G.map((r, i) => { const K = r.v.length, V = r.v.reduce((a, b) => a + b, 0);
+    return r.v.map(vt => { const w = V > 0 ? vt / V : 1 / K; return Kb * ((r.s - Sb) / K - (r.s - R[i]) * w + (Sb - Rb) / K); }); });
+  return { R, A, dropped };
+}
+function bar(a, col) {
+  const s = Math.max(-1, Math.min(1, a / 1.5)) * 50;
+  const left = s >= 0 ? 50 : 50 + s, width = Math.abs(s);
+  return `<div class="track"><div class="mid"></div><div class="bar" style="left:${left}%;width:${Math.max(width, .8)}%;background:${col}"></div></div>`;
+}
+const f2 = x => (x >= 0 ? "+" : "") + x.toFixed(2);
+function draw() {
+  document.getElementById("lamv").textContent = (+lam.value).toFixed(2);
+  document.getElementById("phiv").textContent = (+phi.value).toFixed(2);
+  const ins = compute(+lam.value, +phi.value), grpo = compute(0, +phi.value);
+  const list = document.getElementById("list"); list.innerHTML = "";
+  G.forEach((r, i) => {
+    const d = document.createElement("div"); d.className = "ro";
+    const V = r.v.reduce((a, b) => a + b, 0);
+    d.innerHTML = `<div class="meta"><b>Rollout ${i + 1}</b><br><label><input type="checkbox" ${r.s ? "checked" : ""} data-s="${i}"> task succeeded</label><br>flags V = ${V}<br>InSync R = ${ins.R[i].toFixed(2)} · GRPO R = ${grpo.R[i].toFixed(0)}<br>
+      <button data-k="${i}" data-d="1">+turn</button> <button data-k="${i}" data-d="-1">−turn</button> <button data-x="${i}">✕</button></div>`;
+    const t = document.createElement("div"); t.className = "turns";
+    r.v.forEach((vt, j) => {
+      const c = document.createElement("div"); c.className = "turn" + (vt ? " bad" : "");
+      const ga = grpo.dropped ? null : grpo.A[i][j], ia = ins.dropped ? null : ins.A[i][j];
+      c.innerHTML = `<div class="lab"><span>Turn ${j + 1}</span><span>${vt ? vt + " flag" + (vt > 1 ? "s" : "") : "consistent"}</span></div>
+        <div class="adv"><span>GRPO</span>${ga == null ? `<span style="font-size:10px;white-space:nowrap">dropped</span>` : bar(ga, "var(--s2)")}<span class="v">${ga == null ? "–" : f2(ga)}</span></div>
+        <div class="adv"><span>InSync</span>${ia == null ? `<span style="font-size:10px;white-space:nowrap">dropped</span>` : bar(ia, "var(--s1)")}<span class="v">${ia == null ? "–" : f2(ia)}</span></div>`;
+      c.title = "Click to cycle 0 → 1 → 2 flagged inconsistencies";
+      c.onclick = () => { r.v[j] = (r.v[j] + 1) % 3; draw(); };
+      t.appendChild(c);
+    });
+    d.appendChild(t); list.appendChild(d);
+  });
+  list.querySelectorAll("[data-s]").forEach(cb => cb.onchange = () => { G[+cb.dataset.s].s = cb.checked ? 1 : 0; draw(); });
+  list.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { const r = G[+b.dataset.k]; if (+b.dataset.d > 0 && r.v.length < 5) r.v.push(0); if (+b.dataset.d < 0 && r.v.length > 1) r.v.pop(); draw(); });
+  list.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { if (G.length > 2) { G.splice(+b.dataset.x, 1); draw(); } });
+  const v = document.getElementById("verdict");
+  v.innerHTML = grpo.dropped && !ins.dropped ? `<b>GRPO drops this group</b> (all task rewards equal), so it learns nothing here; InSync's rewards differ because of the flags, so the group trains.`
+    : grpo.dropped && ins.dropped ? `<b>Both drop this group</b>: no rollout differs in reward.` : `Both use this group; compare how InSync moves only the flagged turns.`;
+  document.getElementById("tbl").innerHTML = `<table><tr><th>Rollout</th><th>Turn</th><th>Flags</th><th>GRPO A</th><th>InSync A</th></tr>${G.flatMap((r, i) => r.v.map((vt, j) => `<tr><td>${i + 1} (${r.s ? "success" : "fail"})</td><td>${j + 1}</td><td>${vt}</td><td>${grpo.dropped ? "dropped" : f2(grpo.A[i][j])}</td><td>${ins.dropped ? "dropped" : f2(ins.A[i][j])}</td></tr>`)).join("")}</table>`;
+}
+load("paper");
+</script>
+</body></html>

@@ -2,6 +2,10 @@
 title: Anthropic
 group: company
 models_in:
+- id: articraft
+  note: Claude Opus 4.7 appears in the single-prompt model ablation (43 visual elements, $1.97)
+- id: simsure
+  note: Claude Opus 5.5 reviews every authored joint in the loop, re-authors 7,303 rejected objects and is one of two blind joint judges (about $5K at list price)
 - id: x-harness
   note: Claude Opus 5.5 and Sonnet 5.5 write policy code in most of the seven studies; Opus gives the headline gains (e.g. VLABench +42.8)
 - id: robosimstudio

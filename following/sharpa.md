@@ -18,6 +18,10 @@ works:
 - id: dex-x
   note: Co-authors from Sharpa (Feixiang Ruan, Wanli Xing, Kaifeng Zhang); Franka FR3 + Sharpa Wave hand with fingertip tactile sensors
 models_in:
+- id: real2worlds2real
+  note: All eight real-robot tasks run on a Dexmate robot with Sharpa dexterous hands
+- id: dex-dagger
+  note: Two SharpaWave hands on a Tianji Marvin M6; the 16-DoF active glove is kinematically matched to 16 of the SharpaWave's 22 joints
 - id: ode-policy
   note: Sharpa North robot with Sharpa hands; three tasks trained only on the public SharpaDex dataset (Sharpa acknowledged for support)
 - id: galbot-astra-policies
@@ -38,6 +42,10 @@ models_in:
   note: 22-DoF Sharpa Wave hand is the retargeting target; real replay on dual UR3e arms with two Sharpa Wave hands
 - id: opendexgrasp
   note: Sharpa Wave hand on a Franka for all real-robot grasps (72% vs 59% grasp-and-lift)
+- id: dexgo
+  note: Simulated 28-DoF Sharpa Wave hand as the second embodiment (same recipe, no tuning; 66.2% on grasp-type changes vs 67.8% for MANO)
+- id: dexformer-2
+  note: Sharpa is one of the six hands in the 4 × 6 arm–hand grid (Franka–Sharpa is a held-out pair); simulation only
 added: '2026-12-09'
 ---
 

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DreamCan · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --muted: #b9b4aa;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 6) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 6) y = ev.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.hidden = true; }
+function bar(svg, x, y, w, h, fill) {
+  // horizontal bar with 4px rounded right end
+  const r = Math.min(4, w / 2, h / 2);
+  if (w <= 0) return el("rect", { x, y, width: 0, height: h }, svg);
+  const d = `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  return el("path", { d, fill }, svg);
+}
+
+// Grouped horizontal bar chart: groups = [{label, rows:[{name, v, color, note}]}]
+function hbars(groups, opts) {
+  const W = 760, L = opts.left || 230, R = 50, rowH = opts.rowH || 15, gap = 3, gGap = 14, top = 22;
+  let H = top;
+  groups.forEach(g => { H += (g.label ? 16 : 0) + g.rows.length * (rowH + gap) + gGap; });
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+  const x0 = L, xw = W - L - R, max = opts.max || 100;
+  const gx = el("g", { class: "grid" }, svg);
+  for (let t = 0; t <= max; t += opts.step || 20) {
+    const x = x0 + xw * t / max;
+    el("line", { x1: x, x2: x, y1: top - 4, y2: H - gGap + 2 }, gx);
+    const tx = el("text", { x, y: top - 8, "text-anchor": "middle" }, svg); tx.textContent = t + (opts.unit || "%");
+  }
+  let y = top;
+  groups.forEach(g => {
+    if (g.label) { const t = el("text", { x: 0, y: y + 11, class: "cat", "font-weight": 600 }, svg); t.textContent = g.label; y += 16; }
+    g.rows.forEach(r => {
+      const t = el("text", { x: L - 8, y: y + rowH - 3.5, "text-anchor": "end", class: r.bold ? "cat" : "" }, svg);
+      t.textContent = r.name; if (r.bold) t.setAttribute("font-weight", 600);
+      const w = xw * r.v / max;
+      const b = bar(svg, x0, y, w, rowH, r.color);
+      const v = el("text", { x: x0 + w + 4, y: y + rowH - 3.5, class: "val" }, svg); v.textContent = r.v + (opts.unit || "%");
+      const hit = el("rect", { x: 0, y: y - 1, width: W, height: rowH + 2, fill: "transparent" }, svg);
+      const html = `<b>${r.name}</b>${g.label ? g.label + ": " : ""}${r.v}${opts.unit || "%"}${r.note ? "<br>" + r.note : ""}`;
+      hit.addEventListener("mousemove", ev => showTip(ev, html));
+      hit.addEventListener("mouseleave", hideTip);
+      y += rowH + gap;
+    });
+    y += gGap;
+  });
+  return svg;
+}
+function legend(items) {
+  return `<div class="legend">${items.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>`;
+}
+function table(head, rows) {
+  return `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+const C = n => `var(--s${n})`;
+const MUTED = "var(--muted)";
+
+// ---------- Data (paper tables) ----------
+// Table III: same 0.1B goal-conditioned policy; only the planning representation changes.
+const planners = [
+  ["E2E Policy (no planner)", 58.0, 79.2, null, 8],
+  ["Language Planning", 62.0, 75.6, 56.0, 4],
+  ["Dense Visual Planning", 70.0, 84.0, 71.0, 2],
+  ["Uniform Subgoal Planning", 72.0, 82.4, 69.0, 3],
+  ["DreamCan (ours)", 86.0, 91.2, 86.0, 1],
+];
+// Table III: large-model rows. PushT runs by the authors; LIBERO-Long from original papers.
+const big = [
+  ["VLA-OS", "0.9B, non-pretrained", 72.0, 76.0],
+  ["π0", "3.3B, pretrained", 76.0, 85.2],
+  ["SEER", "0.3B, pretrained", 68.0, 87.7],
+  ["π0.5", "3.3B, pretrained", 86.0, 92.4],
+  ["Lingbot-VA", "5.3B, pretrained", 89.0, 98.5],
+  ["DreamCan (ours)", "0.1B policy, non-pretrained (+5B Wan2.2 planner)", 86.0, 91.2],
+];
+// Table V: real world, 20 episodes each.
+const real = [
+  ["End-to-End Policy", 5, 0, 10, 8],
+  ["Dense Video Planning", 0, 5, 0, 2],
+  ["Uniform Subgoal Planning", 10, 20, 25, 3],
+  ["DreamCan (ours)", 40, 65, 55, 1],
+];
+// Table II: Language Table planning success (VLP vs ours).
+const lt = [["make a line", 56, 86], ["all to region", 78, 100], ["canonical shape", 15, 52]];
+// Table IV: DP-term ablation on LIBERO-Long.
+const abl = [["S (spacing only)", 81.8], ["RS (reach + spacing)", 74.2], ["US (utility + spacing)", 78.0], ["RU (reach + utility)", 83.8], ["Ours (R + U + S)", 91.2]];
+// Table I: plan quality.
+const quality = [
+  ["Dense Visual Planning", "27.54 / 18.52", "0.859 / 0.834", "0.115 / 0.128", "233 / 370"],
+  ["Uniform Subgoal Planning", "27.51 / 18.06", "0.855 / 0.826", "0.118 / 0.143", "258 / 380"],
+  ["DreamCan (ours)", "28.95 / 18.86", "0.870 / 0.838", "0.103 / 0.127", "154 / 363"],
+];
+
+const tabs = [
+  { name: "Planner representations", draw: p => {
+      p.innerHTML = `<h2>Same 0.1B policy, different plans: sparse value-selected subgoals win on all three tasks</h2>
+      <p class="sub">Only the planning representation changes; the low-level policy architecture, budget and protocol are fixed. Language plans can be worse than no plan at all.</p>` +
+      legend([[C(1), "DreamCan (ours)"], [C(3), "Uniform subgoals"], [C(2), "Dense video"], [C(4), "Language"], [MUTED, "No planner (E2E)"]]);
+      const groups = [["PushT", 1], ["LIBERO-Long", 2], ["Language Table · make a line", 3]].map(([label, k]) => ({
+        label, rows: planners.filter(r => r[k] !== null).map(r => ({ name: r[0], v: r[k], bold: r[4] === 1, color: r[4] === 8 ? MUTED : C(r[4]),
+          note: label === "Language Table · make a line" ? "No E2E baseline reported for this task" : "50 evaluation episodes (ours)" }))
+      }));
+      p.appendChild(hbars(groups, { max: 100, step: 20, left: 190 }));
+      p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(["Method", "PushT", "LIBERO-Long", "LT make a line"],
+        planners.map(r => [r[0], r[1] + "%", r[2] + "%", r[3] === null ? "–" : r[3] + "%"]))}</details>
+        <p class="note">Source: paper Table III (top block). Ours = average over 50 evaluation episodes.</p>`);
+  }},
+  { name: "vs. large VLAs / WAMs", draw: p => {
+      p.innerHTML = `<h2>A 0.1B policy with good subgoals lands between π0 and π0.5</h2>
+      <p class="sub">Beats VLA-OS, SEER and π0 on LIBERO-Long; still below π0.5 and Lingbot-VA. The 0.1B counts only the policy — the planner is a LoRA-tuned 5B Wan2.2.</p>` +
+      legend([[C(1), "DreamCan (ours)"], [MUTED, "Large VLA / WAM baselines"]]);
+      const mk = k => big.map(r => ({ name: `${r[0]} (${r[1].split(",")[0].split(" ")[0]})`, v: r[k], bold: r[0].startsWith("Dream"), color: r[0].startsWith("Dream") ? C(1) : MUTED, note: r[1] + (k === 3 && !r[0].startsWith("Dream") ? "<br>Number from the baseline's own paper" : k === 2 && !r[0].startsWith("Dream") ? "<br>Run by the DreamCan authors" : "") }));
+      p.appendChild(hbars([{ label: "LIBERO-Long", rows: mk(3) }, { label: "PushT", rows: mk(2) }], { max: 100, step: 20, left: 190 }));
+      p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(["Model", "Size / pretraining", "PushT", "LIBERO-Long"], big.map(r => [r[0], r[1], r[2] + "%", r[3] + "%"]))}</details>
+        <p class="note">Source: paper Table III (bottom block). LIBERO-Long baseline numbers come from their original papers (different protocols); PushT baselines were run by the authors.</p>`);
+  }},
+  { name: "Real world (YAM bimanual)", draw: p => {
+      p.innerHTML = `<h2>Real bimanual tasks: DreamCan 40–65%, every other planner ≤ 25%</h2>
+      <p class="sub">20 episodes per task. Box packing is evaluated on 95 object combinations never seen in training. Dense video planning collapses to 0–5%.</p>` +
+      legend([[C(1), "DreamCan (ours)"], [C(3), "Uniform subgoals"], [C(2), "Dense video"], [MUTED, "End-to-end policy"]]);
+      const groups = [["Box folding (100 demos)", 1], ["Box packing, unseen combos (110 combos × 5 demos)", 2], ["Make a line (90 demos)", 3]].map(([label, k]) => ({
+        label, rows: real.map(r => ({ name: r[0], v: r[k], bold: r[4] === 1, color: r[4] === 8 ? MUTED : C(r[4]), note: `${Math.round(r[k] * 20 / 100)}/20 episodes` }))
+      }));
+      p.appendChild(hbars(groups, { max: 100, step: 20, left: 190 }));
+      p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(["Method", "Box folding", "Box packing (unseen)", "Make a line"], real.map(r => [r[0], r[1] + "%", r[2] + "%", r[3] + "%"]))}</details>
+        <p class="note">Source: paper Table V (20 episodes per cell; episode counts in tooltips are derived from the percentages).</p>`);
+  }},
+  { name: "Planning & ablation", draw: p => {
+      p.innerHTML = `<h2>Visual subgoals beat language planning; all three DP terms are needed</h2>
+      <p class="sub">Top: plan-only success on Language Table (a plan must reach the target shape without hallucinated / vanishing blocks). Bottom: dropping any DP term on LIBERO-Long falls to 74–84%.</p>` +
+      legend([[C(1), "DreamCan (ours)"], [C(4), "VLP (language plan + video model)"], [MUTED, "Ablated DP objective"]]);
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:block";
+      const a = document.createElement("div"), b = document.createElement("div");
+      a.appendChild(hbars(lt.map(r => ({ label: r[0], rows: [{ name: "VLP", v: r[1], color: C(4), note: r[0] === "canonical shape" ? "Reproduced by the DreamCan authors (VLP never ran this task)" : "" }, { name: "DreamCan", v: r[2], color: C(1), bold: true }] })), { max: 100, step: 20, left: 190, rowH: 14 }));
+      b.appendChild(hbars([{ label: "LIBERO-Long success by DP terms", rows: abl.map((r, i) => ({ name: r[0], v: r[1], color: i === 4 ? C(1) : MUTED, bold: i === 4 })) }], { max: 100, step: 20, left: 190, rowH: 14 }));
+      wrap.append(a, b); p.appendChild(wrap);
+      p.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary>${table(["Language Table task", "VLP", "DreamCan"], lt.map(r => [r[0], r[1] + "%", r[2] + "%"]))}
+        ${table(["DP terms", "LIBERO-Long success"], abl.map(r => [r[0], r[1] + "%"]))}
+        <p style="margin:8px 0 2px">Plan quality (Table I), Language Table / LIBERO-Long:</p>
+        ${table(["Planner", "PSNR ↑", "SSIM ↑", "LPIPS ↓", "FVD ↓"], quality)}</details>
+        <p class="note">Sources: paper Table II (top), Table IV (bottom), Table I (table view). Per-subgoal reachability on LIBERO-Long (Fig. 8): mean segment success 0.98 for DreamCan subgoals vs 0.88 for uniform.</p>`);
+  }},
+];
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+tabs.forEach((t, i) => {
+  const b = document.createElement("button"); b.textContent = t.name;
+  b.onclick = () => { [...tabsEl.children].forEach(c => c.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; hideTip(); t.draw(panel); };
+  tabsEl.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body></html>

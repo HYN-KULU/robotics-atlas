@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Code Policy · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2;
+  --s1-soft: #257de01f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef;
+    --s1-soft: #338ced2e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.ctrl { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0 6px; font-size: 12.5px; color: var(--text-secondary); }
+.ctrl button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 7px; padding: 3px 9px; cursor: pointer; }
+.ctrl button.on { border-color: var(--s1); background: var(--s1-soft); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .lbl { fill: var(--text-primary); }
+svg .val { font-size: 10.5px; }
+.grid line { stroke: var(--grid); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; display: none; }
+.tip b { display: block; margin-bottom: 2px; }
+.summary { font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.summary b { color: var(--text-primary); }
+details { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+details table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+details td, details th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+.panel { display: none; } .panel.on { display: block; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="real" class="on">Real robot (15 tasks)</button>
+  <button data-t="rt">RoboTwin 2.0 (50 tasks)</button>
+  <button data-t="data">Demos &amp; failure feedback</button>
+</div>
+
+<div class="panel on" id="real">
+  <h2>Real robot: agent-written code vs a fine-tuned π0.5, same 20 placements per task</h2>
+  <p class="sub">The code policy wins all 15 tasks (Pour Milk only by one trial); the gap is largest where precision or memory is needed. Filter by capability (paper Table I tags).</p>
+  <div class="ctrl" id="capbtns"></div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Pixel Code Policy</span><span><i style="background:var(--s2)"></i>π0.5 (fine-tuned per task, 50 demos)</span></div>
+  <div class="summary" id="realsum"></div>
+  <svg id="realsvg"></svg>
+  <p class="note">Source: paper Table II (successes / 20) and Table I (capability tags). Subset means are computed here from Table II. Knot Tying (the 16th task) is not in Table II.</p>
+  <details><summary>Table view</summary><table id="realtab"></table></details>
+</div>
+
+<div class="panel" id="rt">
+  <h2>RoboTwin 2.0 Clean-to-Clean: per-task difference to co-trained π0.5</h2>
+  <p class="sub">Higher mean (78.2% vs 70.7%), but not uniform: 28 wins, 4 ties, 18 losses, some large.</p>
+  <div class="two">
+    <div><svg id="meansvg"></svg></div>
+    <div class="summary" id="rtsum" style="align-self:center"></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>code better than π0.5</span><span><i style="background:var(--s2)"></i>π0.5 better</span></div>
+  <svg id="rtsvg"></svg>
+  <p class="note">Source: paper Table III / S3 (100 test scenes per task; baselines from the official leaderboard). π0.5 is co-trained on all 50 tasks; DP3 uses depth; the programs use head-camera RGB and end-effector targets executed by RoboTwin's planner.</p>
+  <details><summary>Table view (all 50 tasks)</summary><table id="rttab"></table></details>
+</div>
+
+<div class="panel" id="data">
+  <h2>How much data, and how much a failure report helps</h2>
+  <p class="sub">One demo is not enough for this method; text or video failure feedback lifts Knot Tying from 0% to 55%.</p>
+  <div class="two">
+    <div><b style="font-size:13px">Small-pin Insertion vs number of demos</b><svg id="demosvg"></svg></div>
+    <div><b style="font-size:13px">Before / after failure feedback</b><svg id="fbsvg"></svg></div>
+  </div>
+  <p class="note">Source: paper Sec. IV-B (same 20 test placements; three demo counts only, no curve fitted). Feedback = a text description or a video of a failed run given to the coding agent.</p>
+  <details><summary>Table view</summary><table>
+    <tr><th>Setting</th><th>Success</th></tr>
+    <tr><td>Small-pin, 1 demo</td><td>0%</td></tr><tr><td>Small-pin, 10 demos</td><td>50%</td></tr><tr><td>Small-pin, 50 demos</td><td>95%</td></tr>
+    <tr><td>Pour Milk &amp; Move Cup, before / after feedback</td><td>65% → 80%</td></tr>
+    <tr><td>Knot Tying, before / after feedback</td><td>0% → 55%</td></tr>
+  </table></details>
+</div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const tip = document.getElementById('tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = 'block'; const x = Math.min(ev.clientX + 12, window.innerWidth - 310); tip.style.left = x + 'px'; tip.style.top = (ev.clientY + 12) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+function rbar(g, x, y, w, h, fill) { // horizontal bar with 4px rounded right end
+  const r = Math.min(4, w / 2, h / 2);
+  if (w <= 0) return el('rect', { x, y, width: 0, height: h, fill }, g);
+  return el('path', { d: `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 -${r},${r}h-${w - r}z`, fill }, g);
+}
+function vbar(g, x, y, w, h, fill) { // vertical bar with 4px rounded top
+  const r = Math.min(4, w / 2, h);
+  if (h <= 0) return el('rect', { x, y, width: w, height: 0, fill }, g);
+  return el('path', { d: `M${x},${y + h}v-${h - r}a${r},${r} 0 0 1 ${r},-${r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z`, fill }, g);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.t));
+});
+
+/* ---------- Real robot (Table II + Table I tags) ---------- */
+const REAL = [
+  ['Small-pin Insertion', 5, 19, 'P'], ['Battery Insertion', 13, 17, 'P'], ['Mahjong Matching', 1, 15, 'P'],
+  ['Nested-doll Assembly', 1, 17, 'PBM'], ['Towel Folding', 15, 20, 'DB'], ['Garment Folding', 16, 19, 'DB'],
+  ["Rubik's Cube Rotation", 4, 13, 'PB'], ['Toy Packing', 8, 14, 'DB'], ['Screwdriver Handover', 8, 18, 'B'],
+  ['Whiteboard Erasing', 2, 14, 'BT'], ['Toast Preparation', 14, 19, 'DBL'], ['Pour Milk & Move Cup', 12, 13, 'L'],
+  ['Reveal Ball', 2, 17, 'MH'], ['Digit Drawing', 9, 20, 'MHT'], ['Repeated Toy Placement', 15, 19, 'BLMH']
+];
+const CAPS = { all: 'All 15', P: 'Precision', D: 'Deformable', B: 'Dual-arm', L: 'Long-horizon', M: 'Memory', H: 'Human-in-the-loop', T: 'Tool use' };
+let cap = 'all';
+const capbtns = document.getElementById('capbtns');
+capbtns.innerHTML = '<span>Capability:</span>';
+for (const k in CAPS) { const b = document.createElement('button'); b.textContent = CAPS[k]; b.dataset.k = k; if (k === cap) b.classList.add('on'); b.onclick = () => { cap = k; capbtns.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawReal(); }; capbtns.appendChild(b); }
+function drawReal() {
+  const rows = REAL.filter(r => cap === 'all' || r[3].includes(cap)).slice().sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]));
+  const svg = document.getElementById('realsvg'); svg.innerHTML = '';
+  const W = svg.clientWidth || 720, L = 160, R = 40, rowH = 26, top = 18;
+  const H = top + rows.length * rowH + 4; svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  const x = v => L + v / 20 * (W - L - R);
+  const grid = el('g', { class: 'grid' }, svg);
+  [0, 5, 10, 15, 20].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: top - 4, y2: H }, grid); const t = el('text', { x: x(v), y: 11, 'text-anchor': 'middle' }, svg); t.textContent = v === 20 ? '20/20' : v; });
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const t = el('text', { x: L - 8, y: y + 14, 'text-anchor': 'end', class: 'lbl' }, svg); t.textContent = r[0];
+    const g = el('g', {}, svg);
+    rbar(g, L, y + 3, x(r[2]) - L, 8, css('--s1'));
+    rbar(g, L, y + 13, x(r[1]) - L, 8, css('--s2'));
+    const a = el('text', { x: x(r[2]) + 4, y: y + 10.5, class: 'val' }, g); a.textContent = r[2];
+    const b = el('text', { x: x(r[1]) + 4, y: y + 20.5, class: 'val' }, g); b.textContent = r[1];
+    const hit = el('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }, svg);
+    hit.addEventListener('mousemove', ev => showTip(ev, `<b>${r[0]}</b>Pixel Code Policy: ${r[2]}/20 (${r[2] * 5}%)<br>π0.5: ${r[1]}/20 (${r[1] * 5}%)<br>Tags: ${r[3].split('').map(c => CAPS[c]).join(', ')}`));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+  const so = rows.reduce((s, r) => s + r[2], 0), sp = rows.reduce((s, r) => s + r[1], 0), n = rows.length * 20;
+  document.getElementById('realsum').innerHTML = `${CAPS[cap]}${cap === 'all' ? '' : ` (${rows.length} tasks)`}: <b>code ${(100 * so / n).toFixed(1)}%</b> vs π0.5 ${(100 * sp / n).toFixed(1)}% (${so}/${n} vs ${sp}/${n})`;
+}
+document.getElementById('realtab').innerHTML = '<tr><th>Task</th><th>Tags</th><th>π0.5</th><th>Pixel Code Policy</th></tr>' + REAL.map(r => `<tr><td>${r[0]}</td><td>${r[3]}</td><td>${r[1]}/20</td><td>${r[2]}/20</td></tr>`).join('') + '<tr><td><b>Mean</b></td><td></td><td>41.7%</td><td>84.7%</td></tr>';
+
+/* ---------- RoboTwin (Table S3) ---------- */
+const RT = [ // task, DP, ACT, DP3, pi05, ours
+['Adjust Bottle',97,97,99,99,98],['Beat Block Hammer',42,56,72,93,93],['Blocks Ranking RGB',0,1,3,72,100],['Blocks Ranking Size',1,0,2,45,93],
+['Click Alarmclock',61,32,77,65,83],['Click Bell',54,58,90,31,90],['Dump Bin Bigbin',49,68,85,92,90],['Grab Roller',98,94,98,99,95],
+['Handover Block',10,42,70,30,93],['Handover Mic',53,85,100,98,99],['Hanging Mug',8,7,17,17,38],['Lift Pot',39,88,97,98,98],
+['Move Can Pot',39,22,70,60,64],['Move Pillbottle Pad',1,0,41,46,68],['Move Playingcard Away',47,36,68,84,99],['Move Stapler Pad',1,0,12,20,72],
+['Open Laptop',49,56,82,93,81],['Open Microwave',5,86,61,86,72],['Pick Diverse Bottles',6,7,52,66,70],['Pick Dual Bottles',24,31,60,72,91],
+['Place A2B Left',2,1,46,71,69],['Place A2B Right',13,0,49,68,75],['Place Bread Basket',14,6,26,63,81],['Place Bread Skillet',11,7,19,76,69],
+['Place Burger Fries',72,49,72,82,100],['Place Can Basket',18,1,67,56,62],['Place Cans Plasticbox',40,16,48,31,95],['Place Container Plate',41,72,86,92,97],
+['Place Dual Shoes',8,9,13,70,32],['Place Empty Cup',37,61,65,96,83],['Place Fan',3,1,36,66,49],['Place Mouse Pad',0,0,4,34,80],
+['Place Object Basket',15,15,65,70,72],['Place Object Scale',1,0,15,78,79],['Place Object Stand',22,1,60,85,85],['Place Phone Stand',13,2,44,65,84],
+['Place Shoe',23,5,58,82,71],['Press Stapler',6,31,69,79,79],['Put Bottles Dustbin',22,27,60,78,83],['Put Object Cabinet',42,15,72,39,31],
+['Rotate QRcode',13,1,74,90,76],['Scan Object',9,2,31,49,64],['Shake Bottle Horizontally',59,63,100,99,80],['Shake Bottle',65,74,98,100,99],
+['Stack Blocks Three',0,0,1,77,86],['Stack Blocks Two',7,25,24,91,97],['Stack Bowls Three',63,48,57,81,72],['Stack Bowls Two',61,82,83,94,80],
+['Stamp Seal',2,2,18,53,63],['Turn Switch',36,5,46,52,32]];
+const MEANS = [['DP', 28.04], ['ACT', 29.74], ['DP3 (depth)', 55.24], ['π0.5 (co-trained)', 70.66], ['Pixel Code Policy', 78.24]];
+function drawMeans() {
+  const svg = document.getElementById('meansvg'); svg.innerHTML = '';
+  const W = svg.clientWidth || 340, L = 118, R = 46, rowH = 20, H = MEANS.length * rowH + 6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  const x = v => L + v / 100 * (W - L - R);
+  MEANS.forEach((m, i) => {
+    const y = i * rowH + 3, ours = m[0].startsWith('Pixel');
+    const t = el('text', { x: L - 6, y: y + 10, 'text-anchor': 'end', class: 'lbl' }, svg); t.textContent = m[0];
+    rbar(svg, L, y + 2, x(m[1]) - L, 9, ours ? css('--s1') : css('--text-tertiary'));
+    const v = el('text', { x: x(m[1]) + 4, y: y + 10, class: 'val' }, svg); v.textContent = m[1].toFixed(1) + '%';
+  });
+}
+function drawRT() {
+  const rows = RT.map(r => [r[0], r[5] - r[4], r[4], r[5], r]).sort((a, b) => b[1] - a[1]);
+  const svg = document.getElementById('rtsvg'); svg.innerHTML = '';
+  const W = svg.clientWidth || 720, L = 170, R = 36, rowH = 13, top = 18, H = top + rows.length * rowH + 4;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  const lo = -60, hi = 80, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
+  const grid = el('g', { class: 'grid' }, svg);
+  [-60, -40, -20, 0, 20, 40, 60, 80].forEach(v => { el('line', { x1: x(v), x2: x(v), y1: top - 4, y2: H, style: v === 0 ? `stroke:${css('--text-tertiary')}` : '' }, grid); const t = el('text', { x: x(v), y: 11, 'text-anchor': 'middle' }, svg); t.textContent = (v > 0 ? '+' : '') + v; });
+  rows.forEach((r, i) => {
+    const y = top + i * rowH, d = r[1];
+    const t = el('text', { x: L - 6, y: y + 9.5, 'text-anchor': 'end', class: 'lbl', style: 'font-size:10px' }, svg); t.textContent = r[0];
+    const x0 = x(Math.min(0, d)), w = Math.abs(x(d) - x(0));
+    el('rect', { x: x0, y: y + 2, width: Math.max(w, d === 0 ? 1.5 : 0), height: 8, rx: 2, fill: d > 0 ? css('--s1') : d < 0 ? css('--s2') : css('--text-tertiary') }, svg);
+    const v = el('text', { x: d >= 0 ? x(d) + 3 : x(d) - 3, y: y + 9.5, 'text-anchor': d >= 0 ? 'start' : 'end', class: 'val', style: 'font-size:9.5px' }, svg); v.textContent = (d > 0 ? '+' : '') + d;
+    const hit = el('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }, svg);
+    const q = r[4];
+    hit.addEventListener('mousemove', ev => showTip(ev, `<b>${q[0]}</b>Pixel Code Policy ${q[5]}% · π0.5 ${q[4]}%<br>DP3 ${q[3]}% · ACT ${q[2]}% · DP ${q[1]}%`));
+    hit.addEventListener('mouseleave', hideTip);
+  });
+  const w = rows.filter(r => r[1] > 0).length, ti = rows.filter(r => r[1] === 0).length, l = rows.filter(r => r[1] < 0).length;
+  document.getElementById('rtsum').innerHTML = `<b>${w} wins · ${ti} ties · ${l} losses</b> vs co-trained π0.5.<br>Largest losses: Place Dual Shoes (32 vs 70), Turn Switch (32 vs 52), Shake Bottle Horizontally (80 vs 99), Place Fan (49 vs 66).<br>Largest wins: Place Cans Plasticbox (95 vs 31), Handover Block (93 vs 30), Click Bell (90 vs 31).`;
+}
+document.getElementById('rttab').innerHTML = '<tr><th>Task</th><th>DP</th><th>ACT</th><th>DP3</th><th>π0.5</th><th>Ours</th></tr>' + RT.map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td>${v}%</td>`).join('')}</tr>`).join('') + '<tr><td><b>Mean</b></td>' + MEANS.map(m => `<td>${m[1]}%</td>`).join('') + '</tr>';
+
+/* ---------- Demos & feedback ---------- */
+function drawSmall(id, data, colorFor) {
+  const svg = document.getElementById(id); svg.innerHTML = '';
+  const W = svg.clientWidth || 320, H = 190, B = 36, T = 14, L = 30;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  const y = v => T + (1 - v / 100) * (H - T - B);
+  const grid = el('g', { class: 'grid' }, svg);
+  [0, 25, 50, 75, 100].forEach(v => { el('line', { x1: L, x2: W, y1: y(v), y2: y(v) }, grid); const t = el('text', { x: L - 4, y: y(v) + 3.5, 'text-anchor': 'end' }, svg); t.textContent = v + '%'; });
+  const n = data.length, slot = (W - L) / n, bw = 22;
+  data.forEach((d, i) => {
+    const cx = L + slot * (i + .5);
+    const g = el('g', {}, svg);
+    vbar(g, cx - bw / 2, y(d[1]), bw, y(0) - y(d[1]), colorFor(d, i));
+    const v = el('text', { x: cx, y: y(d[1]) - 4, 'text-anchor': 'middle', class: 'val lbl' }, g); v.textContent = d[1] + '%';
+    const t = el('text', { x: cx, y: H - B + 14, 'text-anchor': 'middle' }, svg); t.textContent = d[0];
+    if (d[2]) { const t2 = el('text', { x: cx, y: H - B + 27, 'text-anchor': 'middle', style: 'font-size:10px' }, svg); t2.textContent = d[2]; }
+    const hit = el('rect', { x: cx - slot / 2, y: 0, width: slot, height: H, fill: 'transparent' }, svg);
+    hit.addEventListener('mousemove', ev => showTip(ev, `<b>${d[3] || d[0]}</b>${d[1]}% success`)); hit.addEventListener('mouseleave', hideTip);
+  });
+}
+function drawData() {
+  drawSmall('demosvg', [['1 demo', 0, '', 'Small-pin, 1 demo'], ['10 demos', 50, '', 'Small-pin, 10 demos'], ['50 demos', 95, '', 'Small-pin, 50 demos']], () => css('--s1'));
+  drawSmall('fbsvg', [['before', 65, 'Pour Milk', 'Pour Milk & Move Cup, before feedback'], ['after', 80, 'Pour Milk', 'Pour Milk & Move Cup, after feedback'], ['before', 0, 'Knot Tying', 'Knot Tying, before feedback'], ['after', 55, 'Knot Tying', 'Knot Tying, after feedback']], d => d[0] === 'after' ? css('--s1') : css('--text-tertiary'));
+}
+function drawAll() { drawReal(); drawMeans(); drawRT(); drawData(); }
+drawAll();
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', drawAll));
+window.addEventListener('resize', drawAll);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body></html>

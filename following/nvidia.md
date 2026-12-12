@@ -3,6 +3,10 @@ title: NVIDIA
 group: company
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: recova
+  note: NVIDIA-led (Sifei Liu, Linxi Fan, Yuke Zhu); agent-built digital twins discover recovery skills, then a VLM monitor runs real-robot DAgger with separate task and recovery π0.5 policies
+- id: real2worlds2real
+  note: NVIDIA co-authors (NVIDIA lead author Xiang Xiao) with UC Berkeley, UIUC, CMU; worlds simulated in PhysX/Newton and rendered with Omniverse RTX
 - id: gap
   note: NVIDIA GEAR/SRL co-authors (Yuke Zhu, Jim Fan) with UC Berkeley and Bosch
 - id: robosimstudio
@@ -31,8 +35,16 @@ works:
   note: NVIDIA with Tsinghua University
 - id: grail
   note: NVIDIA (with UCLA); builds on NVIDIA's SONIC controller and Isaac Lab
+- id: dex-dagger
+  note: NVIDIA GEAR (with UC Berkeley, UT Austin); post-trains GR00T 2 with compliant glove corrections
 added: '2026-12-09'
 models_in:
+- id: dream-what-i-can
+  note: Frozen RADIO features encode observations and subgoals for both the reachability value and the 0.1B goal-conditioned policy
+- id: omniact
+  note: "DreamZero (DROID) is a baseline — 10.0% on unseen sim arms, 15/20 on a real Franka, unsupported on OpenYAM"
+- id: insync
+  note: Cosmos3-Nano-Policy (WAM) is the second System 1 (20.6% alone → 40.8% with an InSync planner); RoboLab-120 is the main benchmark
 - id: robokit
   note: The whole solver is written in NVIDIA Warp (with MuJoCo Warp for physics); swapping Warp kernels for PyTorch makes IK 77× slower (1.82 → 139.59 ms)
 - id: ode-policy

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABC-130K: what is in the data, how it compares, and the infra numbers</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+  --muted: #c9c5bd;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+    --muted: #55534e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; }
+.tabs, .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.tabs button, .seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 11px; cursor: pointer; }
+.tabs button.on, .seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 10px 0 8px; }
+.lbl { color: var(--text-tertiary); font-size: 12px; margin-right: 4px; }
+svg { width: 100%; display: block; overflow: visible; }
+svg text { font-family: inherit; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+.take { color: var(--text-secondary); font-size: 12.5px; margin: 8px 0 0; line-height: 1.5; }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+summary { cursor: pointer; }
+table { border-collapse: collapse; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+th { color: var(--text-tertiary); font-weight: 500; }
+#tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 5px 8px; border-radius: 6px; opacity: 0; transition: opacity .1s; max-width: 260px; line-height: 1.4; z-index: 5; }
+.pane { display: none; } .pane.on { display: block; }
+</style></head>
+<body><div class="viz-root">
+<h2>The ABC stack in numbers</h2>
+<div class="tabs" id="tabs">
+  <button data-t="mix" class="on">What's in ABC-130K</button>
+  <button data-t="cmp">vs other open datasets</button>
+  <button data-t="inf">Inference latency</button>
+</div>
+
+<div class="pane on" id="p-mix">
+  <div class="row"><span class="lbl">Measure</span><span class="seg" id="mixm"><button data-v="h" class="on">Hours</button><button data-v="t">Tasks</button><button data-v="hpt">Hours per task</button></span></div>
+  <svg id="mixsvg" viewBox="0 0 760 300" aria-label="ABC-130K hours and tasks per primitive category"></svg>
+  <p class="take" id="mixtake"></p>
+  <details><summary>Table view</summary><table id="mixtab"></table></details>
+  <div class="src">Source: paper Appendix A (task taxonomy). 195 tasks, 3,553 h, 134,806 episodes in total; a 1,552 h subset has subtask annotations.</div>
+</div>
+
+<div class="pane" id="p-cmp">
+  <svg id="cmpsvg" viewBox="0 0 760 270" aria-label="Hours of real robot data in open datasets"></svg>
+  <p class="take">ABC-130K is the largest by hours, but only slightly ahead of AgiBot-World (~3,000 h). The bigger difference the paper stresses is the robot: one $8k bimanual YAM station vs a $30k AgiBot G1.</p>
+  <details><summary>Table view</summary><table>
+    <tr><th>Dataset</th><th>Real hours</th><th>Tasks / skills</th><th>Platform (cost as stated)</th></tr>
+    <tr><td>ABC-130K</td><td>3,553</td><td>195 tasks</td><td>Bimanual YAM station (~$8,000)</td></tr>
+    <tr><td>AgiBot-World</td><td>~3,000</td><td>~200 tasks</td><td>AgiBot G1 (~$30,000)</td></tr>
+    <tr><td>MolmoAct2-BimanualYAM</td><td>720</td><td>28 tasks</td><td>Bimanual YAM</td></tr>
+    <tr><td>DROID</td><td>350</td><td>500+ scenes</td><td>Single Franka</td></tr>
+    <tr><td>BridgeData V2</td><td>~100</td><td>24 environments</td><td>WidowX</td></tr>
+    <tr><td>GR00T N1 (real teleop part)</td><td>88</td><td>—</td><td>+ 780k synthetic trajectories</td></tr>
+  </table></details>
+  <div class="src">Source: paper Sec. 2 and Sec. 6.1 (numbers as the ABC authors report them for other datasets; "~" marks their approximations). RH20T (110k trajectories) and Open X-Embodiment are mentioned without hours, so they are left out.</div>
+</div>
+
+<div class="pane" id="p-inf">
+  <svg id="infsvg" viewBox="0 0 760 270" aria-label="Inference latency per optimisation step"></svg>
+  <p class="take">The 4.3B VLA ends up <b>faster</b> than the 2B DiT (17.5 vs 36.3 ms per chunk), because the VLA runs its big backbone once and a 45M head 10×, while the DiT runs a 1.93B head 10×.</p>
+  <details><summary>Table view</summary><table>
+    <tr><th>Model</th><th>Stage</th><th>Latency (ms / chunk)</th><th>Rate</th><th>GPU active</th></tr>
+    <tr><td>ABC-DiT</td><td>Eager (bf16, cached features)</td><td>63.0</td><td>15.9 Hz</td><td>44%</td></tr>
+    <tr><td>ABC-DiT</td><td>Separate compile</td><td>47.5</td><td>21.0 Hz</td><td>81%</td></tr>
+    <tr><td>ABC-DiT</td><td>Single graph + autotune</td><td>41.3</td><td>24.2 Hz</td><td>85%</td></tr>
+    <tr><td>ABC-DiT</td><td>+ CUDA graphs</td><td>36.3</td><td>27.6 Hz</td><td>99%</td></tr>
+    <tr><td>ABC-VLA</td><td>Eager</td><td>47.8</td><td>20.9 Hz</td><td>59%</td></tr>
+    <tr><td>ABC-VLA</td><td>Separate compile</td><td>22.6</td><td>44.2 Hz</td><td>88%</td></tr>
+    <tr><td>ABC-VLA</td><td>Fullgraph compile</td><td>17.5</td><td>57.2 Hz</td><td>94%</td></tr>
+  </table></details>
+  <div class="src">Source: paper Appendix D, Figs. 23–24 (RTX 5090, 10 diffusion steps).</div>
+</div>
+<div id="tip"></div>
+</div>
+<script>
+const root = document.querySelector('.viz-root');
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; const x = Math.min(e.clientX + 12, window.innerWidth - 270); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip() { tip.style.opacity = 0; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; }
+function barPath(x, y, w, h, r) { r = Math.min(r, w / 2, h); return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`; }
+function hbarPath(x, y, w, h, r) { r = Math.min(r, h / 2, w); return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`; }
+
+// ---------- tab 1: composition ----------
+const cats = [
+  ['Pick-and-Place', 67, 793, 'Simple transfers and multi-step packing / bussing (5–10 objects)'],
+  ['Fine Pick-and-Place', 39, 736, 'Millimetre-level: credit cards into holders, block towers, brooches, phone cases'],
+  ['Folding', 36, 883, 'Garments, towels, paper boxes, paper planes'],
+  ['Insertion/Ejection', 19, 441, 'Plugs, pen caps, batteries, earbuds into cases, keys, bottle caps'],
+  ['Tool Use', 16, 321, 'Zipping, zip-top bags, lock and key, dustpan sweeping'],
+  ['Sorting', 8, 205, 'LEGOs by colour, pills, screws and nuts, lab equipment'],
+  ['Tying/Untying', 10, 175, 'Bag knots, shoe-lacing, bouquets, cable wrapping'],
+];
+let mixMode = 'h';
+function drawMix() {
+  const svg = document.getElementById('mixsvg'); svg.innerHTML = '';
+  const val = c => mixMode === 'h' ? c[2] : mixMode === 't' ? c[1] : c[2] / c[1];
+  const unit = mixMode === 'h' ? ' h' : mixMode === 't' ? ' tasks' : ' h/task';
+  const data = cats.slice().sort((a, b) => val(b) - val(a));
+  const max = mixMode === 'h' ? 1000 : mixMode === 't' ? 70 : 30;
+  const step = mixMode === 'h' ? 250 : mixMode === 't' ? 10 : 5;
+  const L = 150, R = 700, top = 14, bh = 22, gap = 16;
+  for (let v = 0; v <= max; v += step) {
+    const x = L + (R - L) * v / max;
+    el('line', { x1: x, x2: x, y1: top - 4, y2: top + data.length * (bh + gap) - gap + 4, stroke: css('--grid') }, svg);
+    el('text', { x, y: top + data.length * (bh + gap) + 10, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-tertiary') }, svg, v);
+  }
+  data.forEach((c, i) => {
+    const y = top + i * (bh + gap), v = val(c), w = (R - L) * v / max;
+    el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: css('--text-primary') }, svg, c[0]);
+    const p = el('path', { d: hbarPath(L, y, Math.max(w, 1), bh, 4), fill: css('--c1') }, svg);
+    el('text', { x: L + w + 6, y: y + bh / 2 + 4, 'font-size': 11.5, fill: css('--text-secondary') }, svg, (mixMode === 'hpt' ? v.toFixed(1) : v.toLocaleString()) + unit);
+    p.addEventListener('mousemove', e => showTip(e, `<b>${c[0]}</b><br>${c[1]} tasks · ${c[2]} h · ${(c[2] / c[1]).toFixed(1)} h/task<br>${c[3]}`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+  const take = {
+    h: 'Folding is the single largest category by hours (883 h); the dexterous-ish categories (Fine Pick-and-Place, Folding, Insertion) together hold more than half of the data.',
+    t: 'By task count it is a pick-and-place dataset (67 + 39 of 195 tasks), so "195 tasks" overstates behavioural diversity somewhat.',
+    hpt: 'Sorting, Folding and Insertion get the most data per task (~23–26 h/task); plain Pick-and-Place gets ~12 h/task. Within categories, per-task hours span about three orders of magnitude (paper Fig. 4, log axis from 0.1 to 100 h).'
+  };
+  document.getElementById('mixtake').textContent = take[mixMode];
+  const tab = document.getElementById('mixtab');
+  tab.innerHTML = '<tr><th>Category</th><th>Tasks</th><th>Hours</th><th>Hours / task</th></tr>' + cats.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td>${(c[2] / c[1]).toFixed(1)}</td></tr>`).join('') + '<tr><td><b>Total</b></td><td>195</td><td>3,554 (paper: 3,553)</td><td>18.2</td></tr>';
+}
+document.querySelectorAll('#mixm button').forEach(b => b.onclick = () => { document.querySelectorAll('#mixm button').forEach(x => x.classList.remove('on')); b.classList.add('on'); mixMode = b.dataset.v; drawMix(); });
+
+// ---------- tab 2: dataset comparison ----------
+function drawCmp() {
+  const svg = document.getElementById('cmpsvg'); svg.innerHTML = '';
+  const d = [['ABC-130K', 3553, 'Bimanual YAM, ~$8k', true], ['AgiBot-World', 3000, 'AgiBot G1, ~$30k; "~3,000 h"'], ['MolmoAct2-BimanualYAM', 720, 'Bimanual YAM, 28 tasks'], ['DROID', 350, 'Single Franka'], ['BridgeData V2', 100, 'WidowX; "~100 h"'], ['GR00T N1 (real part)', 88, 'plus 780k synthetic trajectories']];
+  const L = 170, R = 690, top = 10, bh = 22, gap = 14, max = 4000;
+  for (let v = 0; v <= max; v += 1000) {
+    const x = L + (R - L) * v / max;
+    el('line', { x1: x, x2: x, y1: top - 4, y2: top + d.length * (bh + gap) - gap + 4, stroke: css('--grid') }, svg);
+    el('text', { x, y: top + d.length * (bh + gap) + 10, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-tertiary') }, svg, v.toLocaleString() + ' h');
+  }
+  d.forEach((r, i) => {
+    const y = top + i * (bh + gap), w = (R - L) * r[1] / max;
+    el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: css('--text-primary'), 'font-weight': r[3] ? 600 : 400 }, svg, r[0]);
+    const p = el('path', { d: hbarPath(L, y, w, bh, 4), fill: r[3] ? css('--c1') : css('--muted') }, svg);
+    el('text', { x: L + w + 6, y: y + bh / 2 + 4, 'font-size': 11.5, fill: css('--text-secondary') }, svg, (/~/.test(r[2]) ? '~' : '') + r[1].toLocaleString() + ' h');
+    p.addEventListener('mousemove', e => showTip(e, `<b>${r[0]}</b><br>${r[1].toLocaleString()} h of real robot data<br>${r[2]}`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+}
+
+// ---------- tab 3: inference ----------
+function drawInf() {
+  const svg = document.getElementById('infsvg'); svg.innerHTML = '';
+  const groups = [
+    ['ABC-DiT (2B, 1.93B head run 10×)', [['Eager', 63.0, 15.9], ['Separate compile', 47.5, 21.0], ['Single graph + autotune', 41.3, 24.2], ['+ CUDA graphs', 36.3, 27.6]]],
+    ['ABC-VLA (4.3B, 45M head run 10×)', [['Eager', 47.8, 20.9], ['Separate compile', 22.6, 44.2], ['Fullgraph compile', 17.5, 57.2]]],
+  ];
+  const L = 200, R = 690, bh = 18, gap = 7, max = 70; let y = 8;
+  const rows = [];
+  groups.forEach(g => { rows.push({ head: g[0], y }); y += 20; g[1].forEach((s, i) => { rows.push({ s, y, last: i === g[1].length - 1 }); y += bh + gap; }); y += 8; });
+  for (let v = 0; v <= max; v += 10) {
+    const x = L + (R - L) * v / max;
+    el('line', { x1: x, x2: x, y1: 4, y2: y - 10, stroke: css('--grid') }, svg);
+    el('text', { x, y: y + 2, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-tertiary') }, svg, v + (v === max ? ' ms' : ''));
+  }
+  rows.forEach(r => {
+    if (r.head) { el('text', { x: 0, y: r.y + 12, 'font-size': 12, 'font-weight': 600, fill: css('--text-primary') }, svg, r.head); return; }
+    const w = (R - L) * r.s[1] / max;
+    el('text', { x: L - 8, y: r.y + bh / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: css('--text-secondary') }, svg, r.s[0]);
+    const p = el('path', { d: hbarPath(L, r.y, w, bh, 4), fill: r.last ? css('--c1') : css('--muted') }, svg);
+    el('text', { x: L + w + 6, y: r.y + bh / 2 + 4, 'font-size': 11.5, fill: css('--text-secondary') }, svg, `${r.s[1]} ms · ${r.s[2]} Hz`);
+    p.addEventListener('mousemove', e => showTip(e, `<b>${r.s[0]}</b><br>${r.s[1]} ms per chunk (${r.s[2]} Hz), RTX 5090`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+  svg.setAttribute('viewBox', `0 0 760 ${y + 10}`);
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('on')); document.getElementById('p-' + b.dataset.t).classList.add('on');
+});
+function drawAll() { drawMix(); drawCmp(); drawInf(); }
+drawAll();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body></html>

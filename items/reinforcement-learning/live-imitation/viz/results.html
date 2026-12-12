@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Imitation · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b-light: #8fbcee; --b-dark: #1a5ca8;
+  --o1: #fbd3bd; --o2: #f7a273; --o3: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b-light: #7db6f4; --b-dark: #1f4f82;
+    --o1: #6b3418; --o2: #a8501f; --o3: #e76624;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+h3 { font-size: 12.5px; margin: 10px 0 2px; color: var(--text-primary); }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function hbar(x, y, w, h, r = 4) { r = Math.min(r, w, h / 2); if (w <= 0) return `M${x},${y}V${y + h}`; return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+function holder(p) { const d = document.createElement("div"); p.appendChild(d); return d; }
+
+// grouped vertical bars; null = not reached/not run (drawn as a small "–")
+function grouped(p, groups, series, opt) {
+  const W = opt.W || 780, H = opt.H || 220, L = 44, B = H - 30, T = 16;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / opt.max) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  opt.ticks.forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + (opt.unit || ""), { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 22, (gw - 14) / series.length - 3);
+  groups.forEach(([label, vals, extra], gi) => {
+    const x0 = L + gi * gw + (gw - series.length * (bw + 3)) / 2;
+    vals.forEach((v, si) => {
+      const x = x0 + si * (bw + 3);
+      const nm = series[si][0];
+      if (v == null) {
+        const t = txt(svg, x + bw / 2, B - 4, "–", { "text-anchor": "middle", class: "val", style: "fill:var(--text-tertiary)" });
+        hover(t, `<b>${nm}</b>${label}: ${opt.nullText || "not reached"}`);
+        return;
+      }
+      const b = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 3, opt.fmt ? opt.fmt(v) : v, { class: "val", "text-anchor": "middle" });
+      hover(b, `<b>${nm}</b>${label}: ${opt.fmt ? opt.fmt(v) : v}${opt.tipUnit || opt.unit || ""}${extra && extra[si] ? "<br>" + extra[si] : ""}`);
+    });
+    txt(svg, L + gi * gw + gw / 2, B + 16, label, { class: "cat", "text-anchor": "middle" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+const TABS = [
+  { name: "Online vs offline data", draw(p) {
+    p.innerHTML = `<h2>At matched data, corrections on the current policy beat demonstrations and batched rounds</h2><p class="sub">All policies trained from random weights. Offline datasets are matched to live imitation in human actions or in total samples; batch-online rounds (4 min collect, 4 min retrain) are matched in total samples.</p>`;
+    const S = [["Offline, as many human actions", "var(--s4)"], ["Offline, as many total samples", "var(--s3)"], ["Batch-online (retraining rounds)", "var(--s2)"], ["Fully online (live imitation)", "var(--s1)"]];
+    p.insertAdjacentHTML("beforeend", `<h3>Q2 · How soon an intervention reaches the policy (Fig. 4)</h3>` + legend(S));
+    grouped(holder(p), [["Cut paper", [25, 56, 69, 100], [null, null, "40 min wall-clock", "20 min wall-clock"]], ["Pour wine", [13, 19, 75, 100], [null, null, "44 min wall-clock", "22 min wall-clock"]]], S, { max: 100, ticks: [0, 50, 100], unit: "%", H: 170, bw: 34 });
+    const S2 = [["Live imitation, 40 min", "var(--s1)"], ["Offline imitation, 1× samples", "var(--o1)"], ["Offline, 1.5×", "var(--o2)"], ["Offline, 2×", "var(--o3)"]];
+    p.insertAdjacentHTML("beforeend", `<h3>More demonstrations don't close the gap (Fig. 7)</h3><p class="sub">Offline datasets contain 1, 1.5 or 2× as many steps as the whole live-imitation buffer after 40 min (which also counts its autonomous steps); each offline policy trains until success stops improving.</p>` + legend(S2));
+    const F7 = [["Shoot an arrow", [100, 75, 81, 81]], ["Crack an egg", [88, 31, 44, 56]], ["Seal with wax", [100, 50, 44, 69]], ["Pour coffee", [100, 63, 81, 75]]];
+    grouped(holder(p), F7, S2, { max: 100, ticks: [0, 50, 100], unit: "%", H: 170, bw: 26 });
+    p.insertAdjacentHTML("beforeend", table([["Cut paper (Fig. 4)", 25, 56, 69, 100], ["Pour wine (Fig. 4)", 13, 19, 75, 100]], ["Task", "Offline, human-matched", "Offline, sample-matched", "Batch-online", "Fully online"]) +
+      table(F7.map(([n, v]) => [n, ...v]), ["Task (Fig. 7)", "Live imitation 40 min", "Offline 1×", "Offline 1.5×", "Offline 2×"]) +
+      `<p class="note">Sources: paper Fig. 4 (bar labels and in-bar wall-clock minutes) and Fig. 7. Success over 16 evaluation trials each, one run per bar.</p>`);
+  } },
+  { name: "Final success, all variants", draw(p) {
+    p.innerHTML = `<h2>Same online minutes: the best live-imitation variant wins every task by 12–25 points</h2><p class="sub">Final success after each task's online budget (20 / 22 / 50 / 17 min). Baselines first spend 15–48 min on 30 demos plus offline training (see the timeline chart); HIL-SERL never gets off zero at the end.</p>`;
+    const S = [["Live imitation", "var(--s1)"], ["+ IDQL", "var(--b-light)"], ["+ residual RL", "var(--b-dark)"], ["Online HG-DAgger", "var(--s2)"], ["EXPO-FT", "var(--s3)"], ["HIL-SERL", "var(--s4)"]];
+    const V = [["Cut paper", [100, 94, 88, 88, 69, 0]], ["Pour wine", [100, 94, null, 75, 31, 0]], ["Take a photo", [63, 69, null, 50, 25, 0]], ["Strike a match", [75, 81, 88, 75, 75, 0]]];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    grouped(holder(p), V, S, { max: 100, ticks: [0, 25, 50, 75, 100], unit: "%", H: 230, bw: 17, nullText: "variant not run" });
+    p.insertAdjacentHTML("beforeend", table(V.map(([n, v]) => [n, ...v.map((x) => (x == null ? "–" : x))]), ["Task", "Live imitation", "+ IDQL", "+ residual RL", "Online HG-DAgger", "EXPO-FT", "HIL-SERL"]) +
+      `<p class="note">Source: paper Table 4 (rounded %, 16 trials each). The "12–25 pp" claim compares the best variant (bold in the paper) with the best baseline: cut paper 100 vs 88, pour wine 100 vs 75, take a photo 69 vs 50, strike a match 88 vs 75. HIL-SERL's curve touches 13% mid-run (Fig. 6) but ends at 0.</p>`);
+  } },
+  { name: "Online steps to reach", draw(p) {
+    p.innerHTML = `<h2>Not just faster: live imitation also needs no more online steps in 7 of 9 cells</h2><p class="sub">Online steps (operator + robot) at the first evaluation at or above each success level, thousands. Lower is better; "–" = never reached in the budget. Baselines' 30 offline demos are not counted.</p>`;
+    const S = [["Live imitation (best variant)", "var(--s1)"], ["Online HG-DAgger", "var(--s2)"], ["EXPO-FT", "var(--s3)"], ["HIL-SERL", "var(--s4)"]];
+    const V = [
+      ["Cut 50%", [0.8, 1.0, 1.9, null]], ["Cut 75%", [2.8, 3.1, null, null]], ["Cut 100%", [3.7, null, null, null]],
+      ["Wine 50%", [8.0, 7.3, null, null]], ["Wine 75%", [8.0, 9.5, null, null]], ["Wine 100%", [8.0, null, null, null]],
+      ["Photo 50%", [10.7, 13.4, null, null], ["+ IDQL"]], ["Match 50%", [1.9, 1.3, 2.4, null], ["+ residual RL"]], ["Match 75%", [3.1, 4.9, 3.5, null], ["+ residual RL"]],
+    ];
+    p.insertAdjacentHTML("beforeend", legend(S));
+    grouped(holder(p), V, S, { max: 14, ticks: [0, 4, 8, 12], unit: "k", H: 230, bw: 13, fmt: (v) => v.toFixed(1), tipUnit: "k steps" });
+    p.insertAdjacentHTML("beforeend", table(V.map(([n, v, e]) => [n + (e ? ` (${e[0]})` : ""), ...v.map((x) => (x == null ? "–" : x + "k"))]), ["Task · level", "Live imitation", "Online HG-DAgger", "EXPO-FT", "HIL-SERL"]) +
+      `<p class="note">Source: paper Table 2. Entries are upper bounds (first evaluation at or above the level). The two cells where HG-DAgger is ahead (wine 50%, match 50%) are where its 30-demo pretrained start helps early; the paper notes this matches Q1.</p>`);
+  } },
+  { name: "Thread a needle: RL", draw(p) {
+    p.innerHTML = `<h2>When corrections are too fine for a human, residual RL on the live buffer takes 6% → 63%</h2><p class="sub">One live-imitation run on threading a needle, forked at minute 30 (≈6% success). Success at minute 60 from power-on, except EXPO-FT, which is after the same 30 online minutes but its own offline stages.</p>`;
+    const rows = [
+      ["Live imitation + residual RL (frozen policy, live buffer)", 63, "var(--s1)", "Freeze at min 30, residual + 10-critic ensemble on the live buffer; ≈45 critic updates/s."],
+      ["Residual RL + 50 offline demos (1:1 ratio)", 50, "var(--b-light)", "Same, plus 50 extra demonstrations in a separate buffer — and their collection time."],
+      ["Live imitation + IDQL (best-of-16 chunk selection)", 19, "var(--b-light)", "Critic picks among the imitation policy's own samples."],
+      ["Residual RL, empty buffer", 19, "var(--b-light)", "Same residual, but discards the 30 min of live data."],
+      ["Residual RL while imitation keeps training", 19, "var(--b-light)", "Critic GPU also runs half of each imitation step: ≈19 critic updates/s."],
+      ["EXPO-FT + live imitation", 19, "var(--s3)", "EXPO-FT's critic + edit policy trained alongside imitation from the same fork."],
+      ["Live imitation alone (keep imitating)", 13, "var(--s1)", "No RL; operator keeps correcting."],
+      ["EXPO-FT (30 demos, pretrain, reward classifier)", 6, "var(--s3)", "Standard EXPO-FT after the same online learning time."],
+    ];
+    const W = 780, L = 330, T = 4, rh = 24, H = T + rows.length * rh + 26;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, holder(p));
+    const x = (v) => L + (v / 100) * (W - L - 50);
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: T, y2: H - 22 }, g); txt(svg, x(v), H - 8, v + "%", { "text-anchor": "middle" }); });
+    rows.forEach(([n, v, c, d], i) => {
+      const yy = T + i * rh;
+      txt(svg, L - 8, yy + 15, n, { class: "cat", "text-anchor": "end" });
+      const b = el("path", { d: hbar(L, yy + 5, x(v) - L, 13), fill: c }, svg);
+      txt(svg, x(v) + 5, yy + 15, v + "%", { class: "val" });
+      hover(b, `<b>${n}</b>${v}% success<br>${d}`);
+    });
+    p.insertAdjacentHTML("beforeend", `<div class="legend" style="margin-top:4px"><span><i style="background:var(--s1)"></i>Live imitation (paper's recipe)</span><span><i style="background:var(--b-light)"></i>Ablations of it</span><span><i style="background:var(--s3)"></i>EXPO-FT</span></div>` +
+      table(rows.map((r) => [r[0], r[1] + "%"]), ["Variant", "Success"]) +
+      `<p class="note">Sources: paper Sec. 4.5, Fig. 8 and Fig. 11 / Appendix F. 16 evaluation trials per point; one run per variant. Plotted against critic updates instead of minutes, the two residual variants follow about the same curve — the gap is critic throughput (45 vs 19 updates/s), not the algorithm.</p>`);
+  } },
+];
+const tabs = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach((t, i) => { const b = document.createElement("button"); b.textContent = t.name; b.onclick = () => show(i); tabs.appendChild(b); });
+function show(i) { [...tabs.children].forEach((b, j) => b.classList.toggle("on", i === j)); panel.innerHTML = ""; tip.hidden = true; TABS[i].draw(panel); }
+show(Math.min(TABS.length - 1, +location.hash.slice(1) || 0));
+</script>
+</body></html>

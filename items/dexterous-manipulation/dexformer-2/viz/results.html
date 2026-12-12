@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DexFormer 2.0 · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0; --b2: #c9ddf5; --b3: #e3eefa;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #2a5f99; --b2: #23425f; --b3: #1d2b3a;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+svg .cell { font-size: 11px; font-weight: 600; }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 0.8); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function axis(svg, x, H, ticks, label) {
+  const g = el("g", { class: "grid" }, svg);
+  ticks.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, x(ticks[0]) - 8, H - 8, label, { "text-anchor": "end" });
+}
+function whisk(svg, x, cy, m, sd) { el("line", { x1: x(m - sd), x2: x(m + sd), y1: cy, y2: cy, stroke: "var(--text-primary)", "stroke-width": 1.2, "pointer-events": "none" }, svg); }
+
+// Table 1: [policy, seenPair seenObj, seenPair unseenObj, heldPair seenObj, heldPair unseenObj] mean, sd
+const T1 = [
+  ["GRU", [64.82, 0.41], [65.61, 0.93], [31.28, 0.94], [33.18, 1.89], "var(--s2)"],
+  ["DexFormer 1.0", [66.02, 0.91], [70.65, 0.49], [14.15, 0.58], [11.53, 0.60], "var(--s7)"],
+  ["DexFormer 2.0", [89.01, 0.56], [89.01, 0.31], [51.18, 1.72], [48.85, 1.94], "var(--s1)"],
+];
+// Table 2 ablations (seen, held-out)
+const T2 = [
+  ["Full (Ours)", [89.01, 0.56], [51.18, 1.72], "memory ✓ · attention ✓ · tree bias ✓"],
+  ["w/o Memory", [79.14, 1.07], [24.45, 0.41], "Transformer-XL cache length 0"],
+  ["w/o Tree Bias", [78.43, 0.39], [24.15, 1.31], "keeps joint-role bias and descriptors"],
+  ["MLP + TXL", [73.69, 0.54], [18.90, 0.72], "no MorphAttention residual at all"],
+];
+// Table 3 coverage
+const T3 = [
+  [6, [56.58, 0.58], [0.07, 0.07], [14.21, 0.18]],
+  [12, [61.07, 0.31], [5.65, 0.41], [32.22, 0.24]],
+  [18, [89.01, 0.56], [51.18, 1.72], [79.55, 0.73]],
+];
+// Table 4 unseen hands / grippers (rows arms)
+const ARMS = ["Flexiv", "Franka", "KUKA", "xArm7"];
+const COLS = ["Revo2", "Wuji 1", "Tesollo DG-5F-M", "XHAND1", "Franka Hand", "Robotiq 2F-85", "xArm G1", "UMI WSG-50"];
+const T4 = [
+  [26.60, 41.20, 12.70, 26.50, 14.70, 7.00, 5.90, 3.70],
+  [4.60, 10.00, 7.00, 6.10, 18.70, 16.40, 20.20, 15.10],
+  [14.40, 24.10, 6.70, 6.80, 14.30, 8.10, 6.10, 3.60],
+  [10.70, 33.40, 20.70, 27.70, 18.80, 15.00, 13.10, 7.80],
+];
+const T4M = [14.07, 27.18, 11.78, 16.78, 16.62, 11.62, 11.32, 7.55];
+// Table 5 faults
+const T5 = [
+  ["GRU", [64.82, 59.51, 62.95], [31.28, 28.53, 30.77], "var(--s2)"],
+  ["DexFormer 1.0", [66.02, 56.61, 62.43], [14.15, 11.70, 12.25], "var(--s7)"],
+  ["DexFormer 2.0", [89.01, 81.74, 86.40], [51.18, 45.53, 49.63], "var(--s1)"],
+];
+// Table 6 real
+const T6 = [["Flexiv + Revo3 (held-out pair)", [4, 2, 5, 3, 3]], ["Flexiv + LEAP (training pair)", [5, 4, 5, 5, 4]]];
+const OBJ6 = [["Multicolor cube", "Multicolor cube"], ["Turquoise bottle", "Turquoise bottle"], ["Yellow die", "Yellow die"], ["White block", "White block"], ["White cylinder", "Capsule"]];
+
+const tabs = [["main", "Seen vs held-out pairs"], ["abl", "Ablations & coverage"], ["new", "Unseen hands & grippers"], ["fault", "Joint faults & real robot"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "main";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ main: mainTab, abl: ablTab, new: newTab, fault: faultTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+
+function mainTab() {
+  head("Held-out arm–hand pairs: 51% vs 31% (GRU) and 14% (DexFormer 1.0)", "Stable success, mean ± sd over 5 seeds, 1,000 episodes per embodiment. Held-out pairs combine an arm and a hand that were each seen in training, just never together.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${T1.map(r => `<span><i style="background:${r[5]}"></i>${r[0]}</span>`).join("")}<span>— = ±1 sd</span></div>`);
+  const GR = [["Seen pairs (18)", "Seen objects", 1], ["Seen pairs (18)", "Unseen YCB objects", 2], ["Held-out pairs (6)", "Seen objects", 3], ["Held-out pairs (6)", "Unseen YCB objects", 4]];
+  const W = 720, L = 170, R = 50, rowH = 58, H = GR.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Main results" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "stable SR %");
+  GR.forEach(([p, o, k], i) => {
+    const y = i * rowH + 4;
+    txt(svg, L - 10, y + 22, p, { class: "cat", "text-anchor": "end" });
+    txt(svg, L - 10, y + 36, o, { class: "grp", "text-anchor": "end" });
+    T1.forEach((r, j) => {
+      const [m, sd] = r[k];
+      const b = hbar(svg, L, y + 4 + j * 15, x(m) - L, 11, r[5]);
+      whisk(svg, x, y + 9.5 + j * 15, m, sd);
+      txt(svg, x(m + sd) + 5, y + 14 + j * 15, m.toFixed(1), { class: "val" });
+      hover(b, `<b>${r[0]}</b>${p} · ${o}<br>${m} ± ${sd}%`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Policy</th><th>Seen pairs · seen obj</th><th>Seen pairs · YCB</th><th>Held-out · seen obj</th><th>Held-out · YCB</th></tr>${T1.map(r => `<tr><td>${r[0]}</td>${[1, 2, 3, 4].map(k => `<td>${r[k][0]} ± ${r[k][1]}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table 1. Success = all 240 steps completed and object within 5 cm of the target for the final 0.5 s. Per-embodiment bars are in paper Fig. 6 (exact values only in the supplement).</p>`);
+}
+
+function ablTab() {
+  head("Memory, tree bias and pairing coverage each roughly halve (or zero) held-out success when removed", "Left: architecture ablations. Right-hand block: same architecture, trained on 6 / 12 / 18 arm–hand pairs at a matched interaction budget, evaluated on the same 6 held-out pairs.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--b1)"></i>Seen pairs (each run's own training set)</span><span><i style="background:var(--s1)"></i>Held-out pairs (same 6 everywhere)</span><span><i style="background:var(--s3)"></i>All 24 pairs</span></div>`);
+  const rows = [
+    ...T2.map(r => ({ n: r[0], d: r[3], seen: r[1], held: r[2], g: "Architecture (Table 2)" })),
+    ...T3.map(r => ({ n: `Train on ${r[0]} pairs`, d: `${r[0]} train / ${24 - r[0]} held-out in its own split`, seen: r[1], held: r[2], all: r[3], g: "Pairing coverage (Table 3)" })),
+  ];
+  const W = 720, L = 160, R = 50, rowH = 46, H = rows.length * rowH + 50;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablations" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "stable SR %");
+  let y = 0, lastG = "";
+  rows.forEach(r => {
+    if (r.g !== lastG) { txt(svg, 4, y + 10, r.g, { class: "grp" }); y += 14; lastG = r.g; }
+    txt(svg, L - 10, y + 16, r.n, { class: "cat", "text-anchor": "end" });
+    const bars = [["Seen", r.seen, "var(--b1)"], ["Held-out", r.held, "var(--s1)"]];
+    if (r.all) bars.push(["All 24", r.all, "var(--s3)"]);
+    bars.forEach(([n, [m, sd], c], j) => {
+      const b = hbar(svg, L, y + 2 + j * 12, x(m) - L, 9, c);
+      txt(svg, x(m) + 5, y + 10 + j * 12, m.toFixed(2), { class: "val" });
+      hover(b, `<b>${r.n} · ${n}</b>${m} ± ${sd}%<br>${r.d}`);
+    });
+    y += r.all ? 42 : 30;
+  });
+  svg.setAttribute("viewBox", `0 0 ${W} ${y + 30}`);
+  svg.querySelectorAll(".grid line").forEach(l => l.setAttribute("y2", y + 8));
+  svg.querySelectorAll("text").forEach(t => { if (t.getAttribute("y") == H - 8) t.setAttribute("y", y + 22); });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Setting</th><th>Seen</th><th>Held-out</th><th>All 24</th></tr>${rows.map(r => `<tr><td>${r.n}</td><td>${r.seen[0]} ± ${r.seen[1]}</td><td>${r.held[0]} ± ${r.held[1]}</td><td>${r.all ? r.all[0] + " ± " + r.all[1] : "–"}</td></tr>`).join("")}</table></details><p class="note">Source: paper Tables 2 and 3. All four arm types and all six hand types appear even in the 6-pair training set, so the coverage effect is about which <i>pairings</i> are seen.</p>`);
+}
+
+function newTab() {
+  head("Brand-new hands: 17% mean zero-shot; grippers via a virtual LEAP hand: 7–17%", "Frozen policy, seen objects, seen arm types. Dexterous hands fill the canonical slots by joint role; grippers are driven by retargeting a virtual LEAP hand's thumb–index distance.");
+  const W = 720, L = 70, T = 52, cw = (W - L - 10) / COLS.length, ch = 30;
+  const H = T + ARMS.length * ch + ch + 20;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Unseen hands heatmap" }, panel);
+  const shade = v => { const t = Math.min(1, v / 45); return `color-mix(in srgb, var(--s1) ${Math.round(12 + 78 * t)}%, var(--surface-1))`; };
+  txt(svg, L + cw * 2, 12, "Unseen dexterous hands (direct control)", { "text-anchor": "middle", class: "grp" });
+  txt(svg, L + cw * 6, 12, "Unseen grippers (virtual-hand retargeting)", { "text-anchor": "middle", class: "grp" });
+  el("line", { x1: L + cw * 4, x2: L + cw * 4, y1: 4, y2: H - 10, stroke: "var(--border)", "stroke-width": 2 }, svg);
+  COLS.forEach((c, j) => { const parts = c.split(" "); txt(svg, L + cw * j + cw / 2, 30, parts[0], { "text-anchor": "middle", class: "cat" }); if (parts[1]) txt(svg, L + cw * j + cw / 2, 43, parts.slice(1).join(" "), { "text-anchor": "middle", class: "grp" }); });
+  [...ARMS, "Mean"].forEach((a, i) => {
+    const y = T + i * ch, isM = a === "Mean";
+    txt(svg, L - 8, y + ch / 2 + 4, a, { class: "cat", "text-anchor": "end", "font-weight": isM ? 700 : 400 });
+    COLS.forEach((c, j) => {
+      const v = isM ? T4M[j] : T4[i][j];
+      const r = el("rect", { x: L + cw * j + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 4, fill: shade(v) }, svg);
+      txt(svg, L + cw * j + cw / 2, y + ch / 2 + 4, v.toFixed(1), { "text-anchor": "middle", class: "cell", fill: v > 25 ? "#fff" : "var(--text-primary)", "pointer-events": "none" });
+      hover(r, `<b>${a} + ${c}</b>${v}% stable SR${j >= 4 ? "<br>policy sees a virtual LEAP hand; jaws follow thumb–index distance" : "<br>hand never seen in training"}`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Arm</th>${COLS.map(c => `<th>${c}</th>`).join("")}</tr>${ARMS.map((a, i) => `<tr><td>${a}</td>${T4[i].map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}<tr><td><b>Mean</b></td>${T4M.map(v => `<td>${v}</td>`).join("")}</tr></table></details><p class="note">Source: paper Table 4 (means; per-cell sd omitted here, 0.6–4.5 pp). Darker = higher. For comparison, the six training-type hands on held-out pairs average 51.18%. The gripper columns test retargeting, not transfer to a gripper morphology (the authors say so).</p>`);
+}
+
+function faultTab() {
+  head("A stuck finger joint costs ≤7.3 pp; on a real Flexiv arm the depth student grasps 23/25 (LEAP) and 17/25 (held-out Revo3)", "Top: one hand joint's target held at zero from the start (Initial) or frozen at its angle after 1 s (Mid). Bottom: real-world trials, 5 per object.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${T5.map(r => `<span><i style="background:${r[3]}"></i>${r[0]}</span>`).join("")}</div>`);
+  const CONDS = ["Normal", "Initial fault", "Mid-episode fault"];
+  const W = 720, L = 170, R = 50, rowH = 52, H = 6 * rowH + 40;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Faults" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "stable SR %");
+  let i = 0;
+  [["Seen pairs (18)", 1], ["Held-out pairs (6)", 2]].forEach(([g, k]) => {
+    CONDS.forEach((c, ci) => {
+      const y = i * rowH + 4;
+      if (ci === 0) txt(svg, 4, y + 6, g, { class: "grp" });
+      txt(svg, L - 10, y + 26, c, { class: "cat", "text-anchor": "end" });
+      T5.forEach((r, j) => {
+        const v = r[k][ci];
+        const b = hbar(svg, L, y + 10 + j * 13, x(v) - L, 10, r[3]);
+        txt(svg, x(v) + 5, y + 19 + j * 13, v.toFixed(2), { class: "val" });
+        hover(b, `<b>${r[0]} · ${g}</b>${c}: ${v}%<br>Normal: ${r[k][0]}% (Δ ${(v - r[k][0]).toFixed(2)} pp)`);
+      });
+      i++;
+    });
+  });
+  // real robot
+  const W2 = 720, L2 = 200, cw = 90, H2 = 92;
+  const svg2 = el("svg", { viewBox: `0 0 ${W2} ${H2}`, role: "img", "aria-label": "Real robot trials" }, panel);
+  OBJ6.forEach((o, j) => txt(svg2, L2 + cw * j + cw / 2, 12, `Obj. ${j + 1}`, { "text-anchor": "middle", class: "cat" }));
+  txt(svg2, L2 + cw * 5 + cw / 2, 12, "Total", { "text-anchor": "middle", class: "cat" });
+  T6.forEach(([n, v], i) => {
+    const y = 22 + i * 32;
+    txt(svg2, L2 - 10, y + 18, n, { class: "cat", "text-anchor": "end" });
+    v.forEach((s, j) => {
+      for (let k = 0; k < 5; k++) el("circle", { cx: L2 + cw * j + 20 + k * 12, cy: y + 14, r: 4.5, fill: k < s ? (i ? "var(--s3)" : "var(--s1)") : "none", stroke: i ? "var(--s3)" : "var(--s1)", "stroke-width": 1.2 }, svg2);
+      const hit = el("rect", { x: L2 + cw * j + 10, y: y + 2, width: cw - 16, height: 24, fill: "transparent" }, svg2);
+      hover(hit, `<b>${n}</b>${o6(i, j)}: ${s}/5`);
+    });
+    const tot = v.reduce((a, b) => a + b, 0);
+    txt(svg2, L2 + cw * 5 + cw / 2, y + 18, `${tot}/25 (${tot * 4}%)`, { "text-anchor": "middle", class: "val" });
+  });
+  function o6(i, j) { return OBJ6[j][i]; }
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Policy</th><th>Seen normal</th><th>Seen initial</th><th>Seen mid</th><th>Held-out normal</th><th>Held-out initial</th><th>Held-out mid</th></tr>${T5.map(r => `<tr><td>${r[0]}</td>${r[1].map(v => `<td>${v}</td>`).join("")}${r[2].map(v => `<td>${v}</td>`).join("")}</tr>`).join("")}</table><table><tr><th>Real robot</th><th>Obj 1</th><th>Obj 2</th><th>Obj 3</th><th>Obj 4</th><th>Obj 5</th><th>Total</th></tr>${T6.map(([n, v]) => `<tr><td>${n}</td>${v.map(s => `<td>${s}/5</td>`).join("")}<td>${v.reduce((a, b) => a + b, 0)}/25</td></tr>`).join("")}</table></details><p class="note">Source: paper Tables 5 and 6. Real trials: a depth-based student distilled in sim with DAgger; once it reaches the target, a scripted routine lifts the object into a basket. Obj. 5 is a white cylinder for Revo3 and a capsule for LEAP. Not directly comparable with sim success.</p>`);
+}
+render();
+</script>
+</body></html>

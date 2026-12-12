@@ -6,6 +6,18 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: flomo
+  note: π0.5 (fine-tuned end-to-end) is the VLA baseline on RoboTwin (44.8% avg vs FloMo 63.6%)
+- id: recova
+  note: Real-robot task and recovery policies are both fine-tuned from the π0.5 base checkpoint; π0 / π0-FAST / π0.5 are simulation baselines
+- id: omniact
+  note: "π0.5-DROID is a baseline — 17.8% on unseen sim arms, 28.2% on the Franka sim benchmark, 13/20 on a real Franka"
+- id: insync
+  note: Frozen π0.5 (DROID joint-position) is System 1 on RoboLab and LIBERO-PRO; the RL-trained 4B planner lifts it from 13.9% (zero-shot planner) to 30.3% on RoboLab-120 vague
+- id: pixel-code-policy
+  note: π0.5 is the neural baseline, fine-tuned per task on the same 50 demos (41.7% vs 84.7% real) and co-trained on RoboTwin (70.7% vs 78.2%)
+- id: code-as-dagger
+  note: π0.5 is both the failing policy whose rollouts guide the code teacher and the shared student fine-tuned on recovery data (RoboDojo 25.7 → 59.3%)
 - id: x-harness
   note: Six frozen π0.5 fine-tunes and π0 are base policies the harness calls as a tool (π0.5 VLABench 25.5 → 68.3, LIBERO-PRO 58.6 → 95.4)
 - id: tempo

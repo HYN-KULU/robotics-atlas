@@ -3,6 +3,12 @@ title: Qwen
 group: company
 affiliation: Alibaba's Qwen team
 models_in:
+- id: insync
+  note: Qwen3.5-4B is the System 2 planner RL-trained with InSync (EB-ALFRED 83.7%, RoboLab-120 vague 30.3% / 40.8%)
+- id: simsure
+  note: Qwen3.8 (served locally) is the joint-authoring agent and classifies each asset's rest type; Qwen2.5-VL-7B (LoRA) is the image-to-3D layout model
+- id: self-adaptive-vla
+  note: Qwen-3.5-0.8B is the VLM encoder of the base VLA (with a 340M DiT action expert)
 - id: x-harness
   note: Quantized local Qwen3.6-35B/27B for zero-API edge rescue on RoboCasa365 (compiled Offline code still beats local rescue, 65.6 vs 57.3)
 - id: dexforesight

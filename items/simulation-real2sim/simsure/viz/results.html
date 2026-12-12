@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimSure · Results explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #1a4f8c; --b2: #5b9ee8; --b3: #a8cdf5; --g0: #bdb8ae;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s7: #9887ef; --s8: #eb6263;
+    --b1: #8fc0f7; --b2: #4f93dc; --b3: #24588f; --g0: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 720px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.ctl button { font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.ctl button.on { color: var(--text-primary); border-color: var(--s1); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+svg { display: block; width: 100%; max-width: 720px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 11px; fill: var(--text-primary); }
+svg .name { font-size: 12px; fill: var(--text-primary); }
+svg .grp { font-size: 10.5px; fill: var(--text-tertiary); font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 720px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); overflow-x: auto; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 290 > innerWidth) x = e.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function hbar(g, x0, x1, y, h, fill) { const w = Math.max(x1 - x0, 0.5), r = Math.min(4, w, h / 2); return el("path", { d: "M" + x0 + "," + y + "H" + (x0 + w - r) + "Q" + (x0 + w) + "," + y + " " + (x0 + w) + "," + (y + r) + "V" + (y + h - r) + "Q" + (x0 + w) + "," + (y + h) + " " + (x0 + w - r) + "," + (y + h) + "H" + x0 + "Z", fill: fill }, g); }
+function vbar(g, x, w, y0, y1, fill) { const h = Math.max(y0 - y1, 0.5), r = Math.min(4, h, w / 2); y1 = y0 - h; return el("path", { d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 + "H" + (x + w - r) + "Q" + (x + w) + "," + y1 + " " + (x + w) + "," + (y1 + r) + "V" + y0 + "Z", fill: fill }, g); }
+function legend(items) { return '<div class="legend">' + items.map(function (i) { return '<span style="--c:' + i[1] + '">' + i[0] + "</span>"; }).join("") + "</div>"; }
+function tableHTML(head, rows, sm) { return "<details><summary>" + (sm || "Table view") + "</summary><table><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + (c == null ? "–" : c) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></details>"; }
+function css(v) { return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim(); }
+
+// ---------- Tab 1: per-source pass rates (Paper Fig. 2; step columns from Table S2) ----------
+const SRC = [
+  { g: "General 3D", n: "Objaverse (rigid)", rel: 0, cm: 54, ver: 77, nv: 36717, art: 0, s2: [50683, 0, 54, 55, 55, 55, 55, 77, 77] },
+  { g: "", n: "Objaverse (articulated)", rel: 0, cm: 7, ver: 67, nv: 11500, art: 100, s2: [17796, 0, 7, 17, 49, 49, 57, 67, 67] },
+  { g: "“Simulation”, untested", n: "Artiverse", rel: 0, cm: 5, ver: 86, nv: 2942, art: 100, s2: [3543, 0, 5, 5, 49, 49, 54, 77, 86] },
+  { g: "", n: "GRScenes", rel: 0, cm: 51, ver: 86, nv: 12526, art: 7, s2: [20899, 0, 51, 53, 66, 66, 67, 89, 86] },
+  { g: "VLM-judged physics", n: "PhysX-Mobility", rel: 0, cm: 13, ver: 85, nv: 1556, art: 100, s2: [1887, 0, 13, 12, 54, 57, 69, 76, 85] },
+  { g: "", n: "PhysXVerse", rel: 0, cm: 38, ver: 73, nv: 5767, art: 41, s2: [8023, 0, 38, 39, 52, 52, 56, 70, 73] },
+  { g: "Released as sim-ready", n: "UniPhys-40K", rel: 0, cm: 58, ver: 85, nv: 30819, art: 21, s2: [38897, 0, 58, 62, 72, 72, 75, 84, 85] },
+  { g: "", n: "SimReadyCentral", rel: 71, cm: null, ver: 90, nv: 2105, art: 22, s2: [2575, 71, null, 59, 66, 66, 75, 88, 90] },
+  { g: "", n: "Palatial", rel: 86, cm: null, ver: 97, nv: 972, art: 8, s2: [1013, 86, 70, 73, 84, 84, 86, 94, 97] }
+];
+function tab1(P) {
+  P.innerHTML = '<h2>Almost nothing passes as released; refinement lifts every source to 67–97%</h2>' +
+    '<p class="sub">Share of each source dataset passing SimSure\'s behavior tests at three stages. Even the two "sim-ready" libraries that ship colliders start at 71% and 86%. Overall: 2% → 36% → 80% of 145,316 assets.</p>' +
+    legend([["As released", "var(--g0)"], ["+ colliders & mass", "var(--b3)"], ["After full SimSure refinement", "var(--s1)"]]);
+  const W = 720, L = 190, R = 40, rowH = 30, top = 22;
+  let y = top; const rows = [];
+  SRC.forEach(function (s) { if (s.g) y += 16; rows.push({ s: s, y: y }); y += rowH; });
+  const H = y + 22, svg = el("svg", { viewBox: "0 0 " + W + " " + H }, P);
+  const x = function (v) { return L + (W - L - R) * v / 100; };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (v) { el("line", { x1: x(v), x2: x(v), y1: top - 6, y2: H - 18 }, g); tx(svg, x(v), H - 4, v + "%", { "text-anchor": "middle" }); });
+  rows.forEach(function (r) {
+    const s = r.s, cy = r.y + rowH / 2;
+    if (s.g) tx(svg, 6, r.y - 3, s.g, { class: "grp" });
+    tx(svg, L - 10, cy + 4, s.n, { "text-anchor": "end", class: "name" });
+    const lo = Math.min(s.rel, s.cm == null ? s.rel : s.cm);
+    el("line", { x1: x(lo), x2: x(s.ver), y1: cy, y2: cy, stroke: css("--border"), "stroke-width": 3 }, svg);
+    const pts = [[s.rel, "--g0", "As released"], [s.cm, "--b3", "+ colliders & mass"], [s.ver, "--s1", "Verified after refinement"]];
+    pts.forEach(function (p) { if (p[0] == null) return; el("circle", { cx: x(p[0]), cy: cy, r: 6, fill: css(p[1]), stroke: css("--surface-1"), "stroke-width": 1.5 }, svg); });
+    tx(svg, x(s.ver) + 10, cy + 4, s.ver + "%", { class: "val" });
+    const hit = el("rect", { x: 0, y: r.y, width: W, height: rowH, fill: "transparent" }, svg);
+    hv(hit, "<b>" + s.n + "</b>As released: " + s.rel + "%<br>+ colliders &amp; mass: " + (s.cm == null ? "not reported separately in Fig. 2" : s.cm + "%") + "<br>Verified after refinement: " + s.ver + "%<br>Verified assets in SimSure-100K: " + s.nv.toLocaleString() + " (" + s.art + "% articulated)");
+  });
+  P.insertAdjacentHTML("beforeend", tableHTML(["Source", "n (Tab. S2)", "As rel.", "Coll.+mass", "Thicken", "Carve", "Range", "Friction", "Rest pose", "Verified"],
+    SRC.map(function (s) { return [s.n].concat(s.s2.map(function (v, i) { return v == null ? null : (i === 0 ? v.toLocaleString() : v + "%"); })); })
+      .concat([["All sources", "145,316", "2%", "36%", null, null, null, null, null, "80%"]]),
+    "Table view: cumulative pass rate after each refinement step (Paper Table S2)") +
+    '<p class="src">Source: Paper Fig. 2 (three stages) and Table S2 (every step). SimReadyCentral has no separate colliders-and-mass step in Fig. 2. Palatial\'s colliders-and-mass step is 70% in Table S2, below its as-released 86%, so it is omitted from the chart to match Fig. 2.</p>');
+}
+
+// ---------- Tab 2: specification accuracy (Paper Table 1) ----------
+const SPEC = [
+  { n: "PhysX-Bench, Qwen3.8 judge", p: 48, r: 51, f: 50, c: "--g0" },
+  { n: "PhysX-Bench, Opus 5.5 judge", p: 49, r: 72, f: 58, c: "--g0" },
+  { n: "PhysX-Bench, GPT 6 Astra judge", p: 50, r: 52, f: 51, c: "--g0" },
+  { n: "NVIDIA SimReady spec", p: 51, r: 48, f: 49, c: "--g0" },
+  { n: "SimSure (ours)", p: 88, r: 96, f: 92, c: "--s1" }
+];
+let specM = "p";
+function tab2(P) {
+  const M = { p: "Precision", r: "Recall", f: "F1" };
+  P.innerHTML = '<h2>Simulated tests beat VLM video judges and the SimReady spec on precision</h2>' +
+    '<p class="sub">Agreement with a reference on 200 stratified assets (simulator measurements plus human verdicts from renders and traces). Precision matters most: a false pass ships an asset that breaks in simulation.</p>' +
+    '<div class="ctl">Metric: ' + Object.keys(M).map(function (k) { return '<button data-m="' + k + '" class="' + (k === specM ? "on" : "") + '">' + M[k] + "</button>"; }).join("") + "</div>";
+  P.querySelectorAll(".ctl button").forEach(function (b) { b.onclick = function () { specM = b.dataset.m; tab2(P); }; });
+  const W = 720, L = 210, R = 40, rowH = 30, top = 8, H = top + SPEC.length * rowH + 22;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, P), x = function (v) { return L + (W - L - R) * v / 100; };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (v) { el("line", { x1: x(v), x2: x(v), y1: top, y2: H - 18 }, g); tx(svg, x(v), H - 4, v, { "text-anchor": "middle" }); });
+  SPEC.forEach(function (s, i) {
+    const y = top + i * rowH, v = s[specM];
+    tx(svg, L - 10, y + rowH / 2 + 4, s.n, { "text-anchor": "end", class: "name" });
+    const b = hbar(svg, x(0), x(v), y + 7, rowH - 14, css(s.c));
+    tx(svg, x(v) + 6, y + rowH / 2 + 4, v, { class: "val" });
+    hv(b, "<b>" + s.n + "</b>Precision " + s.p + " · Recall " + s.r + " · F1 " + s.f);
+  });
+  P.insertAdjacentHTML("beforeend", tableHTML(["Method", "Precision", "Recall", "F1"], SPEC.map(function (s) { return [s.n, s.p, s.r, s.f]; })) +
+    '<p class="src">Source: Paper Table 1 (protocol in Sec. S6). Also from the text: half of the assets that pass SimReady fail SimSure (492 of 1,028), and the PhysX-Bench score separates SimSure passes from failures at AUC 0.52–0.56.</p>');
+}
+
+// ---------- Tab 3: image-to-3D (Paper Table 2) ----------
+const GEN = [
+  { n: "PhysX-Omni", d: "PhysX data", ja: 0.08, me: 0.23, v: 50, iou: 0.28 },
+  { n: "URDF-Anything+", d: "PartNet + PhysX-3D", ja: 0.01, me: 0.24, v: 4, iou: 0.31 },
+  { n: "PhysForge*", d: "SimSure-100K", ja: 0.03, me: 0.22, v: 11, iou: 0.39 },
+  { n: "Ours, data ablation", d: "UniPhys-40K", ja: 0.05, me: 0.22, v: 31, iou: 0.42 },
+  { n: "Ours, joint-tokens", d: "SimSure-100K", ja: 0.16, me: 0.17, v: 106, iou: 0.53 },
+  { n: "Ours", d: "SimSure-100K", ja: 0.19, me: 0.16, v: 117, iou: 0.53, ours: 1 }
+];
+let genM = "v";
+function tab3(P) {
+  const M = { v: ["Verified outputs (# of 850)", 120, 1], ja: ["Joint accuracy (all joints right)", 0.2, 0], iou: ["Layout box IoU", 0.6, 0] };
+  P.innerHTML = '<h2>An image-to-3D model trained on SimSure-100K: 117 of 850 outputs pass in simulation</h2>' +
+    '<p class="sub">From a single image, on 850 held-out articulated objects. Verified = passes SimSure\'s tests with its own colliders and every joint right. Absolute numbers stay low; the gap to baselines is the point.</p>' +
+    '<div class="ctl">Metric: ' + Object.keys(M).map(function (k) { return '<button data-m="' + k + '" class="' + (k === genM ? "on" : "") + '">' + M[k][0] + "</button>"; }).join("") + "</div>";
+  P.querySelectorAll(".ctl button").forEach(function (b) { b.onclick = function () { genM = b.dataset.m; tab3(P); }; });
+  const W = 720, L = 160, R = 50, rowH = 30, top = 8, H = top + GEN.length * rowH + 22, mx = M[genM][1];
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, P), x = function (v) { return L + (W - L - R) * v / mx; };
+  const g = el("g", { class: "grid" }, svg);
+  for (let i = 0; i <= 4; i++) { const v = mx * i / 4; el("line", { x1: x(v), x2: x(v), y1: top, y2: H - 18 }, g); tx(svg, x(v), H - 4, M[genM][2] ? Math.round(v) : v.toFixed(2), { "text-anchor": "middle" }); }
+  GEN.forEach(function (s, i) {
+    const y = top + i * rowH, v = s[genM];
+    tx(svg, L - 10, y + rowH / 2 + 4, s.n, { "text-anchor": "end", class: "name" });
+    const b = hbar(svg, x(0), x(v), y + 7, rowH - 14, css(s.ours ? "--s1" : (s.n.indexOf("Ours") === 0 ? "--b3" : "--g0")));
+    tx(svg, x(v) + 6, y + rowH / 2 + 4, M[genM][2] ? v : v.toFixed(2), { class: "val" });
+    hv(b, "<b>" + s.n + "</b>Train data: " + s.d + "<br>Joint acc. " + s.ja.toFixed(2) + " · Motion err. " + s.me.toFixed(2) + "<br>Box IoU " + s.iou.toFixed(2) + " · Verified " + s.v + " / 850");
+  });
+  P.insertAdjacentHTML("beforeend", legend([["This paper's model", "var(--s1)"], ["Its ablations", "var(--b3)"], ["Baselines", "var(--g0)"]]) +
+    tableHTML(["Method", "Train data", "Box IoU", "Joint acc.", "Motion err.", "Verified (#)"], GEN.map(function (s) { return [s.n, s.d, s.iou.toFixed(2), s.ja.toFixed(2), s.me.toFixed(2), s.v]; })
+      .concat([["UniPhysGen (+GT parts)", "UniPhys-40K", "GT", "0.07", "0.28", 53], ["Ours (+GT parts)", "SimSure-100K", "GT", "0.65", "0.05", 466]])) +
+    '<p class="src">Source: Paper Table 2. *PhysForge is unreleased; the authors re-implemented it and trained it on SimSure-100K. Baselines predict no colliders, so MuJoCo builds convex hulls of their visual meshes. Rows given ground-truth parts are in the table view only.</p>');
+}
+
+// ---------- Tab 4: robot task generation (Paper Table 3) ----------
+const TASKS = ["Tabletop pick & place (Franka)", "Tabletop open (Franka)", "Mobile open (RBY1)"];
+const POOLS = [
+  { n: "UniPhys-40K, by category", c: "--g0", d: [[52, 27, 1587, 142, 38, 23], [7, 7, 400, 20, 86, 3], [38, 16, 940, 70, 9, 5]] },
+  { n: "SimSure-100K, by category", c: "--b3", d: [[79, 46, 2758, 230, 41, 23], [39, 20, 1207, 103, 86, 9], [55, 17, 1041, 80, 11, 4]] },
+  { n: "SimSure-100K, by interaction profile", c: "--s1", d: [[95, 66, 3957, 269, 64, 45], [64, 36, 2146, 175, 93, 18], [99, 38, 2270, 207, 25, 11]] }
+];
+let taskM = 5;
+function tab4(P) {
+  const M = { 0: ["Physically feasible tasks %", 100], 1: ["Expert success %", 100], 2: ["Demos collected (#)", 4000], 5: ["Policy task success %", 60] };
+  P.innerHTML = '<h2>Picking objects by measured interaction profile doubles policy success</h2>' +
+    '<p class="sub">Same budget per pool (300 objects × 20 expert tries). Matching objects to the robot\'s jaw, payload, pull force and reach makes more tasks feasible, yields more demos, and the diffusion policy trained on them does better on 30 held-out objects.</p>' +
+    '<div class="ctl">Metric: ' + Object.keys(M).map(function (k) { return '<button data-m="' + k + '" class="' + (+k === taskM ? "on" : "") + '">' + M[k][0] + "</button>"; }).join("") + "</div>" +
+    legend(POOLS.map(function (p) { return [p.n, "var(" + p.c + ")"]; }));
+  P.querySelectorAll(".ctl button").forEach(function (b) { b.onclick = function () { taskM = +b.dataset.m; tab4(P); }; });
+  const W = 720, L = 44, R = 10, top = 14, H = 250, base = H - 40, mx = M[taskM][1];
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, P), y = function (v) { return base - (base - top) * v / mx; };
+  const g = el("g", { class: "grid" }, svg);
+  for (let i = 0; i <= 4; i++) { const v = mx * i / 4; el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); tx(svg, L - 6, y(v) + 4, Math.round(v), { "text-anchor": "end" }); }
+  const gw = (W - L - R) / 3, bw = 34;
+  TASKS.forEach(function (t, ti) {
+    const cx = L + gw * ti + gw / 2;
+    tx(svg, cx, base + 18, t, { "text-anchor": "middle", class: "name" });
+    POOLS.forEach(function (p, pi) {
+      const v = p.d[ti][taskM], bx = cx + (pi - 1.5) * (bw + 6) + 3;
+      const b = vbar(svg, bx, bw, base, y(v), css(p.c));
+      tx(svg, bx + bw / 2, y(v) - 5, taskM === 2 ? v.toLocaleString() : v, { "text-anchor": "middle", class: "val" });
+      const r = p.d[ti];
+      hv(b, "<b>" + p.n + "</b>" + t + "<br>Feasible " + r[0] + "% · Expert " + r[1] + "%<br>Demos " + r[2].toLocaleString() + " on " + r[3] + " objects<br>Policy: grasp " + r[4] + "% · task " + r[5] + "%");
+    });
+  });
+  el("line", { x1: L, x2: W - R, y1: base, y2: base, class: "base" }, svg);
+  const rows = [];
+  TASKS.forEach(function (t, ti) { POOLS.forEach(function (p) { const r = p.d[ti]; rows.push([t, p.n, r[0], r[1], r[2].toLocaleString(), r[3], r[4], r[5]]); }); });
+  P.insertAdjacentHTML("beforeend", tableHTML(["Task", "Object pool", "Feasible %", "Expert %", "Demos", "Objects w/ demo", "Policy grasp %", "Policy task %"], rows) +
+    '<p class="src">Source: Paper Table 3. Policies: LeRobot DiT diffusion policy with CLIP encoder, tested on 30 held-out objects × 10 episodes; 95% CIs in Sec. S8 (e.g. pick & place 45%, CI 36–54). Same-size control in Sec. S8: SimSure assets with UniPhys-40K\'s object and demo counts reach 32% on pick & place.</p>');
+}
+
+const TABS = [["Source datasets", tab1], ["Spec accuracy", tab2], ["Image-to-3D", tab3], ["Robot tasks", tab4]];
+let cur = 0;
+function render() {
+  const T = document.getElementById("tabs"), P = document.getElementById("panel");
+  T.innerHTML = TABS.map(function (t, i) { return '<button class="' + (i === cur ? "on" : "") + '" data-i="' + i + '">' + t[0] + "</button>"; }).join("");
+  T.querySelectorAll("button").forEach(function (b) { b.onclick = function () { cur = +b.dataset.i; render(); }; });
+  P.innerHTML = ""; TABS[cur][1](P);
+}
+render();
+</script>
+</body></html>

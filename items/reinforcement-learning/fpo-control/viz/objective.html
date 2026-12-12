@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPO++ objective explorer</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --muted: #b9b5ad;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2f2e2b;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --muted: #55534e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); margin-left: 6px; font-weight: normal; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.tabs button, .seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.tabs button.on, .seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.lbl { color: var(--text-tertiary); font-size: 12px; margin-right: 4px; }
+input[type=range] { vertical-align: middle; width: 140px; }
+svg { width: 100%; display: block; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-top: 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.note { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; margin-top: 8px; color: var(--text-secondary); font-size: 12.5px; line-height: 1.45; }
+.note b { color: var(--text-primary); }
+.panel { display: none; } .panel.on { display: block; }
+.tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 5px 8px; border-radius: 6px; display: none; z-index: 9; }
+details { margin-top: 8px; color: var(--text-secondary); font-size: 12px; }
+table { border-collapse: collapse; margin-top: 6px; } td, th { border-bottom: 1px solid var(--border); padding: 3px 10px; text-align: left; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2>How FPO++ turns a flow-matching loss into a PPO-style update <span class="badge">Illustrative · not paper data</span></h2>
+<p class="sub">Curves are computed from the paper's equations (Eq. 1, 9, 10, 11); sample values in the second tab are made up to show the mechanism.</p>
+<div class="tabs" id="tabs"><button class="on" data-p="p1">1 · Trust region (ASPO)</button><button data-p="p2">2 · Per-sample vs per-action ratio</button></div>
+
+<div class="panel on" id="p1">
+  <div class="controls">
+    <span><span class="lbl">Advantage sign</span><span class="seg" id="advSeg"><button data-a="1">Â &gt; 0 (good action)</button><button class="on" data-a="-1">Â &lt; 0 (bad action)</button></span></span>
+    <span><span class="lbl">ε<sub>clip</sub></span><input type="range" id="eps" min="0.02" max="0.3" step="0.01" value="0.1"> <b id="epsV">0.10</b></span>
+  </div>
+  <svg id="s1" viewBox="0 0 680 270"></svg>
+  <div class="legend"><span><i style="background:var(--c1)"></i>ASPO (what FPO++ uses)</span><span><i style="background:var(--c2)"></i>PPO clip</span><span><i style="background:var(--c3)"></i>SPO</span><span><i style="background:var(--muted)"></i>trust region 1 ± ε</span></div>
+  <div class="note" id="n1"></div>
+</div>
+
+<div class="panel" id="p2">
+  <div class="controls">
+    <span><span class="lbl">Spread across (τ, ε) samples</span><input type="range" id="spread" min="0" max="1" step="0.01" value="0.55"></span>
+    <span><span class="lbl">Mean drift of log-ratio</span><input type="range" id="drift" min="-0.2" max="0.2" step="0.005" value="0.05"></span>
+    <span class="lbl">Â &gt; 0, ε = 0.1, N<sub>mc</sub> = 8</span>
+  </div>
+  <svg id="s2" viewBox="0 0 680 220"></svg>
+  <div class="legend"><span><i style="background:var(--c1)"></i>sample still gets gradient</span><span><i style="background:var(--muted)"></i>sample clipped (no gradient)</span><span><i style="background:var(--c2)"></i>per-action ratio (mean of samples)</span></div>
+  <div class="note" id="n2"></div>
+</div>
+
+<details><summary>Formulas used</summary>
+<table>
+<tr><th>Term</th><th>Definition (paper)</th></tr>
+<tr><td>Per-sample ratio (Eq. 9)</td><td>ρ̂⁽ⁱ⁾ = exp(ℓ⁽ⁱ⁾<sub>old</sub> − ℓ⁽ⁱ⁾<sub>θ</sub>), ℓ = CFM loss of one (τ, ε) draw</td></tr>
+<tr><td>Per-action ratio (Eq. 8, vanilla FPO)</td><td>exp of the mean over the N<sub>mc</sub> draws: clipped all-or-nothing</td></tr>
+<tr><td>PPO (Eq. 1)</td><td>min(ρÂ, clip(ρ, 1±ε)Â)</td></tr>
+<tr><td>SPO (Eq. 10)</td><td>ρÂ − |Â|/(2ε) · (ρ−1)²</td></tr>
+<tr><td>ASPO (Eq. 11)</td><td>PPO if Â ≥ 0, SPO if Â &lt; 0</td></tr>
+</table></details>
+<div class="src">Source: equations from Yi, Choi et al., "Flow Policy Gradients for Robot Control" (arXiv 2602.02481), Sec. 3. Values plotted are the objective per unit |Â|.</div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const tip = document.getElementById('tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.display='block'; tip.style.left=(e.clientX+12)+'px'; tip.style.top=(e.clientY+12)+'px'; }
+function hideTip(){ tip.style.display='none'; }
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on', x===b));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on', p.id===b.dataset.p));
+});
+let A = -1;
+document.querySelectorAll('#advSeg button').forEach(b => b.onclick = () => {
+  A = +b.dataset.a; document.querySelectorAll('#advSeg button').forEach(x=>x.classList.toggle('on', x===b)); draw1();
+});
+const clip = (x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const ppo = (r,a,e)=>Math.min(r*a, clip(r,1-e,1+e)*a);
+const spo = (r,a,e)=>r*a - Math.abs(a)/(2*e)*(r-1)**2;
+const aspo = (r,a,e)=> a>=0 ? ppo(r,a,e) : spo(r,a,e);
+const dnum = (f,r,a,e)=> (f(r+1e-4,a,e)-f(r-1e-4,a,e))/2e-4;
+function draw1(){
+  const e = +document.getElementById('eps').value; document.getElementById('epsV').textContent = e.toFixed(2);
+  const W=680,H=270,L=52,R=16,T=14,B=34, x0=0.5, x1=1.5;
+  const fs=[['PPO',ppo,'--c2',2.2,'6 4'],['SPO',spo,'--c3',2.2,'2 3'],['ASPO',aspo,'--c1',3.2,'']];
+  let ys=[]; for(let r=x0;r<=x1;r+=0.01) fs.forEach(f=>ys.push(f[1](r,A,e)));
+  let y0=Math.min(...ys), y1=Math.max(...ys); const pad=(y1-y0)*0.08||0.1; y0-=pad; y1+=pad;
+  const X=r=>L+(r-x0)/(x1-x0)*(W-L-R), Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+  let s='';
+  for(let r=0.5;r<=1.5001;r+=0.25){ s+=`<line x1="${X(r)}" x2="${X(r)}" y1="${T}" y2="${H-B}" stroke="${css('--grid')}"/><text x="${X(r)}" y="${H-B+15}" text-anchor="middle">${r.toFixed(2)}</text>`; }
+  const step=(y1-y0)/4; for(let i=0;i<=4;i++){ const v=y0+i*step; s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--grid')}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+  s+=`<rect x="${X(1-e)}" y="${T}" width="${X(1+e)-X(1-e)}" height="${H-T-B}" fill="${css('--muted')}" opacity="0.18"/>`;
+  s+=`<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle">ratio ρ̂ = exp(ℓ_old − ℓ_new) for one (τ, ε) sample</text>`;
+  s+=`<text x="12" y="${(T+H-B)/2}" text-anchor="middle" transform="rotate(-90 12 ${(T+H-B)/2})">objective ψ (per |Â|)</text>`;
+  fs.forEach(([n,f,c,w,d])=>{ let p=''; for(let r=x0;r<=x1+1e-9;r+=0.005) p+=(p?'L':'M')+X(r).toFixed(1)+','+Y(f(r,A,e)).toFixed(1);
+    s+=`<path d="${p}" fill="none" stroke="${css(c)}" stroke-width="${w}" stroke-dasharray="${d}"/>`; });
+  // direct labels at right edge
+  const lab=[['ASPO',aspo,'--c1'],['PPO',ppo,'--c2'],['SPO',spo,'--c3']].map(([n,f,c])=>({n,c,y:Y(f(x1,A,e))}));
+  // ASPO coincides with PPO (Â>0) or SPO (Â<0): merge those labels
+  const same = A>0 ? 'PPO' : 'SPO';
+  lab.forEach(l=>{ if(l.n==='ASPO') l.n = `ASPO = ${same}`; });
+  for(let i=lab.length-1;i>=0;i--) if(lab[i].n===same) lab.splice(i,1);
+  lab.sort((a,b)=>a.y-b.y); for(let i=1;i<lab.length;i++) if(lab[i].y-lab[i-1].y<12) lab[i].y=lab[i-1].y+12;
+  lab.forEach(l=>{ s+=`<text x="${X(x1)-14}" y="${l.y-9}" text-anchor="end" style="fill:${css(l.c)};font-weight:600">${l.n}</text>`; });
+  s+=`<rect id="hov" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+  const svg=document.getElementById('s1'); svg.innerHTML=s;
+  svg.querySelector('#hov').onmousemove=ev=>{ const bb=svg.getBoundingClientRect(); const px=(ev.clientX-bb.left)/bb.width*W; const r=x0+(px-L)/(W-L-R)*(x1-x0);
+    const g=f=>dnum(f,r,A,e); showTip(ev,`ρ̂ = ${r.toFixed(3)}<br>PPO ψ ${ppo(r,A,e).toFixed(3)} · grad ${g(ppo).toFixed(2)}<br>SPO ψ ${spo(r,A,e).toFixed(3)} · grad ${g(spo).toFixed(2)}<br><b>ASPO</b> grad ${g(aspo).toFixed(2)}`); };
+  svg.querySelector('#hov').onmouseleave=hideTip;
+  document.getElementById('n1').innerHTML = A>0
+    ? `<b>Good action (Â &gt; 0):</b> ASPO is just PPO. Once a sample's ratio passes 1 + ε the curve goes flat, so that sample stops pushing its CFM loss down. Same as vanilla FPO.`
+    : `<b>Bad action (Â &lt; 0):</b> PPO goes flat below 1 − ε, so a sample that has already been pushed far away gets <i>no</i> gradient, and nothing stops it from being pushed further by its neighbours. SPO is a parabola: past 1 − ε its slope flips and <b>pulls the ratio back</b>. That is why ASPO keeps entropy in locomotion (paper App. D.2) — and also why it can stall when most rollouts are failures (sparse-reward Lift: 0.07 vs PPO 0.73).`;
+}
+document.getElementById('eps').oninput=draw1;
+
+function draw2(){
+  const sp=+document.getElementById('spread').value, dr=+document.getElementById('drift').value, e=0.1;
+  const base=[-1.6,-1.0,-0.55,-0.2,0.15,0.5,1.0,1.7];
+  const lr=base.map(b=>dr+b*0.18*sp);
+  const W=680,H=220,L=40,R=20,T=20,B=40, lo=-0.4, hi=0.4;
+  const X=v=>L+(v-lo)/(hi-lo)*(W-L-R);
+  const llo=Math.log(1-e), lhi=Math.log(1+e);
+  let s=`<rect x="${X(llo)}" y="${T}" width="${X(lhi)-X(llo)}" height="${H-T-B}" fill="${css('--muted')}" opacity="0.18"/>`;
+  for(let v=-0.4;v<=0.4001;v+=0.1){ s+=`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="${css('--grid')}"/><text x="${X(v)}" y="${H-B+15}" text-anchor="middle">${v.toFixed(1)}</text>`; }
+  s+=`<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">log ρ̂ = ℓ_old − ℓ_new (positive = CFM loss already pushed down)</text>`;
+  s+=`<text x="${X(llo)}" y="${T-6}" text-anchor="middle">1−ε</text><text x="${X(lhi)}" y="${T-6}" text-anchor="middle">1+ε</text>`;
+  const rowY1=T+40, rowY2=T+110;
+  s+=`<text x="${L}" y="${rowY1-18}" style="font-weight:600">FPO++: each sample clipped on its own</text>`;
+  let active=0;
+  lr.forEach((v,i)=>{ const on = v < lhi; if(on) active++; const cx=X(clip(v,lo,hi));
+    s+=`<circle class="pt" data-i="${i}" cx="${cx}" cy="${rowY1}" r="8" fill="${on?css('--c1'):css('--muted')}"/>`; });
+  const mean=lr.reduce((a,b)=>a+b,0)/lr.length; const onA = mean < lhi;
+  s+=`<text x="${L}" y="${rowY2-18}" style="font-weight:600">Vanilla FPO: one ratio per action (mean), all-or-nothing</text>`;
+  lr.forEach(v=>{ s+=`<circle cx="${X(clip(v,lo,hi))}" cy="${rowY2}" r="5" fill="${onA?css('--c1'):css('--muted')}" opacity="0.45"/>`; });
+  s+=`<rect x="${X(clip(mean,lo,hi))-3}" y="${rowY2-14}" width="6" height="28" rx="2" fill="${css('--c2')}"/>`;
+  const svg=document.getElementById('s2'); svg.innerHTML=s;
+  svg.querySelectorAll('.pt').forEach(c=>{ c.onmousemove=ev=>{ const v=lr[+c.dataset.i]; showTip(ev,`sample ${+c.dataset.i+1}: log ρ̂ = ${v.toFixed(3)}<br>ρ̂ = ${Math.exp(v).toFixed(3)} → ${v<lhi?'gradient':'clipped'}`); }; c.onmouseleave=hideTip; });
+  document.getElementById('n2').innerHTML = `<b>${active}/8</b> samples still update under FPO++; vanilla FPO updates <b>${onA?'all 8':'none'}</b> (mean log ρ̂ = ${mean.toFixed(3)}). Per-sample clipping lets the well-behaved (τ, ε) draws keep learning while the overshooting ones stop — a finer trust region. On the very first gradient step every ratio is 1, so both give identical gradients; they only differ across later epochs.`;
+}
+document.getElementById('spread').oninput=draw2; document.getElementById('drift').oninput=draw2;
+draw1(); draw2();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{draw1();draw2();});
+</script>
+</body></html>

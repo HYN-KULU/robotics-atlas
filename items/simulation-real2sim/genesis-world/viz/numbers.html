@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genesis World 1.0: the numbers in the post</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --blue: #257de0; --orange: #f47230; --teal: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --blue: #338ced; --orange: #e76624; --teal: #00a888;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { font-family: inherit; }
+.tick { fill: var(--text-tertiary); font-size: 11px; }
+.lab { fill: var(--text-primary); font-size: 12px; }
+.lab2 { fill: var(--text-secondary); font-size: 11px; }
+.val { fill: var(--text-primary); font-size: 12px; font-weight: 600; }
+.gl { stroke: var(--grid); stroke-width: 1; }
+.takeaway { margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.src { margin-top: 6px; font-size: 11.5px; color: var(--text-tertiary); }
+#tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 6px 9px; border-radius: 6px; max-width: 280px; line-height: 1.45; opacity: 0; transition: opacity .1s; z-index: 9; }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+summary { cursor: pointer; }
+table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--text-tertiary); font-weight: 500; }
+.pane { display: none; } .pane.on { display: block; }
+</style></head>
+<body><div class="viz-root">
+<h2>Genesis World 1.0: what the post actually measures</h2>
+<p class="sub">The post reports few hard numbers. They fall into two groups: how well sim evaluation tracks real evaluation, and how much faster each layer got.</p>
+<div class="seg" id="tabs"><button data-p="fid" class="on">Sim ↔ real agreement</button><button data-p="speed">Reported speedups</button></div>
+
+<div class="pane on" id="p-fid">
+  <svg id="svg-fid" viewBox="0 0 640 200" role="img" aria-label="Pearson correlation and MMRV with 95% confidence intervals"></svg>
+  <p class="takeaway"><b>Takeaway:</b> across 3 in-house models × 14 tasks × 200 episodes, sim success tracks real success (Pearson ≈ 0.90) and almost never flips the ranking of two models (MMRV ≈ 0.017). The lower end of the Pearson interval is 0.74, and it rests on only three models.</p>
+  <p class="src">Source: Genesis AI blog, "Can We Trust the Result?" section (bootstrap with 1,000,000 iterations).</p>
+</div>
+
+<div class="pane" id="p-speed">
+  <svg id="svg-speed" viewBox="0 0 640 230" role="img" aria-label="Speedup factors reported in the post, log scale"></svg>
+  <p class="takeaway"><b>Takeaway:</b> the evaluation speedup is a whole-system figure (one evaluation pass: real robot vs simulation). The others are layer-level and are measured against different baselines, so the bars are not directly comparable. Each is a best case ("up to", "more than").</p>
+  <p class="src">Source: Genesis AI blog. The evaluation ratio is derived here from the post's "&gt;200 hours" (real) and "&lt;0.5 hours" (sim); the post itself says "two orders of magnitude".</p>
+</div>
+
+<details><summary>Table view</summary>
+<table>
+<tr><th>Metric</th><th>Value</th><th>Compared with</th></tr>
+<tr><td>Pearson correlation, sim vs real success</td><td>0.8996 (95% CI 0.7439–0.9314)</td><td>Ideal 1; 3 models × 14 tasks × 200 episodes</td></tr>
+<tr><td>MMRV (rank violation, SimplerEnv metric)</td><td>0.0166 (95% CI 0.0102–0.0474)</td><td>Ideal 0</td></tr>
+<tr><td>Visual reality gap (FID on their dataset)</td><td>45% smaller</td><td>"next-best alternative simulator" (not named)</td></tr>
+<tr><td>One evaluation pass (hundreds of tasks × hundreds of episodes)</td><td>&lt;0.5 h in sim vs &gt;200 h real (1 operator, 1 station)</td><td>Real-world evaluation</td></tr>
+<tr><td>Barrier-free elastodynamics</td><td>up to 103× faster</td><td>Traditional IPC, contact-rich complex scenes</td></tr>
+<tr><td>Quadrants runtime</td><td>up to 4.6× faster</td><td>The Taichi fork it started from; their manipulation and locomotion benchmarks</td></tr>
+<tr><td>Quadrants startup (kernel cache)</td><td>more than 10× faster</td><td>Without the three-layer cache (minutes → seconds)</td></tr>
+<tr><td>Nyx rendering</td><td>target: noise-free 1080p in ≤ 4 ms</td><td>A design goal on a high-end consumer GPU, not a measured result</td></tr>
+</table></details>
+<div id="tip"></div>
+</div>
+<script>
+const root = document.querySelector(".viz-root");
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; }
+function hover(node, html) {
+  node.addEventListener("mousemove", ev => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(ev.clientX + 12, innerWidth - 290) + "px"; tip.style.top = (ev.clientY + 12) + "px"; });
+  node.addEventListener("mouseleave", () => tip.style.opacity = 0);
+}
+
+function drawFid() {
+  const s = document.getElementById("svg-fid"); s.innerHTML = "";
+  const rows = [
+    { name: "Pearson correlation", note: "higher is better · ideal 1", v: 0.8996, lo: 0.7439, hi: 0.9314, min: 0, max: 1, ideal: 1 },
+    { name: "MMRV (rank violation)", note: "lower is better · ideal 0", v: 0.0166, lo: 0.0102, hi: 0.0474, min: 0, max: 0.1, ideal: 0 }
+  ];
+  const x0 = 200, x1 = 610;
+  rows.forEach((r, i) => {
+    const y = 50 + i * 90;
+    const X = v => x0 + (v - r.min) / (r.max - r.min) * (x1 - x0);
+    el("text", { x: 0, y: y - 2, class: "lab" }, s, r.name);
+    el("text", { x: 0, y: y + 14, class: "lab2" }, s, r.note);
+    for (let k = 0; k <= 5; k++) {
+      const v = r.min + (r.max - r.min) * k / 5, xx = X(v);
+      el("line", { x1: xx, x2: xx, y1: y - 22, y2: y + 18, class: "gl" }, s);
+      el("text", { x: xx, y: y + 32, class: "tick", "text-anchor": "middle" }, s, r.max === 1 ? v.toFixed(1) : v.toFixed(2));
+    }
+    el("line", { x1: X(r.lo), x2: X(r.hi), y1: y, y2: y, stroke: css("--blue"), "stroke-width": 3, "stroke-linecap": "round", opacity: .45 }, s);
+    [r.lo, r.hi].forEach(v => el("line", { x1: X(v), x2: X(v), y1: y - 7, y2: y + 7, stroke: css("--blue"), "stroke-width": 2 }, s));
+    const dot = el("circle", { cx: X(r.v), cy: y, r: 6, fill: css("--blue") }, s);
+    el("text", { x: X(r.v), y: y - 13, class: "val", "text-anchor": "middle" }, s, r.v.toFixed(4));
+    const hit = el("rect", { x: X(r.lo) - 10, y: y - 20, width: X(r.hi) - X(r.lo) + 20, height: 40, fill: "transparent" }, s);
+    const h = `<b>${r.name}</b><br>${r.v} (95% CI ${r.lo}–${r.hi})<br>3 models · 14 tasks · 200 episodes/task`;
+    hover(hit, h); hover(dot, h);
+  });
+}
+
+function drawSpeed() {
+  const s = document.getElementById("svg-speed"); s.innerHTML = "";
+  const rows = [
+    { name: "Evaluation pass", sub: "sim vs real robot (derived)", v: 400, label: ">400×", c: "--blue", tip: "Post: one evaluation pass is >200 h on one real station vs <0.5 h in sim. Ratio derived here; the post says 'two orders of magnitude'." },
+    { name: "Barrier-free IPC", sub: "vs traditional IPC", v: 103, label: "up to 103×", c: "--orange", tip: "Augmented-Lagrangian contact instead of a log barrier; contact-rich complex scenes, still intersection-free." },
+    { name: "Quadrants startup", sub: "kernel cache", v: 10, label: ">10×", c: "--teal", tip: "Three-layer cache of compiled kernels: CI and scene switches start in seconds instead of minutes." },
+    { name: "Quadrants runtime", sub: "vs the Taichi fork", v: 4.6, label: "up to 4.6×", c: "--teal", tip: "On their manipulation and locomotion benchmarks, since forking Taichi about a year earlier." }
+  ];
+  const x0 = 190, x1 = 600, lmin = 0, lmax = Math.log10(1000);
+  const X = v => x0 + (Math.log10(v) - lmin) / (lmax - lmin) * (x1 - x0);
+  [1, 10, 100, 1000].forEach(v => {
+    el("line", { x1: X(v), x2: X(v), y1: 10, y2: 200, class: "gl" }, s);
+    el("text", { x: X(v), y: 216, class: "tick", "text-anchor": "middle" }, s, v + "×");
+  });
+  rows.forEach((r, i) => {
+    const y = 22 + i * 46;
+    el("text", { x: 0, y: y + 6, class: "lab" }, s, r.name);
+    el("text", { x: 0, y: y + 21, class: "lab2" }, s, r.sub);
+    const w = X(r.v) - x0;
+    const bar = el("rect", { x: x0, y: y, width: Math.max(w, 2), height: 16, rx: 4, fill: css(r.c) }, s);
+    el("text", { x: X(r.v) + 6, y: y + 12.5, class: "val" }, s, r.label);
+    hover(bar, `<b>${r.name}: ${r.label}</b><br>${r.tip}`);
+  });
+}
+
+function draw() { drawFid(); drawSpeed(); }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.p));
+});
+draw();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+</script>
+</body></html>

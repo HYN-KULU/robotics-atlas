@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DreamCan · Subgoal selection by DP (illustrative)</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s8: #ec4647; --muted: #b9b4aa; --band: rgba(236,70,71,.10);
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s8: #eb6263; --muted: #5d5a54; --band: rgba(235,98,99,.14);
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 2px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 18px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.controls label { display: flex; flex-direction: column; gap: 2px; }
+.controls b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--s1); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 2px; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+.legend i.sq { width: 10px; height: 10px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .grid line { stroke: var(--grid); }
+.readout { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
+.readout b { color: var(--text-primary); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 6px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 260px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data: how the DP picks sparse subgoals on a demo with a failed grasp</h2>
+<p class="sub">A toy 60-frame demo: the object is grasped, dropped (frames 16–25), re-grasped, then slowly aligned. The DP (paper Eq. 4–5) trades reachability, spacing and final utility. Move the weights: with the defaults the DP skips the drop and lands around contact changes; set w<sub>g</sub> to 0 and subgoals collapse into "too easy" early frames; set w<sub>r</sub> to 0 and it degenerates to near-uniform spacing.</p>
+<div class="controls">
+  <label><span>Subgoals K: <b id="kv"></b></span><input type="range" id="K" min="2" max="8" step="1" value="4"></label>
+  <label><span>Reachability weight w<sub>r</sub>: <b id="wrv"></b></span><input type="range" id="wr" min="0" max="3" step="0.1" value="1"></label>
+  <label><span>Spacing weight w<sub>s</sub>: <b id="wsv"></b></span><input type="range" id="ws" min="0" max="3" step="0.1" value="0.5"></label>
+  <label><span>Utility weight w<sub>g</sub>: <b id="wgv"></b></span><input type="range" id="wg" min="0" max="10" step="0.5" value="6"></label>
+</div>
+<div class="legend">
+  <span><i style="background:var(--text-secondary)"></i>Toy task progress p(t)</span>
+  <span><i style="background:var(--s4)"></i>Utility U(t) = running max</span>
+  <span><i class="sq" style="background:var(--s1)"></i>DP subgoals</span>
+  <span><i class="sq" style="background:var(--muted)"></i>Uniform subgoals</span>
+  <span><i class="sq" style="background:var(--band);border:1px solid var(--s8)"></i>Dropped object (detour)</span>
+</div>
+<svg id="chart" viewBox="0 0 760 302"></svg>
+<div class="readout" id="readout"></div>
+<details><summary>How the toy is built (table view of the selection)</summary>
+<p style="margin:6px 0">p(t) is a hand-made progress curve. Reachability between frames is R(i,j) = γ<sup>τ</sup> with τ = (|p(j) − p(i)| / 0.03)<sup>1.4</sup>, plus 20 if frame j is a "dropped" frame (larger progress jumps get disproportionately harder, and the data never supports deliberately reaching a dropped state — the behaviour the paper shows in Fig. 10), γ = 0.95, clipped at ε = 1e-4. Cost per transition: w<sub>r</sub>·(−log R) + w<sub>s</sub>·((j−i)/μ<sub>k</sub>(i) − 1)², with μ<sub>k</sub>(i) = (T−i)/(K−k+2); terminal reward −w<sub>g</sub>·U(t<sub>K</sub>); minimum gap δ = 2. This mirrors the paper's objective; the curves themselves are invented.</p>
+<div id="tbl"></div></details>
+<p class="note">Formulation: paper §IV-C, Eq. 4–5. In the paper, R comes from action-free goal-conditioned expectile learning on RADIO features and U from a LoRA-tuned RoboMeter (or a VLM + SAM).</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("chart"), tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14; if (x + w > innerWidth - 6) x = ev.clientX - w - 14; if (y + h > innerHeight - 6) y = ev.clientY - h - 14; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+
+// ---- toy demo (invented) ----
+const T = 60;
+const p = [];
+for (let t = 0; t <= T; t++) {
+  let v;
+  if (t <= 15) v = 0.35 * t / 15;                       // reach + grasp
+  else if (t <= 18) v = 0.35 - 0.15 * (t - 15) / 3;     // drop
+  else if (t <= 25) v = 0.20;                           // object lying on table
+  else if (t <= 30) v = 0.20 + 0.15 * (t - 25) / 5;     // regrasp
+  else if (t <= 40) v = 0.35 + 0.30 * (t - 30) / 10;    // transport
+  else if (t <= 48) v = 0.65 + 0.05 * (t - 40) / 8;     // slow alignment (small progress)
+  else v = 0.70 + 0.30 * (t - 48) / 12;                 // insertion
+  p.push(+v.toFixed(4));
+}
+const U = []; let m = 0; for (const v of p) { m = Math.max(m, v); U.push(m); }
+const gamma = 0.95, eps = 1e-4, delta = 2;
+const inDetour = t => t >= 16 && t <= 25;
+// hitting time: bigger progress jumps are disproportionately harder; "dropped" states are never a goal the data supports reaching
+const tau = (i, j) => Math.pow(Math.abs(p[j] - p[i]) / 0.03, 1.4) + (inDetour(j) ? 20 : 0);
+const R = (i, j) => Math.max(eps, Math.min(1, Math.pow(gamma, tau(i, j))));
+const cR = (i, j) => -Math.log(R(i, j));
+
+function solve(K, wr, ws, wg) {
+  // J[mm][i]: min remaining cost after frame i with mm subgoals left; J[0][i] = -wg*U(i)
+  const J = [], arg = [];
+  J[0] = U.map(u => -wg * u);
+  for (let mm = 1; mm <= K; mm++) {
+    J[mm] = new Array(T + 1).fill(Infinity); arg[mm] = new Array(T + 1).fill(-1);
+    const k = K - mm + 1;
+    for (let i = 0; i <= T; i++) {
+      const mu = (T - i) / (K - k + 2);
+      for (let j = i + delta; j <= T - (mm - 1) * delta; j++) {
+        const om = mu > 0 ? Math.pow((j - i) / mu - 1, 2) : 0;
+        const c = wr * cR(i, j) + ws * om + J[mm - 1][j];
+        if (c < J[mm][i]) { J[mm][i] = c; arg[mm][i] = j; }
+      }
+    }
+  }
+  const sel = []; let i = 0;
+  for (let mm = K; mm >= 1; mm--) { i = arg[mm][i]; if (i < 0) break; sel.push(i); }
+  return sel;
+}
+function uniform(K) { const s = []; for (let k = 1; k <= K; k++) s.push(Math.round(k * T / (K + 1))); return s; }
+function chainR(sel) { let prev = 0, prod = 1, worst = 1; for (const j of [...sel, T]) { const r = R(prev, j); prod *= r; worst = Math.min(worst, r); prev = j; } return { prod, worst }; }
+
+const W = 760, H = 300, L = 40, Rm = 14, topY = 14, plotH = 190, strip = 250;
+const x = t => L + (W - L - Rm) * t / T, y = v => topY + plotH * (1 - v);
+function draw() {
+  const K = +document.getElementById("K").value, wr = +document.getElementById("wr").value, ws = +document.getElementById("ws").value, wg = +document.getElementById("wg").value;
+  document.getElementById("kv").textContent = K; document.getElementById("wrv").textContent = wr.toFixed(1);
+  document.getElementById("wsv").textContent = ws.toFixed(1); document.getElementById("wgv").textContent = wg.toFixed(1);
+  const sel = solve(K, wr, ws, wg), uni = uniform(K);
+  svg.innerHTML = "";
+  el("rect", { x: x(15.5), y: topY, width: x(25.5) - x(15.5), height: plotH, fill: "var(--band)" }, svg);
+  const tb = el("text", { x: (x(15.5) + x(25.5)) / 2, y: topY + 12, "text-anchor": "middle", style: "fill:var(--s8)" }, svg); tb.textContent = "dropped";
+  const g = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= 1.001; v += 0.25) { el("line", { x1: L, x2: W - Rm, y1: y(v), y2: y(v) }, g); const t = el("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, svg); t.textContent = v.toFixed(2); }
+  for (let t = 0; t <= T; t += 10) { const tx = el("text", { x: x(t), y: topY + plotH + 14, "text-anchor": "middle" }, svg); tx.textContent = t; }
+  const lt = el("text", { x: W - Rm, y: topY + plotH + 14, "text-anchor": "end" }, svg); lt.textContent = "";
+  const path = a => a.map((v, t) => (t ? "L" : "M") + x(t).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+  el("path", { d: path(U), fill: "none", stroke: "var(--s4)", "stroke-width": 2.5, "stroke-dasharray": "5 3" }, svg);
+  el("path", { d: path(p), fill: "none", stroke: "var(--text-secondary)", "stroke-width": 1.6 }, svg);
+  const fx = el("text", { x: W - Rm, y: topY + plotH + 28, "text-anchor": "end" }, svg); fx.textContent = "Demo frame t →";
+  // DP subgoal markers on curve + strip
+  const rows = [["DP", sel, "var(--s1)", strip], ["Uniform", uni, "var(--muted)", strip + 26]];
+  rows.forEach(([name, s, col, yy]) => {
+    const lab = el("text", { x: L - 6, y: yy + 12, "text-anchor": "end", style: "fill:var(--text-primary)" }, svg); lab.textContent = name;
+    el("line", { x1: L, x2: W - Rm, y1: yy + 8, y2: yy + 8, stroke: "var(--grid)" }, svg);
+    let prev = 0;
+    s.forEach((t, k) => {
+      if (name === "DP") el("line", { x1: x(t), x2: x(t), y1: y(p[t]), y2: topY + plotH, stroke: col, "stroke-width": 1, "stroke-dasharray": "2 2" }, svg);
+      if (name === "DP") el("circle", { cx: x(t), cy: y(p[t]), r: 4.5, fill: col }, svg);
+      const r = el("rect", { x: x(t) - 7, y: yy, width: 14, height: 16, rx: 3, fill: col }, svg);
+      const tt = el("text", { x: x(t), y: yy + 12, "text-anchor": "middle", style: (name === "DP" ? "fill:#fff" : "fill:var(--text-primary)") + ";font-size:9.5px;font-weight:600" }, svg); tt.textContent = "g" + (k + 1);
+      const inDet = inDetour(t);
+      const html = `<b>${name} subgoal g${k + 1}: frame ${t}</b>progress p = ${p[t].toFixed(2)}, U = ${U[t].toFixed(2)}<br>R(prev → g${k + 1}) = ${R(prev, t).toFixed(3)}${inDet ? "<br>Inside the drop detour — a regressing subgoal" : ""}`;
+      const hit = el("rect", { x: x(t) - 9, y: yy - 2, width: 18, height: 20, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", ev => showTip(ev, html)); hit.addEventListener("mouseleave", hideTip);
+      prev = t;
+    });
+  });
+  const a = chainR(sel), b = chainR(uni);
+  const dDet = sel.filter(inDetour).length, uDet = uni.filter(inDetour).length;
+  document.getElementById("readout").innerHTML =
+    `DP: frames <b>${sel.join(", ")}</b> · weakest hop R = <b>${a.worst.toFixed(3)}</b> · subgoals in detour: <b>${dDet}</b><br>` +
+    `Uniform: frames <b>${uni.join(", ")}</b> · weakest hop R = <b>${b.worst.toFixed(3)}</b> · subgoals in detour: <b>${uDet}</b> (both include the hop to the appended final frame ${T}).`;
+  document.getElementById("tbl").innerHTML = `<table><tr><th>k</th><th>DP frame</th><th>p</th><th>Uniform frame</th><th>p</th></tr>` +
+    sel.map((t, k) => `<tr><td>g${k + 1}</td><td>${t}</td><td>${p[t].toFixed(2)}</td><td>${uni[k] ?? "–"}</td><td>${uni[k] !== undefined ? p[uni[k]].toFixed(2) : "–"}</td></tr>`).join("") + `</table>`;
+}
+["K", "wr", "ws", "wg"].forEach(id => document.getElementById(id).addEventListener("input", draw));
+draw();
+</script>
+</body></html>

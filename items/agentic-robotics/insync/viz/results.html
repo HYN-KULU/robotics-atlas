@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InSync · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --base: #b9b4aa;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --base: #6b675f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button, .seg button { font: inherit; font-size: 13px; background: none; border: none; cursor: pointer; color: var(--text-secondary); }
+.tabs button { border-bottom: 2px solid transparent; padding: 6px 10px; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin: 2px 0 6px; }
+.seg button { padding: 3px 10px; font-size: 12px; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 12px 2px 0; text-align: left; }
+td.n, th.n { text-align: right; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const panel = document.getElementById("panel");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1.5); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+
+// method → colour (InSync always blue)
+const C = { "InSync": "var(--s1)", "GRPO": "var(--s2)", "GiGPO": "var(--s3)", "RAGEN": "var(--s4)", "RAGEN-2": "var(--s5)",
+  "Base": "var(--base)", "Proprietary (reference)": "var(--s7)", "Policy alone / other systems": "var(--s6)" };
+
+// ---------- data (all from the paper) ----------
+// EB-ALFRED, Table 1 / B.3: [name, kind, SR, inconsistency %]
+const ALF = [
+  { grp: "Proprietary (reference, same harness)", rows: [["GPT-6-Astra", "Proprietary (reference)", 89.0, 0.16], ["Claude Opus 5", "Proprietary (reference)", 89.0, 0.90], ["GPT-5.6", "Proprietary (reference)", 78.3, 0.54], ["Claude Sonnet 5", "Proprietary (reference)", 72.3, 1.89], ["GPT-5", "Proprietary (reference)", 63.3, 1.62]] },
+  { grp: "Qwen3.5-4B planner", rows: [["Base (SFT)", "Base", 63.3, 12.57], ["RAGEN", "RAGEN", 73.0, 8.94], ["RAGEN-2", "RAGEN-2", 66.3, 10.12], ["GRPO", "GRPO", 72.7, 7.65], ["GiGPO", "GiGPO", 79.7, 4.92], ["InSync", "InSync", 83.7, 2.18]] },
+  { grp: "Gemma-4-E4B-it planner", rows: [["Base (SFT)", "Base", 55.7, 16.86], ["GRPO", "GRPO", 74.3, 14.24], ["GiGPO", "GiGPO", 69.7, 12.19], ["InSync", "InSync", 80.7, 2.83]] },
+];
+// RoboLab-120 vague, Table C.4: [name, kind, SR, Score, Inconsistency or null]
+const RL = [
+  { grp: "VLA as System 1 (π0.5)", rows: [["π0.5 alone", "Policy alone / other systems", 17.8, 29.3, null], ["VoLo (Claude Opus 4.6 planner)", "Policy alone / other systems", 29.5, 45.4, null], ["Qwen3.5-4B zero-shot", "Base", 13.9, 28.2, 7.9], ["GRPO", "GRPO", 25.6, 40.4, 10.8], ["GiGPO", "GiGPO", 26.9, 42.1, 5.8], ["InSync", "InSync", 30.3, 43.4, 2.9]] },
+  { grp: "WAM as System 1 (Cosmos3-Nano-Policy)", rows: [["DreamZero", "Policy alone / other systems", 14.9, 27.0, null], ["Cosmos3-Nano-Policy alone", "Policy alone / other systems", 20.6, 33.2, null], ["+ native Cosmos3 reasoner (8B)", "Policy alone / other systems", 28.6, 45.4, null], ["Atomic-WAM", "Policy alone / other systems", 31.6, 48.6, null], ["Qwen3.5-4B zero-shot", "Base", 18.6, 35.2, 14.7], ["GRPO", "GRPO", 34.2, 49.0, 6.2], ["InSync", "InSync", 40.8, 53.1, 3.4]] },
+  { grp: "Trained with π0.5, run on Cosmos3 (zero-shot)", rows: [["GRPO", "GRPO", 30.8, 48.4, 12.2], ["GiGPO", "GiGPO", 30.6, 46.8, 7.2], ["InSync", "InSync", 35.8, 50.2, 4.3]] },
+];
+// Out-of-distribution, Tables B.4, C.5, C.6, Fig. C.1: setting → [Base, GRPO, GiGPO, InSync] SR and inconsistency (null = not run)
+const OOD = [
+  { name: "EB-Habitat · Qwen3.5-4B", note: "trained on EB-ALFRED (Table B.4); Habitat inconsistency = violations per 100 actions", sr: [32.3, 43.3, 41.7, 56.3], inc: [6.48, 2.16, 2.74, 0.69] },
+  { name: "EB-Habitat · Gemma-4", note: "trained on EB-ALFRED (Table B.4)", sr: [38.3, 39.3, 39.7, 53.7], inc: [1.59, 1.79, 1.18, 0.29] },
+  { name: "RoboLab, 97 held-out tasks", note: "trained on 23 RoboLab tasks with π0.5 (Table C.5); π0.5 alone: 14.8", sr: [13.1, 23.0, 22.0, 27.1], inc: [7.8, 10.8, 6.0, 3.2] },
+  { name: "LIBERO-PRO (task + position)", note: "RoboLab-trained planner on LIBERO-tuned π0.5 (Table C.6); π0.5 alone: 25.4", sr: [25.1, 25.5, 26.8, 27.9], inc: [18.6, 8.2, 8.6, 5.9] },
+  { name: "Cosmos3 System 1 (trained on π0.5)", note: "Fig. 6 / Table C.4; Cosmos3 alone 20.6, native reasoner 28.6", sr: [18.6, 30.8, 30.6, 35.8], inc: [14.7, 12.2, 7.2, 4.3] },
+  { name: "π0.5 System 1 (trained on Cosmos3)", note: "Fig. C.1; π0.5 alone 17.8, GRPO trained on π0.5 25.6; GiGPO not run", sr: [13.9, 24.7, null, 27.5], inc: [7.9, 3.5, null, 2.2] },
+];
+const OODM = ["Base", "GRPO", "GiGPO", "InSync"];
+// Ablation, Table 3 (EB-ALFRED, Qwen3.5-4B)
+const ABL = [["Zero-shot", "Base", 13.3, 19.81], ["SFT", "Base", 63.3, 12.57], ["SFT + GRPO", "GRPO", 72.7, 7.65], ["+ inconsistency penalty (episode reward only)", "GRPO", 75.7, 7.85], ["+ turn-level credit = InSync", "InSync", 83.7, 2.18]];
+
+const tabs = [["alf", "EB-ALFRED (skills)"], ["rl", "RoboLab-120 (VLA / WAM)"], ["ood", "Transfer"], ["abl", "Ablation"]];
+const tabEl = document.getElementById("tabs");
+let cur = "alf", metric = { alf: "sr", rl: "sr", ood: "sr" };
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() { [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur)); panel.innerHTML = ""; tip.hidden = true; ({ alf: alfTab, rl: rlTab, ood: oodTab, abl: ablTab })[cur](); }
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function seg(key, opts) {
+  const d = document.createElement("div"); d.className = "seg";
+  opts.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.classList.toggle("on", metric[key] === k); b.onclick = () => { metric[key] = k; render(); }; d.appendChild(b); });
+  panel.appendChild(d);
+}
+function legend(keys) { panel.insertAdjacentHTML("beforeend", `<div class="legend">${keys.map(k => `<span><i style="background:${C[k]}"></i>${k}</span>`).join("")}</div>`); }
+function details(title, head, rows) {
+  panel.insertAdjacentHTML("beforeend", `<details><summary>${title}</summary><table><tr>${head.map((h, i) => `<th class="${i ? "n" : ""}">${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${i ? "n" : ""}">${c ?? "–"}</td>`).join("")}</tr>`).join("")}</table></details>`);
+}
+
+// generic grouped horizontal bar list
+function barList(groups, valIdx, max, unit, lowerBetter, labelW = 230) {
+  const W = 760, rowH = 19, gap = 4, gh = 20, x0 = labelW, xw = W - x0 - 50;
+  let n = 0; groups.forEach(g => n += g.rows.length);
+  const H = 16 + groups.length * gh + n * (rowH + gap);
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+  const grid = el("g", { class: "grid" }, svg);
+  const step = max > 50 ? 20 : max > 20 ? 5 : max > 10 ? 2 : 1;
+  for (let v = 0; v <= max + 1e-9; v += step) { const x = x0 + v / max * xw; el("line", { x1: x, x2: x, y1: 4, y2: H - 12 }, grid); txt(svg, x, H - 1, v, { "text-anchor": "middle" }); }
+  let y = 8;
+  groups.forEach(g => {
+    txt(svg, 0, y + 13, g.grp, { class: "grp" }); y += gh;
+    g.rows.forEach(r => {
+      const v = r[valIdx];
+      txt(svg, x0 - 8, y + rowH * .72, r[0], { class: "cat", "text-anchor": "end" });
+      if (v == null) { txt(svg, x0 + 4, y + rowH * .72, "n/a (no planner)", {}); }
+      else {
+        const b = hbar(svg, x0, y + 2, v / max * xw, rowH - 4, C[r[1]]);
+        txt(svg, x0 + v / max * xw + 5, y + rowH * .72, (v % 1 ? v.toFixed(v < 1 ? 2 : 1) : v) + unit, { class: "val" });
+        hover(b, `<b>${r[0]}</b>${g.grp}<br>${unit === "%" && !lowerBetter ? "Success" : lowerBetter ? "Inconsistency" : "Score"}: ${v}${unit}`);
+      }
+      y += rowH + gap;
+    });
+  });
+  panel.appendChild(svg);
+}
+
+function alfTab() {
+  head("EB-ALFRED: a 4B planner trained with InSync beats GPT-5.6", "With symbolic skills as System 1, InSync is the best open-weight result on both backbones and cuts planning inconsistency 3.5× vs GRPO (Qwen) and 5× (Gemma). Proprietary models are references run in the same harness, not matched comparisons.");
+  seg("alf", [["sr", "Task success ↑"], ["inc", "Planning inconsistency ↓"]]);
+  legend(["InSync", "GRPO", "GiGPO", "RAGEN", "RAGEN-2", "Base", "Proprietary (reference)"]);
+  const sr = metric.alf === "sr";
+  barList(ALF, sr ? 2 : 3, sr ? 100 : 18, "%", !sr, 200);
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Inconsistency = % of executed actions flagged by the rule-based verifier (hand-full pickup, hand-empty put, open-opened, close-closed, repeated rejected action). 300 validation episodes. Source: Paper Table 1 and Table B.3.</p>`);
+  details("Table view", ["Model", "SR %", "Inconsistency %"], ALF.flatMap(g => g.rows.map(r => [`${r[0]} · ${g.grp}`, r[2], r[3]])));
+}
+
+function rlTab() {
+  head("RoboLab-120 (vague instructions): the planner more than doubles π0.5's planner baseline", "Qwen3.5-4B trained on only 23 of the 120 tasks. With π0.5 it reaches 30.3% (zero-shot planner 13.9%); trained with the Cosmos3 WAM it reaches 40.8%, above the native 8B Cosmos3 reasoner (28.6%) and Atomic-WAM (31.6%). The gap to GRPO is 4.7 points with π0.5.");
+  seg("rl", [["sr", "Task success ↑"], ["score", "Partial-credit Score ↑"], ["inc", "Planning inconsistency ↓"]]);
+  legend(["InSync", "GRPO", "GiGPO", "Base", "Policy alone / other systems"]);
+  const m = metric.rl, idx = m === "sr" ? 2 : m === "score" ? 3 : 4;
+  barList(RL, idx, m === "inc" ? 16 : 60, m === "score" ? "" : "%", m === "inc", 230);
+  panel.insertAdjacentHTML("beforeend", `<p class="note">All 120 tasks × 3 episodes = 360 episodes; the 23 training tasks are included in this number (held-out-only split is in the Transfer tab). Inconsistency = % of planner decisions flagged; policies without a planner have none. Source: Paper Table 2 and Table C.4.</p>`);
+  details("Table view", ["Method", "SR %", "Score", "Inconsistency %"], RL.flatMap(g => g.rows.map(r => [`${r[0]} · ${g.grp}`, r[2], r[3], r[4]])));
+}
+
+function oodTab() {
+  head("Transfer: InSync's gains survive a change of environment, tasks or System 1", "In every out-of-distribution setting InSync has the highest success and lowest inconsistency. GRPO's in-domain gains mostly vanish on EB-Habitat with Gemma (+1.0 point over SFT), and on held-out RoboLab tasks GRPO is more inconsistent than the untrained planner. LIBERO-PRO differences are small.");
+  seg("ood", [["sr", "Task success ↑"], ["inc", "Planning inconsistency ↓"]]);
+  legend(OODM);
+  const sr = metric.ood === "sr", key = sr ? "sr" : "inc";
+  const max = sr ? 60 : 20;
+  const W = 760, x0 = 250, xw = W - x0 - 50, bh = 11, rowH = OODM.length * (bh + 2) + 16;
+  const H = 12 + OOD.length * rowH + 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }); const grid = el("g", { class: "grid" }, svg);
+  for (let v = 0; v <= max; v += sr ? 10 : 5) { const x = x0 + v / max * xw; el("line", { x1: x, x2: x, y1: 4, y2: H - 12 }, grid); txt(svg, x, H - 1, v, { "text-anchor": "middle" }); }
+  OOD.forEach((s, i) => {
+    const y0 = 8 + i * rowH;
+    txt(svg, x0 - 8, y0 + 16, s.name, { class: "cat", "text-anchor": "end" });
+    OODM.forEach((m, j) => {
+      const v = s[key][j], y = y0 + j * (bh + 2);
+      if (v == null) { txt(svg, x0 + 4, y + bh - 2, "not run", { style: "font-size:9.5px" }); return; }
+      const b = hbar(svg, x0, y, v / max * xw, bh, C[m]);
+      txt(svg, x0 + v / max * xw + 4, y + bh - 1.5, v, { class: "val", style: "font-size:9.5px" });
+      hover(b, `<b>${m}</b>${s.name}<br>${sr ? "Success" : "Inconsistency"}: ${v}${sr ? "%" : ""}<br><span style="color:var(--text-tertiary)">${s.note}</span>`);
+    });
+  });
+  panel.appendChild(svg);
+  panel.insertAdjacentHTML("beforeend", `<p class="note">"Base" = the SFT model (EB) or the untrained Qwen3.5-4B (RoboLab, LIBERO-PRO, Cosmos3/π0.5 swap). Sources: Paper Tables B.4, C.4, C.5, C.6; Figures 5, 6, C.1.</p>`);
+  details("Table view", ["Setting", "Base", "GRPO", "GiGPO", "InSync", "Source / notes"], OOD.map(s => [s.name, ...s[key], s.note]));
+}
+
+function ablTab() {
+  head("Ablation: the penalty only works once it is attributed to the guilty turn", "Adding the verifier penalty to the episode reward barely moves success (72.7 → 75.7) and does not lower inconsistency at all (7.65 → 7.85). Distributing it to the flagged turns (Eq. 3–4) is what gives +8 points and a 3.6× drop in inconsistency.");
+  legend(["InSync", "GRPO", "Base"]);
+  const W = 760, x0 = 290, colW = 200, rowH = 26;
+  const H = 30 + ABL.length * rowH;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+  txt(svg, x0, 12, "Task success (%) ↑", { class: "grp" }); txt(svg, x0 + colW + 50, 12, "Inconsistency (%) ↓", { class: "grp" });
+  ABL.forEach((r, i) => {
+    const y = 20 + i * rowH;
+    txt(svg, x0 - 8, y + 14, r[0], { class: "cat", "text-anchor": "end" });
+    const b1 = hbar(svg, x0, y + 4, r[2] / 100 * colW, 14, C[r[1]]); txt(svg, x0 + r[2] / 100 * colW + 4, y + 15, r[2], { class: "val" });
+    const b2 = hbar(svg, x0 + colW + 50, y + 4, r[3] / 20 * colW, 14, C[r[1]]); txt(svg, x0 + colW + 54 + r[3] / 20 * colW, y + 15, r[3], { class: "val" });
+    [b1, b2].forEach(b => hover(b, `<b>${r[0]}</b>SR ${r[2]}% · inconsistency ${r[3]}%`));
+  });
+  panel.appendChild(svg);
+  panel.insertAdjacentHTML("beforeend", `<p class="note">EB-ALFRED, Qwen3.5-4B, 150 RL steps, λ = 0.5, φ = 0.2. Efficiency (Fig. 3, not re-plotted: per-checkpoint values are only shown graphically): InSync passes GRPO's best success after 30 steps (3.3× fewer) and its lowest inconsistency with 3.8× fewer steps; 3.9× / 4.5× fewer training FLOPs, partly because InSync rollouts are shorter (−11% FLOPs per 150 steps). Source: Paper Table 3, Section 3.2.2.</p>`);
+  details("Table view", ["Components", "SR %", "Inconsistency %"], ABL.map(r => [r[0], r[2], r[3]]));
+}
+render();
+</script>
+</body></html>

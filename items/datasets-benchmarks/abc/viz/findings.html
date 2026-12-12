@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABC findings: architecture, proxies for real-world success, conditioning</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #eeebe5;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c8: #ec4647;
+  --muted: #c9c5bd;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c8: #eb6263;
+    --muted: #55534e;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 6px; }
+.tabs, .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.tabs button, .seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 11px; cursor: pointer; }
+.tabs button.on, .seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
+.lbl { color: var(--text-tertiary); font-size: 12px; margin-right: 4px; }
+svg { width: 100%; display: block; overflow: visible; }
+svg text { font-family: inherit; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+.take { color: var(--text-secondary); font-size: 12.5px; margin: 8px 0 0; line-height: 1.5; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; flex-wrap: wrap; margin-top: 4px; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+details { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+summary { cursor: pointer; }
+table { border-collapse: collapse; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+th { color: var(--text-tertiary); font-weight: 500; }
+#tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 5px 8px; border-radius: 6px; opacity: 0; transition: opacity .1s; max-width: 280px; line-height: 1.4; z-index: 5; }
+.pane { display: none; } .pane.on { display: block; }
+</style></head>
+<body><div class="viz-root">
+<h2>What ABC's real-world ablations found</h2>
+<div class="tabs" id="tabs">
+  <button data-t="arch" class="on">Architecture (Table 1)</button>
+  <button data-t="proxy">Cheap proxies (Figs. 8–9)</button>
+  <button data-t="cond">Conditioning (Tables 4–5)</button>
+</div>
+
+<div class="pane on" id="p-arch">
+  <div class="row">
+    <span><span class="lbl">Task</span><span class="seg" id="task"><button data-v="agg" class="on">Mean of 3</button><button data-v="b">Bottles</button><button data-v="d">Dishrack</button><button data-v="m">Mugs</button></span></span>
+    <span><span class="lbl">Metric</span><span class="seg" id="met"><button data-v="p" class="on">Progress</button><button data-v="s">Strict success</button></span></span>
+  </div>
+  <svg id="archsvg" viewBox="0 0 760 290" aria-label="Real-world performance of VLA and DiT variants"></svg>
+  <div class="legend"><span><i style="background:var(--c1)"></i>Variant ABC kept (ABC-VLA / ABC-DiT)</span><span><i style="background:var(--muted)"></i>Alternatives</span></div>
+  <p class="take" id="archtake"></p>
+  <details><summary>Table view</summary><table id="archtab"></table></details>
+  <div class="src">Source: paper Table 1. 50 real trials per task, after 200k steps, trained on the authors' <b>internal 7,000 h corpus</b> (not ABC-130K). Latency: ms per chunk, 10 diffusion steps.</div>
+</div>
+
+<div class="pane" id="p-proxy">
+  <svg id="proxysvg" viewBox="0 0 760 300" aria-label="Correlation of offline metrics and simulation with real-world performance"></svg>
+  <div class="legend"><span><i style="background:var(--c1)"></i>Significant (p &lt; 0.001)</span><span><i style="background:var(--muted)"></i>Not significant</span></div>
+  <p class="take">Validation <i>loss</i> tells you nothing (r ≈ 0), while validation <i>action error</i> (L2 of a full 10-step sample) and training loss track real success. Simulation is the best proxy for progress (r = 0.91), but with only 12 checkpoints.</p>
+  <details><summary>Table view</summary><table>
+    <tr><th>Proxy</th><th>Real outcome</th><th>Pearson r</th><th>Spearman ρ</th><th>n</th></tr>
+    <tr><td>Training loss</td><td>Strict success</td><td>−0.84 (p=4.1e−5)</td><td>−0.83</td><td>16</td></tr>
+    <tr><td>Validation loss</td><td>Strict success</td><td>−0.04 (p=0.886)</td><td>0.00</td><td>16</td></tr>
+    <tr><td>Validation action error</td><td>Strict success</td><td>−0.89 (p=3.8e−6)</td><td>−0.93</td><td>16</td></tr>
+    <tr><td>Training loss</td><td>Progress</td><td>−0.78 (p=3.9e−4)</td><td>−0.84</td><td>16</td></tr>
+    <tr><td>Validation loss</td><td>Progress</td><td>0.14 (p=0.599)</td><td>0.09</td><td>16</td></tr>
+    <tr><td>Validation action error</td><td>Progress</td><td>−0.85 (p=2.9e−5)</td><td>−0.93</td><td>16</td></tr>
+    <tr><td>Sim (ABC-Sim, MuJoCo)</td><td>Strict success</td><td>0.85 (p=4.2e−4)</td><td>—</td><td>12</td></tr>
+    <tr><td>Sim (ABC-Sim, MuJoCo)</td><td>Progress</td><td>0.91 (p=5.0e−5)</td><td>—</td><td>12</td></tr>
+  </table></details>
+  <div class="src">Source: paper Fig. 8 (offline metrics; one point per checkpoint, real success averaged over 3 tasks) and Fig. 9 (sim vs real). Bars show |r|; the sign is in the label (negative is the expected direction for losses/errors).</div>
+</div>
+
+<div class="pane" id="p-cond">
+  <div class="row"><span><span class="lbl">Show</span><span class="seg" id="cm"><button data-v="c" class="on">Completions / 10</button><button data-v="s">Rubric score / 5</button><button data-v="t">Mean time (s)</button></span></span></div>
+  <svg id="condsvg" viewBox="0 0 760 270" aria-label="T-shirt folding under different conditioning"></svg>
+  <p class="take" id="condtake"></p>
+  <details><summary>Table view</summary><table>
+    <tr><th>Training data</th><th>Inference prompt / prefix</th><th>Score /5</th><th>Completions</th><th>Mean time</th><th>Fold quality H/M/L</th></tr>
+    <tr><td>Op-0-filtered corpus</td><td>task only</td><td>3.3</td><td>2/10</td><td>369 s</td><td>1/0/1</td></tr>
+    <tr><td>All operators</td><td>task only</td><td>3.8</td><td>4/10</td><td>302 s</td><td>2/2/0</td></tr>
+    <tr><td>All + operator-ID</td><td>task + Op-1 (weaker operator)</td><td>4.0</td><td>5/10</td><td>277 s</td><td>1/1/3</td></tr>
+    <tr><td>All + operator-ID</td><td>task only (marginalise)</td><td>4.4</td><td>6/10</td><td>247 s</td><td>1/4/1</td></tr>
+    <tr><td>All + operator-ID</td><td>task + Op-0, prefix 4</td><td>3.9</td><td>5/10</td><td>309 s</td><td>3/2/0</td></tr>
+    <tr><td>All + operator-ID</td><td>task + Op-0, prefix 1</td><td>4.6</td><td>8/10</td><td>237 s</td><td>4/3/1</td></tr>
+  </table></details>
+  <div class="src">Source: paper Tables 4 and 5 (t-shirt folding, n = 10 trials per row, 390 s timeout). The Op-0 + prefix 1 row is the same checkpoint and setting as the "task + Op-0" row of Table 4.</div>
+</div>
+<div id="tip"></div>
+</div>
+<script>
+const root = document.querySelector('.viz-root');
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 290) + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip() { tip.style.opacity = 0; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; }
+function barPath(x, y, w, h, r) { r = Math.min(r, w / 2, h); return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`; }
+function hbarPath(x, y, w, h, r) { r = Math.min(r, h / 2, w); return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`; }
+
+// ---------- Table 1 ----------
+// [name, family, kept, latency, {b:[strict,prog], d:[], m:[], agg:[]}]
+const T1 = [
+  ['Pooled adaLN', 'VLA', true, 17.24, { b: [67.3, 83.0], d: [30.0, 75.7], m: [1.0, 25.5], agg: [32.8, 61.4] }],
+  ['FAST + X-Attn', 'VLA', false, 19.24, { b: [8.0, 44.0], d: [2.8, 47.2], m: [0.0, 6.5], agg: [3.6, 32.6] }],
+  ['X-Attn', 'VLA', false, 19.24, { b: [0.0, 5.2], d: [0.0, 25.0], m: [0.0, 5.0], agg: [0.0, 11.7] }],
+  ['DINOv3-xattn', 'DiT', true, 37.4, { b: [73.5, 93.1], d: [23.2, 74.1], m: [2.0, 35.3], agg: [32.9, 67.5] }],
+  ['CLIP-adaLN', 'DiT', false, 27.5, { b: [11.8, 53.6], d: [28.6, 72.3], m: [0.0, 15.9], agg: [13.4, 47.3] }],
+  ['CLIP-xattn', 'DiT', false, 37.5, { b: [38.9, 74.1], d: [34.7, 81.3], m: [0.0, 21.0], agg: [24.5, 58.8] }],
+];
+let task = 'agg', met = 'p';
+const taskName = { agg: 'mean of 3 tasks', b: 'Bottles', d: 'Dishrack', m: 'Mugs' };
+function drawArch() {
+  const svg = document.getElementById('archsvg'); svg.innerHTML = '';
+  const L = 46, R = 740, top = 26, H = 200, base = top + H;
+  const mi = met === 's' ? 0 : 1;
+  for (let v = 0; v <= 100; v += 25) {
+    const y = base - H * v / 100;
+    el('line', { x1: L, x2: R, y1: y, y2: y, stroke: css('--grid') }, svg);
+    el('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: css('--text-tertiary') }, svg, v + '%');
+  }
+  const slot = (R - L) / 7, bw = 30;
+  T1.forEach((r, i) => {
+    const cx = L + slot * (i + (i >= 3 ? 1 : 0) + 0.5);
+    const v = r[4][task][mi], h = H * v / 100;
+    const p = el('path', { d: barPath(cx - bw / 2, base - Math.max(h, 0.5), bw, Math.max(h, 0.5), 4), fill: r[2] ? css('--c1') : css('--muted') }, svg);
+    el('text', { x: cx, y: base - h - 6, 'text-anchor': 'middle', 'font-size': 11.5, fill: css('--text-primary'), 'font-weight': r[2] ? 600 : 400 }, svg, v.toFixed(1) + '%');
+    el('text', { x: cx, y: base + 15, 'text-anchor': 'middle', 'font-size': 11.5, fill: css('--text-primary') }, svg, r[0]);
+    el('text', { x: cx, y: base + 29, 'text-anchor': 'middle', 'font-size': 10.5, fill: css('--text-tertiary') }, svg, r[3] + ' ms');
+    p.addEventListener('mousemove', e => showTip(e, `<b>${r[1]}: ${r[0]}</b>${r[2] ? ' (kept)' : ''}<br>${taskName[task]}: strict ${r[4][task][0]}% · progress ${r[4][task][1]}%<br>latency ${r[3]} ms/chunk`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+  [['VLA connector (Gemma 3 4B + small DiT head)', 0, 3], ['DiT conditioning / vision encoder (2B DiT)', 4, 7]].forEach(g => {
+    const x0 = L + slot * g[1] + 6, x1 = L + slot * g[2] - 6;
+    el('line', { x1: x0, x2: x1, y1: 10, y2: 10, stroke: css('--border'), 'stroke-width': 2 }, svg);
+    el('text', { x: (x0 + x1) / 2, y: 6, 'text-anchor': 'middle', 'font-size': 11.5, fill: css('--text-secondary') }, svg, g[0]);
+  });
+  const t = {
+    p: 'On mean progress the kept variants win in each family: pooled adaLN beats cross-attention for the VLA (61.4 vs 11.7), DINOv3 beats CLIP for the DiT (67.5 vs 58.8).',
+    s: 'On strict success the two kept variants tie (32.8 vs 32.9), and Mugs is almost never fully solved by anyone (0–2%).'
+  };
+  document.getElementById('archtake').textContent = task === 'd' ? 'Dishrack breaks the pattern: CLIP-xattn is the best DiT here (34.7 strict / 81.3 progress), so "DINOv3 > CLIP" rests mainly on Bottles and Mugs.' : t[met];
+  document.getElementById('archtab').innerHTML = '<tr><th>Family</th><th>Variant</th><th>Bottles S / P</th><th>Dishrack S / P</th><th>Mugs S / P</th><th>Mean S / P</th><th>Latency</th></tr>' + T1.map(r => `<tr><td>${r[1]}</td><td>${r[0]}${r[2] ? ' (kept)' : ''}</td><td>${r[4].b.join(' / ')}</td><td>${r[4].d.join(' / ')}</td><td>${r[4].m.join(' / ')}</td><td>${r[4].agg.join(' / ')}</td><td>${r[3]} ms</td></tr>`).join('');
+}
+function seg(id, cb) { document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => { document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); cb(b.dataset.v); }); }
+seg('task', v => { task = v; drawArch(); });
+seg('met', v => { met = v; drawArch(); });
+
+// ---------- proxies ----------
+function drawProxy() {
+  const svg = document.getElementById('proxysvg'); svg.innerHTML = '';
+  const rows = [
+    ['Offline (n = 16 checkpoints)'],
+    ['Validation action error', 'strict', -0.89, true], ['Validation action error', 'progress', -0.85, true],
+    ['Training loss', 'strict', -0.84, true], ['Training loss', 'progress', -0.78, true],
+    ['Validation loss', 'strict', -0.04, false], ['Validation loss', 'progress', 0.14, false],
+    ['Simulation (n = 12 checkpoints)'],
+    ['ABC-Sim', 'strict', 0.85, true], ['ABC-Sim', 'progress', 0.91, true],
+  ];
+  const L = 250, R = 650, bh = 16, gap = 7; let y = 4;
+  const pos = [];
+  rows.forEach(r => { if (r.length === 1) { pos.push({ r, y }); y += 22; } else { pos.push({ r, y }); y += bh + gap; } });
+  for (let v = 0; v <= 1.0001; v += 0.25) {
+    const x = L + (R - L) * v;
+    el('line', { x1: x, x2: x, y1: 0, y2: y, stroke: css('--grid') }, svg);
+    el('text', { x, y: y + 12, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-tertiary') }, svg, v === 1 ? '|r| = 1' : v.toFixed(2));
+  }
+  pos.forEach(({ r, y }) => {
+    if (r.length === 1) { el('text', { x: 0, y: y + 14, 'font-size': 12, 'font-weight': 600, fill: css('--text-primary') }, svg, r[0]); return; }
+    el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: css('--text-secondary') }, svg, `${r[0]} → real ${r[1]}`);
+    const w = (R - L) * Math.abs(r[2]);
+    const p = el('path', { d: hbarPath(L, y, Math.max(w, 1.5), bh, 4), fill: r[3] ? css('--c1') : css('--muted') }, svg);
+    el('text', { x: L + w + 6, y: y + bh / 2 + 4, 'font-size': 11.5, fill: css('--text-secondary') }, svg, `r = ${r[2] > 0 ? '+' : '−'}${Math.abs(r[2]).toFixed(2)}${r[3] ? '' : ' (n.s.)'}`);
+    p.addEventListener('mousemove', e => showTip(e, `<b>${r[0]}</b> vs real ${r[1]}<br>Pearson r = ${r[2]}${r[3] ? '' : ', not significant'}`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+  svg.setAttribute('viewBox', `0 0 760 ${y + 20}`);
+}
+
+// ---------- conditioning ----------
+const C = [
+  ['Filter to best operator (Op-0)', 'baseline', 3.3, 2, 369],
+  ['All operators, no ID', 'baseline', 3.8, 4, 302],
+  ['Op-ID trained → prompt Op-1 (weaker)', 'cond', 4.0, 5, 277],
+  ['Op-ID trained → task only', 'cond', 4.4, 6, 247],
+  ['Op-ID trained → prompt Op-0, prefix 4', 'cond', 3.9, 5, 309],
+  ['Op-ID trained → prompt Op-0, prefix 1', 'best', 4.6, 8, 237],
+];
+let cm = 'c';
+function drawCond() {
+  const svg = document.getElementById('condsvg'); svg.innerHTML = '';
+  const L = 270, R = 690, bh = 20, gap = 10, top = 4;
+  const max = cm === 'c' ? 10 : cm === 's' ? 5 : 400, step = cm === 'c' ? 2 : cm === 's' ? 1 : 100;
+  const idx = cm === 'c' ? 3 : cm === 's' ? 2 : 4;
+  const end = top + C.length * (bh + gap) - gap;
+  for (let v = 0; v <= max; v += step) {
+    const x = L + (R - L) * v / max;
+    el('line', { x1: x, x2: x, y1: top - 2, y2: end + 2, stroke: css('--grid') }, svg);
+    el('text', { x, y: end + 16, 'text-anchor': 'middle', 'font-size': 11, fill: css('--text-tertiary') }, svg, v);
+  }
+  if (cm === 't') { const x = L + (R - L) * 390 / max; el('line', { x1: x, x2: x, y1: top - 2, y2: end + 2, stroke: css('--c8'), 'stroke-dasharray': '3 3' }, svg); el('text', { x: x - 4, y: end + 30, 'text-anchor': 'end', 'font-size': 10.5, fill: css('--c8') }, svg, '390 s timeout'); }
+  C.forEach((r, i) => {
+    const y = top + i * (bh + gap), v = r[idx], w = (R - L) * v / max;
+    el('text', { x: L - 8, y: y + bh / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: css('--text-primary'), 'font-weight': r[1] === 'best' ? 600 : 400 }, svg, r[0]);
+    const fill = r[1] === 'baseline' ? css('--muted') : css('--c1');
+    const p = el('path', { d: hbarPath(L, y, w, bh, 4), fill, opacity: r[1] === 'cond' ? 0.55 : 1 }, svg);
+    el('text', { x: L + w + 6, y: y + bh / 2 + 4, 'font-size': 11.5, fill: css('--text-secondary') }, svg, cm === 'c' ? `${v}/10` : cm === 's' ? v.toFixed(1) : `${v} s`);
+    p.addEventListener('mousemove', e => showTip(e, `<b>${r[0]}</b><br>score ${r[2]}/5 · ${r[3]}/10 completed · mean ${r[4]} s`));
+    p.addEventListener('mouseleave', hideTip);
+  });
+  svg.setAttribute('viewBox', `0 0 760 ${end + 36}`);
+  document.getElementById('condtake').textContent = {
+    c: 'Filtering to the "best" operator hurts (2/10); keeping all operators but tagging them doubles completions, and a 1-step action prefix instead of 4 adds 3 more (5 → 8/10). n = 10 per row, so differences of 1–2 trials are noise.',
+    s: 'Same ordering on the 5-point rubric: 3.3 (filtered) → 3.8 (all) → 4.6 (operator-ID + short prefix).',
+    t: 'Shorter means faster; timeouts count as 390 s, so slow rows mostly reflect failures.'
+  }[cm];
+}
+seg('cm', v => { cm = v; drawCond(); });
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('on')); document.getElementById('p-' + b.dataset.t).classList.add('on');
+});
+function drawAll() { drawArch(); drawProxy(); drawCond(); }
+drawAll();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawAll);
+</script>
+</body></html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DexGO · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --b1: #9cc4f0; --b2: #c9ddf5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --b1: #2a5f99; --b2: #23425f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 0 0 6px; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 3px 10px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .grp { fill: var(--text-tertiary); font-size: 10.5px; font-style: italic; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 290 > innerWidth) x = ev.clientX - 292; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 0.8); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function axis(svg, x, H, ticks, label) {
+  const g = el("g", { class: "grid" }, svg);
+  ticks.forEach(v => { el("line", { x1: x(v), x2: x(v), y1: 0, y2: H - 22 }, g); txt(svg, x(v), H - 8, v, { "text-anchor": "middle" }); });
+  txt(svg, x(ticks[0]) - 8, H - 8, label, { "text-anchor": "end" });
+}
+
+// Table 1 (test objects, all goals include relocation L)
+const GOALS = ["TL", "RL", "RTL", "GL", "TGL", "RGL", "RTGL"];
+const GROUP = { TL: "Same type", RL: "Same type", RTL: "Same type", GL: "Type change", TGL: "Type change", RGL: "Type change", RTGL: "Full" };
+const T1 = {
+  def: { DexGen: [47.5, 39.3, 45.3, 0.1, 0.1, 0.3, 0.1], Ours: [96.0, 87.9, 92.3, 73.1, 65.3, 64.9, 60.5] },
+  rel: { DexGen: [90.9, 66.8, 85.9, 0.3, 0.7, 0.6, 0.4], Ours: [98.0, 92.1, 94.1, 76.3, 68.2, 67.1, 63.1] },
+};
+// Table 4 ablations: [same def, same rel, type def, type rel, full def, full rel]
+const ABL = [
+  ["Fixed width σ = 2", [83.3, 93.3, 4.0, 6.0, 1.4, 2.0]],
+  ["Fixed width σ = 6", [68.4, 89.5, 34.8, 50.4, 28.2, 37.0]],
+  ["Fixed width σ = 10", [52.9, 81.8, 13.3, 21.0, 9.6, 15.2]],
+  ["W/o unlocking", [89.9, 93.8, 61.0, 66.1, 50.5, 54.5]],
+  ["W/o graph", [88.6, 93.6, 38.6, 39.9, 35.5, 36.5]],
+  ["Linear encoding", [84.8, 90.7, 59.5, 66.6, 48.2, 53.8]],
+  ["DexGO (full)", [92.1, 94.7, 67.8, 70.6, 60.5, 63.1]],
+];
+// Table S4 everyday objects, default criteria. [name, group, sameAvg, typeAvg, full]
+const OBJ = [
+  ["Short screwdriver", 1, 95.9, 72.5, 63.7], ["Long screwdriver", 1, 96.8, 74.5, 59.9], ["Flashlight", 1, 92.6, 52.4, 43.3],
+  ["Cucumber", 1, 80.9, 11.2, 8.5], ["Spice jar", 1, 96.0, 79.3, null], ["Carrot", 1, 92.6, 61.6, 55.6], ["Bottle", 1, 89.5, 71.3, null], ["Corn", 1, 96.2, 72.8, 62.3],
+  ["Mallet", 0, 95.6, null, null], ["Hammer", 0, 84.1, null, null], ["Spatula", 0, 96.5, null, null], ["Spoon", 0, 98.5, null, null], ["Marker", 0, 95.4, null, null],
+  ["Pipe wrench", 0, 79.9, null, null], ["Wrench", 0, 98.0, null, null], ["Ratchet", 0, 96.2, null, null], ["Cream tube", 0, 70.4, null, null],
+  ["Water bottle", 0, 34.8, null, null], ["Spray can", 0, 99.5, null, null], ["Banana", 0, 90.2, null, null],
+];
+// Table 3 hands (default criteria), group averages
+const HANDS = [["MANO (26 DoF)", [92.1, 67.8, 60.5]], ["Sharpa Wave (28 DoF)", [88.5, 66.2, 59.5]]];
+
+const tabs = [["main", "vs DexGen"], ["abl", "Ablations"], ["obj", "Everyday objects"], ["hand", "Other hand"]];
+const tabEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+let cur = "main", crit = "def";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() {
+  [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur));
+  panel.innerHTML = ""; tip.hidden = true;
+  ({ main: mainTab, abl: ablTab, obj: objTab, hand: handTab })[cur]();
+}
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function critToggle() {
+  const d = document.createElement("div"); d.className = "seg";
+  [["def", "Default (5 mm / 5°)"], ["rel", "Relaxed (10 mm / 10°)"]].forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.className = crit === k ? "on" : ""; b.onclick = () => { crit = k; render(); }; d.appendChild(b); });
+  panel.appendChild(d);
+}
+
+function mainTab() {
+  head("DexGen can relocate, but cannot change grasp type: ≤1% on every type-change goal", "Success on 46 unseen test objects. Every goal includes object relocation (L); R = in-hand reorientation, T = in-hand translation, G = grasp type change.");
+  critToggle();
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>DexGO</span><span><i style="background:var(--s2)"></i>DexterityGen (DexGen), adapted to this setting</span></div>`);
+  const W = 720, L = 120, R = 50, rowH = 40, H = GOALS.length * rowH + 40;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Success by goal type" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "success %");
+  let lastG = "";
+  GOALS.forEach((g, i) => {
+    const y = i * rowH + 6;
+    if (GROUP[g] !== lastG) { txt(svg, 4, y + 4, GROUP[g], { class: "grp" }); lastG = GROUP[g]; }
+    txt(svg, L - 10, y + 20, g, { class: "cat", "text-anchor": "end" });
+    [["Ours", "var(--s1)", 0, "DexGO"], ["DexGen", "var(--s2)", 15, "DexGen"]].forEach(([k, c, dy, n]) => {
+      const v = T1[crit][k][i];
+      const b = hbar(svg, L, y + 6 + dy, x(v) - L, 12, c);
+      txt(svg, x(v) + 5, y + 16 + dy, v.toFixed(1), { class: "val" });
+      hover(b, `<b>${n} · ${g}</b>${v}% (${crit === "def" ? "default" : "relaxed"} criteria)<br>DexGO ${T1[crit].Ours[i]} vs DexGen ${T1[crit].DexGen[i]}`);
+    });
+  });
+  const rows = GOALS.map((g, i) => `<tr><td>${g}</td><td>${GROUP[g]}</td><td>${T1.def.Ours[i]}</td><td>${T1.def.DexGen[i]}</td><td>${T1.rel.Ours[i]}</td><td>${T1.rel.DexGen[i]}</td></tr>`).join("");
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Goal</th><th>Group</th><th>DexGO def.</th><th>DexGen def.</th><th>DexGO rel.</th><th>DexGen rel.</th></tr>${rows}<tr><td>Avg same type</td><td></td><td>92.1</td><td>44.0</td><td>94.7</td><td>81.2</td></tr><tr><td>Avg type change</td><td></td><td>67.8</td><td>0.2</td><td>70.6</td><td>0.5</td></tr></table></details><p class="note">Source: paper Table 1. Success also needs ≥2 fingers in contact, finger error within threshold and a nearly still object for 5 steps.</p>`);
+}
+
+function ablTab() {
+  head("The per-task kernel width matters most for type-change goals", "Success by goal group. Fixed widths keep the graph but drop annealing; 'W/o graph' uses one shared annealed width for all goals.");
+  critToggle();
+  const ci = crit === "def" ? 0 : 1;
+  const GR = [["Same type", "var(--b1)"], ["Type change", "var(--s1)"], ["Full (RTGL)", "var(--s7)"]];
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${GR.map(g => `<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join("")}</div>`);
+  const W = 720, L = 150, R = 50, rowH = 52, H = ABL.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Ablations" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "success %");
+  ABL.forEach(([n, v], i) => {
+    const y = i * rowH + 4, ours = n.startsWith("DexGO");
+    txt(svg, L - 10, y + 24, n, { class: "cat", "text-anchor": "end", "font-weight": ours ? 700 : 400 });
+    GR.forEach(([g, c], j) => {
+      const val = v[j * 2 + ci];
+      const b = hbar(svg, L, y + 4 + j * 14, x(val) - L, 11, c);
+      txt(svg, x(val) + 5, y + 13 + j * 14, val.toFixed(1), { class: "val" });
+      hover(b, `<b>${n} · ${g}</b>${val}% (${crit === "def" ? "default" : "relaxed"})<br>Full DexGO: ${ABL[6][1][j * 2 + ci]}%`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Setting</th><th>Same def.</th><th>Same rel.</th><th>Type def.</th><th>Type rel.</th><th>Full def.</th><th>Full rel.</th></tr>${ABL.map(([n, v]) => `<tr><td>${n}</td>${v.map(a => `<td>${a}</td>`).join("")}</tr>`).join("")}</table></details><p class="note">Source: paper Table 4 (MANO hand, 46 test objects). Training curves for all 15 tasks are in Supp. Fig. S1 (three seeds); the table reports final success only.</p>`);
+}
+
+function objTab() {
+  head("Zero-shot on 20 everyday objects: cucumber and water bottle are the failures", "Default criteria, average over the goals tested for each object. Type-change goals were only tested on the 8 objects whose everyday use needs one.");
+  const GR = [["Same type", "var(--b1)", 2], ["Type change", "var(--s1)", 3], ["Full (RTGL)", "var(--s7)", 4]];
+  panel.insertAdjacentHTML("beforeend", `<div class="legend">${GR.map(g => `<span><i style="background:${g[1]}"></i>${g[0]}</span>`).join("")}<span>— = not tested</span></div>`);
+  const W = 720, L = 130, R = 50, rowH = 22;
+  const nrow = OBJ.reduce((a, o) => a + (o[1] ? 3 : 1), 0);
+  const H = nrow * 13 + OBJ.length * 9 + 60;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Everyday objects" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "success %");
+  let y = 4, lastGrp = -1;
+  OBJ.forEach(o => {
+    if (o[1] !== lastGrp) { txt(svg, 4, y + 8, o[1] ? "Everyday use needs a grasp type change" : "No grasp type change needed", { class: "grp" }); y += 14; lastGrp = o[1]; }
+    const n = o[1] ? 3 : 1;
+    txt(svg, L - 10, y + (n * 13) / 2 + 4, o[0], { class: "cat", "text-anchor": "end" });
+    GR.slice(0, n).forEach(([g, c, k], j) => {
+      const v = o[k];
+      if (v === null) { txt(svg, L + 4, y + j * 13 + 9, "— not tested", { class: "grp" }); return; }
+      const b = hbar(svg, L, y + j * 13, x(v) - L, 10, c);
+      txt(svg, x(v) + 5, y + j * 13 + 9, v.toFixed(1), { class: "val" });
+      hover(b, `<b>${o[0]} · ${g}</b>${v}%`);
+    });
+    y += n * 13 + 9;
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Object</th><th>Needs type change</th><th>Same-type avg</th><th>Type-change avg</th><th>RTGL</th></tr>${OBJ.map(o => `<tr><td>${o[0]}</td><td>${o[1] ? "yes" : "no"}</td><td>${o[2]}</td><td>${o[3] ?? "–"}</td><td>${o[4] ?? "–"}</td></tr>`).join("")}<tr><td><b>Average</b></td><td></td><td>88.9</td><td>60.1</td><td>48.9</td></tr></table></details><p class="note">Source: paper Supp. Table S4 (per-object) and Table 2 (averages). Spice jar and bottle are too short for in-hand translation, so their TL/RTL/TGL/RTGL goals were not tested.</p>`);
+}
+
+function handTab() {
+  head("Same recipe, no tuning, on a 28-DoF Sharpa Wave hand: within ~4 pp of MANO", "Success by goal group on the 46 test objects, default criteria. Same objects, goals, budget and reward; only the grasp library and observation size change.");
+  const GR = [["Same type", 0], ["Type change", 1], ["Full (RTGL)", 2]];
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s1)"></i>MANO hand (main results)</span><span><i style="background:var(--s3)"></i>Sharpa Wave</span></div>`);
+  const W = 720, L = 120, R = 50, rowH = 46, H = GR.length * rowH + 30;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Hands" }, panel);
+  const x = v => L + (W - L - R) * v / 100;
+  axis(svg, x, H, [0, 25, 50, 75, 100], "success %");
+  GR.forEach(([g, k], i) => {
+    const y = i * rowH + 6;
+    txt(svg, L - 10, y + 20, g, { class: "cat", "text-anchor": "end" });
+    HANDS.forEach(([h, v], j) => {
+      const b = hbar(svg, L, y + 4 + j * 16, x(v[k]) - L, 12, j ? "var(--s3)" : "var(--s1)");
+      txt(svg, x(v[k]) + 5, y + 14 + j * 16, v[k].toFixed(1), { class: "val" });
+      hover(b, `<b>${h} · ${g}</b>${v[k]}%`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", `<details><summary>Table view</summary><table><tr><th>Hand</th><th>TL</th><th>RL</th><th>RTL</th><th>Avg</th><th>GL</th><th>TGL</th><th>RGL</th><th>Avg</th><th>RTGL</th></tr><tr><td>MANO</td><td>96.0</td><td>87.9</td><td>92.3</td><td>92.1</td><td>73.1</td><td>65.3</td><td>64.9</td><td>67.8</td><td>60.5</td></tr><tr><td>Sharpa</td><td>93.8</td><td>81.9</td><td>90.0</td><td>88.5</td><td>69.9</td><td>69.9</td><td>58.9</td><td>66.2</td><td>59.5</td></tr></table></details><p class="note">Source: paper Table 3. Both are simulated hands; there is no real-robot experiment.</p>`);
+}
+render();
+</script>
+</body></html>

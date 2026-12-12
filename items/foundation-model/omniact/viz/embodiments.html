@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniAct · The million arms</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --band: #e9e6df; --band2: #d9d5cc;
+  --b1: #cfe2f8; --b2: #9cc4f0; --b3: #5fa0e8; --b4: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --band: #2e2d2a; --band2: #3d3b38;
+    --b1: #1d3a5c; --b2: #24538a; --b3: #2d6fb8; --b4: #338ced;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.sq { border-radius: 2px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .cat { fill: var(--text-primary); font-size: 11.5px; }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10.5px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip"), panel = document.getElementById("panel");
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 310 > innerWidth) x = ev.clientX - 312; if (y + 130 > innerHeight) y = ev.clientY - 120; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", e => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => tip.hidden = true); }
+function hbar(g, x, y, w, h, fill) { w = Math.max(w, 1); const r = Math.min(4, w / 2, h / 2); return el("path", { d: `M${x},${y} h${w - r} q${r},0 ${r},${r} v${h - 2 * r} q0,${r} ${-r},${r} h${-(w - r)} z`, fill }, g); }
+function head(t, s) { panel.insertAdjacentHTML("beforeend", `<h2>${t}</h2><p class="sub">${s}</p>`); }
+function tableHTML(cols, rows, label) { return `<details><summary>${label || "Table view"}</summary><table><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+
+// Table 4: value and percentile within the training corpus for the two real arms
+const PCT = [
+  ["Reach (m)", 0.76, 1.2, 1.21, 43.3, "1.26"],
+  ["Arm mass (kg)", 3.6, 3.7, 18.3, 94.9, "10.2"],
+  ["Joint stiffness", 30, 3.3, 3500, 90.0, "1216"],
+  ["Damping gain", 1.75, 2.0, 350, 85.4, "102"],
+  ["Armature", 0.017, 15.6, 0.100, 44.8, "0.130"],
+  ["Force limit", 19, 1.2, 100000, 82.2, "2293"],
+  ["Stiffness : inertia", 3400, 11.2, 35000, 95.2, "11,300"],
+  ["Distance to nearest embodiment", 0.545, 98.9, 0.065, 15.8, "0.116"],
+];
+// Section 2.3: screening and trajectory collection
+const PASS = [["6-DoF", 0.016, 35.9], ["7-DoF", 0.299, 34.8], ["8-DoF", 0.653, 36.4]];
+// Table 1: OmniAct-1M dataset
+const TASKS = [["Pick", 295.0, 476], ["Open", 227.7, 707], ["PnP color", 141.8, 462], ["Close", 140.7, 367], ["Pick-and-place", 127.7, 385], ["PnP next-to", 96.6, 343]];
+
+const tabs = [["pct", "Where the real arms sit"], ["funnel", "How the arms were made"]];
+const tabEl = document.getElementById("tabs");
+let cur = location.hash.slice(1) || "pct";
+tabs.forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { cur = k; render(); }; tabEl.appendChild(b); });
+function render() { [...tabEl.children].forEach(b => b.classList.toggle("on", b.dataset.k === cur)); panel.innerHTML = ""; tip.hidden = true; (cur === "pct" ? pctTab : funnelTab)(); }
+
+function pctTab() {
+  head("OpenYAM is at the edge of the million-arm corpus; Franka is not",
+    "Percentile of each real arm within the training corpus. OpenYAM is below the 5th percentile on reach, mass, stiffness and force limit, and its nearest training arm is farther than 98.9% of corpus arms are from theirs.");
+  panel.insertAdjacentHTML("beforeend", `<div class="legend"><span><i style="background:var(--s2)"></i>OpenYAM (13/20 real)</span><span><i style="background:var(--s1)"></i>Franka (14/20 real)</span><span><i class="sq" style="background:var(--band2)"></i>5–95th percentile band</span></div>`);
+  const L = 200, W = 450, rh = 30, top = 8, H = top + PCT.length * rh + 24;
+  const svg = el("svg", { viewBox: `0 0 700 ${H}` }); panel.appendChild(svg);
+  const g = el("g", { class: "grid" }, svg);
+  [5, 25, 50, 75, 95].forEach(p => { const x = L + p / 100 * W; el("line", { x1: x, x2: x, y1: top - 4, y2: H - 22 }, g); txt(svg, x, H - 8, "P" + p, { "text-anchor": "middle" }); });
+  PCT.forEach(([n, yv, yp, fv, fp, med], i) => {
+    const y = top + i * rh + rh / 2;
+    txt(svg, L - 10, y + 4, n, { "text-anchor": "end", class: "cat" });
+    el("rect", { x: L + 0.05 * W, y: y - 5, width: 0.9 * W, height: 10, rx: 3, fill: "var(--band2)" }, svg);
+    el("line", { x1: L + 0.5 * W, x2: L + 0.5 * W, y1: y - 7, y2: y + 7, stroke: "var(--text-tertiary)", "stroke-width": 1.5 }, svg);
+    [[yp, yv, "OpenYAM", "var(--s2)", -1], [fp, fv, "Franka", "var(--s1)", 1]].forEach(([p, v, arm, c, side]) => {
+      const x = L + p / 100 * W;
+      const dot = el("circle", { cx: x, cy: y, r: 6, fill: c, stroke: "var(--surface-1)", "stroke-width": 1.5 }, svg);
+      hover(dot, `<b>${arm} · ${n}</b>value ${v.toLocaleString()}<br>percentile P${p}<br>corpus median ${med}`);
+    });
+  });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["Quantity", "OpenYAM", "OpenYAM pct", "Franka", "Franka pct", "Corpus median"], PCT.map(r => [r[0], r[1].toLocaleString(), "P" + r[2], r[3].toLocaleString(), "P" + r[4], r[5]])));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Table 4 / Fig. 4. OpenYAM also carries a fine-tip flange gripper never seen in training. Hover a dot for the raw value.</p>`);
+}
+
+function funnelTab() {
+  head("Almost every random arm is thrown away before any data is collected",
+    "84.4% of sampled arms self-collide and 97.5% of the rest cannot reach a grasp; 6-DoF arms pass only 0.016% of the time, yet once an arm passes, ~36% of its planned episodes succeed regardless of DoF.");
+  const L = 120, W = 520, top = 6;
+  panel.insertAdjacentHTML("beforeend", `<div class="sub" style="font-weight:600;color:var(--text-primary)">Overall screening pass rate (log scale)</div>`);
+  const H1 = top + PASS.length * 24 + 22;
+  const s1 = el("svg", { viewBox: `0 0 700 ${H1}` }); panel.appendChild(s1);
+  const lo = Math.log10(0.01), hi = Math.log10(1), sx = v => L + (Math.log10(v) - lo) / (hi - lo) * W;
+  const g = el("g", { class: "grid" }, s1);
+  [0.01, 0.03, 0.1, 0.3, 1].forEach(v => { el("line", { x1: sx(v), x2: sx(v), y1: 2, y2: H1 - 20 }, g); txt(s1, sx(v), H1 - 7, v + "%", { "text-anchor": "middle" }); });
+  const shades = ["var(--b2)", "var(--b3)", "var(--b4)"];
+  PASS.forEach(([n, p, ep], i) => {
+    const y = top + i * 24;
+    txt(s1, L - 8, y + 11, n, { "text-anchor": "end", class: "cat" });
+    const b = hbar(s1, L, y, sx(p) - L, 14, shades[i]);
+    txt(s1, sx(p) + 5, y + 11, p + "%", { class: "val" });
+    hover(b, `<b>${n}</b>passes self-collision + grasp-IK screening: ${p}%<br>episode success after screening: ${ep}%`);
+  });
+  panel.insertAdjacentHTML("beforeend", `<div class="sub" style="margin-top:8px;font-weight:600;color:var(--text-primary)">OmniAct-1M: 1,029,605 kept trajectories on 800,196 embodiments (hours of data per task)</div>`);
+  const H2 = top + TASKS.length * 22 + 22;
+  const s2 = el("svg", { viewBox: `0 0 700 ${H2}` }); panel.appendChild(s2);
+  const g2 = el("g", { class: "grid" }, s2);
+  for (let v = 0; v <= 800; v += 200) { const x = L + v / 800 * W; el("line", { x1: x, x2: x, y1: 2, y2: H2 - 20 }, g2); txt(s2, x, H2 - 7, v + " h", { "text-anchor": "middle" }); }
+  TASKS.forEach(([n, ep, h], i) => {
+    const y = top + i * 22;
+    txt(s2, L - 8, y + 11, n, { "text-anchor": "end", class: "cat" });
+    const b = hbar(s2, L, y, h / 800 * W, 14, "var(--s1)");
+    txt(s2, L + h / 800 * W + 5, y + 11, `${h} h · ${ep}k eps`, { class: "val" });
+    hover(b, `<b>${n}</b>${ep}k episodes, ${h} hours`);
+  });
+  panel.insertAdjacentHTML("beforeend", tableHTML(["DoF", "Screening pass rate", "Episode success"], PASS.map(r => [r[0], r[1] + "%", r[2] + "%"]), "Table view: screening") + tableHTML(["Task", "Episodes (k)", "Hours"], TASKS.map(r => [r[0], r[1], r[2]]), "Table view: OmniAct-1M by task"));
+  panel.insertAdjacentHTML("beforeend", `<p class="note">Source: paper Section 2.3 and Table 1 (total 2,740 h, 150.4M frames). 5% of embodiments and 5% of scenes per task are held out; 18.3% of embodiments end up unseen.</p>`);
+}
+render();
+</script>
+</body></html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dr. Grasp-RL results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+  --c1l: #9cc4f0;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2e2d2a;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+    --c1l: #1f5a99;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.seg button.on { background: var(--text-primary); color: var(--surface-1); }
+.tabs .seg button { padding: 6px 12px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11.5px; }
+svg .lab { fill: var(--text-primary); }
+svg .val { fill: var(--text-tertiary); font-size: 10.5px; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin: 4px 0 6px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+#tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); padding: 6px 9px; border-radius: 6px; font-size: 12px; opacity: 0; transition: opacity .1s; max-width: 260px; z-index: 5; }
+details { margin-top: 8px; color: var(--text-secondary); }
+details summary { cursor: pointer; font-size: 12.5px; }
+table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+.grp td { color: var(--text-tertiary); font-style: italic; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<div class="controls tabs"><div class="seg" id="tabs">
+  <button data-t="t1" class="on">Success vs baselines</button><button data-t="t2">Across 6 asset sets</button><button data-t="t3">Where success comes from</button>
+</div></div>
+<h2 id="title"></h2>
+<p class="sub" id="takeaway"></p>
+<div class="controls" id="ctl"></div>
+<div class="legend" id="legend"></div>
+<div id="chart"></div>
+<p class="src" id="src"></p>
+<details><summary>Table view</summary><div id="table"></div></details>
+<div id="tip"></div>
+</div>
+<script>
+const T1 = [ // method, group, arm train, arm test, noarm train, noarm test  (Paper Table 1)
+ ["Dexonomy","Generative proposal + controller",58.16,46.32,65.81,53.45],
+ ["DexGrasp Anything (DGN)","Generative proposal + controller",52.34,40.06,64.59,49.15],
+ ["DexGrasp Anything (UDG)","Generative proposal + controller",50.10,37.97,62.46,49.35],
+ ["UniDexGrasp++","Closed-loop RL / distillation",40.71,14.12,55.02,43.21],
+ ["UniGraspTransformer","Closed-loop RL / distillation",56.46,40.51,80.38,65.14],
+ ["RobustDexGrasp","Closed-loop RL / distillation",80.38,61.80,74.64,57.96],
+ ["UniDexGrasp","Hybrid / other",28.71,19.80,46.17,35.76],
+ ["DemoGrasp (fixed init)","Hybrid / other",85.69,80.89,80.69,73.51],
+ ["DemoFunGrasp (fixed init)","Hybrid / other",65.53,57.24,50.93,38.99],
+ ["DemoGrasp","Hybrid / other",64.69,56.96,41.00,35.00],
+ ["DemoFunGrasp","Hybrid / other",45.86,38.85,49.43,38.64],
+ ["Ours (low-quality Stage-1 seeds)","Ablation",66.89,54.18,76.67,62.83],
+ ["Ours (w/o seed poses)","Ablation",11.10,9.68,10.81,9.53],
+ ["Ours (teacher)","Dr. Grasp-RL",97.44,92.11,98.92,93.23],
+ ["Ours (student)","Dr. Grasp-RL",95.74,88.06,97.82,91.87],
+];
+const DS = ["DexGraspNet (5000+)","Objaverse (3500+)","YCB (72)","DGA (9000+)","EGAD (2330)","VisualDexterity (150)"];
+const T2 = { // Paper Table 2
+ arm: [["RobustDexGrasp",[63.23,56.89,41.10,51.88,89.23,63.33]],["DemoGrasp (fixed init)",[81.26,84.39,57.53,79.80,87.55,97.33]],["Ours (teacher)",[92.52,93.09,83.01,88.21,96.18,96.87]],["Ours (student)",[88.65,88.42,70.27,81.74,94.69,94.67]]],
+ noarm: [["UniGraspTransformer",[66.32,78.60,68.49,75.27,70.47,97.33]],["DemoGrasp (fixed init)",[74.06,74.76,61.64,72.97,52.96,88.00]],["Ours (teacher)",[93.67,95.56,89.04,90.66,97.67,98.67]],["Ours (student)",[92.33,94.91,89.18,89.06,97.45,98.87]]],
+};
+const T3 = { // Paper Table 3: [method, trainSR, p1,p2,p3,p4, testSR, p1,p2,p3,p4]
+ arm: [["UniDexGrasp++",40.71,1,0,0,0,14.12,1,0,0,0],["UniGraspTransformer (state)",56.46,.996,.004,0,0,40.51,.997,.002,.001,0],["RobustDexGrasp",80.38,.994,.006,0,0,61.80,.992,.008,0,0],["Ours (teacher)",97.44,.933,.053,.011,.003,92.11,.859,.083,.027,.031],["Ours (student)",95.74,.899,.068,.022,.010,88.06,.806,.106,.043,.045]],
+ noarm: [["UniDexGrasp++",55.02,.952,.030,.009,.009,43.21,.937,.052,.006,.004],["UniGraspTransformer (state)",80.38,.917,.077,.006,0,65.14,.932,.060,.006,.002],["RobustDexGrasp",74.64,.984,.013,.003,0,57.96,.984,.016,0,0],["Ours (teacher)",98.92,.962,.030,.006,.002,93.23,.877,.066,.024,.033],["Ours (student)",97.82,.942,.045,.010,.003,91.87,.855,.078,.033,.034]],
+};
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const tip = document.getElementById('tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.opacity = 1; const x = Math.min(e.clientX + 12, innerWidth - 270); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip(){ tip.style.opacity = 0; }
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+function seg(id, opts, cur, cb){ const d = document.createElement('div'); d.className = 'seg'; opts.forEach(([v,l]) => { const b = document.createElement('button'); b.textContent = l; if (v === cur) b.className = 'on'; b.onclick = () => cb(v); d.appendChild(b); }); return d; }
+function legend(items){ document.getElementById('legend').innerHTML = items.map(([c,l]) => `<span><i style="background:${c}"></i>${l}</span>`).join(''); }
+const isOurs = m => m.startsWith('Ours (teacher)') || m.startsWith('Ours (student)');
+
+let tab = 't1', emb = 'arm', split = 'test';
+function render(){
+  const ctl = document.getElementById('ctl'); ctl.innerHTML = '';
+  const chart = document.getElementById('chart'); chart.innerHTML = '';
+  ctl.appendChild(seg('emb', [['arm','With robot arm'],['noarm','Hand only (no arm)']], emb, v => { emb = v; render(); }));
+  if (tab === 't1') drawT1(chart); else if (tab === 't2') drawT2(chart); else { ctl.appendChild(seg('split', [['test','Test objects'],['train','Training objects']], split, v => { split = v; render(); })); drawT3(chart); }
+}
+
+function drawT1(chart){
+  document.getElementById('title').textContent = 'Grasp success on shared training (418) and test (5,031) objects';
+  document.getElementById('takeaway').textContent = emb === 'arm'
+    ? 'With the arm attached, the student keeps 88.1% on unseen objects; the best baseline (DemoGrasp from a fixed start) gets 80.9%, and drops to 57.0% from varied starts.'
+    : 'Without the arm the gap is similar: 91.9% (student) vs 73.5% for the best baseline. Removing near-grasp seeds collapses the method to ~10%.';
+  const c1 = css('--c1'), c1l = css('--c1l'), g = css('--text-tertiary'), gl = css('--border');
+  legend([[c1,'Test objects (ours)'],[c1l,'Training objects (ours)'],[g,'Test (baselines / ablations)'],[gl,'Training (baselines / ablations)']]);
+  const rows = T1.map(r => ({m:r[0], g:r[1], tr: emb==='arm'?r[2]:r[4], te: emb==='arm'?r[3]:r[5]}));
+  const W = chart.clientWidth || 700, L = 210, R = 46, rowH = 26, top = 6;
+  let y = top, groups = [];
+  const H = rows.length * rowH + 5 * 16 + 30;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, height:H}, chart);
+  const x = v => L + (W - L - R) * v / 100;
+  [0,25,50,75,100].forEach(t => { el('line',{x1:x(t),x2:x(t),y1:0,y2:H-22,stroke:css('--grid')},svg); el('text',{x:x(t),y:H-8,'text-anchor':'middle'},svg).textContent = t + '%'; });
+  let lastG = null;
+  rows.forEach(r => {
+    if (r.g !== lastG){ y += 16; el('text',{x:4,y:y-4,class:'val'},svg).textContent = r.g; lastG = r.g; }
+    const ours = isOurs(r.m);
+    el('text',{x:L-8,y:y+rowH/2+2,'text-anchor':'end',class: ours?'lab':''},svg).textContent = r.m;
+    const b1 = el('rect',{x:L,y:y+3,width:Math.max(0,x(r.tr)-L),height:8,rx:3,fill: ours?c1l:gl},svg);
+    const b2 = el('rect',{x:L,y:y+12,width:Math.max(0,x(r.te)-L),height:8,rx:3,fill: ours?c1:g},svg);
+    el('text',{x:x(r.te)+4,y:y+20,class:'val'},svg).textContent = r.te.toFixed(1);
+    const h = `<b>${r.m}</b><br>Training objects: ${r.tr.toFixed(2)}%<br>Test objects: ${r.te.toFixed(2)}%`;
+    [b1,b2].forEach(b => { b.onmousemove = e => showTip(e,h); b.onmouseleave = hideTip; });
+    y += rowH;
+  });
+  document.getElementById('src').textContent = 'Source: paper Table 1. Ours evaluated from 10 initial states per object; baselines keep their own embodiments, initialization and termination rules (complete systems on shared assets).';
+  document.getElementById('table').innerHTML = '<table><tr><th>Method</th><th>Arm · train</th><th>Arm · test</th><th>No arm · train</th><th>No arm · test</th></tr>' +
+    T1.map((r,i) => (i===0||T1[i-1][1]!==r[1] ? `<tr class="grp"><td colspan="5">${r[1]}</td></tr>` : '') + `<tr><td>${r[0]}</td><td>${r[2].toFixed(2)}</td><td>${r[3].toFixed(2)}</td><td>${r[4].toFixed(2)}</td><td>${r[5].toFixed(2)}</td></tr>`).join('') + '</table>';
+}
+
+function drawT2(chart){
+  document.getElementById('title').textContent = 'Zero-shot success on six external object-asset sets (20,000+ assets)';
+  document.getElementById('takeaway').textContent = emb === 'arm'
+    ? 'With the arm, ours leads on 5 of 6 sets; DemoGrasp (fixed start) edges it only on VisualDexterity. YCB is the hardest set for everyone.'
+    : 'Hand-only, ours leads on all 6 sets, and the student matches the teacher almost exactly.';
+  const methods = T2[emb];
+  const cols = methods.map(([m]) => m === 'Ours (teacher)' ? css('--c1') : m === 'Ours (student)' ? css('--c1l') : (m.startsWith('Demo') ? css('--c2') : css('--c3')));
+  legend(methods.map(([m],i) => [cols[i], m]));
+  const W = chart.clientWidth || 700, L = 40, R = 10, top = 8, H = 300, bottom = 40;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, height:H}, chart);
+  const yv = v => top + (H - top - bottom) * (1 - v / 100);
+  [0,25,50,75,100].forEach(t => { el('line',{x1:L,x2:W-R,y1:yv(t),y2:yv(t),stroke:css('--grid')},svg); el('text',{x:L-6,y:yv(t)+4,'text-anchor':'end'},svg).textContent = t; });
+  const gw = (W - L - R) / DS.length, bw = Math.min(16, (gw - 18) / methods.length);
+  DS.forEach((d, j) => {
+    const gx = L + gw * j + (gw - bw * methods.length) / 2;
+    methods.forEach(([m, v], i) => {
+      const bx = gx + i * bw, h = yv(0) - yv(v[j]);
+      const p = el('path',{d:`M${bx+1},${yv(0)} v${-(h-4)} q0,-4 4,-4 h${bw-10} q4,0 4,4 v${h-4} z`, fill: cols[i]}, svg);
+      p.onmousemove = e => showTip(e, `<b>${m}</b><br>${d}: ${v[j].toFixed(2)}%`); p.onmouseleave = hideTip;
+    });
+    const short = {DexGraspNet:'DGNet', Objaverse:'Objav.', VisualDexterity:'VisDex'};
+    const nm = d.split(' (')[0];
+    const t = el('text',{x:L+gw*j+gw/2,y:H-bottom+16,'text-anchor':'middle'},svg); t.textContent = gw < 95 ? (short[nm] || nm) : nm;
+    el('text',{x:L+gw*j+gw/2,y:H-bottom+30,'text-anchor':'middle',class:'val'},svg).textContent = '(' + d.split(' (')[1];
+  });
+  document.getElementById('src').textContent = 'Source: paper Table 2 (success %, identical object IDs, scales and preprocessing for all methods in a column). Not stated whether these sets overlap the 418 training objects.';
+  document.getElementById('table').innerHTML = ['arm','noarm'].map(k => `<p style="margin:8px 0 0">${k==='arm'?'With robot arm':'Without robot arm'}</p><table><tr><th>Method</th>${DS.map(d=>`<th>${d}</th>`).join('')}</tr>` + T2[k].map(([m,v]) => `<tr><td>${m}</td>${v.map(x=>`<td>${x.toFixed(2)}</td>`).join('')}</tr>`).join('') + '</table>').join('');
+}
+
+function drawT3(chart){
+  const i0 = split === 'train' ? 1 : 6;
+  document.getElementById('title').textContent = 'Which attempt the success comes from (closed-loop regrasping)';
+  document.getElementById('takeaway').textContent = 'Baselines succeed on the first grasp or not at all; for ours, retries after a failed grasp add roughly 12–17 points of success on unseen objects.';
+  const shades = [css('--c1'), css('--c7'), css('--c3'), css('--c4')];
+  legend([[shades[0],'1st attempt'],[shades[1],'2nd'],[shades[2],'3rd'],[shades[3],'4th or later']]);
+  const rows = T3[emb];
+  const W = chart.clientWidth || 700, L = 190, R = 50, rowH = 34, H = rows.length * rowH + 34;
+  const svg = el('svg', {viewBox:`0 0 ${W} ${H}`, height:H}, chart);
+  const x = v => L + (W - L - R) * v / 100;
+  [0,25,50,75,100].forEach(t => { el('line',{x1:x(t),x2:x(t),y1:0,y2:H-22,stroke:css('--grid')},svg); el('text',{x:x(t),y:H-8,'text-anchor':'middle'},svg).textContent = t + '%'; });
+  rows.forEach((r, k) => {
+    const y = 6 + k * rowH, sr = r[i0], ps = r.slice(i0+1, i0+5);
+    el('text',{x:L-8,y:y+15,'text-anchor':'end',class: isOurs(r[0])?'lab':''},svg).textContent = r[0];
+    let acc = 0;
+    ps.forEach((p, j) => {
+      const pp = sr * p; if (pp <= 0) return;
+      const rr = el('rect',{x:x(acc),y:y+5,width:Math.max(0.5,x(acc+pp)-x(acc)),height:14,fill:shades[j]},svg);
+      const lbl = ['1st','2nd','3rd','≥4th'][j];
+      rr.onmousemove = e => showTip(e, `<b>${r[0]}</b><br>Overall SR ${sr.toFixed(2)}%<br>${lbl}-attempt share of successes: ${(p*100).toFixed(1)}%<br>≈ ${pp.toFixed(1)} pts of success`); rr.onmouseleave = hideTip;
+      acc += pp;
+    });
+    el('text',{x:x(sr)+4,y:y+16,class:'val'},svg).textContent = sr.toFixed(1);
+  });
+  document.getElementById('src').textContent = 'Source: paper Table 3. Segment length = overall SR × share of successes first achieved on that attempt (derived by multiplication; the paper reports SR and shares). An attempt ends after 0.3 s without finger–object contact.';
+  document.getElementById('table').innerHTML = ['arm','noarm'].map(k => `<p style="margin:8px 0 0">${k==='arm'?'With robot arm':'Without robot arm'}</p><table><tr><th>Method</th><th>Train SR</th><th>p1</th><th>p2</th><th>p3</th><th>p≥4</th><th>Test SR</th><th>p1</th><th>p2</th><th>p3</th><th>p≥4</th></tr>` + T3[k].map(r => `<tr><td>${r[0]}</td>${r.slice(1).map((v,i)=>`<td>${(i===0||i===5)?v.toFixed(2):v.toFixed(3)}</td>`).join('')}</tr>`).join('') + '</table>').join('');
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); tab = b.dataset.t; render(); });
+const qt = new URLSearchParams(location.search).get('t');
+if (qt) { tab = qt; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === qt)); }
+addEventListener('resize', render);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+render();
+</script>
+</body></html>

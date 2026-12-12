@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real2Worlds2Real · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17; --c7: #6a4ce2; --c8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23; --c7: #9887ef; --c8: #eb6263;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px 12px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabs button, .ctl button { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); cursor: pointer; }
+.tabs button.on, .ctl button.on { color: var(--text-primary); border-color: var(--c1); font-weight: 600; }
+h2 { font-size: 15px; margin: 0 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 740px; }
+.ctl { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 4px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+svg { display: block; width: 100%; max-width: 740px; overflow: visible; }
+svg text { font-size: 11.5px; fill: var(--text-secondary); pointer-events: none; }
+svg .val { font-size: 10px; fill: var(--text-primary); }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 4px 0 0; max-width: 740px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; vertical-align: top; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.pane[hidden] { display: none; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs">
+  <button data-t="real" class="on">Real robot</button>
+  <button data-t="scale">Scaling (Stack Cups)</button>
+  <button data-t="gen">Twin → seen → unseen</button>
+  <button data-t="phys">Physics from video</button>
+</div>
+
+<div class="pane" id="p-real">
+  <h2>Real-robot success, 30 trials per task per method</h2>
+  <p class="sub" id="real-sub"></p>
+  <div class="ctl">Comparison: <button data-r="a" class="on">(a) Sim-world construction</button><button data-r="b">(b) Agentic policy development</button></div>
+  <div class="legend" id="real-leg"></div>
+  <div id="real-chart"></div>
+  <details><summary>Table view</summary><table id="real-tbl"></table></details>
+  <p class="src">Source: paper Table 1 (Dexmate robot, Sharpa hands). In (a) every method refines the same ACT policy (60 real demos) with the same RL-decorator recipe and data budget; the Real2Sim methods build only digital twins from the same input videos. In (b) all methods use Real2Worlds2Real's sim environments.</p>
+</div>
+
+<div class="pane" id="p-scale" hidden>
+  <h2>Stack Cups in sim: more demos plateau, more worlds keep helping, DAgger breaks the plateau</h2>
+  <p class="sub">Diffusion Policy on agent-generated data. Left: success vs number of demonstrations (fixed worlds). Right: success on 100 unseen scenes vs number of training worlds at a fixed 1,000 demos.</p>
+  <div class="legend">
+    <span style="--c:var(--c1)">Seen scenes</span><span style="--c:var(--c2)">Unseen scenes</span><span style="--c:var(--text-tertiary)">○ / □ after DAgger refinement (from the 2,000-demo policy)</span>
+  </div>
+  <div id="scale-chart"></div>
+  <details><summary>Table view</summary><table id="scale-tbl"></table></details>
+  <p class="src">Source: paper Fig. 4 (point labels) and Supp. B.2 text (1,000 demos: 66.0 / 52.0; 2,000 demos: 76.0 / 49.0 → 87.0 / 73.0 with DAgger). Only the plotted points are shown; the x positions marked ≈ (100 and 500 demos; 100 and 200 worlds) were read off the figure's axis by Claude, the paper does not list them.</p>
+</div>
+
+<div class="pane" id="p-gen" hidden>
+  <h2>Sim success on the twin scene, seen cousin scenes, and unseen scenes</h2>
+  <p class="sub">Every method trains the same policy recipe on its own generated data. Real2Worlds2Real loses 20 points from twin to unseen on Stack Cups; SimFoundry and ACDC collapse to 4% and 0%.</p>
+  <div class="ctl">Task: <button data-g="cups" class="on">Stack Cups (Diffusion Policy)</button><button data-g="cloth">Fold Cloth (DP3)</button></div>
+  <div class="legend" id="gen-leg"></div>
+  <div id="gen-chart"></div>
+  <details><summary>Table view</summary><table id="gen-tbl"></table></details>
+  <p class="src">Source: paper Table S1. Stack Cups: 100 cases per test set. Fold Cloth (LeHome garments): 200 seen, 40 unseen cases; ACDC and SimFoundry do not support deformables. Real2Worlds2Real numbers include DAgger refinement, which the baselines' generators cannot provide.</p>
+</div>
+
+<div class="pane" id="p-phys" hidden>
+  <h2>Physics parameters from a single RGB video: error vs reference (lower is better)</h2>
+  <p class="sub">Seven tasks (friction, restitution, pendulum length). The agent's calibration loop reaches 4.2% parameter error; asking Claude Opus 5.5 directly gives 25.4%, roughly the same as LLM handbook values.</p>
+  <div class="ctl">Metric: <button data-m="0" class="on">Parameter error</button><button data-m="1">Prediction error (held-out trials)</button><button data-m="2">Bound violation</button></div>
+  <div id="phys-chart"></div>
+  <details><summary>Table view</summary><table id="phys-tbl"></table></details>
+  <p class="src">Source: paper Table 3. Task coverage differs by method (the paper flags this); "–" = not applicable. Bars are capped at 130%; Garcia et al. (3702% / 515%) runs off the scale.</p>
+</div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", tip = document.getElementById("tip");
+function el(t, a, p) { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function tx(p, x, y, s, a) { const t = el("text", Object.assign({ x: x, y: y }, a || {}), p); t.textContent = s; return t; }
+function mv(e) { let x = e.clientX + 12, y = e.clientY + 12; if (x + 290 > innerWidth) x = e.clientX - 292; if (y + tip.offsetHeight + 8 > innerHeight) y = e.clientY - tip.offsetHeight - 12; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hv(n, h) { n.addEventListener("mouseenter", function (e) { tip.innerHTML = h; tip.hidden = false; mv(e); }); n.addEventListener("mousemove", mv); n.addEventListener("mouseleave", function () { tip.hidden = true; }); }
+function vbar(g, x, w, y0, y1, fill) { const h = y0 - y1, r = Math.min(4, h, w / 2); return el("path", { d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 + "H" + (x + w - r) + "Q" + (x + w) + "," + y1 + " " + (x + w) + "," + (y1 + r) + "V" + y0 + "Z", fill: fill }, g); }
+function hbar(g, x0, x1, y, h, fill) { const w = x1 - x0, r = Math.min(4, w, h / 2); return el("path", { d: "M" + x0 + "," + y + "H" + (x1 - r) + "Q" + x1 + "," + y + " " + x1 + "," + (y + r) + "V" + (y + h - r) + "Q" + x1 + "," + (y + h) + " " + (x1 - r) + "," + (y + h) + "H" + x0 + "Z", fill: fill }, g); }
+function legend(id, s) { document.getElementById(id).innerHTML = s.map(function (x) { return '<span style="--c:' + x[1] + '">' + x[0] + "</span>"; }).join(""); }
+
+/* ---------- grouped vertical bars (real + gen) ---------- */
+function grouped(host, groups, series, H) {
+  host.innerHTML = "";
+  const W = 740, m = { l: 40, r: 8, t: 16, b: 30 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const Y = function (v) { return m.t + ih * (1 - v / 100); };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }, g); tx(svg, m.l - 6, Y(t) + 4, t + "%", { "text-anchor": "end" }); });
+  const gw = iw / groups.length, n = series.length, bw = Math.min(18, (gw - 20) / n - 3), gap = 3;
+  groups.forEach(function (gr, i) {
+    const cx = m.l + gw * i + gw / 2, tot = n * bw + (n - 1) * gap;
+    series.forEach(function (s, j) {
+      const v = s.v[i]; if (v === null) return;
+      const x = cx - tot / 2 + j * (bw + gap);
+      vbar(svg, x, bw, Y(0), Y(Math.max(v, 0.6)), s.c);
+      tx(svg, x + bw / 2, Y(v) - 4, (v % 1 ? v.toFixed(1) : v), { class: "val", "text-anchor": "middle" });
+      const hit = el("rect", { x: x - 1, width: bw + 2, y: m.t, height: ih, fill: "transparent" }, svg);
+      hv(hit, "<b>" + gr + " · " + s.n + "</b>" + v.toFixed(1) + "%" + (s.note ? "<br><span style='color:var(--text-secondary)'>" + s.note + "</span>" : ""));
+    });
+    tx(svg, cx, H - m.b + 17, gr, { "text-anchor": "middle", style: "fill:var(--text-primary)" });
+  });
+  el("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: "base" }, svg);
+}
+function tableOf(id, groups, series, unit) {
+  document.getElementById(id).innerHTML = "<tr><th>Method</th>" + groups.map(function (g) { return "<th>" + g + "</th>"; }).join("") + "</tr>" +
+    series.map(function (s) { return "<tr><td>" + s.n + "</td>" + s.v.map(function (v) { return "<td>" + (v === null ? "–" : v.toFixed(1) + (unit || "%")) + "</td>"; }).join("") + "</tr>"; }).join("");
+}
+
+/* ---------- Tab 1: real robot (Table 1) ---------- */
+const REAL = {
+  a: { groups: ["Peg", "Cup", "Gear", "Wipe", "Cap"], sub: "Refining one ACT policy in Real2Worlds2Real's twins beats refining it in PolaRiS or SimFoundry twins on every task, and matches or beats refining it with extra real-world interaction.",
+    series: [
+      { n: "ACT (60 real demos, no refinement)", c: "var(--c2)", v: [66.7, 53.3, 43.3, 46.7, 53.3] },
+      { n: "Real-world training", c: "var(--c3)", v: [86.7, 96.7, 86.7, 60.0, 93.3], note: "RL-decorator refinement with extra real interactions" },
+      { n: "PolaRiS twin", c: "var(--c4)", v: [83.3, 66.7, 60.0, 50.0, 63.3] },
+      { n: "SimFoundry twin", c: "var(--c5)", v: [73.3, 83.3, 40.0, 46.7, 56.7], note: "Gear reconstructed without teeth and with wrong shaft spacing (paper §4.1)" },
+      { n: "Real2Worlds2Real twin", c: "var(--c1)", v: [100.0, 100.0, 93.3, 70.0, 93.3] }] },
+  b: { groups: ["Lift", "PickPlace", "Nut", "Cup"], sub: "Inside the same sim worlds, the agent's own policy development beats ASPIRE and ENPIRE on all four tasks; the gap is largest on Nut, where the baselines' scripted turning is sensitive to nut placement.",
+    series: [
+      { n: "ACT (60 real demos)", c: "var(--c2)", v: [56.7, 50.0, 40.0, 53.3] },
+      { n: "ENPIRE", c: "var(--c3)", v: [76.7, 83.3, 53.3, 80.0] },
+      { n: "ASPIRE", c: "var(--c4)", v: [90.0, 86.7, 63.3, 80.0] },
+      { n: "Real2Worlds2Real", c: "var(--c1)", v: [100.0, 90.0, 73.3, 100.0] }] }
+};
+function drawReal(k) {
+  const d = REAL[k];
+  document.getElementById("real-sub").textContent = d.sub;
+  legend("real-leg", d.series.map(function (s) { return [s.n, s.c]; }));
+  grouped(document.getElementById("real-chart"), d.groups, d.series, 270);
+  tableOf("real-tbl", d.groups, d.series);
+}
+
+/* ---------- Tab 2: scaling (Fig. 4) ---------- */
+const DEMO = [
+  { n: 100, approx: true, seen: 4, unseen: 3 }, { n: 500, approx: true, seen: 54, unseen: 43 },
+  { n: 1000, seen: 66, unseen: 52 }, { n: 2000, seen: 76, unseen: 49 }, { n: 3000, seen: 76, unseen: 58 }];
+const DAG = { from: 2000, seen: 87, unseen: 73 };
+const WORLD = [{ n: 10, v: 17 }, { n: 100, approx: true, v: 46 }, { n: 200, approx: true, v: 57 }, { n: 500, v: 64 }, { n: 1000, v: 71 }];
+function drawScale() {
+  const host = document.getElementById("scale-chart"); host.innerHTML = "";
+  const W = 740, H = 290, svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  function panel(x0, w, title, xmax, xticks, xlab) {
+    const m = { t: 22, b: 40 }, ih = H - m.t - m.b;
+    const X = function (v) { return x0 + w * v / xmax; }, Y = function (v) { return m.t + ih * (1 - v / 100); };
+    const g = el("g", { class: "grid" }, svg);
+    [0, 25, 50, 75, 100].forEach(function (t) { el("line", { x1: x0, x2: x0 + w, y1: Y(t), y2: Y(t) }, g); tx(svg, x0 - 6, Y(t) + 4, t + "%", { "text-anchor": "end" }); });
+    xticks.forEach(function (t) { tx(svg, X(t), H - m.b + 15, t.toLocaleString("en-US"), { "text-anchor": "middle" }); });
+    tx(svg, x0 + w / 2, H - 6, xlab, { "text-anchor": "middle" });
+    tx(svg, x0, 12, title, { style: "fill:var(--text-primary);font-weight:600" });
+    el("line", { x1: x0, x2: x0 + w, y1: Y(0), y2: Y(0), class: "base" }, svg);
+    return { X: X, Y: Y };
+  }
+  function line(P, pts, c, dash) { el("path", { d: pts.map(function (p, i) { return (i ? "L" : "M") + P.X(p[0]) + "," + P.Y(p[1]); }).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-dasharray": dash || "" }, svg); }
+  function dot(P, x, y, c, hollow, html, lab, dy) {
+    const cc = el("circle", { cx: P.X(x), cy: P.Y(y), r: 4.5, fill: hollow ? "var(--surface-1)" : c, stroke: c, "stroke-width": 2 }, svg);
+    if (lab) tx(svg, P.X(x), P.Y(y) + (dy || -8), lab, { class: "val", "text-anchor": "middle" });
+    const hit = el("circle", { cx: P.X(x), cy: P.Y(y), r: 11, fill: "transparent" }, svg); hv(hit, html);
+  }
+  const A = panel(48, 320, "(a) Interaction-data scaling", 3200, [1000, 2000, 3000], "Training demonstrations");
+  line(A, DEMO.map(function (d) { return [d.n, d.seen]; }), "var(--c1)");
+  line(A, DEMO.map(function (d) { return [d.n, d.unseen]; }), "var(--c2)");
+  line(A, [[2000, 76], [2600, DAG.seen]], "var(--c1)", "4 3");
+  line(A, [[2000, 49], [2600, DAG.unseen]], "var(--c2)", "4 3");
+  DEMO.forEach(function (d) {
+    const nl = (d.approx ? "≈" : "") + d.n.toLocaleString("en-US") + " demos" + (d.approx ? " (read off axis)" : "");
+    dot(A, d.n, d.seen, "var(--c1)", false, "<b>Seen scenes · " + nl + "</b>" + d.seen + "%", d.seen + "", -9);
+    dot(A, d.n, d.unseen, "var(--c2)", false, "<b>Unseen scenes · " + nl + "</b>" + d.unseen + "%", d.unseen + "", 16);
+  });
+  dot(A, 2600, DAG.seen, "var(--c1)", true, "<b>Seen · 2,000 demos + DAgger</b>76% → 87%<br><span style='color:var(--text-secondary)'>x offset only for display; refinement starts from the 2,000-demo policy</span>", "87", -9);
+  dot(A, 2600, DAG.unseen, "var(--c2)", true, "<b>Unseen · 2,000 demos + DAgger</b>49% → 73%<br><span style='color:var(--text-secondary)'>x offset only for display</span>", "73", -9);
+  const B = panel(440, 290, "(b) World-diversity scaling (unseen scenes, 1,000 demos)", 1050, [250, 500, 750, 1000], "Training worlds");
+  line(B, WORLD.map(function (d) { return [d.n, d.v]; }), "var(--c2)");
+  WORLD.forEach(function (d) { dot(B, d.n, d.v, "var(--c2)", false, "<b>" + (d.approx ? "≈" : "") + d.n.toLocaleString("en-US") + " worlds" + (d.approx ? " (read off axis)" : "") + "</b>" + d.v + "% on 100 unseen scenes", d.v + "", d.n === 10 ? 16 : -9); });
+  document.getElementById("scale-tbl").innerHTML =
+    "<tr><th>Demos</th><th>Seen</th><th>Unseen</th></tr>" +
+    DEMO.map(function (d) { return "<tr><td>" + (d.approx ? "≈" : "") + d.n.toLocaleString("en-US") + "</td><td>" + d.seen + "%</td><td>" + d.unseen + "%</td></tr>"; }).join("") +
+    "<tr><td>2,000 + DAgger</td><td>87%</td><td>73%</td></tr>" +
+    "<tr><th>Worlds (1,000 demos)</th><th colspan='2'>Unseen</th></tr>" +
+    WORLD.map(function (d) { return "<tr><td>" + (d.approx ? "≈" : "") + d.n.toLocaleString("en-US") + "</td><td colspan='2'>" + d.v + "%</td></tr>"; }).join("");
+}
+
+/* ---------- Tab 3: generalization (Table S1) ---------- */
+const GEN = {
+  cups: { groups: ["Twin", "Seen", "Unseen"], series: [
+    { n: "MimicGen", c: "var(--c2)", v: [67.0, 59.0, 46.0], note: "Same training scenes as ours, demos built from 9 source demos" },
+    { n: "ACDC", c: "var(--c3)", v: [10.0, 1.0, 0.0], note: "Fails mostly at grasping (hand closes early or knocks the cup)" },
+    { n: "SimFoundry", c: "var(--c4)", v: [32.0, 11.0, 4.0] },
+    { n: "Real2Worlds2Real (+DAgger)", c: "var(--c1)", v: [93.0, 87.0, 73.0] }] },
+  cloth: { groups: ["Seen (200)", "Unseen (40)"], series: [
+    { n: "MimicGen", c: "var(--c2)", v: [65.0, 42.5] },
+    { n: "Real2Worlds2Real (+DAgger)", c: "var(--c1)", v: [83.0, 55.0] }] }
+};
+function drawGen(k) {
+  const d = GEN[k];
+  legend("gen-leg", d.series.map(function (s) { return [s.n, s.c]; }));
+  grouped(document.getElementById("gen-chart"), d.groups, d.series, 250);
+  tableOf("gen-tbl", d.groups, d.series);
+}
+
+/* ---------- Tab 4: physics (Table 3) ---------- */
+const PHYS = [
+  ["PhysX default", "Default parameters", 119.4, 83.1, 20.1],
+  ["LLM handbook values", "Default parameters", 25.0, 18.3, 20.1],
+  ["NIRPI", "Video system ID", 48.4, 17.1, null],
+  ["Garcia et al.", "Video system ID", 3702, 515, null],
+  ["2D tracking + analytic", "Single-pass", 24.4, 13.1, null],
+  ["Qwen3-VL-8B", "Single-pass VLM", 48.2, 23.6, 33.9],
+  ["Claude Opus 5.5", "Single-pass VLM", 25.4, 15.4, 20.0],
+  ["Real2Worlds2Real", "Agentic calibration", 4.2, 2.6, 0.0]];
+function drawPhys(mi) {
+  const host = document.getElementById("phys-chart"); host.innerHTML = "";
+  const W = 740, rowH = 26, m = { l: 170, r: 100, t: 6, b: 24 }, H = m.t + m.b + rowH * PHYS.length, iw = W - m.l - m.r, CAP = 130;
+  const svg = el("svg", { viewBox: "0 0 " + W + " " + H }, host);
+  const X = function (v) { return m.l + iw * Math.min(v, CAP) / CAP; };
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100, 125].forEach(function (t) { el("line", { x1: X(t), x2: X(t), y1: m.t, y2: H - m.b }, g); tx(svg, X(t), H - 6, t + "%", { "text-anchor": "middle" }); });
+  PHYS.forEach(function (r, i) {
+    const y = m.t + i * rowH + 5, v = r[2 + mi], ours = r[0] === "Real2Worlds2Real";
+    tx(svg, m.l - 8, y + 12, r[0], { "text-anchor": "end", style: ours ? "fill:var(--text-primary);font-weight:600" : "fill:var(--text-primary)" });
+    if (v === null) { tx(svg, m.l + 6, y + 12, "– (not applicable)", {}); return; }
+    hbar(svg, m.l, Math.max(X(v), m.l + 1.5), y, rowH - 10, ours ? "var(--c1)" : "var(--c2)");
+    tx(svg, Math.max(X(v), m.l + 1.5) + 5, y + 12, (v > CAP ? v + "% (off scale)" : v + "%"), { class: "val" });
+    const hit = el("rect", { x: m.l, y: y - 4, width: iw, height: rowH, fill: "transparent" }, svg);
+    hv(hit, "<b>" + r[0] + "</b>" + r[1] + "<br>Param. error " + r[2] + "%<br>Prediction error " + r[3] + "%<br>Bound violation " + (r[4] === null ? "–" : r[4] + "%"));
+  });
+  el("line", { x1: m.l, x2: m.l, y1: m.t, y2: H - m.b, class: "base" }, svg);
+}
+document.getElementById("phys-tbl").innerHTML = "<tr><th>Method</th><th>Group</th><th>Param. err.</th><th>Predict. err.</th><th>Bound viol.</th></tr>" +
+  PHYS.map(function (r) { return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "%</td><td>" + r[3] + "%</td><td>" + (r[4] === null ? "–" : r[4] + "%") + "</td></tr>"; }).join("");
+
+/* ---------- wiring ---------- */
+function bind(sel, attr, fn) { document.querySelectorAll(sel).forEach(function (b) { b.onclick = function () { document.querySelectorAll(sel).forEach(function (x) { x.classList.toggle("on", x === b); }); fn(b.dataset[attr]); }; }); }
+bind("#p-real .ctl button", "r", drawReal);
+bind("#p-gen .ctl button", "g", drawGen);
+bind("#p-phys .ctl button", "m", function (v) { drawPhys(+v); });
+bind("#tabs button", "t", function (t) { document.querySelectorAll(".pane").forEach(function (p) { p.hidden = p.id !== "p-" + t; }); });
+drawReal("a"); drawScale(); drawGen("cups"); drawPhys(0);
+</script>
+</body></html>

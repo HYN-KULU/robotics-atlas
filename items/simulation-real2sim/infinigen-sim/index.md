@@ -26,6 +26,8 @@ related:
     note: Another large source of sim-ready articulated kitchen fixtures
   - id: simtoolreal
     note: Also trains on procedurally generated objects (tool primitives) to get sim-to-real generalization
+  - id: articraft
+    note: An LLM writes one program per object instead of hand-written generators per category (245 vs 18 categories); compares against Infinigen-Sim in its Table 1
 ---
 
 ## Summary

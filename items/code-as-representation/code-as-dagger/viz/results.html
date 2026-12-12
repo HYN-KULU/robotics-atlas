@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code as DAgger · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s8: #ec4647;
+  --neutral: #b4b0a7;
+  --b1: #a9cdf5; --b2: #5ea2ea; --b3: #1a62b8;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s8: #eb6263;
+    --neutral: #6b6862;
+    --b1: #1f4f86; --b2: #2f7bd0; --b3: #8cc0f7;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+[hidden] { display: none !important; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 13px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 0 8px 6px 0; }
+.seg button { font: inherit; font-size: 12px; background: none; border: none; padding: 4px 10px; color: var(--text-secondary); cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; max-width: 760px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .grid line { stroke: var(--grid); }
+svg .base { stroke: var(--text-tertiary); }
+.src { font-size: 11.5px; color: var(--text-tertiary); margin: 6px 0 0; max-width: 760px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 3px 10px 3px 0; text-align: left; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.cards { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.card { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; min-width: 150px; flex: 1; max-width: 240px; }
+.card .k { font-size: 11.5px; color: var(--text-secondary); }
+.card .v { font-size: 18px; font-weight: 650; margin-top: 2px; }
+.card .n { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs">
+  <button class="on" data-t="task">Task success</button>
+  <button data-t="rec">Recovery · real · unseen</button>
+  <button data-t="cost">Cost of a code teacher</button>
+</div>
+
+<section id="task">
+  <h2>Recovery data lifts every RoboDojo task, but most of the jump needs extra data volume</h2>
+  <p class="sub">One shared π0.5 policy over six tasks, 25 episodes per cell. "Equal duration" swaps half the expert demos for recovery clips of the same total length; "Ours" adds 1,000 recovery trajectories per task and condition on top of the 100 expert demos (11× the baseline's trajectory count).</p>
+  <div class="seg" id="metricSeg"><button class="on" data-m="sr">Success rate (%)</button><button data-m="score">Score (partial credit)</button></div>
+  <div class="seg" id="condSeg"><button class="on" data-c="0">Clean</button><button data-c="1">Random</button></div>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>π0.5 (expert only, 20k)</span><span><i style="background:var(--b1)"></i>Equal duration (20k)</span><span><i style="background:var(--b2)"></i>Ours (20k)</span><span><i style="background:var(--b3)"></i>Ours+ (60k)</span></div>
+  <svg id="taskChart"></svg>
+  <p class="src">Source: paper Table 1. "Avg." is over all 12 task–condition cells (both conditions), as in the paper. The paper states the baseline does not change when trained to 60k updates, but gives no numbers for that run.</p>
+  <details><summary>Table view</summary><div id="taskTable"></div></details>
+</section>
+
+<section id="rec" hidden>
+  <h2>Recovering from injected deviations: 23.3% → 52.0%; sim recovery data also helps a real robot</h2>
+  <p class="sub">Left: recovery success from 25 perturbed states per cell, using new samples of the same agent-designed perturbation types. Right: real AgileX Piper dual-arm, 25 matched rollouts per task; "Ours" adds 1,000 <em>simulated</em> recovery trajectories per task to 100 real demos.</p>
+  <div class="legend"><span><i style="background:var(--neutral)"></i>Baseline (π0.5 / real-only)</span><span><i style="background:var(--s1)"></i>Ours+ / Ours (real + sim)</span></div>
+  <svg id="recChart"></svg>
+  <p class="src">Source: paper Table 2 (recovery, sim), Table 3 (real robot), Figure 5 (three unseen task combinations, Ours+ only, 10 rollouts each: 10/10, 10/10, 8/10; no baseline reported).</p>
+  <details><summary>Table view</summary><div id="recTable"></div></details>
+</section>
+
+<section id="cost" hidden>
+  <h2>A code teacher costs $1k–3k up front, then ~1 minute per rollout with no API calls</h2>
+  <p class="sub">Both the program builder and the direct-agent alternative are Codex with GPT-6 Astra at xhigh reasoning. The lines are cumulative API spend computed from the paper's per-task and per-rollout figures (straight-line arithmetic, not measured curves).</p>
+  <div class="cards">
+    <div class="card"><div class="k">Build one task program</div><div class="v">$1,000–3,000</div><div class="n">5–15 h of agent time, once per task</div></div>
+    <div class="card"><div class="k">Direct agent rollout</div><div class="v">≈ $20 · 20 min</div><div class="n">every rollout</div></div>
+    <div class="card"><div class="k">Frozen program rollout</div><div class="v">≈ 1 min · $0 API</div><div class="n">code + simulation only</div></div>
+    <div class="card"><div class="k">Break-even (paper)</div><div class="v">50–150 rollouts</div><div class="n">vs 1,000 collected per task × condition</div></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--s2)"></i>Direct agent: $20 × rollouts</span><span><i style="background:var(--s1)"></i>Code teacher: one-time $1k–3k (band)</span></div>
+  <svg id="costChart"></svg>
+  <p class="src">Source: paper §4.4 (approximate figures as stated). Simulation compute cost is not reported and is not included.</p>
+  <details><summary>Table view</summary><div id="costTable"></div></details>
+</section>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => `var(--${v})`;
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; moveTip(e); }
+function moveTip(e) { const w = tip.offsetWidth; let x = e.clientX + 14; if (x + w > innerWidth - 6) x = e.clientX - w - 14; tip.style.left = x + 'px'; tip.style.top = (e.clientY + 12) + 'px'; }
+function hideTip() { tip.hidden = true; }
+function el(tag, attrs, parent, text) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+function topBar(g, x, y, w, h, fill) { // 4px rounded top
+  const r = Math.min(4, w / 2, h);
+  if (h <= 0) return el('rect', { x, y, width: w, height: 0, fill }, g);
+  return el('path', { d: `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`, fill }, g);
+}
+function rightBar(g, x, y, w, h, fill) { // 4px rounded right end (horizontal bars)
+  const r = Math.min(4, h / 2, w);
+  if (w <= 0) return el('rect', { x, y, width: 0, height: h, fill }, g);
+  return el('path', { d: `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`, fill }, g);
+}
+
+// ---------- Table 1 ----------
+const tasks = ['Pour liquid into cup', 'Stack blocks', 'Push T', 'Stack bowls', 'Sort nesting dolls', 'Make toast'];
+const short = ['Pour liquid', 'Stack blocks', 'Push T', 'Stack bowls', 'Sort dolls', 'Make toast'];
+// values: [Clean, Random] per task; *Avg is over all 12 cells
+const methods = [
+  { key: 'pi', name: 'π0.5 (expert only, 20k)', color: 'neutral',
+    sr:    [[28,40],[32,12],[12,4],[84,88],[8,0],[0,0]], srAvg: 25.7,
+    score: [[28,40],[39.2,18],[12,4],[86.4,89.8],[8,0],[7,9]], scoreAvg: 28.5 },
+  { key: 'dur', name: 'Equal duration (20k)', color: 'b1',
+    sr:    [[32,40],[76,56],[12,0],[92,96],[0,0],[4,0]], srAvg: 34.0,
+    score: [[32,40],[78.4,62],[12,0],[93.2,96],[0,0],[10,10]], scoreAvg: 36.1 },
+  { key: 'ours', name: 'Ours (20k)', color: 'b2',
+    sr:    [[64,64],[80,80],[24,28],[88,88],[60,16],[16,8]], srAvg: 51.3,
+    score: [[64,64],[81.8,83],[24,28],[89.8,89.2],[60,16],[26,23]], scoreAvg: 54.1 },
+  { key: 'plus', name: 'Ours+ (60k)', color: 'b3',
+    sr:    [[68,80],[96,80],[48,20],[92,92],[68,44],[16,8]], srAvg: 59.3,
+    score: [[68,80],[96.6,82.4],[48,20],[93.2,93.2],[68,44],[26,23]], scoreAvg: 61.9 },
+];
+let metric = 'sr', cond = 0;
+function drawTask() {
+  const svg = document.getElementById('taskChart'); svg.innerHTML = '';
+  const W = 760, H = 270, L = 34, R = 8, Tp = 14, B = 36;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const cats = short.concat(['Avg. (all 12)']);
+  const gw = (W - L - R) / cats.length, bw = Math.min(16, (gw - 14) / 4);
+  const y = v => Tp + (H - Tp - B) * (1 - v / 100);
+  const grid = el('g', { class: 'grid' }, svg);
+  for (let v = 0; v <= 100; v += 25) { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v) }, grid); el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg, v); }
+  el('line', { x1: L, x2: W - R, y1: y(0), y2: y(0), class: 'base' }, svg);
+  const condName = ['Clean', 'Random'][cond];
+  cats.forEach((c, i) => {
+    const gx = L + i * gw + (gw - bw * 4 - 6) / 2;
+    if (i === cats.length - 1) el('line', { x1: L + i * gw + 2, x2: L + i * gw + 2, y1: Tp, y2: y(0), stroke: 'var(--border)', 'stroke-dasharray': '3 3' }, svg);
+    methods.forEach((m, j) => {
+      const isAvg = i === cats.length - 1;
+      const v = isAvg ? m[metric + 'Avg'] : m[metric][i][cond];
+      const x = gx + j * (bw + 2);
+      const bar = topBar(svg, x, y(v), bw, y(0) - y(v), css(m.color));
+      bar.style.cursor = 'default';
+      const label = isAvg ? 'Average over 12 task–condition cells' : `${tasks[i]} · ${condName}`;
+      bar.addEventListener('mousemove', e => showTip(e, `<b>${m.name}</b>${label}<br>${metric === 'sr' ? 'Success' : 'Score'}: ${v}${metric === 'sr' ? '%' : ''}`));
+      bar.addEventListener('mouseleave', hideTip);
+      if (isAvg || j === 0 || j === 3) el('text', { x: x + bw / 2, y: y(v) - 3, 'text-anchor': 'middle', class: 'val' }, svg, v % 1 ? v.toFixed(1) : v);
+    });
+    el('text', { x: L + i * gw + gw / 2, y: H - B + 15, 'text-anchor': 'middle' }, svg, c);
+  });
+  el('text', { x: L, y: H - 4 }, svg, `${metric === 'sr' ? 'Success rate (%)' : 'Score (0–100)'} · ${condName} condition (Avg. column covers both)`);
+}
+function taskTable() {
+  let h = '<table><tr><th>Method</th>';
+  tasks.forEach(t => h += `<th>${t} C</th><th>R</th>`); h += '<th>Avg.</th></tr>';
+  methods.forEach(m => ['sr', 'score'].forEach(k => {
+    h += `<tr><td>${m.name} · ${k === 'sr' ? 'SR' : 'Score'}</td>`;
+    m[k].forEach(p => h += `<td>${p[0]}</td><td>${p[1]}</td>`);
+    h += `<td><b>${m[k + 'Avg']}</b></td></tr>`;
+  }));
+  document.getElementById('taskTable').innerHTML = h + '</table>';
+}
+
+// ---------- Table 2 / 3 / Fig 5 ----------
+const rec = [
+  ['Pour liquid · Clean', 12, 72], ['Pour liquid · Random', 4, 48],
+  ['Stack blocks · Clean', 16, 76], ['Stack blocks · Random', 4, 68],
+  ['Push T · Clean', 20, 24], ['Push T · Random', 12, 16],
+  ['Stack bowls · Clean', 64, 76], ['Stack bowls · Random', 76, 76],
+  ['Sort dolls · Clean', 32, 72], ['Sort dolls · Random', 16, 44],
+  ['Make toast · Clean', 4, 24], ['Make toast · Random', 20, 28],
+  ['Avg. (12 cells)', 23.3, 52.0],
+];
+const real = [['Stack blocks', 44, 64], ['Stack bowls', 60, 76], ['Avg.', 52, 70]];
+function drawRec() {
+  const svg = document.getElementById('recChart'); svg.innerHTML = '';
+  const W = 760, rowH = 19, Tp = 22;
+  const leftW = 470, L1 = 140, L2 = leftW + 110;
+  const H = Tp + rec.length * rowH + 30;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const x1 = v => L1 + (leftW - 20 - L1) * v / 100;
+  const x2 = v => L2 + (W - 10 - L2) * v / 100;
+  el('text', { x: L1, y: 12, class: 'val' }, svg, 'Sim recovery success (%) · Table 2');
+  el('text', { x: L2, y: 12, class: 'val' }, svg, 'Real robot success (%) · Table 3');
+  const grid = el('g', { class: 'grid' }, svg);
+  [0, 50, 100].forEach(v => {
+    el('line', { x1: x1(v), x2: x1(v), y1: Tp - 4, y2: Tp + rec.length * rowH }, grid);
+    el('text', { x: x1(v), y: Tp + rec.length * rowH + 12, 'text-anchor': 'middle' }, svg, v);
+    el('line', { x1: x2(v), x2: x2(v), y1: Tp - 4, y2: Tp + real.length * rowH * 1.6 }, grid);
+    el('text', { x: x2(v), y: Tp + real.length * rowH * 1.6 + 12, 'text-anchor': 'middle' }, svg, v);
+  });
+  const bh = 7;
+  rec.forEach((r, i) => {
+    const yy = Tp + i * rowH;
+    const isAvg = i === rec.length - 1;
+    el('text', { x: L1 - 6, y: yy + 12, 'text-anchor': 'end', style: isAvg ? 'font-weight:600;fill:var(--text-primary)' : '' }, svg, r[0]);
+    [[r[1], 'neutral', 'π0.5 baseline'], [r[2], 's1', 'Ours+']].forEach(([v, c, n], k) => {
+      const b = rightBar(svg, L1, yy + 2 + k * (bh + 1), x1(v) - L1, bh, css(c));
+      b.addEventListener('mousemove', e => showTip(e, `<b>${n}</b>${r[0]}<br>Recovery success: ${v}%<br><span style="color:var(--text-tertiary)">25 perturbed states</span>`));
+      b.addEventListener('mouseleave', hideTip);
+    });
+    el('text', { x: x1(r[2]) + 4, y: yy + 2 + bh + 8, class: 'val' }, svg, r[2]);
+    if (r[1] !== r[2]) el('text', { x: x1(r[1]) + 4, y: yy + 2 + bh - 0.5, style: 'font-size:9.5px' }, svg, r[1]);
+  });
+  const rh = rowH * 1.6;
+  real.forEach((r, i) => {
+    const yy = Tp + i * rh;
+    el('text', { x: L2 - 6, y: yy + 15, 'text-anchor': 'end', style: i === 2 ? 'font-weight:600;fill:var(--text-primary)' : '' }, svg, r[0]);
+    [[r[1], 'neutral', 'Real-only (100 demos/task)'], [r[2], 's1', 'Real + 1,000 sim recovery traj./task']].forEach(([v, c, n], k) => {
+      const b = rightBar(svg, L2, yy + 3 + k * 10, x2(v) - L2, 9, css(c));
+      b.addEventListener('mousemove', e => showTip(e, `<b>${n}</b>${r[0]} · AgileX Piper<br>Success: ${v}%<br><span style="color:var(--text-tertiary)">25 matched rollouts per task</span>`));
+      b.addEventListener('mouseleave', hideTip);
+      el('text', { x: x2(v) + 4, y: yy + 3 + k * 10 + 8, class: k ? 'val' : '', style: k ? '' : 'font-size:9.5px' }, svg, v);
+    });
+  });
+  const uy = Tp + real.length * rh + 40;
+  el('text', { x: L2 - 100, y: uy, class: 'val' }, svg, 'Unseen task combos (Ours+, sim, Fig. 5)');
+  [['Put block into bowl', '10/10'], ['Pour liquid into bowl', '10/10'], ['Push block to pad', '8/10']].forEach((u, i) => {
+    el('text', { x: L2 - 100, y: uy + 17 + i * 16 }, svg, `${u[0]}: `);
+    el('text', { x: L2 + 70, y: uy + 17 + i * 16, class: 'val' }, svg, u[1]);
+  });
+  el('text', { x: L2 - 100, y: uy + 17 + 3 * 16 + 2, style: 'font-size:10px;fill:var(--text-tertiary)' }, svg, 'no baseline run on these tasks');
+}
+function recTable() {
+  let h = '<table><tr><th>Cell</th><th>π0.5</th><th>Ours+</th></tr>';
+  rec.forEach(r => h += `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`);
+  h += '</table><table><tr><th>Real robot</th><th>Real only</th><th>Real + sim recovery</th></tr>';
+  real.forEach(r => h += `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`);
+  h += '</table><table><tr><th>Unseen task (Ours+)</th><th>Successes</th></tr><tr><td>Put block into bowl</td><td>10/10</td></tr><tr><td>Pour liquid into bowl</td><td>10/10</td></tr><tr><td>Push block to pad</td><td>8/10</td></tr></table>';
+  document.getElementById('recTable').innerHTML = h;
+}
+
+// ---------- Cost ----------
+function drawCost() {
+  const svg = document.getElementById('costChart'); svg.innerHTML = '';
+  const W = 760, H = 220, L = 52, R = 70, Tp = 10, B = 34;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const N = 1000, maxY = 20000;
+  const x = n => L + (W - L - R) * n / N, y = v => Tp + (H - Tp - B) * (1 - v / maxY);
+  const grid = el('g', { class: 'grid' }, svg);
+  for (let v = 0; v <= maxY; v += 5000) { el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v) }, grid); el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg, '$' + (v / 1000) + 'k'); }
+  for (let n = 0; n <= N; n += 200) el('text', { x: x(n), y: H - B + 15, 'text-anchor': 'middle' }, svg, n);
+  el('text', { x: (L + W - R) / 2, y: H - 3, 'text-anchor': 'middle' }, svg, 'Rollouts collected for one task (paper collects 1,000 per task × condition)');
+  el('line', { x1: L, x2: W - R, y1: y(0), y2: y(0), class: 'base' }, svg);
+  // code band
+  const band = el('rect', { x: L, y: y(3000), width: W - L - R, height: y(1000) - y(3000), fill: 'var(--s1)', opacity: 0.22 }, svg);
+  el('line', { x1: L, x2: W - R, y1: y(1000), y2: y(1000), stroke: 'var(--s1)', 'stroke-width': 2 }, svg);
+  el('line', { x1: L, x2: W - R, y1: y(3000), y2: y(3000), stroke: 'var(--s1)', 'stroke-width': 2 }, svg);
+  el('text', { x: W - R + 4, y: y(2000) + 4, style: 'fill:var(--s1);font-weight:600' }, svg, 'Code $1–3k');
+  const n20 = maxY / 20;
+  el('line', { x1: x(0), y1: y(0), x2: x(n20), y2: y(maxY), stroke: 'var(--s2)', 'stroke-width': 2.2 }, svg);
+  el('text', { x: x(n20) - 8, y: y(maxY) + 4, 'text-anchor': 'end', style: 'fill:var(--s2);font-weight:600' }, svg, 'Direct agent $20/rollout');
+  [50, 150].forEach(n => { el('circle', { cx: x(n), cy: y(n * 20), r: 3.5, fill: 'var(--text-primary)' }, svg); });
+  el('text', { x: x(150) + 8, y: y(3000) - 6, class: 'val' }, svg, 'break-even 50–150');
+  const hit = el('rect', { x: L, y: Tp, width: W - L - R, height: H - Tp - B, fill: 'transparent' }, svg);
+  hit.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect(); const sx = (e.clientX - r.left) * W / r.width;
+    const n = Math.max(0, Math.min(N, Math.round((sx - L) / (W - L - R) * N)));
+    showTip(e, `<b>${n} rollouts</b>Direct agent: $${(n * 20).toLocaleString()} API, ≈${Math.round(n * 20 / 60)} h<br>Code teacher: $1,000–3,000 API once (+5–15 h build), then ≈${n} min of sim`);
+  });
+  hit.addEventListener('mouseleave', hideTip);
+  document.getElementById('costTable').innerHTML = '<table><tr><th>Item</th><th>Value (paper §4.4)</th></tr><tr><td>Program construction, per task</td><td>$1,000–3,000 API, 5–15 h</td></tr><tr><td>Direct agent execution</td><td>≈$20 API, 20 min per rollout</td></tr><tr><td>Frozen program</td><td>≈1 min per rollout, no agent calls</td></tr><tr><td>Break-even</td><td>≈50–150 direct-agent rollouts</td></tr><tr><td>Recovery trajectories collected</td><td>1,000 per task and condition (12,000 total over 6 tasks × 2 conditions)</td></tr></table>';
+}
+
+// ---------- wiring ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.t);
+  hideTip();
+});
+document.querySelectorAll('#metricSeg button').forEach(b => b.onclick = () => { metric = b.dataset.m; document.querySelectorAll('#metricSeg button').forEach(x => x.classList.toggle('on', x === b)); drawTask(); });
+document.querySelectorAll('#condSeg button').forEach(b => b.onclick = () => { cond = +b.dataset.c; document.querySelectorAll('#condSeg button').forEach(x => x.classList.toggle('on', x === b)); drawTask(); });
+drawTask(); taskTable(); drawRec(); recTable(); drawCost();
+</script>
+</body></html>

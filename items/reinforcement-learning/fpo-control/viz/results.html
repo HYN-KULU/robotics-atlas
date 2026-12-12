@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPO++ results that come with numbers</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8; --grid: #ece9e2;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c1l: #9cc4f0; --c2l: #f9b48f;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431; --grid: #2f2e2b;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c1l: #1f4f80; --c2l: #7a3a18;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.tabs { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; border: none; background: var(--surface-1); color: var(--text-secondary); padding: 5px 10px; cursor: pointer; }
+.tabs button.on { background: var(--text-primary); color: var(--surface-1); }
+.take { font-weight: 600; margin: 4px 0 6px; font-size: 13px; }
+svg { width: 100%; display: block; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg .val { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+.legend { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; pointer-events: none; background: var(--text-primary); color: var(--surface-1); font-size: 12px; padding: 5px 8px; border-radius: 6px; display: none; z-index: 9; max-width: 260px; }
+details { margin-top: 8px; color: var(--text-secondary); font-size: 12px; }
+table { border-collapse: collapse; margin-top: 6px; } td, th { border-bottom: 1px solid var(--border); padding: 3px 10px; text-align: left; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+</style></head>
+<body><div class="viz-root">
+<h2>FPO++: the results the paper reports as numbers</h2>
+<p class="sub">Most headline results are learning curves (see the figures in the note); these tabs collect every value stated in text or tables.</p>
+<div class="tabs" id="tabs"></div>
+<div class="take" id="take"></div>
+<svg id="chart" viewBox="0 0 680 270"></svg>
+<div class="legend" id="legend"></div>
+<details><summary>Table view</summary><div id="table"></div></details>
+<div class="src" id="src"></div>
+<div class="tip" id="tip"></div>
+</div>
+<script>
+const css = n => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(n).trim();
+const tip = document.getElementById('tip');
+const TABS = [
+ { id:'aspo', name:'Trust region × reward', take:'ASPO is not universal: on RoboMimic Lift trained from scratch, plain PPO clipping wins under both reward types.',
+   unit:'final success (ε = 0)', max:1, fmt:v=>v.toFixed(2),
+   groups:['Sparse binary reward','Dense shaped reward'],
+   series:[{n:'FPO++ with ASPO',c:'--c1',v:[0.07,0.28],tip:['barely learns','learns, then grasp-and-hover exploits shaping']},{n:'FPO++ with PPO clip',c:'--c2',v:[0.73,0.81]}],
+   src:'Paper Sec. 4.4 and App. C.7 (Fig. A.11): best-tuned config per trust region, 10 seeds, 100 eval episodes per seed.' },
+ { id:'zero', name:'Zero-sampling', take:'Starting the flow from ε = 0 at test time raises motion-tracking return and keeps it at 5 integration steps.',
+   unit:'tracking return (mean ± std)', max:100, fmt:v=>v.toFixed(1),
+   groups:['5 flow steps','50 flow steps'],
+   series:[{n:'Zero-sampling (ε = 0)',c:'--c1',v:[45.1,45.5],sd:[27.4,23.2]},{n:'Random sampling',c:'--c2',v:[34.7,38.4],sd:[55.0,26.6]}],
+   src:'Paper Table A.3: 100 rollouts of a 2.5-minute dance sequence, G1, with domain randomization and pushes; policy trained with 50 steps. Error bars = ±1 std (lower bar clipped at 0).' },
+ { id:'base', name:'Base-policy sampling', take:'The same Can base policy is 71% successful with ε = 0 but 10% when sampling for exploration — the regime where DPPO variants failed.',
+   unit:'base success (%)', max:100, fmt:v=>v.toFixed(1)+'%',
+   groups:['Low-quality Can base','High-quality Can base'],
+   series:[{n:'Zero-sampling',c:'--c1',v:[71.35,96.11]},{n:'Random sampling (used for RL rollouts)',c:'--c2',v:[10.00,64.36]}],
+   src:'Paper App. C.5 (Fig. A.9 caption). With the high-quality base, DPPO variants also finetune successfully.' },
+ { id:'start', name:'Starting points vs DPPO/ReinFlow', take:'In the original-code comparison FPO++ started from an equal or weaker base policy, yet the paper reports it ends highest on both tasks.',
+   unit:'base success (%)', max:100, fmt:v=>v.toFixed(2)+'%',
+   groups:['RoboMimic Can','RoboMimic Square'],
+   series:[{n:'FPO++ / vanilla FPO base (10 flow steps)',c:'--c1',v:[73.76,28.62]},{n:'DPPO base (100 steps)',c:'--c3',v:[76.10,37.60]},{n:'ReinFlow base (100 steps)',c:'--c4',v:[76.30,36.50]}],
+   src:'Paper App. C.4 (base success over 1,000 episodes, before finetuning). Final finetuned success is only shown as curves (Fig. A.8), so it is not plotted here.' },
+ { id:'cost', name:'Wall-clock cost', take:'FPO++ is slower than Gaussian PPO when a Gaussian already works: 23 vs 19 min to reach G1 eval return 25.',
+   unit:'minutes (one L40S)', max:30, fmt:v=>v+' min',
+   groups:['G1 locomotion → eval return 25'],
+   series:[{n:'FPO++',c:'--c1',v:[23]},{n:'Gaussian PPO (rsl_rl)',c:'--c2',v:[19]}],
+   src:'Paper Sec. 4 "Limitations". The text also says motion tracking can take up to 2× longer than tuned Gaussian PPO (no exact minutes given).' },
+];
+const tabsEl=document.getElementById('tabs'); let cur=TABS[0];
+TABS.forEach((t,i)=>{ const b=document.createElement('button'); b.textContent=t.name; if(!i) b.classList.add('on'); b.onclick=()=>{ cur=t; tabsEl.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); draw(); }; tabsEl.appendChild(b); });
+function draw(){
+  const t=cur, W=680,H=270,L=54,R=16,T=16,B=40;
+  const X0=L, plotW=W-L-R, Y=v=>T+(1-v/t.max)*(H-T-B);
+  let s='';
+  for(let i=0;i<=4;i++){ const v=t.max*i/4; s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css('--grid')}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${t.max===1?v.toFixed(2):Math.round(v)}</text>`; }
+  s+=`<text x="12" y="${(T+H-B)/2}" text-anchor="middle" transform="rotate(-90 12 ${(T+H-B)/2})">${t.unit}</text>`;
+  const gw=plotW/t.groups.length, ns=t.series.length, bw=Math.min(44, gw*0.6/ns), gap=6;
+  t.groups.forEach((g,gi)=>{
+    const cx=X0+gw*(gi+0.5), start=cx-(ns*bw+(ns-1)*gap)/2;
+    s+=`<text x="${cx}" y="${H-B+16}" text-anchor="middle" style="font-weight:600">${g}</text>`;
+    t.series.forEach((se,si)=>{
+      const v=se.v[gi], x=start+si*(bw+gap), y=Y(v), h=Y(0)-y, r=Math.min(4,h/2);
+      s+=`<path class="bar" data-s="${si}" data-g="${gi}" d="M${x},${Y(0)} V${y+r} Q${x},${y} ${x+r},${y} H${x+bw-r} Q${x+bw},${y} ${x+bw},${y+r} V${Y(0)} Z" fill="${css(se.c)}"/>`;
+      if(se.sd){ const hi=Y(Math.min(t.max,v+se.sd[gi])), lo=Y(Math.max(0,v-se.sd[gi])), mx=x+bw/2; s+=`<line x1="${mx}" x2="${mx}" y1="${hi}" y2="${lo}" stroke="${css('--text-tertiary')}" stroke-width="1.2"/><line x1="${mx-5}" x2="${mx+5}" y1="${hi}" y2="${hi}" stroke="${css('--text-tertiary')}"/>`; }
+      const ly = se.sd ? Y(Math.min(t.max,v+se.sd[gi]))-5 : y-5;
+      s+=`<text class="val" x="${x+bw/2}" y="${Math.max(T+9,ly)}" text-anchor="middle">${t.fmt(v)}</text>`;
+    });
+  });
+  s+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="${css('--text-tertiary')}"/>`;
+  const svg=document.getElementById('chart'); svg.innerHTML=s;
+  svg.querySelectorAll('.bar').forEach(b=>{ const se=t.series[+b.dataset.s], gi=+b.dataset.g;
+    b.onmousemove=e=>{ tip.innerHTML=`<b>${se.n}</b><br>${t.groups[gi]}: ${t.fmt(se.v[gi])}${se.sd?' ± '+se.sd[gi]:''}${se.tip?'<br>'+se.tip[gi]:''}`; tip.style.display='block'; tip.style.left=(e.clientX+12)+'px'; tip.style.top=(e.clientY+12)+'px'; };
+    b.onmouseleave=()=>tip.style.display='none'; });
+  document.getElementById('take').textContent=t.take;
+  document.getElementById('legend').innerHTML=t.series.map(se=>`<span><i style="background:${css(se.c)}"></i>${se.n}</span>`).join('');
+  document.getElementById('src').textContent='Source: '+t.src;
+  document.getElementById('table').innerHTML='<table><tr><th></th>'+t.groups.map(g=>`<th>${g}</th>`).join('')+'</tr>'+t.series.map(se=>`<tr><td>${se.n}</td>`+se.v.map((v,i)=>`<td>${t.fmt(v)}${se.sd?' ± '+se.sd[i]:''}</td>`).join('')+'</tr>').join('')+'</table>';
+}
+draw();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+</script>
+</body></html>

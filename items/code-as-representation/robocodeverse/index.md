@@ -26,6 +26,8 @@ related:
     note: Also a coding agent building the sim side and distilling into π0.5; there the agent builds the scene and teachers, here only the assets
   - id: affordart
     note: "Concurrent work: image-to-articulated-asset generation with affordances"
+  - id: articraft
+    note: "The main baseline: the same asset-as-code agent without a simulator in the loop (Articraft-10K)"
 ---
 
 ## Summary
@@ -167,7 +169,7 @@ Coding models are Gemini 3.8 Flash and Gemini 4 Argon, plus others for part of t
 
 ## Related Work to Read
 
-- Articraft (agentic articulated-asset library; the main baseline)
+- [[articraft]] (agentic articulated-asset library; the main baseline)
 - Artisan (arXiv 2610.13947): concurrent, adds MuJoCo collision/gravity feedback to generation
 - RFW-A (arXiv 2610.40333): agentic procedural generation of 400K articulated assets
 - 3DCodeVerse (arXiv 2610.22341): the harness this builds on

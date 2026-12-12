@@ -7,6 +7,14 @@ works:
 - id: code-as-policies
   note: Robotics at Google
 models_in:
+- id: articraft
+  note: Gemini 3.1 Pro is the third coding backend (287 kept assets) and appears in the model ablation
+- id: recova
+  note: Gemini 3.8 Flash is the real-robot monitor (completion, intervention, restoration and requirement queries on four camera views)
+- id: insync
+  note: Gemma-4-E4B-it is the second System 2 planner (EB-ALFRED 55.7% SFT → 80.7% with InSync)
+- id: abc
+  note: ABC-VLA is built on Gemma 3 4B (SigLIP + Gemma decoder), finetuned end-to-end with a pooled-adaLN DiT head
 - id: gap
   note: Gemini-3.1-Flash-Lite runs all GaP (and CaP-X baseline) agents; graph generation <30 calls, about $0.01
 - id: robocodeverse

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FloMo · Results</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --muted: #b9b5ac;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --muted: #5d5a54;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 16px; min-height: 100vh; box-sizing: border-box; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; font-size: 12.5px; background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 8px; color: var(--text-secondary); cursor: pointer; margin-bottom: -1px; }
+.tabs button.on { color: var(--text-primary); border-bottom-color: var(--s1); font-weight: 600; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 6px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin: 2px 0 6px; }
+.seg button { font: inherit; font-size: 12px; border: none; background: none; color: var(--text-secondary); padding: 3px 10px; cursor: pointer; }
+.seg button.on { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+svg { display: block; width: 100%; max-width: 780px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; font-size: 10px; }
+svg .cat { fill: var(--text-primary); font-size: 11px; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 290px; z-index: 9; }
+.tip b { display: block; margin-bottom: 2px; }
+table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
+details { margin-top: 4px; font-size: 12.5px; color: var(--text-secondary); }
+</style></head>
+<body><div class="viz-root">
+<div class="tabs" id="tabs"></div>
+<div id="panel"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+function el(tag, a = {}, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function txt(p, x, y, s, a = {}) { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; }
+function moveTip(ev) { let x = ev.clientX + 12, y = ev.clientY + 12; if (x + 300 > innerWidth) x = ev.clientX - 302; if (y + 120 > innerHeight) y = ev.clientY - 110; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hover(n, html) { n.addEventListener("mouseenter", (e) => { tip.innerHTML = html; tip.hidden = false; moveTip(e); }); n.addEventListener("mousemove", moveTip); n.addEventListener("mouseleave", () => (tip.hidden = true)); }
+function vbar(x, y, w, h, r = 4) { r = Math.min(r, h, w / 2); if (h <= 0) return `M${x},${y}H${x + w}`; return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; }
+function table(rows, head) { return `<details><summary>Table view</summary><table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`).join("")}</table></details>`; }
+function legend(series) { return `<div class="legend">${series.map((s) => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join("")}</div>`; }
+
+// grouped vertical bars, values 0–100
+function grouped(p, groups, series, opt = {}) {
+  const W = 780, H = opt.H || 230, L = 40, B = H - 34, T = 14;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const y = (v) => B - (v / 100) * (B - T);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 25, 50, 75, 100].forEach((v) => { el("line", { x1: L, x2: W - 4, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v + "%", { "text-anchor": "end" }); });
+  const gw = (W - L - 8) / groups.length, bw = Math.min(opt.bw || 24, (gw - 16) / series.length - 4);
+  groups.forEach(([label, vals, extra], gi) => {
+    const x0 = L + 4 + gi * gw + (gw - series.length * (bw + 4)) / 2;
+    vals.forEach((v, si) => {
+      const x = x0 + si * (bw + 4);
+      const path = el("path", { d: vbar(x, y(v), bw, B - y(v)), fill: series[si][1] }, svg);
+      txt(svg, x + bw / 2, y(v) - 4, v, { "text-anchor": "middle", class: "val" });
+      hover(path, `<b>${series[si][0]}</b>${label}: ${v}%${extra && extra[si] ? "<br>" + extra[si] : ""}`);
+    });
+    txt(svg, L + 4 + gi * gw + gw / 2, B + 16, label, { "text-anchor": "middle", class: "cat" });
+  });
+  el("line", { x1: L, x2: W - 4, y1: B, y2: B, stroke: "var(--text-tertiary)" }, svg);
+}
+
+const C = { flomo: "var(--s1)", vma: "var(--s2)", va: "var(--s4)", dz: "var(--s3)", amp: "var(--s7)", pi: "var(--s5)", fw: "var(--s3)", bc: "var(--muted)", nohv: "var(--s8)" };
+
+const TABS = [
+  ["In-distribution", inDist],
+  ["Out-of-distribution", ood],
+  ["RoboTwin", robotwin],
+  ["Why motion", why],
+];
+const tabsEl = document.getElementById("tabs"), panel = document.getElementById("panel");
+TABS.forEach(([name, fn], i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { [...tabsEl.children].forEach((c) => c.classList.remove("on")); b.classList.add("on"); panel.innerHTML = ""; fn(panel); };
+  tabsEl.appendChild(b); if (i === 0) b.click();
+});
+
+function inDist(p) {
+  p.insertAdjacentHTML("beforeend", `<h2>Predicting motion beats predicting video, on the same backbone and data</h2>
+  <p class="sub">Three contact-rich bimanual YAM tasks, 15 real rollouts each. VMA and VA share FloMo's architecture and training and differ only in prediction target. FloMo averages 91% vs 51% (VMA) and 40% (VA).</p>`);
+  const S = [["FloMo · motion + action", C.flomo], ["VMA · video + motion + action", C.vma], ["VA · video + action", C.va]];
+  p.insertAdjacentHTML("beforeend", legend(S));
+  // per-method values from Fig. 2: FloMo 93/87/93, VMA 60/13/80, VA 33/13/73
+  const rows = [["Oven", 93, 60, 33], ["Toolbox", 87, 13, 13], ["Corn", 93, 80, 73], ["Average", 91, 51, 40]];
+  grouped(p, rows.map((r) => [r[0], r.slice(1)]), S);
+  p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r[0], r[1] + "%", r[2] + "%", r[3] + "%"]), ["Task", "FloMo", "VMA", "VA"]) +
+    `<p class="note">Source: paper Fig. 2 (bar labels) and §IV-B.1 averages. 15 rollouts per task, so one rollout ≈ 6.7 points. Averages are as printed (91 / 51 / 40).</p>`);
+}
+
+function ood(p) {
+  p.insertAdjacentHTML("beforeend", `<h2>Only FloMo generalizes on all three shifts; without human video it collapses</h2>
+  <p class="sub">Close Cabinet = unseen motion primitive · Pull String = unseen task · Highlighter = unseen object. 10 rollouts per condition (no-human-video ablation: 5).</p>
+  <div class="seg" id="metric"><button data-m="sr" class="on">Success rate</button><button data-m="tp">Task progress</button></div>`);
+  const S = [["FloMo", C.flomo], ["FloMo, no human video", C.nohv], ["DreamZero", C.dz], ["AMPLIFY", C.amp], ["VMA", C.vma], ["VA", C.va]];
+  p.insertAdjacentHTML("beforeend", legend(S));
+  // [successes, n, TP]
+  const T = {
+    "FloMo": [[6, 10, 70], [7, 10, 70], [5, 10, 65], [18, 30, 68]],
+    "FloMo, no human video": [[0, 5, 20], [1, 5, 50], [0, 5, 20], [1, 15, 30]],
+    "DreamZero": [[5, 10, 75], [1, 10, 15], [0, 10, 0], [6, 30, 30]],
+    "AMPLIFY": [[6, 10, 70], [0, 10, 0], [0, 10, 0], [6, 30, 23]],
+    "VMA": [[0, 10, 0], [0, 10, 0], [2, 10, 45], [2, 30, 15]],
+    "VA": [[0, 10, 20], [1, 10, 10], [1, 10, 15], [2, 30, 15]],
+  };
+  const tasks = ["Close Cabinet", "Pull String", "Highlighter", "Aggregate"];
+  const holder = document.createElement("div"); p.appendChild(holder);
+  function draw(m) {
+    holder.innerHTML = "";
+    const groups = tasks.map((t, ti) => [t, S.map(([nm]) => { const [s, n, tp] = T[nm][ti]; return m === "sr" ? Math.round((100 * s) / n) : tp; }),
+      S.map(([nm]) => { const [s, n, tp] = T[nm][ti]; return `${s}/${n} successes · task progress ${tp}%`; })]);
+    grouped(holder, groups, S, { bw: 16 });
+  }
+  draw("sr");
+  p.querySelectorAll("#metric button").forEach((b) => b.onclick = () => { p.querySelectorAll("#metric button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); draw(b.dataset.m); });
+  p.insertAdjacentHTML("beforeend", table(S.map(([nm]) => [nm, ...T[nm].map(([s, n, tp]) => `${s}/${n} · ${tp}`)]), ["Method", ...tasks.map((t) => t + " (SR · TP%)")]) +
+    `<p class="note">Source: paper Table I. Success-rate bars are successes/n rounded. The no-human-video row uses 5 rollouts per task, so each rollout is 20 points. TP has one intermediate stage per task, so per-rollout TP is 0, 50 or 100.</p>`);
+}
+
+function robotwin(p) {
+  p.insertAdjacentHTML("beforeend", `<h2>Best on all five RoboTwin tasks (single-task, 50 demos each)</h2>
+  <p class="sub">RoboTwin 2.0 Easy, 100 evaluation episodes per task and method. Average: FloMo 63.6%, π0.5 44.8%, FAST-WAM 41.0%, BC 19.2%.</p>`);
+  const S = [["FloMo", C.flomo], ["π0.5 (fine-tuned)", C.pi], ["FAST-WAM (same Wan LoRA)", C.fw], ["BC (20M diffusion transformer)", C.bc]];
+  p.insertAdjacentHTML("beforeend", legend(S));
+  const rows = [["Pick dual bottles", 76, 49, 20, 25], ["Stack two bowls", 72, 46, 27, 0], ["Open laptop", 71, 58, 68, 66], ["Hang mug", 7, 1, 5, 0], ["Handover mic", 92, 70, 85, 5], ["Average", 63.6, 44.8, 41.0, 19.2]];
+  grouped(p, rows.map((r) => [r[0], r.slice(1)]), S, { bw: 20 });
+  p.insertAdjacentHTML("beforeend", table(rows.map((r) => [r[0], ...r.slice(1).map((v) => v + "%")]), ["Task", "FloMo", "π0.5", "FAST-WAM", "BC"]) +
+    `<p class="note">Source: paper Fig. 3(a) and the project-page table (identical numbers). Margins over FAST-WAM are small on Open laptop (+3) and Handover (+7); the big gaps are Pick dual bottles and Stack bowls.</p>`);
+}
+
+function why(p) {
+  p.insertAdjacentHTML("beforeend", `<h2>Motion is the more decodable signal, but only clearly so at tiny data</h2>
+  <p class="sub">Inverse-dynamics probe: predict the action chunk from the <i>ground-truth</i> future (scene flow vs RGB video), trained on 1% / 10% / 100% of a filtered MolmoAct2-BimanualYAM subset. Lower is better.</p>`);
+  const W = 780, H = 170, L = 160, R = 120;
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, p);
+  const max = 0.08, x = (v) => L + (v / max) * (W - L - R);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 0.02, 0.04, 0.06, 0.08].forEach((v) => { el("line", { x1: x(v), x2: x(v), y1: 14, y2: 112 }, g); txt(svg, x(v), 128, v.toFixed(2), { "text-anchor": "middle" }); });
+  txt(svg, (L + W - R) / 2, 146, "min held-out action loss at 1% of the action data", { "text-anchor": "middle" });
+  [["Conditioned on 3D scene flow", 0.058, C.flomo], ["Conditioned on RGB video", 0.074, C.va]].forEach(([nm, v, c], i) => {
+    const yy = 24 + i * 46;
+    txt(svg, L - 10, yy + 17, nm, { "text-anchor": "end", class: "cat" });
+    const r = el("rect", { x: L, y: yy, width: x(v) - L, height: 26, rx: 4, fill: c }, svg);
+    txt(svg, x(v) + 6, yy + 17, v.toFixed(3), { class: "val" });
+    hover(r, `<b>${nm}</b>1% of action data: loss ${v}`);
+  });
+  p.insertAdjacentHTML("beforeend", table([["1%", "0.058", "0.074", "≈22% lower"], ["10%", "—", "—", "≈1–2% (only stated)"], ["100%", "—", "—", "≈1–2% (only stated)"]], ["Action data", "Scene flow", "RGB video", "Gap"]) +
+    `<p class="note">Source: paper §IV-D.1 / Fig. 3(b). Only the 1% values are printed; at 10% and 100% the paper only says the gap "collapses to roughly 1–2%", so those points are not plotted.<br>
+    Attention analysis (Fig. 4, VMA variant, 1,000 held-out samples): action queries put ~55% of attention on motion tokens at the late-middle layers, attention to video falls to ~10% at the deepest layers, and averaged over layers motion gets ≈3× video. No per-layer numbers are printed, so this is not charted.</p>`);
+}
+</script>
+</body></html>

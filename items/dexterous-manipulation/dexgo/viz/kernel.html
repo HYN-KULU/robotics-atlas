@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DexGO · Annealed kernel reward</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f3f1ec; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f; --grid: #ece9e3;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --b1: #9cc4f0; --b2: #c9ddf5;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75; --grid: #2d2c2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --b1: #2a5f99; --b2: #23425f;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 12px 18px; min-height: 100vh; box-sizing: border-box; }
+h2 { font-size: 15px; margin: 4px 0 2px; }
+.sub { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 8px; }
+.ctl { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-secondary); flex-wrap: wrap; margin-bottom: 4px; }
+.ctl input { width: 260px; }
+.ctl b { color: var(--text-primary); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: 3px; }
+svg { display: block; width: 100%; max-width: 760px; overflow: visible; }
+svg text { font-size: 11px; fill: var(--text-secondary); }
+svg .val { fill: var(--text-primary); font-weight: 600; }
+svg .grid line { stroke: var(--grid); }
+.note { font-size: 11.5px; color: var(--text-tertiary); margin-top: 4px; }
+.cards { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.card { background: var(--surface-2); border-radius: 8px; padding: 6px 10px; font-size: 12px; color: var(--text-secondary); }
+.card b { display: block; font-size: 15px; color: var(--text-primary); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); z-index: 9; }
+details { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+table { border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+td, th { border-bottom: 1px solid var(--border); padding: 2px 10px 2px 0; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>Illustrative · not paper data: how annealing the kernel width trades reach for precision</h2>
+<p class="sub">Kernel reward r = exp(−E² / 2σ²) against goal distance E. Each task starts at σ = 10 and steps down the paper's schedule whenever its success rate (completion = E &lt; σ for 5 steps) exceeds 40%. A task counts as learned below σ = 2, which unlocks its children in the prerequisite graph.</p>
+<div class="ctl">σ step <input type="range" id="s" min="0" max="11" value="0"> <span>σ = <b id="sv"></b></span> <span id="state"></span></div>
+<div class="legend"><span><i style="background:var(--s1)"></i>current σ</span><span><i style="background:var(--b2)"></i>other σ values in the schedule</span><span><i style="background:var(--s2)"></i>evaluation-style tolerance E = 1 (fixed tolerance for task sampling)</span></div>
+<div id="chart"></div>
+<div class="cards" id="cards"></div>
+<details><summary>Table view (schedule from the paper)</summary><table id="tbl"></table></details>
+<p class="note">σ schedule, η = 0.4, σ_learned = 2 and the E &lt; 1 tolerance are from paper Sec. 3.4 and Supp. Tables S2–S3. The curves are just the formula evaluated; they are not measured training data. Goal distance E combines log-compressed wrist errors with hand-object and finger errors, normalized by 1 cm / 10° / 10° joint scales.</p>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const SIG = [10, 8, 6.4, 5.12, 4.1, 3.28, 2.62, 2, 1.4, 1, 0.7, 0.5];
+const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const txt = (p, x, y, s, a = {}) => { const t = el("text", { x, y, ...a }, p); t.textContent = s; return t; };
+const tip = document.getElementById("tip");
+const r = (E, s) => Math.exp(-E * E / (2 * s * s));
+const W = 720, H = 280, L = 50, R = 20, T = 10, B = 36, EM = 25;
+const x = E => L + (W - L - R) * E / EM, y = v => T + (H - T - B) * (1 - v);
+function draw() {
+  const i = +document.getElementById("s").value, s = SIG[i];
+  document.getElementById("sv").textContent = s;
+  document.getElementById("state").textContent = s < 2 ? "→ task counts as learned (children can unlock)" : "→ still learning (long-range guidance)";
+  const c = document.getElementById("chart"); c.innerHTML = "";
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Kernel reward curves" }, c);
+  const g = el("g", { class: "grid" }, svg);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(svg, L - 6, y(v) + 4, v, { "text-anchor": "end" }); });
+  [0, 5, 10, 15, 20, 25].forEach(E => { el("line", { x1: x(E), x2: x(E), y1: T, y2: H - B }, g); txt(svg, x(E), H - B + 16, E, { "text-anchor": "middle" }); });
+  txt(svg, (L + W - R) / 2, H - 4, "goal distance E", { "text-anchor": "middle" });
+  txt(svg, 4, T + 4, "reward");
+  const path = sg => { let d = ""; for (let k = 0; k <= 250; k++) { const E = EM * k / 250; d += (k ? "L" : "M") + x(E).toFixed(1) + "," + y(r(E, sg)).toFixed(1); } return d; };
+  SIG.forEach((sg, j) => { if (j !== i) el("path", { d: path(sg), fill: "none", stroke: "var(--b2)", "stroke-width": 1.2 }, svg); });
+  el("line", { x1: x(1), x2: x(1), y1: T, y2: H - B, stroke: "var(--s2)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }, svg);
+  el("path", { d: path(s), fill: "none", stroke: "var(--s1)", "stroke-width": 2.5 }, svg);
+  const hov = el("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" }, svg);
+  const dot = el("circle", { r: 4, fill: "var(--s1)", visibility: "hidden" }, svg);
+  hov.addEventListener("mousemove", ev => {
+    const b = svg.getBoundingClientRect(), E = Math.max(0, Math.min(EM, (ev.clientX - b.left) * W / b.width - L) * EM / (W - L - R));
+    dot.setAttribute("cx", x(E)); dot.setAttribute("cy", y(r(E, s))); dot.setAttribute("visibility", "visible");
+    tip.innerHTML = `E = ${E.toFixed(2)} → r = ${r(E, s).toFixed(3)} at σ = ${s}`; tip.hidden = false;
+    tip.style.left = ev.clientX + 12 + "px"; tip.style.top = ev.clientY + 12 + "px";
+  });
+  hov.addEventListener("mouseleave", () => { tip.hidden = true; dot.setAttribute("visibility", "hidden"); });
+  const slope = E => (E / (s * s)) * r(E, s);
+  document.getElementById("cards").innerHTML =
+    `<div class="card">reward at E = 10<b>${r(10, s).toFixed(3)}</b>far goals still get signal?</div>` +
+    `<div class="card">reward at E = 1<b>${r(1, s).toFixed(3)}</b>near the tolerance</div>` +
+    `<div class="card">slope |dr/dE| at E = 1<b>${slope(1).toFixed(3)}</b>pressure to close the last gap</div>`;
+}
+document.getElementById("s").oninput = draw;
+document.getElementById("tbl").innerHTML = `<tr><th>Step</th><th>σ</th><th>r(E=1)</th><th>r(E=10)</th><th>Learned?</th></tr>` + SIG.map((s, j) => `<tr><td>${j}</td><td>${s}</td><td>${r(1, s).toFixed(3)}</td><td>${r(10, s).toFixed(3)}</td><td>${s < 2 ? "yes" : "no"}</td></tr>`).join("");
+draw();
+</script>
+</body></html>

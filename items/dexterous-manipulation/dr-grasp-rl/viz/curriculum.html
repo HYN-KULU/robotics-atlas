@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dr. Grasp-RL curriculum</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-1: #ffffff; --surface-2: #f6f4ef; --border: #e4e0d8;
+  --text-primary: #1d1c1a; --text-secondary: #5f5c56; --text-tertiary: #8b877f;
+  --s1: #0b4f9c; --s2a: #257de0; --s2b: #5c9fe8; --s2c: #9cc4f0; --s3a: #f47230; --s3b: #f7a37a;
+}
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --surface-1: #1e1e1c; --surface-2: #262624; --border: #353431;
+    --text-primary: #ecebe8; --text-secondary: #aaa79f; --text-tertiary: #7f7c75;
+    --s1: #a9cdf5; --s2a: #338ced; --s2b: #2569b5; --s2c: #1a4878; --s3a: #e76624; --s3b: #9c4417;
+  }
+}
+html, body { margin: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+.viz-root { background: var(--surface-1); color: var(--text-primary); padding: 14px 18px; min-height: 100vh; box-sizing: border-box; font-size: 13px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 10px; font-size: 12.5px; }
+.phases { display: flex; flex-direction: column; gap: 5px; }
+.ph { display: grid; grid-template-columns: 170px 1fr 70px; gap: 10px; align-items: center; cursor: pointer; padding: 3px 4px; border-radius: 6px; }
+.ph:hover, .ph.on { background: var(--surface-2); }
+.ph .name { font-size: 12.5px; }
+.ph .n { color: var(--text-tertiary); font-size: 11.5px; text-align: right; }
+.bar { display: flex; height: 16px; border-radius: 4px; overflow: hidden; }
+.bar span { display: block; height: 100%; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--text-secondary); font-size: 12px; margin: 8px 0; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.detail { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin-top: 8px; min-height: 64px; }
+.detail b { display: block; margin-bottom: 3px; }
+.detail p { margin: 0; color: var(--text-secondary); font-size: 12.5px; line-height: 1.45; }
+.src { color: var(--text-tertiary); font-size: 11.5px; margin-top: 6px; }
+details { margin-top: 6px; color: var(--text-secondary); }
+details summary { cursor: pointer; font-size: 12.5px; }
+table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+th, td { border-bottom: 1px solid var(--border); padding: 3px 8px; text-align: left; }
+</style></head>
+<body><div class="viz-root">
+<h2>The time-reversed curriculum: which reset groups each phase trains on</h2>
+<p class="sub">Training starts beside 9,036 known-good grasps and walks the start state backwards, always keeping some of the previous, easier group in the mix. Click a phase.</p>
+<div class="legend" id="legend"></div>
+<div class="phases" id="phases"></div>
+<div class="detail" id="detail"></div>
+<p class="src">Source: paper Table S5 (environment counts per GPU; bar = share of environments) and Sec. 3.2 / App. C (gates). Shares are allocations, not shares of completed episodes.</p>
+<details><summary>Table view</summary><div id="table"></div></details>
+</div>
+<script>
+const G = {
+  seed: ['--s1', 'Seeds: hand next to a Dexonomy grasp'],
+  '2A': ['--s2a', '2A: fingers half-open'],
+  '2B': ['--s2b', '2B: fully open, backed off 2–8 cm'],
+  '2C': ['--s2c', '2C: 200 shared open-hand starts, 5–25 cm away'],
+  '3A': ['--s3a', '3A: object shifted ±5 cm'],
+  '3B': ['--s3b', '3B: object shifted −5…25 × ±15 cm'],
+};
+const P = [
+  ['Stage 1', [['seed', 9036]], 1, 'One environment per seed configuration (9,036 seeds over 418 objects). The policy only has to close, lift and hold. 194 PPO updates.'],
+  ['Stage 2 · level 1', [['seed', 9036], ['2A', 9036]], 1, 'Add half-open starts. Promotion when 2A reaches 60% mean success (per-reset rolling window of ≤20 episodes, ≥10 episodes for every reset). Transition happened after update 82.'],
+  ['Stage 2 · level 2', [['2A', 9036], ['2B', 9036]], 1, 'Drop the seeds; add fully-open, backed-off starts. Same 60% gate on 2B; transition after update 313.'],
+  ['Stage 2 · level 3 (initial)', [['2B', 9036], ['2C', 418 * 20]], 1, 'Add the shared library of 200 open-hand starts with varied approach directions. No further automatic gate.'],
+  ['Stage 2 · level 3 (cont.)', [['2B', 2259], ['2C', 418 * 10]], 4, 'Continued on 4 GPUs (counts per GPU), 2B sources split into 4 disjoint subsets. Stage 2 totals 881 updates.'],
+  ['Stage 3 · 3A warm start', [['3A', 418 * 20]], 4, 'Object position now varies independently of the robot start (±5 cm). 37 updates of 3A only.'],
+  ['Stage 3 · level 1', [['2C', 418 * 3], ['3A', 418 * 20]], 4, '2C retained at a 3:20 ratio. Promotion when equal-object mean 3A success reaches 70% (≤100 recent episodes per object, ≥10 per object). 2 updates.'],
+  ['Stage 3 · level 2', [['2C', 418], ['3A', 418 * 5], ['3B', 418 * 17]], 4, 'Wide object placement (x −5…25 cm, y ±15 cm) at 1:5:17. 97 updates; final teacher = global update 1,017. BC + DAgger distillation then uses 3B only.'],
+];
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+function render(sel){
+  document.getElementById('legend').innerHTML = Object.values(G).map(([c, l]) => `<span><i style="background:${css(c)}"></i>${l}</span>`).join('');
+  const box = document.getElementById('phases'); box.innerHTML = '';
+  P.forEach(([name, mix, gpus, txt], i) => {
+    const tot = mix.reduce((s, m) => s + m[1], 0);
+    const row = document.createElement('div'); row.className = 'ph' + (i === sel ? ' on' : '');
+    row.innerHTML = `<div class="name">${name}</div><div class="bar">${mix.map(([g, n]) => `<span title="${G[g][1]}: ${n.toLocaleString()} envs${gpus > 1 ? ' per GPU' : ''}" style="width:${100 * n / tot}%;background:${css(G[g][0])}"></span>`).join('')}</div><div class="n">${tot.toLocaleString()}${gpus > 1 ? ' ×4' : ''}</div>`;
+    row.onclick = () => render(i);
+    box.appendChild(row);
+  });
+  const [name, mix, gpus, txt] = P[sel];
+  document.getElementById('detail').innerHTML = `<b>${name}</b><p>${mix.map(([g, n]) => `${G[g][1]} — ${n.toLocaleString()} envs`).join(' · ')}${gpus > 1 ? ' (per GPU, 4 GPUs)' : ' (1 GPU)'}</p><p style="margin-top:4px">${txt}</p>`;
+  document.getElementById('table').innerHTML = '<table><tr><th>Phase</th><th>Composition</th><th>Envs</th><th>GPUs</th></tr>' + P.map(([n, m, g]) => `<tr><td>${n}</td><td>${m.map(([k, c]) => `${c.toLocaleString()} ${k}`).join(' + ')}</td><td>${m.reduce((s, x) => s + x[1], 0).toLocaleString()}</td><td>${g}</td></tr>`).join('') + '</table>';
+  window._sel = sel;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render(window._sel || 0));
+render(0);
+</script>
+</body></html>
