@@ -15,6 +15,7 @@ import argparse
 import datetime as dt
 import html
 import json
+import os
 import hashlib
 import re
 import shutil
@@ -27,7 +28,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_SRC = Path(__file__).resolve().parent
-OUT = ROOT / "_site"
+OUT = Path(os.environ["ATLAS_OUT"]).resolve() if os.environ.get("ATLAS_OUT") else ROOT / "_site"
 WARNINGS: list[str] = []
 
 
@@ -982,7 +983,7 @@ def build(strict=False):
 
     write("assets/search-index.js", search_js)
 
-    print(f"Done → {OUT.relative_to(ROOT)}/   ({len(WARNINGS)} warnings)")
+    print(f"Done → {OUT}/   ({len(WARNINGS)} warnings)")
     if strict and WARNINGS:
         sys.exit(1)
 
