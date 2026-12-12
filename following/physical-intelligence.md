@@ -7,6 +7,8 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: spar
+  note: "π0.5 is a LIBERO baseline (96.9% LIBERO, 53.3% LIBERO-Pro); SPAR-9B beats it by 25.9 pp on LIBERO-Pro, and π0.5 cannot answer VLM benchmarks"
 - id: pyrua-coder
   note: π0 (0.1%) and π0.5 (1.2%) are RoboTwin 2.0 randomized baselines, copied from Open-HumanWAM
 - id: flomo

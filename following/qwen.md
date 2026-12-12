@@ -4,6 +4,8 @@ group: company
 sector: ai-lab
 affiliation: Alibaba's Qwen team
 models_in:
+- id: spar
+  note: "Unmodified Qwen3.5-9B is the base model (no action head): ~45B-token embodied CPT, Co-SFT, then multi-turn RL; PEAR's Qwen3.8-27B is the main baseline"
 - id: pyrua-coder
   note: "Qwen3.8-27B (vision encoder frozen) is the base model: SFT on GPT-6 Astra traces, then multi-sim GRPO; same base as PEAR and Fast-RUA"
 - id: insync

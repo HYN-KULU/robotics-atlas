@@ -3,6 +3,8 @@ title: OpenAI
 group: company
 sector: ai-lab
 models_in:
+- id: spar
+  note: "GPT-6 Astra and GPT-6.1 Sol are LIBERO reference baselines (80.6% / 76.2% at max effort, numbers copied from PEAR)"
 - id: pyrua-coder
   note: "GPT-6 Astra writes the 2,048 SFT trajectories and is the EEF-as-Action reference (77.5% LIBERO, 73.1% LIBERO-PRO); GPT-6.1 Sol and GPT-6.2 Astra appear in the perception ablation"
 - id: articraft
