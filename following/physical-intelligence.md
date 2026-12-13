@@ -1,7 +1,7 @@
 ---
 title: Physical Intelligence
 group: company
-sector: robot-ai
+sector: robotics
 affiliation: Robot foundation models (π0, π0.5)
 works:
 - id: agentic-robotics-behind-schedule

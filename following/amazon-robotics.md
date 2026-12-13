@@ -1,7 +1,7 @@
 ---
 title: Amazon Robotics
 group: company
-sector: big-tech
+sector: robotics
 affiliation: Incl. Amazon FAR (Frontier AI & Robotics)
 works:
 - id: far-1

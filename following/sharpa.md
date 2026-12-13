@@ -1,7 +1,7 @@
 ---
 title: Sharpa
 group: company
-sector: hardware
+sector: robotics
 affiliation: Dexterous robot hands (Sharpa Wave)
 works:
 - id: focus4dex

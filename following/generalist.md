@@ -1,7 +1,7 @@
 ---
 title: Generalist AI
 group: company
-sector: robot-ai
+sector: robotics
 added: '2026-12-09'
 ---
 

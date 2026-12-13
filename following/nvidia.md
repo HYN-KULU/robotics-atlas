@@ -1,7 +1,7 @@
 ---
 title: NVIDIA
 group: company
-sector: big-tech
+sector: robotics
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
 - id: needlework

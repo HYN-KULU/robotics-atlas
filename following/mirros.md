@@ -1,7 +1,7 @@
 ---
 title: Mirros
 group: company
-sector: robot-ai
+sector: robotics
 homepage: https://mirros.ai/
 works:
 - id: code-as-world

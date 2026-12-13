@@ -1,7 +1,7 @@
 ---
 title: AgiBot
 group: company
-sector: hardware
+sector: robotics
 added: '2026-12-09'
 ---
 

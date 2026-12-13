@@ -1,7 +1,7 @@
 ---
 title: Galbot
 group: company
-sector: hardware
+sector: robotics
 works:
 - id: galbot-astra-policies
   note: Galbot Team
