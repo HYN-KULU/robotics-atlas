@@ -23,6 +23,8 @@ works:
 - id: rt2c
   note: SJTU + Sharpa + Shanghai AI Lab (Wanli Xing, Kaifeng Zhang); Sharpa North with two 22-DoF Sharpa W01 hands, fingertip F/T sensors, AE01 glove teleop
 models_in:
+- id: adadex
+  note: Sharpa hand is one of five embodiments for downstream tasks; the SimToolReal baseline runs on its Kuka+Sharpa setup
 - id: demo2skill
   note: Gento Luna V2.0 with left and right 22-DoF Sharpa Wave hands for all real-robot results; Sharpa Wave is one of three hands in the cross-morphology test
 - id: real2worlds2real

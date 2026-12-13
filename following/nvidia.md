@@ -4,6 +4,8 @@ group: company
 sector: robotics
 affiliation: GEAR lab · Seattle Robotics Lab
 works:
+- id: adadex
+  note: CMU + NVIDIA (Yuxuan Kuang, Yufei Ye, Umar Iqbal); Hybrid Dexterous Mimicking in Isaac Gym
 - id: needlework
   note: NVIDIA co-author (Yifan Hou) on a Stanford REAL Lab paper (Juntao Ren, Shuran Song)
 - id: flashreinforce

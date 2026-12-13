@@ -3,6 +3,8 @@ title: OpenAI
 group: company
 sector: ai-lab
 models_in:
+- id: adadex
+  note: "Codex with GPT-6 Astra generates the wrist/object waypoints that drive the learned skills in the downstream tasks"
 - id: natura-1
   note: "GPT-6 Astra is a baseline (16.7 with grippers; no score with hands within the 60-minute per-task limit)"
 - id: e2rua
