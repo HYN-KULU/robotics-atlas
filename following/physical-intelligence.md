@@ -7,6 +7,10 @@ works:
 - id: agentic-robotics-behind-schedule
   note: Kevin Black, writing personally
 models_in:
+- id: hint
+  note: "π0.5 is the base policy for all HiNT real-world RL runs"
+- id: natura-1
+  note: "π0.5 fine-tuned on gripper demos is a baseline (13.5 with grippers; no score with 20-DoF hands)"
 - id: focus4dex
   note: "Built on π0.5 (reference policy for AVR discovery and the base of the action policy); π0.5 and π0 are the main baselines (38.0% and 32.0% vs 50.5%)"
 - id: demo2skill

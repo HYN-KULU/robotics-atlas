@@ -3,6 +3,8 @@ title: OpenAI
 group: company
 sector: ai-lab
 models_in:
+- id: natura-1
+  note: "GPT-6 Astra is a baseline (16.7 with grippers; no score with hands within the 60-minute per-task limit)"
 - id: e2rua
   note: "GPT-6.1 Sol tops the benchmark (overall 45.6) and GPT-6 Luna is last (24.8); GPT-6 Astra (max) is the agentic evaluator that rewrites the harness"
 - id: spar
