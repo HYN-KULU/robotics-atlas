@@ -6,7 +6,7 @@
   if (!G || !svg) return;
   const NS = "http://www.w3.org/2000/svg";
   const css = getComputedStyle(document.documentElement);
-  const color = (n) => (n.kind === "thought" || n.ci < 0 ? css.getPropertyValue("--gray-node") : css.getPropertyValue("--c" + (n.ci % 8)));
+  const color = (n) => (n.kind === "thought" || n.ci < 0 ? css.getPropertyValue("--gray-node") : css.getPropertyValue("--c" + (n.ci % 10)));
   const W = () => svg.clientWidth, H = () => svg.clientHeight;
 
   const nodes = G.nodes.map((n, i) => {
@@ -67,7 +67,7 @@
     cb.type = "checkbox"; cb.checked = true;
     cb.addEventListener("change", () => { cb.checked ? hiddenCats.delete(c.slug) : hiddenCats.add(c.slug); applyVisibility(); });
     const dot = document.createElement("span");
-    dot.className = "cat-dot " + (c.ci < 0 ? "c99" : "c" + (c.ci % 8));
+    dot.className = "cat-dot " + (c.ci < 0 ? "c99" : "c" + (c.ci % 10));
     l.append(cb, dot, document.createTextNode(c.name));
     legend.appendChild(l);
   });
